@@ -10,7 +10,9 @@ import java.util.UUID;
 public final class PatientVisitResultDtos {
     private PatientVisitResultDtos() { }
 
-    public record VisitResultPage(List<VisitSummary> items, int page, int size, long totalItems, int totalPages) {
+    public record VisitResultCounts(long total, long completed, long incomplete) { }
+    public record VisitResultPage(List<VisitSummary> items, int page, int size, long totalItems, int totalPages,
+            VisitResultCounts counts) {
         public VisitResultPage { items = List.copyOf(items); }
         @Override public String toString() { return "VisitResultPage[redacted]"; }
     }

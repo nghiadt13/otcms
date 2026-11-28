@@ -12,12 +12,16 @@ import {
   listPatientImagingHistory,
   type PatientImagingHistoryItem,
 } from "../api/patientImagingHistoryApi";
+import { formatImagingDisplayCode } from "./patientIdentityPresentation";
 
 export function PatientImagingHistoryScreen() {
   const linked = useLinkedProfiles();
   const [profileId, setProfileId] = useState("");
   const [items, setItems] = useState<PatientImagingHistoryItem[]>([]);
   const [loadedProfileId, setLoadedProfileId] = useState("");
+  const [loadedPage, setLoadedPage] = useState(-1);
+  const [totalElements, setTotalElements] = useState(0);
+  const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -29,10 +33,12 @@ export function PatientImagingHistoryScreen() {
       return;
     }
     const controller = new AbortController();
-    listPatientImagingHistory(selectedProfileId, 0, 100, controller.signal)
+    listPatientImagingHistory(selectedProfileId, page, 20, controller.signal)
       .then((page) => {
         setItems(page.items);
         setLoadedProfileId(selectedProfileId);
+        setLoadedPage(page.page);
+        setTotalElements(page.totalElements);
       })
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) setError(messageFromError(cause));
@@ -41,13 +47,21 @@ export function PatientImagingHistoryScreen() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [selectedProfileId, reload]);
+  }, [selectedProfileId, page, reload]);
 
   function selectProfile(nextProfileId: string | undefined) {
     setProfileId(nextProfileId ?? "");
+    setPage(0);
     setLoading(Boolean(nextProfileId));
     setError(null);
   }
+
+  const isLoading =
+    Boolean(selectedProfileId) &&
+    (loading || loadedProfileId !== selectedProfileId || loadedPage !== page);
+  const totalPages = Math.ceil(totalElements / 20);
+  const firstItem = totalElements === 0 ? 0 : page * 20 + 1;
+  const lastItem = Math.min((page + 1) * 20, totalElements);
 
   return (
     <div className="space-y-6">
@@ -76,7 +90,7 @@ export function PatientImagingHistoryScreen() {
             onChange={selectProfile}
             includeAll={false}
           />
-          {loading ? <p role="status">Đang tải lịch sử ảnh…</p> : null}
+          {isLoading ? <p role="status">Đang tải lịch sử ảnh…</p> : null}
           {error ? (
             <div role="alert" className="space-y-3">
               <p>{error}</p>
@@ -94,7 +108,7 @@ export function PatientImagingHistoryScreen() {
           {!selectedProfileId && linked.profiles.length > 1 ? (
             <p role="status">Chọn hồ sơ cần xem để tải lịch sử ảnh.</p>
           ) : null}
-          {!loading &&
+          {!isLoading &&
           !error &&
           loadedProfileId === selectedProfileId &&
           items.length === 0 ? (
@@ -102,11 +116,14 @@ export function PatientImagingHistoryScreen() {
               Chưa có kết quả chẩn đoán hình ảnh được cấp cho hồ sơ này.
             </PortalEmptyState>
           ) : null}
-          {!loading &&
+          {!isLoading &&
           !error &&
           loadedProfileId === selectedProfileId &&
           items.length > 0 ? (
             <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Hiển thị {firstItem}–{lastItem} / {totalElements} kết quả
+              </p>
               {items.map((item) => (
                 <article
                   key={item.requestId}
@@ -115,7 +132,9 @@ export function PatientImagingHistoryScreen() {
                   <dl className="grid gap-3 text-sm sm:grid-cols-2">
                     <div>
                       <dt className="text-muted-foreground">Mã chỉ định</dt>
-                      <dd className="font-mono">{item.requestId}</dd>
+                      <dd className="font-mono">
+                        {formatImagingDisplayCode("CD", item.requestId)}
+                      </dd>
                     </div>
                     <div>
                       <dt className="text-muted-foreground">Loại ảnh</dt>
@@ -153,6 +172,38 @@ export function PatientImagingHistoryScreen() {
                   )}
                 </article>
               ))}
+              {totalPages > 1 ? (
+                <nav
+                  aria-label="Phân trang lịch sử ảnh"
+                  className="flex items-center justify-between gap-3"
+                >
+                  <Button
+                    variant="outline"
+                    disabled={page <= 0 || isLoading}
+                    onClick={() => {
+                      setError(null);
+                      setLoading(true);
+                      setPage((current) => current - 1);
+                    }}
+                  >
+                    Trang trước
+                  </Button>
+                  <p className="text-sm text-muted-foreground tabular-nums">
+                    Trang {page + 1}/{totalPages}
+                  </p>
+                  <Button
+                    variant="outline"
+                    disabled={page + 1 >= totalPages || isLoading}
+                    onClick={() => {
+                      setError(null);
+                      setLoading(true);
+                      setPage((current) => current + 1);
+                    }}
+                  >
+                    Trang sau
+                  </Button>
+                </nav>
+              ) : null}
             </div>
           ) : null}
         </>

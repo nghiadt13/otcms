@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
@@ -28,8 +28,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useAdminRemoteData } from "@/hooks/useAdminRemoteData";
 import { adminApiMessage } from "@/lib/api/adminApiMessage";
+import type { PageResponse } from "@/lib/api/pagination";
 import {
   listAdminServices,
   saveAdminService,
@@ -51,30 +51,66 @@ import {
 import type { ServiceType, ServiceModality } from "../types/serviceCatalog";
 import { APP_MESSAGES } from "@/lib/messages/appMessages";
 
-const loadServices = (signal: AbortSignal) => listAdminServices(signal);
+const PAGE_SIZE = 10;
 const currency = new Intl.NumberFormat("vi-VN", {
   style: "currency",
   currency: "VND",
 });
 
 export function AdminServicesLive() {
-  const remote = useAdminRemoteData(loadServices);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [page, setPage] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [loadState, setLoadState] = useState<{
+    key: string;
+    result: PageResponse<AdminService> | null;
+    error: string | null;
+  }>({ key: "", result: null, error: null });
   const [editing, setEditing] = useState<AdminService | "new" | null>(null);
   const [confirm, setConfirm] = useState<AdminService | null>(null);
   const [assigning, setAssigning] = useState<AdminService | null>(null);
   const [actionError, setActionError] = useState("");
-  const items = (remote.data ?? []).filter(
-    (s) =>
-      s.name
-        .toLocaleLowerCase("vi")
-        .includes(search.trim().toLocaleLowerCase("vi")) &&
-      (status === "all" || s.active === (status === "active")),
-  );
-  const totalPages = Math.max(1, Math.ceil(items.length / 10));
+  const requestKey = `${search.trim()}|${status}|${page}|${reloadKey}`;
+  const loading = loadState.key !== requestKey;
+  const result = loading ? null : loadState.result;
+  const error = loading ? null : loadState.error;
+  const items = result?.items ?? [];
+  const totalPages = Math.max(1, result?.totalPages ?? 1);
   const currentPage = Math.min(page, totalPages - 1);
+  useEffect(() => {
+    const controller = new AbortController();
+    listAdminServices(
+      {
+        q: search.trim(),
+        status:
+          status === "all"
+            ? undefined
+            : status === "active"
+              ? "ACTIVE"
+              : "DISCONTINUED",
+        page,
+        size: PAGE_SIZE,
+      },
+      controller.signal,
+    )
+      .then((next) => {
+        if (controller.signal.aborted) return;
+        setLoadState({ key: requestKey, result: next, error: null });
+        if (next.totalPages > 0 && page >= next.totalPages)
+          setPage(next.totalPages - 1);
+      })
+      .catch((failure: unknown) => {
+        if (controller.signal.aborted) return;
+        setLoadState({
+          key: requestKey,
+          result: null,
+          error: adminApiMessage(failure),
+        });
+      });
+    return () => controller.abort();
+  }, [search, status, page, reloadKey, requestKey]);
+  const refresh = () => setReloadKey((value) => value + 1);
 
   return (
     <>
@@ -116,12 +152,8 @@ export function AdminServicesLive() {
           </NativeSelect>
         </Field>
       </div>
-      <RemoteDataState
-        loading={remote.loading}
-        error={remote.error}
-        retry={remote.refresh}
-      />
-      {remote.data && (
+      <RemoteDataState loading={loading} error={error} retry={refresh} />
+      {result && !loading && !error && (
         <>
           <div className="rounded-lg border bg-card">
             <Table>
@@ -136,63 +168,59 @@ export function AdminServicesLive() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {items
-                  .slice(currentPage * 10, currentPage * 10 + 10)
-                  .map((service) => (
-                    <TableRow key={service.id}>
-                      <TableCell className="min-w-48 font-medium">
-                        {service.name}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {currency.format(service.price)}
-                      </TableCell>
-                      <TableCell>
-                        {service.durationMinutes} / {service.bufferMinutes} phút
-                      </TableCell>
-                      <TableCell>
-                        {service.onlineBookable ? "Có" : "Không"}
-                      </TableCell>
-                      <TableCell>
-                        <StatusBadge
-                          tone={service.active ? "success" : "neutral"}
+                {items.map((service) => (
+                  <TableRow key={service.id}>
+                    <TableCell className="min-w-48 font-medium">
+                      {service.name}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {currency.format(service.price)}
+                    </TableCell>
+                    <TableCell>
+                      {service.durationMinutes} / {service.bufferMinutes} phút
+                    </TableCell>
+                    <TableCell>
+                      {service.onlineBookable ? "Có" : "Không"}
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge
+                        tone={service.active ? "success" : "neutral"}
+                      >
+                        {service.active ? "Đang cung cấp" : "Đã ngừng"}
+                      </StatusBadge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setAssigning(service)}
                         >
-                          {service.active ? "Đang cung cấp" : "Đã ngừng"}
-                        </StatusBadge>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex justify-end gap-2">
+                          Bác sĩ
+                        </Button>
+                        {service.active && (
                           <Button
-                            variant="ghost"
+                            variant="outline"
                             size="sm"
-                            onClick={() => setAssigning(service)}
+                            onClick={() => setEditing(service)}
                           >
-                            Bác sĩ
+                            Sửa
                           </Button>
-                          {service.active && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setEditing(service)}
-                            >
-                              Sửa
-                            </Button>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              setActionError("");
-                              setConfirm(service);
-                            }}
-                          >
-                            {service.active
-                              ? "Ngừng cung cấp"
-                              : "Kích hoạt lại"}
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setActionError("");
+                            setConfirm(service);
+                          }}
+                        >
+                          {service.active ? "Ngừng cung cấp" : "Kích hoạt lại"}
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
                 {!items.length && (
                   <TableRow>
                     <TableCell
@@ -210,7 +238,7 @@ export function AdminServicesLive() {
           <TablePagination
             page={currentPage}
             totalPages={totalPages}
-            totalItems={items.length}
+            totalItems={result.totalItems}
             onPageChange={setPage}
           />
         </>
@@ -221,7 +249,7 @@ export function AdminServicesLive() {
           close={() => setEditing(null)}
           saved={() => {
             setEditing(null);
-            remote.refresh();
+            refresh();
           }}
         />
       )}
@@ -262,7 +290,7 @@ export function AdminServicesLive() {
             toast.success(
               confirm.active ? APP_MESSAGES["MSG-67"] : APP_MESSAGES["MSG-65"],
             );
-            remote.refresh();
+            refresh();
           } catch (error) {
             setActionError(adminApiMessage(error));
             throw error;

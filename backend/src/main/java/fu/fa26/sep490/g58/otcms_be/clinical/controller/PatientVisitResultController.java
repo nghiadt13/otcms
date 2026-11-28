@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.util.UUID;
+import java.time.LocalDate;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -26,10 +27,12 @@ public class PatientVisitResultController {
 
     @GetMapping("/api/v1/visits/results")
     public ResponseEntity<VisitResultPage> list(@RequestParam(required = false) UUID patientId,
+            @RequestParam(required = false) LocalDate from,
+            @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
             @AuthenticationPrincipal AuthenticatedAccount account, HttpServletRequest request) {
-        return response(results.list(account.accountId(), patientId, page, size), request);
+        return response(results.list(account.accountId(), patientId, from, status, page, size), request);
     }
 
     @GetMapping("/api/v1/visits/{visitId}/results")

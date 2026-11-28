@@ -10,6 +10,8 @@ import fu.fa26.sep490.g58.otcms_be.staff.repository.StaffProfileRepository;
 import fu.fa26.sep490.g58.otcms_be.staff.service.AdminDoctorProfileService;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +29,15 @@ public class AdminDoctorProfileServiceImpl implements AdminDoctorProfileService 
     @Override @Transactional(readOnly = true)
     public List<DoctorProfile> list() {
         return profiles.findAllDoctors().stream().map(DoctorProfileMapper::toModel).toList();
+    }
+
+    @Override @Transactional(readOnly = true)
+    public Page<DoctorProfile> search(String query, Boolean active, Pageable pageable) {
+        var normalizedQuery = query == null ? "" : query.trim();
+        var result = active == null
+                ? profiles.searchDoctors(normalizedQuery, pageable)
+                : profiles.searchDoctorsByActive(normalizedQuery, active, pageable);
+        return result.map(DoctorProfileMapper::toModel);
     }
 
     @Override @Transactional(readOnly = true)

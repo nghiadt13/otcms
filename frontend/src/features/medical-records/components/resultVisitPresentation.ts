@@ -1,8 +1,10 @@
 import { addDays, todayIsoDate } from "@/lib/format/formatDate";
 import type {
+  ResultCounts,
   ResultVisitStatus,
   ResultVisitSummary,
 } from "../types/examinationResult";
+export type { ResultCounts } from "../types/examinationResult";
 
 // Chữ và nhóm hiển thị của danh sách kết quả khám. Không có luật nghiệp vụ: chỉ đổi dữ liệu BE
 // thành nhóm tháng, bộ đếm và khoảng thời gian lọc ở phía giao diện.
@@ -43,12 +45,6 @@ export function isInTimeRange(
   }
 }
 
-export interface ResultCounts {
-  total: number;
-  completed: number;
-  incomplete: number;
-}
-
 export function countResults(items: ResultVisitSummary[]): ResultCounts {
   const completed = items.filter((item) => item.status === "COMPLETED").length;
   return {
@@ -56,6 +52,22 @@ export function countResults(items: ResultVisitSummary[]): ResultCounts {
     completed,
     incomplete: items.length - completed,
   };
+}
+
+export function timeRangeStartDate(
+  range: ResultTimeRange,
+  today: string = todayIsoDate(),
+): string | undefined {
+  switch (range) {
+    case "ALL":
+      return undefined;
+    case "LAST_30_DAYS":
+      return addDays(today, -30);
+    case "LAST_90_DAYS":
+      return addDays(today, -90);
+    case "THIS_YEAR":
+      return `${today.slice(0, 4)}-01-01`;
+  }
 }
 
 export function filterByTab(

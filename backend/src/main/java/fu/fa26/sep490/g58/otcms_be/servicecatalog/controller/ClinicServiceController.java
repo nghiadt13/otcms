@@ -7,6 +7,7 @@ import fu.fa26.sep490.g58.otcms_be.servicecatalog.model.dto.request.ServiceReque
 import fu.fa26.sep490.g58.otcms_be.servicecatalog.model.dto.response.ItemsResponse;
 import fu.fa26.sep490.g58.otcms_be.servicecatalog.model.dto.response.ServiceResponse;
 import fu.fa26.sep490.g58.otcms_be.servicecatalog.model.dto.response.PublicServiceResponse;
+import fu.fa26.sep490.g58.otcms_be.servicecatalog.model.dto.response.ServicePageResponse;
 import fu.fa26.sep490.g58.otcms_be.servicecatalog.service.ActivateClinicServiceService;
 import fu.fa26.sep490.g58.otcms_be.servicecatalog.service.CreateClinicServiceService;
 import fu.fa26.sep490.g58.otcms_be.servicecatalog.service.DeactivateClinicServiceService;
@@ -14,10 +15,13 @@ import fu.fa26.sep490.g58.otcms_be.servicecatalog.service.GetClinicServiceCatalo
 import fu.fa26.sep490.g58.otcms_be.servicecatalog.service.UpdateClinicServiceService;
 import jakarta.validation.Valid;
 import java.util.UUID;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
 import fu.fa26.sep490.g58.otcms_be.common.web.CorrelationIdFilter;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -51,6 +55,19 @@ public class ClinicServiceController {
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ItemsResponse adminCatalog() {
         return mapper.toItemsResponse(catalog.adminCatalog());
+    }
+
+    @GetMapping("/api/v1/admin/clinic-services/page")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ServicePageResponse adminCatalogPage(@RequestParam(defaultValue = "") String q,
+            @RequestParam(required = false) Boolean active,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        if (page < 0 || size < 1 || size > 100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        var result = catalog.adminCatalogPage(q, active,
+                PageRequest.of(page, size, Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id"))));
+        return new ServicePageResponse(result.getContent().stream().map(mapper::toResponse).toList(),
+                result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
     }
 
     @GetMapping("/api/v1/clinic-services")

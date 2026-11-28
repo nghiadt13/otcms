@@ -17,36 +17,35 @@ import { ResultFilters } from "./ResultFilters";
 import { ResultSummaryCards } from "./ResultSummaryCards";
 import { ResultVisitList } from "./ResultVisitList";
 import {
-  countResults,
-  filterByTab,
-  isInTimeRange,
+  timeRangeStartDate,
   type ResultTab,
   type ResultTimeRange,
 } from "./resultVisitPresentation";
 
 /**
  * Màn "Kết quả khám": số liệu đầu trang, rồi danh sách lượt khám lọc theo người khám (`?profileId=`,
- * lọc ở backend), khoảng thời gian và tab trạng thái (lọc ở giao diện trên trang đã tải).
+ * lọc ở backend), khoảng thời gian và tab trạng thái.
  */
 export function ResultListScreen() {
   const router = useRouter();
   const pathname = usePathname();
   const profileId = useSearchParams().get("profileId") || undefined;
   const linked = useLinkedProfiles();
-  const { data, loading, error, reload } = useResultList(profileId);
   const [timeRange, setTimeRange] = useState<ResultTimeRange>("ALL");
   const [tab, setTab] = useState<ResultTab>("ALL");
+  const { data, loading, error, reload, page, setPage } = useResultList(
+    profileId,
+    timeRangeStartDate(timeRange),
+    tab === "ALL" ? undefined : tab,
+  );
 
   const changeProfile = (next: string | undefined) =>
     router.replace(
       next ? `${pathname}?profileId=${encodeURIComponent(next)}` : pathname,
     );
 
-  const inRange = (data?.items ?? []).filter((item) =>
-    isInTimeRange(item.visitDate, timeRange),
-  );
-  const counts = countResults(inRange);
-  const shown = filterByTab(inRange, tab);
+  const counts = data?.counts ?? { total: 0, completed: 0, incomplete: 0 };
+  const shown = data?.items ?? [];
   const tabLabel = (text: string, count: number) => `${text} (${count})`;
 
   const emptyList = (
@@ -77,7 +76,7 @@ export function ResultListScreen() {
     body = emptyList;
   } else if (error) {
     body = <LoadError message={error} onRetry={reload} />;
-  } else if (!data || data.items.length === 0) {
+  } else if (!data || data.counts.total === 0) {
     body = emptyList;
   } else if (shown.length === 0) {
     body = (
@@ -97,7 +96,7 @@ export function ResultListScreen() {
     !loading &&
     !error &&
     !!data &&
-    data.items.length > 0;
+    data.counts.total > 0;
 
   return (
     <div className="min-w-0 space-y-6 sm:space-y-8">
@@ -121,7 +120,10 @@ export function ResultListScreen() {
         {!linked.loading && !linked.error && linked.profiles.length > 0 ? (
           <ResultFilters
             onProfileChange={changeProfile}
-            onTimeRangeChange={setTimeRange}
+            onTimeRangeChange={(value) => {
+              setTimeRange(value);
+              setPage(0);
+            }}
             profileId={profileId}
             profiles={linked.profiles}
             timeRange={timeRange}
@@ -129,7 +131,10 @@ export function ResultListScreen() {
         ) : null}
         {showContent ? (
           <Tabs
-            onValueChange={(value) => setTab(value as ResultTab)}
+            onValueChange={(value) => {
+              setTab(value as ResultTab);
+              setPage(0);
+            }}
             value={tab}
           >
             <TabsList className="grid w-full grid-cols-1 gap-1 p-1 group-data-horizontal/tabs:h-auto sm:grid-cols-3">
@@ -154,6 +159,32 @@ export function ResultListScreen() {
             </TabsList>
             <TabsContent className="mt-4" value={tab}>
               {body}
+              {!loading && !error && data && data.totalPages > 1 ? (
+                <nav
+                  aria-label="Phân trang kết quả khám"
+                  className="mt-6 flex items-center justify-between gap-3"
+                >
+                  <button
+                    className={publicButtonClass("secondary")}
+                    disabled={page <= 0}
+                    onClick={() => setPage(page - 1)}
+                    type="button"
+                  >
+                    Trang trước
+                  </button>
+                  <span className="text-sm text-muted-foreground">
+                    Trang {page + 1}/{data.totalPages}
+                  </span>
+                  <button
+                    className={publicButtonClass("secondary")}
+                    disabled={page + 1 >= data.totalPages}
+                    onClick={() => setPage(page + 1)}
+                    type="button"
+                  >
+                    Trang sau
+                  </button>
+                </nav>
+              ) : null}
             </TabsContent>
           </Tabs>
         ) : (

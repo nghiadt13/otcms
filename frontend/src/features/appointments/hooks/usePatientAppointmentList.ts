@@ -2,25 +2,23 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { messageFromError } from "@/lib/messages/appMessages";
-import { notifyError } from "@/lib/messages/notify";
 import { listMyAppointments } from "../api/patientAppointmentSource";
 import type {
   AppointmentWhen,
   PatientAppointment,
 } from "../types/patientAppointment";
 
-/** Cỡ trang của danh sách khu bệnh nhân. "Xem thêm" tải trang kế và nối vào cuối. */
-export const PATIENT_APPOINTMENT_PAGE_SIZE = 10;
+/** Cỡ trang của danh sách lịch hẹn khu bệnh nhân. */
+export const PATIENT_APPOINTMENT_PAGE_SIZE = 3;
 
 interface ListState {
   items: PatientAppointment[];
-  /** Trang đã tải được (0-based). Chỉ tăng khi tải thành công. */
+  /** Trang đang hiển thị (0-based). */
   page: number;
   totalPages: number;
   status: "loading" | "ready" | "error";
-  /** Câu lỗi khi tải trang đầu; lỗi tải thêm chỉ hiện toast. */
+  /** Câu lỗi khi tải trang hiện tại. */
   error: string | null;
-  loadingMore: boolean;
 }
 
 const INITIAL_STATE: ListState = {
@@ -29,19 +27,18 @@ const INITIAL_STATE: ListState = {
   totalPages: 0,
   status: "loading",
   error: null,
-  loadingMore: false,
 };
 
 /**
- * Danh sách lịch hẹn theo trang: trang đầu khi mount, "Xem thêm" nối trang kế, thử lại tải lại từ
- * đầu. Một phiên bản hook cho một bộ lọc: đổi tab hoặc người khám thì màn đặt `key` lại.
+ * Danh sách lịch hẹn theo trang. Một phiên bản hook cho một bộ lọc: đổi tab hoặc người khám thì
+ * màn đặt `key` lại và tải lại từ trang đầu.
  */
 export function usePatientAppointmentList(
   when: AppointmentWhen,
   patientId?: string,
 ) {
   const [state, setState] = useState<ListState>(INITIAL_STATE);
-  // Mỗi lần tải (đầu, thử lại, xem thêm) là một object mới để effect chạy đúng một lần.
+  // Object request mới để effect tải lại kể cả khi thử lại cùng một trang.
   const [request, setRequest] = useState<{ page: number }>({ page: 0 });
 
   useEffect(() => {
@@ -53,45 +50,39 @@ export function usePatientAppointmentList(
     )
       .then((result) => {
         if (controller.signal.aborted) return;
-        setState((current) => ({
-          items:
-            page === 0 ? result.items : [...current.items, ...result.items],
+        setState({
+          items: result.items,
           page: result.page,
           totalPages: result.totalPages,
           status: "ready",
           error: null,
-          loadingMore: false,
-        }));
+        });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
-        if (page === 0) {
-          setState({
-            ...INITIAL_STATE,
-            status: "error",
-            error: messageFromError(error),
-          });
-          return;
-        }
-        // Trang kế lỗi: giữ các dòng đã có, không đẩy số trang đi.
-        setState((current) => ({ ...current, loadingMore: false }));
-        notifyError(error);
+        setState((current) => ({
+          ...current,
+          status: "error",
+          error: messageFromError(error),
+        }));
       });
     return () => controller.abort();
   }, [when, patientId, request]);
 
-  const hasMore = state.status === "ready" && state.page + 1 < state.totalPages;
-
-  const loadMore = useCallback(() => {
-    if (state.loadingMore || !hasMore) return;
-    setState((current) => ({ ...current, loadingMore: true }));
-    setRequest({ page: state.page + 1 });
-  }, [state.loadingMore, state.page, hasMore]);
+  const setPage = useCallback(
+    (page: number) => {
+      if (state.status !== "ready" || page < 0 || page >= state.totalPages)
+        return;
+      setState({ ...INITIAL_STATE, page, status: "loading" });
+      setRequest({ page });
+    },
+    [state.status, state.totalPages],
+  );
 
   const reload = useCallback(() => {
-    setState(INITIAL_STATE);
-    setRequest({ page: 0 });
-  }, []);
+    setState({ ...INITIAL_STATE, page: state.page });
+    setRequest({ page: state.page });
+  }, [state.page]);
 
   useEffect(() => {
     const refreshOnFocus = () => {
@@ -109,9 +100,9 @@ export function usePatientAppointmentList(
     items: state.items,
     loading: state.status === "loading",
     error: state.status === "error" ? state.error : null,
-    loadingMore: state.loadingMore,
-    hasMore,
-    loadMore,
+    page: state.page,
+    totalPages: state.totalPages,
+    setPage,
     reload,
   };
 }

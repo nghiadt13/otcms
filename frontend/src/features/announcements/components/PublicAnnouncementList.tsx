@@ -8,11 +8,12 @@ import type { PublicAnnouncement } from "../types/publicAnnouncement";
 // tiết. Không có thông báo thì câu trống dạy người đọc biết nơi xem tin khác.
 export function PublicAnnouncementList({
   announcements,
-  nextPageHref,
+  page,
+  totalPages,
 }: {
   announcements: PublicAnnouncement[];
-  /** Có trang sau thì hiện "Xem thêm thông báo". */
-  nextPageHref: string | null;
+  page: number;
+  totalPages: number;
 }) {
   if (announcements.length === 0) {
     return (
@@ -52,13 +53,41 @@ export function PublicAnnouncementList({
           </li>
         ))}
       </ul>
-      {nextPageHref ? (
-        <Link
-          className={publicButtonClass("secondary") + " mt-8"}
-          href={nextPageHref}
+      {totalPages > 1 ? (
+        <nav
+          aria-label="Phân trang thông báo"
+          className="mt-8 flex items-center justify-between gap-3"
         >
-          Xem thêm thông báo
-        </Link>
+          <Link
+            aria-disabled={page <= 0}
+            className={
+              publicButtonClass("secondary") +
+              (page <= 0 ? " pointer-events-none opacity-50" : "")
+            }
+            href={page > 0 ? `/announcements?page=${page}` : "/announcements"}
+            tabIndex={page <= 0 ? -1 : undefined}
+          >
+            Trang trước
+          </Link>
+          <p className="text-sm text-muted-foreground tabular-nums">
+            Trang {page + 1}/{totalPages}
+          </p>
+          <Link
+            aria-disabled={page >= totalPages - 1}
+            className={
+              publicButtonClass("secondary") +
+              (page + 1 >= totalPages ? " pointer-events-none opacity-50" : "")
+            }
+            href={
+              page + 1 < totalPages
+                ? `/announcements?page=${page + 2}`
+                : `/announcements?page=${page + 1}`
+            }
+            tabIndex={page + 1 >= totalPages ? -1 : undefined}
+          >
+            Trang sau
+          </Link>
+        </nav>
       ) : null}
     </div>
   );

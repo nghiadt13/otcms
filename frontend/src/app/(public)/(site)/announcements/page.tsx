@@ -21,11 +21,6 @@ export default async function AnnouncementsPage({
     page: readPageIndex(page),
     size: ANNOUNCEMENTS_PAGE_SIZE,
   });
-  const nextPageHref =
-    result.page + 1 < result.totalPages
-      ? `/announcements?page=${result.page + 2}`
-      : null;
-
   return (
     <div className={`${publicContainerClass} py-16 lg:py-24`}>
       <PublicPageHeader
@@ -34,7 +29,8 @@ export default async function AnnouncementsPage({
       />
       <PublicAnnouncementList
         announcements={result.items}
-        nextPageHref={nextPageHref}
+        page={result.page}
+        totalPages={result.totalPages}
       />
     </div>
   );

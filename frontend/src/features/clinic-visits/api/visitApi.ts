@@ -1,10 +1,10 @@
 import { apiRequest } from "@/lib/api/client";
 import {
   DEFAULT_PAGE_SIZE,
+  toQueryString,
   type PageQuery,
   type PageResponse,
 } from "@/lib/api/pagination";
-import type { VisitStatus } from "@/lib/domain/clinicVisit";
 import type {
   VisitListItem,
   VisitListQuery,
@@ -12,15 +12,8 @@ import type {
   VisitSummary,
 } from "../types/visitProgress";
 
-// Danh sách lượt khám (UC34) đọc từ GET /api/v1/me/visits: lượt đang mở và lượt check-in trong 7 ngày gần
-// nhất của hồ sơ bản thân và người thân đã xác nhận (BR-19). BE trả cả danh sách, không phân trang, nên tab
-// "Đang diễn ra", lọc theo người khám và chia trang được làm ở đây. Tiến độ một lượt là API thật.
-
-const ACTIVE_STATUSES: readonly VisitStatus[] = [
-  "WAITING_FOR_EXAMINATION",
-  "IN_EXAMINATION",
-  "AWAITING_CONCLUSION",
-];
+// Danh sách lượt khám (UC34) đọc từ GET /api/v1/me/visits/pages: lượt đang mở và lượt check-in trong 7 ngày gần
+// nhất của hồ sơ bản thân và người thân đã xác nhận (BR-19). Lọc và phân trang được làm ở backend.
 
 function summaryOf(item: VisitListItem): VisitSummary {
   return {
@@ -35,42 +28,29 @@ function summaryOf(item: VisitListItem): VisitSummary {
   };
 }
 
-/** Một trang của danh sách đã đủ dữ liệu; trang vượt quá số trang thì rỗng. */
-function pageOf<T>(
-  all: readonly T[],
-  page: number,
-  size: number,
-): PageResponse<T> {
-  return {
-    items: all.slice(page * size, page * size + size),
-    page,
-    size,
-    totalItems: all.length,
-    totalPages: Math.ceil(all.length / size),
-  };
-}
-
 /**
- * GET /api/v1/me/visits, rồi lọc theo `when` và `patientId` và chia trang. Giữ thứ tự BE (mới trước).
- * Lỗi của BE đi nguyên qua ApiError.
+ * GET /api/v1/me/visits/pages. Backend lọc và phân trang tại database; giữ thứ tự mới trước.
  */
 export async function listVisits(
   query: VisitListQuery & PageQuery,
   signal?: AbortSignal,
 ): Promise<PageResponse<VisitSummary>> {
-  const items = await apiRequest<VisitListItem[]>("/api/v1/me/visits", {
-    signal,
-  });
-  const visible = items
-    .map(summaryOf)
-    .filter(
-      (visit) =>
-        query.when !== "active" || ACTIVE_STATUSES.includes(visit.status),
-    )
-    .filter(
-      (visit) => !query.patientId || visit.patient.id === query.patientId,
-    );
-  return pageOf(visible, query.page ?? 0, query.size ?? DEFAULT_PAGE_SIZE);
+  const page = await apiRequest<{
+    items: VisitListItem[];
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+  }>(
+    `/api/v1/me/visits/pages${toQueryString({
+      when: query.when,
+      patientId: query.patientId,
+      page: query.page ?? 0,
+      size: query.size ?? DEFAULT_PAGE_SIZE,
+    })}`,
+    { signal },
+  );
+  return { ...page, items: page.items.map(summaryOf) };
 }
 
 /**

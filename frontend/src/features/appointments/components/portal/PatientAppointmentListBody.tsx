@@ -1,16 +1,15 @@
 "use client";
 
-import { publicButtonClass } from "@/components/brand/publicButtonStyles";
 import { PortalEmptyState } from "@/components/patient/PortalEmptyState";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { usePatientAppointmentList } from "../../hooks/usePatientAppointmentList";
 import type { AppointmentWhen } from "../../types/patientAppointment";
 import { PatientAppointmentRow } from "./PatientAppointmentRow";
 import { PatientLoadError } from "./PatientLoadError";
 
-// Các trạng thái của danh sách: đang tải (khung chờ đúng hình dòng), lỗi, trống (câu dạy cách
-// dùng), có thẻ (mỗi lịch một thẻ, nút "Chi tiết lịch khám" là link) và "Xem thêm" khi còn trang.
+// Các trạng thái của danh sách: đang tải, lỗi, trống, có thẻ và điều hướng trang khi còn dữ liệu.
 
 const EMPTY_TEXT: Record<AppointmentWhen, string> = {
   upcoming:
@@ -70,15 +69,33 @@ export function PatientAppointmentListBody({
           />
         ))}
       </ul>
-      {list.hasMore ? (
-        <button
-          className={cn(publicButtonClass("secondary"), "w-full sm:w-auto")}
-          disabled={list.loadingMore}
-          onClick={list.loadMore}
-          type="button"
+      {list.totalPages > 1 ? (
+        <nav
+          aria-label={`Phân trang lịch hẹn ${when === "past" ? "đã qua" : "sắp tới"}`}
+          className="flex flex-wrap items-center justify-between gap-3"
         >
-          {list.loadingMore ? "Đang tải..." : "Xem thêm"}
-        </button>
+          <p className="text-sm text-muted-foreground tabular-nums">
+            Trang {list.page + 1}/{list.totalPages}
+          </p>
+          <div className="flex gap-2">
+            <Button
+              disabled={list.loading || list.page <= 0}
+              onClick={() => list.setPage(list.page - 1)}
+              variant="outline"
+            >
+              <ChevronLeft data-icon="inline-start" />
+              Trang trước
+            </Button>
+            <Button
+              disabled={list.loading || list.page >= list.totalPages - 1}
+              onClick={() => list.setPage(list.page + 1)}
+              variant="outline"
+            >
+              Trang sau
+              <ChevronRight data-icon="inline-end" />
+            </Button>
+          </div>
+        </nav>
       ) : null}
     </div>
   );
