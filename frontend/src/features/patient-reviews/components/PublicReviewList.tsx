@@ -7,7 +7,7 @@ import type { PublicReview, PublicReviewPage } from "../types/publicReview";
 import { ReviewRatingStars } from "./ReviewRatingStars";
 
 // Danh sách đánh giá công khai (UC60): điểm trung bình và số đánh giá đã duyệt, rồi từng
-// đánh giá kèm ngày và phản hồi của phòng khám. Phân trang bằng "Xem thêm" (?page=, 1-based).
+// đánh giá kèm ngày và phản hồi của phòng khám. Phân trang server-side bằng ?page= (1-based).
 export function PublicReviewList({ page }: { page: PublicReviewPage }) {
   const { items, summary } = page;
   if (summary.count === 0) {
@@ -41,13 +41,41 @@ export function PublicReviewList({ page }: { page: PublicReviewPage }) {
         ))}
       </ul>
 
-      {hasNextPage ? (
-        <Link
-          className={publicButtonClass("secondary") + " mt-8"}
-          href={`/reviews?page=${page.page + 2}`}
+      {page.totalPages > 1 ? (
+        <nav
+          aria-label="Phân trang đánh giá"
+          className="mt-8 flex items-center justify-between gap-3"
         >
-          Xem thêm đánh giá
-        </Link>
+          <Link
+            aria-disabled={page.page <= 0}
+            className={
+              publicButtonClass("secondary") +
+              (page.page <= 0 ? " pointer-events-none opacity-50" : "")
+            }
+            href={page.page > 0 ? `/reviews?page=${page.page}` : "/reviews"}
+            tabIndex={page.page <= 0 ? -1 : undefined}
+          >
+            Trang trước
+          </Link>
+          <p className="text-sm text-muted-foreground tabular-nums">
+            Trang {page.page + 1}/{page.totalPages}
+          </p>
+          <Link
+            aria-disabled={!hasNextPage}
+            className={
+              publicButtonClass("secondary") +
+              (!hasNextPage ? " pointer-events-none opacity-50" : "")
+            }
+            href={
+              hasNextPage
+                ? `/reviews?page=${page.page + 2}`
+                : `/reviews?page=${page.page + 1}`
+            }
+            tabIndex={!hasNextPage ? -1 : undefined}
+          >
+            Trang sau
+          </Link>
+        </nav>
       ) : null}
     </div>
   );

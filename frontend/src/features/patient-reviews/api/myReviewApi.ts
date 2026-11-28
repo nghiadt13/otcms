@@ -1,19 +1,41 @@
 import { apiRequest } from "@/lib/api/client";
-import type { ItemsResponse } from "@/lib/api/pagination";
+import {
+  toQueryString,
+  type PageQuery,
+  type PageResponse,
+} from "@/lib/api/pagination";
 import type {
   MyReview,
   ReviewableVisit,
   SubmitReviewRequest,
 } from "../types/myReview";
 export function listEligibleVisits(
+  queryOrSignal: PageQuery | AbortSignal = {},
   signal?: AbortSignal,
-): Promise<ItemsResponse<ReviewableVisit>> {
-  return apiRequest("/api/v1/me/reviews/eligible-visits", { signal });
+): Promise<PageResponse<ReviewableVisit>> {
+  const query = "aborted" in queryOrSignal ? {} : queryOrSignal;
+  const requestSignal = "aborted" in queryOrSignal ? queryOrSignal : signal;
+  return apiRequest<PageResponse<ReviewableVisit>>(
+    `/api/v1/me/reviews/eligible-visits${toQueryString({
+      page: query.page ?? 0,
+      size: query.size ?? 3,
+    })}`,
+    { signal: requestSignal },
+  );
 }
 export function listMyReviews(
+  queryOrSignal: PageQuery | AbortSignal = {},
   signal?: AbortSignal,
-): Promise<ItemsResponse<MyReview>> {
-  return apiRequest("/api/v1/me/reviews", { signal });
+): Promise<PageResponse<MyReview>> {
+  const query = "aborted" in queryOrSignal ? {} : queryOrSignal;
+  const requestSignal = "aborted" in queryOrSignal ? queryOrSignal : signal;
+  return apiRequest<PageResponse<MyReview>>(
+    `/api/v1/me/reviews${toQueryString({
+      page: query.page ?? 0,
+      size: query.size ?? 3,
+    })}`,
+    { signal: requestSignal },
+  );
 }
 export function submitReview(
   request: SubmitReviewRequest,

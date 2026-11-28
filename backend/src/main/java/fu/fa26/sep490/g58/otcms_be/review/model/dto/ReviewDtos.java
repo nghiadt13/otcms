@@ -48,6 +48,7 @@ public final class ReviewDtos {
     @Schema(name = "ReviewListPage")
     public record ReviewListPage(List<ReviewListItem> items, int page, int size, long totalItems,
             int totalPages, Counts counts) { }
+    public record PageItems<T>(List<T> items, int page, int size, long totalItems, int totalPages) { }
     public record Items<T>(List<T> items) { }
     public record FieldError(String field, String code) { }
 }

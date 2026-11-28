@@ -27,6 +27,7 @@ export function usePaymentRecordList(options?: {
   from?: string;
   to?: string;
   patientId?: string;
+  pageSize?: number;
 }) {
   const [initialFilters] = useState<PaymentRecordFilters>(() =>
     options
@@ -54,6 +55,7 @@ export function usePaymentRecordList(options?: {
   const list = usePagedList<PaymentRecord, PaymentRecordFilters>(
     fetchPage,
     initialFilters,
+    options?.pageSize ?? 20,
   );
   const { setFilters } = list;
   const [range, setRange] = useState({

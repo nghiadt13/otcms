@@ -11,6 +11,8 @@ import java.util.UUID;
 import fu.fa26.sep490.g58.otcms_be.servicecatalog.exception.ClinicServiceException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 @Service
 public class GetClinicServiceCatalogServiceImpl implements GetClinicServiceCatalogService {
@@ -33,6 +35,13 @@ public class GetClinicServiceCatalogServiceImpl implements GetClinicServiceCatal
     public List<ClinicService> adminCatalog() {
         return services.findAll(org.springframework.data.domain.Sort.by("name", "id")).stream()
                 .map(ClinicServiceMapper::toModel).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<ClinicService> adminCatalogPage(String query, Boolean active, Pageable pageable) {
+        return services.searchAdminCatalog(query == null ? "" : query.trim(), active, pageable)
+                .map(ClinicServiceMapper::toModel);
     }
 
     @Override

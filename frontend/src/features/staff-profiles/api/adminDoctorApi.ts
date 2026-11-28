@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/api/client";
+import { toQueryString, type PageResponse } from "@/lib/api/pagination";
 import type { AdminDoctor } from "@/lib/domain/adminDoctor";
 
 export type DoctorProfileInput = Pick<
@@ -23,6 +24,15 @@ export async function listAdminDoctors(signal?: AbortSignal) {
       { signal },
     )
   ).items;
+}
+export function searchAdminDoctors(
+  query: { q?: string; active?: boolean; page: number; size: number },
+  signal?: AbortSignal,
+): Promise<PageResponse<AdminDoctor>> {
+  return apiRequest<PageResponse<AdminDoctor>>(
+    `/api/v1/admin/doctor-profiles/page${toQueryString(query)}`,
+    { signal },
+  );
 }
 export async function listDoctorAccounts(signal?: AbortSignal) {
   return (

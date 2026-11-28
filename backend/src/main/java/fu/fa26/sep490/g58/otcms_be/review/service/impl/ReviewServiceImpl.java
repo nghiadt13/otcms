@@ -64,6 +64,39 @@ public class ReviewServiceImpl implements ReviewService {
                 .toList());
     }
 
+    public PageItems<EligibleVisit> eligible(UUID accountId, int page, int size) {
+        if (profiles.findPatientProfile(accountId).isEmpty())
+            return new PageItems<>(List.of(), page, size, 0, 0);
+        var scope = reviewPatients(accountId);
+        final int scanSize = 100;
+        long eligibleCount = 0;
+        long requestedStart = (long) page * size;
+        List<EligibleVisit> items = new java.util.ArrayList<>(size);
+        int scanPage = 0;
+        long totalCandidates;
+        do {
+            var candidates = visits.closedVisits(scope.keySet(), java.util.Set.of(),
+                    PageRequest.of(scanPage, scanSize, Sort.by(Sort.Direction.DESC, "arrivedAt")
+                            .and(Sort.by(Sort.Direction.ASC, "id"))));
+            totalCandidates = candidates.getTotalElements();
+            var visitIds = candidates.getContent().stream().map(VisitReviewSourceService.Source::id).toList();
+            var reviewed = visitIds.isEmpty() ? java.util.Set.<UUID>of()
+                    : new HashSet<>(reviews.findReviewedVisitIds(scope.keySet(), visitIds));
+            for (var source : candidates.getContent()) {
+                if (!"CLOSED".equals(source.status()) || reviewed.contains(source.id())) continue;
+                if (eligibleCount >= requestedStart && items.size() < size) {
+                    var visit = visitContext.enrich(source);
+                    items.add(new EligibleVisit(visit.id(), date(visit.arrivedAt()), visit.serviceName(),
+                            scope.get(visit.patientProfileId())));
+                }
+                eligibleCount++;
+            }
+            scanPage++;
+        } while ((long) scanPage * scanSize < totalCandidates);
+        int totalPages = (int) Math.ceil((double) eligibleCount / size);
+        return new PageItems<>(items, page, size, eligibleCount, totalPages);
+    }
+
     public Items<MyReview> mine(UUID accountId) {
         if (profiles.findPatientProfile(accountId).isEmpty()) return new Items<>(List.of());
         var scope = reviewPatients(accountId);
@@ -71,6 +104,19 @@ public class ReviewServiceImpl implements ReviewService {
                 .filter(review -> scope.containsKey(review.getPatientProfileId()))
                 .map(review -> mine(review, scope.get(review.getPatientProfileId())))
                 .toList());
+    }
+
+    public PageItems<MyReview> mine(UUID accountId, int page, int size) {
+        if (profiles.findPatientProfile(accountId).isEmpty())
+            return new PageItems<>(List.of(), page, size, 0, 0);
+        var scope = reviewPatients(accountId);
+        var result = reviews.findByAuthorAccountIdAndPatientProfileIdIn(accountId, scope.keySet(),
+                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "submittedAt", "id")));
+        var items = result.getContent().stream()
+                .map(review -> mine(review, scope.get(review.getPatientProfileId())))
+                .toList();
+        return new PageItems<>(items, result.getNumber(), result.getSize(), result.getTotalElements(),
+                result.getTotalPages());
     }
 
     private Map<UUID, Patient> reviewPatients(UUID accountId) {

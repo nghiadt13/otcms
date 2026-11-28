@@ -7,6 +7,7 @@ import fu.fa26.sep490.g58.otcms_be.patient.model.dto.DependentDtos.ProfileItem;
 import fu.fa26.sep490.g58.otcms_be.patient.service.DependentProfileService;
 import fu.fa26.sep490.g58.otcms_be.patient.service.PatientProfileAccessService;
 import fu.fa26.sep490.g58.otcms_be.visit.model.dto.response.MyVisitItemResponse;
+import fu.fa26.sep490.g58.otcms_be.visit.model.dto.response.MyVisitPageResponse;
 import fu.fa26.sep490.g58.otcms_be.visit.repository.ClinicVisitJpaRepository;
 import fu.fa26.sep490.g58.otcms_be.visit.service.MyVisitListService;
 import java.sql.Timestamp;
@@ -20,6 +21,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -59,6 +61,22 @@ public class MyVisitListServiceImpl implements MyVisitListService {
         return visits.findMyVisitRows(scope, since).stream()
                 .map(row -> item(row, names, relationships))
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public MyVisitPageResponse page(AuthenticatedAccount actor, String when, UUID patientId, int page, int size) {
+        Set<UUID> scope = access.accessibleProfileIds(actor.accountId());
+        if (scope.isEmpty()) return new MyVisitPageResponse(List.of(), page, size, 0, 0);
+        Map<UUID, String> names = new HashMap<>();
+        profiles.findProfiles(scope).forEach(profile -> names.put(profile.id(), profile.fullName()));
+        Map<UUID, String> relationships = relationships(actor.accountId(), scope);
+        Timestamp since = Timestamp.from(clock.instant().minus(RECENT_WINDOW));
+        var result = visits.findMyVisitPage(scope, since, when, patientId, PageRequest.of(page, size));
+        List<MyVisitItemResponse> items = result.getContent().stream()
+                .map(row -> item(row, names, relationships)).toList();
+        return new MyVisitPageResponse(items, result.getNumber(), result.getSize(),
+                result.getTotalElements(), result.getTotalPages());
     }
 
     /** Quan hệ của từng hồ sơ trong phạm vi, theo danh sách người khám đã xác nhận. */

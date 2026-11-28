@@ -134,4 +134,13 @@ export interface ResultVisitSummary {
 export interface ResultVisitListQuery {
   /** Chỉ một hồ sơ; bỏ trống = mọi hồ sơ đã gắn với tài khoản. */
   patientId?: string;
+  /** Lọc lượt khám từ ngày này theo giờ địa phương của phòng khám. */
+  from?: string;
+  status?: ResultVisitStatus;
+}
+
+export interface ResultCounts {
+  total: number;
+  completed: number;
+  incomplete: number;
 }

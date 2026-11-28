@@ -21,6 +21,7 @@ import fu.fa26.sep490.g58.otcms_be.patient.service.PatientProfileAccessService;
 import fu.fa26.sep490.g58.otcms_be.visit.service.PatientPortalVisitHistoryQueryService;
 import fu.fa26.sep490.g58.otcms_be.visit.service.PatientPortalVisitHistoryQueryService.PatientVisit;
 import java.time.ZoneId;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -68,17 +69,23 @@ public class PatientVisitResultQueryServiceImpl implements PatientVisitResultQue
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public VisitResultPage list(UUID accountId, UUID requestedPatientId, int page, int size) {
+    public VisitResultPage list(UUID accountId, UUID requestedPatientId, LocalDate fromDate, String status,
+            int page, int size) {
         requirePage(accountId, page, size);
+        if (status != null && !Set.of("COMPLETED", "INCOMPLETE").contains(status)) throw error("MSG-39");
         Scope scope = scope(accountId, requestedPatientId);
-        var result = visits.findVisits(scope.profileIds(), page, size);
+        var fromInclusive = fromDate == null ? null : fromDate.atStartOfDay(CLINIC_ZONE).toInstant();
+        var result = visits.findVisits(scope.profileIds(), fromInclusive, status, page, size);
+        long total = visits.countVisits(scope.profileIds(), fromInclusive);
+        long completed = visits.countCompletedVisits(scope.profileIds(), fromInclusive);
         Map<UUID, ProfileRecord> profilesById = profileMap(scope.profileIds());
         List<VisitSummary> items = result.items().stream().map(visit -> {
             ProfileRecord profile = requireProfile(profilesById, visit.patientProfileId());
             return new VisitSummary(visit.visitId(), visitDate(visit), resultStatus(visit), serviceName(visit),
                     patientRef(profile, scope.relationships()));
         }).toList();
-        return new VisitResultPage(items, result.page(), result.size(), result.totalItems(), result.totalPages());
+        return new VisitResultPage(items, result.page(), result.size(), result.totalItems(), result.totalPages(),
+                new VisitResultCounts(total, completed, total - completed));
     }
 
     @Override

@@ -28,14 +28,20 @@ public class PatientReviewController {
     public PatientReviewController(ReviewService reviews) { this.reviews = reviews; }
     @GetMapping("/api/v1/me/reviews/eligible-visits")
     @Operation(summary = "List visits eligible for review", description = "Returns CLOSED visits of the patient or confirmed linked profiles without an existing review. CLOSED corresponds to SRS Completed. No account/profile selector is accepted.")
-    @ApiResponse(responseCode = "200", description = "Unpaged items of eligible visits, newest visit date first")
-    public Items<EligibleVisit> eligible(@Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedAccount actor) {
-        return reviews.eligible(actor.accountId());
+    @ApiResponse(responseCode = "200", description = "Page of eligible visits, newest visit date first")
+    public PageItems<EligibleVisit> eligible(@Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedAccount actor,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "3") int size) {
+        validatePage(page, size);
+        return reviews.eligible(actor.accountId(), page, size);
     }
     @GetMapping("/api/v1/me/reviews")
     @Operation(summary = "List my submitted reviews", description = "Returns reviews authored by the current account for profiles it can access, newest submission first, including all moderation states and any clinic reply.")
-    @ApiResponse(responseCode = "200", description = "Unpaged items; patient review content is named text")
-    public Items<MyReview> mine(@Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedAccount actor) { return reviews.mine(actor.accountId()); }
+    @ApiResponse(responseCode = "200", description = "Page of patient reviews; review content is named text")
+    public PageItems<MyReview> mine(@Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedAccount actor,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "3") int size) {
+        validatePage(page, size);
+        return reviews.mine(actor.accountId(), page, size);
+    }
     @PostMapping("/api/v1/reviews")
     @Operation(summary = "Submit a clinic review", description = "Creates one PENDING review per authorized CLOSED visit, SUBMIT history and notifications to active Admins atomically. Text is trimmed; integer rating is 1–5.")
     @ApiResponses({
@@ -48,5 +54,9 @@ public class PatientReviewController {
             @RequestBody SubmitReviewRequest body) {
         var review = reviews.submit(actor.accountId(), body);
         return ResponseEntity.created(URI.create("/api/v1/me/reviews")).body(review);
+    }
+
+    private static void validatePage(int page, int size) {
+        if (page < 0 || size < 1 || size > 100) throw new fu.fa26.sep490.g58.otcms_be.review.exception.ReviewOperationException(400, "MSG-54");
     }
 }

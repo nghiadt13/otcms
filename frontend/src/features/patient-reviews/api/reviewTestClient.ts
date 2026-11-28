@@ -2,10 +2,14 @@ import * as patient from "./myReviewTestServer";
 import * as admin from "./reviewModerationTestServer";
 export async function apiRequest(path: string, init: RequestInit = {}) {
   const url = new URL(path, "http://test");
-  if (url.pathname === "/api/v1/me/reviews/eligible-visits")
-    return patient.listEligibleVisits(init.signal ?? undefined);
-  if (url.pathname === "/api/v1/me/reviews")
-    return patient.listMyReviews(init.signal ?? undefined);
+  if (url.pathname === "/api/v1/me/reviews/eligible-visits") {
+    const result = await patient.listEligibleVisits(init.signal ?? undefined);
+    return page(result.items, url.searchParams);
+  }
+  if (url.pathname === "/api/v1/me/reviews") {
+    const result = await patient.listMyReviews(init.signal ?? undefined);
+    return page(result.items, url.searchParams);
+  }
   if (url.pathname === "/api/v1/reviews")
     return patient.submitReview(
       JSON.parse(String(init.body)),
@@ -46,4 +50,16 @@ export async function apiRequest(path: string, init: RequestInit = {}) {
     }
   }
   throw new Error("Unexpected request: " + path);
+}
+
+function page<T>(items: T[], query: URLSearchParams) {
+  const pageNumber = Number(query.get("page") ?? 0);
+  const size = Number(query.get("size") ?? 3);
+  return {
+    items: items.slice(pageNumber * size, pageNumber * size + size),
+    page: pageNumber,
+    size,
+    totalItems: items.length,
+    totalPages: Math.ceil(items.length / size),
+  };
 }

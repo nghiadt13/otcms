@@ -48,7 +48,7 @@ public class AppointmentQueryController {
             @RequestParam(required=false) String status, @RequestParam(required=false) String doctorId,
             @RequestParam(required=false) String patientProfileId,
             @RequestParam(required=false) String window, HttpServletRequest request) {
-        int p = integer(page, 0), s = integer(size, 20);
+        int p = integer(page, 0), s = integer(size, 3);
         if (p < 0 || s < 1 || s > 100) throw invalid();
         LocalDate f = date(from), t = date(to);
         if (f != null && t != null && f.isAfter(t)) throw invalid();

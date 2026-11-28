@@ -7,6 +7,7 @@ import {
 } from "@/lib/api/pagination";
 import type {
   ExaminationResult,
+  ResultCounts,
   ResultVisitListQuery,
   ResultVisitSummary,
 } from "../types/examinationResult";
@@ -46,25 +47,38 @@ function mockVisitOrFail(visitId: string): ExaminationResult {
   return clone(found.result);
 }
 
-/** GET /api/v1/visits/results: chỉ lượt Đã hoàn tất và Chưa hoàn tất, mới nhất trước. */
+/** GET /api/v1/visits/results: page/filter đều được áp dụng tại backend. */
 export async function listVisitResults(
   query: ResultVisitListQuery & PageQuery,
   signal?: AbortSignal,
-): Promise<PageResponse<ResultVisitSummary>> {
+): Promise<PageResponse<ResultVisitSummary, { counts: ResultCounts }>> {
   if (!USE_MOCK) {
     const qs = toQueryString({
       patientId: query.patientId,
+      from: query.from,
+      status: query.status,
       page: query.page,
       size: query.size,
     });
-    return apiRequest<PageResponse<ResultVisitSummary>>(
-      `/api/v1/visits/results${qs}` as const,
-      { signal },
-    );
+    return apiRequest<
+      PageResponse<ResultVisitSummary, { counts: ResultCounts }>
+    >(`/api/v1/visits/results${qs}` as const, { signal });
   }
   await latency(signal);
   if (query.patientId === RESULT_LIST_ERROR_PATIENT_ID) mockFail(500, "MSG-04");
-  return clone(paginate(mockSummaries(query.patientId), query));
+  const allInRange = mockSummaries(query.patientId).filter(
+    (item) => !query.from || item.visitDate >= query.from,
+  );
+  const filtered = allInRange.filter(
+    (item) => !query.status || item.status === query.status,
+  );
+  const counts = {
+    total: allInRange.length,
+    completed: allInRange.filter((item) => item.status === "COMPLETED").length,
+    incomplete: allInRange.filter((item) => item.status === "INCOMPLETE")
+      .length,
+  };
+  return clone({ ...paginate(filtered, query), counts });
 }
 
 /** GET /api/v1/visits/{visitId}/results: 403 MSG-40, 404 MSG-41, 409 MSG-42 khi không xem được. */

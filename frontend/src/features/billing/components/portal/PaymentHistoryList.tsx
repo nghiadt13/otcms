@@ -27,7 +27,7 @@ export function PaymentHistoryList({
   to?: string;
   patientId?: string;
 }) {
-  const history = usePaymentRecordList({ from, to, patientId });
+  const history = usePaymentRecordList({ from, to, patientId, pageSize: 5 });
 
   if (history.error)
     return (

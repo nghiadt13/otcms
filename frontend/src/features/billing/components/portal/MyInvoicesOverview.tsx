@@ -30,7 +30,7 @@ export function MyInvoicesOverview() {
 
   useEffect(() => {
     const controller = new AbortController();
-    listMyBillingInvoices(page, 20, controller.signal)
+    listMyBillingInvoices(page, 5, controller.signal)
       .then((response) => {
         if (controller.signal.aborted) return;
         setInvoices(response.items);

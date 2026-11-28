@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.time.Instant;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,11 +24,34 @@ public class PatientPortalVisitHistoryQueryServiceImpl implements PatientPortalV
 
     @Override
     public VisitPage findVisits(List<UUID> patientProfileIds, int page, int size) {
+        return findVisits(patientProfileIds, null, null, page, size);
+    }
+
+    @Override
+    public VisitPage findVisits(List<UUID> patientProfileIds, Instant fromInclusive, String resultStatus,
+            int page, int size) {
         validate(patientProfileIds, page, size);
         if (patientProfileIds.isEmpty()) return new VisitPage(List.of(), page, size, 0, 0);
-        var result = visits.findPatientPortalHistory(patientProfileIds, PageRequest.of(page, size));
+        var result = visits.findPatientPortalHistory(patientProfileIds, fromInclusive,
+                resultStatus == null ? "" : resultStatus,
+                PageRequest.of(page, size));
         return new VisitPage(result.getContent().stream().map(PatientPortalVisitHistoryQueryServiceImpl::map).toList(),
                 page, size, result.getTotalElements(), result.getTotalPages());
+    }
+
+    @Override
+    public long countVisits(List<UUID> patientProfileIds, Instant fromInclusive) {
+        if (patientProfileIds == null || patientProfileIds.stream().anyMatch(Objects::isNull))
+            throw new IllegalArgumentException("Invalid patient visit history scope");
+        return patientProfileIds.isEmpty() ? 0 : visits.countPatientPortalHistory(patientProfileIds, fromInclusive);
+    }
+
+    @Override
+    public long countCompletedVisits(List<UUID> patientProfileIds, Instant fromInclusive) {
+        if (patientProfileIds == null || patientProfileIds.stream().anyMatch(Objects::isNull))
+            throw new IllegalArgumentException("Invalid patient visit history scope");
+        return patientProfileIds.isEmpty() ? 0
+                : visits.countCompletedPatientPortalHistory(patientProfileIds, fromInclusive);
     }
 
     @Override

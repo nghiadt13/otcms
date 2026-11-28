@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -28,19 +28,20 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useAdminRemoteData } from "@/hooks/useAdminRemoteData";
 import { adminApiMessage } from "@/lib/api/adminApiMessage";
+import type { PageResponse } from "@/lib/api/pagination";
+import { useAdminRemoteData } from "@/hooks/useAdminRemoteData";
 import type { AdminDoctor } from "@/lib/domain/adminDoctor";
 import {
-  listAdminDoctors,
+  searchAdminDoctors,
   listDoctorAccounts,
   saveDoctorDirectory,
   saveDoctorProfile,
   type DoctorProfileInput,
 } from "../api/adminDoctorApi";
 
-const loadDoctors = (signal: AbortSignal) => listAdminDoctors(signal);
 const loadAccounts = (signal: AbortSignal) => listDoctorAccounts(signal);
+const PAGE_SIZE = 10;
 const empty: DoctorProfileInput = {
   fullName: "",
   photoUrl: "",
@@ -52,20 +53,51 @@ const empty: DoctorProfileInput = {
 };
 
 export function AdminDoctorsLive() {
-  const remote = useAdminRemoteData(loadDoctors);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [page, setPage] = useState(0);
+  const [reload, setReload] = useState(0);
+  const [result, setResult] = useState<{
+    key: string;
+    page: PageResponse<AdminDoctor>;
+  } | null>(null);
+  const [failure, setFailure] = useState<{
+    key: string;
+    message: string;
+  } | null>(null);
   const [editing, setEditing] = useState<AdminDoctor | "new" | null>(null);
-  const items = (remote.data ?? []).filter(
-    (d) =>
-      `${d.fullName} ${d.specialties} ${d.workContact ?? ""}`
-        .toLocaleLowerCase("vi")
-        .includes(search.trim().toLocaleLowerCase("vi")) &&
-      (status === "all" || d.inActiveDirectory === (status === "active")),
-  );
-  const totalPages = Math.max(1, Math.ceil(items.length / 10));
-  const currentPage = Math.min(page, totalPages - 1);
+  const requestKey = JSON.stringify([search.trim(), status, page, reload]);
+  const currentResult = result?.key === requestKey ? result.page : null;
+  const currentError = failure?.key === requestKey ? failure.message : null;
+  const loading = !currentResult && !currentError;
+  const items = currentResult?.items ?? [];
+  const totalPages = currentResult?.totalPages ?? 0;
+  const currentPage = currentResult?.page ?? page;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    searchAdminDoctors(
+      {
+        q: search.trim() || undefined,
+        active: status === "all" ? undefined : status === "active",
+        page,
+        size: PAGE_SIZE,
+      },
+      controller.signal,
+    )
+      .then((response) => {
+        if (controller.signal.aborted) return;
+        setResult({ key: requestKey, page: response });
+        setFailure(null);
+        if (response.totalPages > 0 && page >= response.totalPages)
+          setPage(response.totalPages - 1);
+      })
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted)
+          setFailure({ key: requestKey, message: adminApiMessage(cause) });
+      });
+    return () => controller.abort();
+  }, [page, requestKey, search, status]);
   return (
     <>
       <PageHeader
@@ -107,11 +139,11 @@ export function AdminDoctorsLive() {
         </Field>
       </div>
       <RemoteDataState
-        loading={remote.loading}
-        error={remote.error}
-        retry={remote.refresh}
+        loading={loading}
+        error={currentError}
+        retry={() => setReload((value) => value + 1)}
       />
-      {remote.data && (
+      {currentResult && (
         <>
           <div className="rounded-lg border bg-card">
             <Table>
@@ -125,59 +157,57 @@ export function AdminDoctorsLive() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {items
-                  .slice(currentPage * 10, currentPage * 10 + 10)
-                  .map((d) => (
-                    <TableRow key={d.doctorProfileId}>
-                      <TableCell className="min-w-48">
-                        <p className="font-medium">{d.fullName}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {d.specialties || "Chưa cập nhật chuyên khoa"}
-                        </p>
-                        {!d.inActiveDirectory && (
-                          <StatusBadge tone="neutral">
-                            Đã gỡ khỏi danh mục
-                          </StatusBadge>
-                        )}
-                      </TableCell>
-                      <TableCell>{d.workContact || "—"}</TableCell>
-                      <TableCell>
-                        {d.publiclyVisible && d.inActiveDirectory
-                          ? "Có"
-                          : "Không"}
-                      </TableCell>
-                      <TableCell>
-                        <StatusBadge
-                          tone={
-                            d.acceptingNewBookings && d.inActiveDirectory
-                              ? "success"
-                              : "neutral"
-                          }
-                        >
-                          {d.acceptingNewBookings && d.inActiveDirectory
-                            ? "Đang nhận"
-                            : "Tạm dừng"}
+                {items.map((d) => (
+                  <TableRow key={d.doctorProfileId}>
+                    <TableCell className="min-w-48">
+                      <p className="font-medium">{d.fullName}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {d.specialties || "Chưa cập nhật chuyên khoa"}
+                      </p>
+                      {!d.inActiveDirectory && (
+                        <StatusBadge tone="neutral">
+                          Đã gỡ khỏi danh mục
                         </StatusBadge>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setEditing(d)}
-                          >
-                            Xem / sửa
-                          </Button>
-                          <Link
-                            className="inline-flex items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
-                            href={`/admin/staff-shifts?doctorId=${encodeURIComponent(d.doctorProfileId)}`}
-                          >
-                            Xem lịch
-                          </Link>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                      )}
+                    </TableCell>
+                    <TableCell>{d.workContact || "—"}</TableCell>
+                    <TableCell>
+                      {d.publiclyVisible && d.inActiveDirectory
+                        ? "Có"
+                        : "Không"}
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge
+                        tone={
+                          d.acceptingNewBookings && d.inActiveDirectory
+                            ? "success"
+                            : "neutral"
+                        }
+                      >
+                        {d.acceptingNewBookings && d.inActiveDirectory
+                          ? "Đang nhận"
+                          : "Tạm dừng"}
+                      </StatusBadge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setEditing(d)}
+                        >
+                          Xem / sửa
+                        </Button>
+                        <Link
+                          className="inline-flex items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+                          href={`/admin/staff-shifts?doctorId=${encodeURIComponent(d.doctorProfileId)}`}
+                        >
+                          Xem lịch
+                        </Link>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
                 {!items.length && (
                   <TableRow>
                     <TableCell
@@ -195,7 +225,7 @@ export function AdminDoctorsLive() {
           <TablePagination
             page={currentPage}
             totalPages={totalPages}
-            totalItems={items.length}
+            totalItems={currentResult.totalItems}
             onPageChange={setPage}
           />
         </>
@@ -206,7 +236,8 @@ export function AdminDoctorsLive() {
           close={() => setEditing(null)}
           saved={() => {
             setEditing(null);
-            remote.refresh();
+            setResult(null);
+            setReload((value) => value + 1);
           }}
         />
       )}

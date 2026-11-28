@@ -7,7 +7,7 @@ import { vnIsoAt } from "../schema/bookingTime";
 import { DOCTOR_IDS } from "./appointmentMockData";
 
 // Lịch chỉ khu bệnh nhân cần để thử đủ trạng thái, không nằm trong kho dùng chung: lượt đã check-in
-// (có lượt khám), lịch bác sĩ vắng, lịch quá khứ để thử tab "Đã qua" và "Xem thêm", và lịch đã
+// (có lượt khám), lịch bác sĩ vắng, lịch quá khứ để thử tab "Đã qua" và phân trang, và lịch đã
 // check-in ở quầy nhưng danh sách còn ghi Đã đặt (hủy → 409 MSG-32). Mốc thời gian tính theo `now`.
 // Lịch ở đây gắn với mã BN của hồ sơ; chỉ hiện khi hồ sơ đó đang gắn với tài khoản.
 

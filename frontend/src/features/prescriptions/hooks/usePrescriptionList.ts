@@ -18,6 +18,7 @@ export function usePrescriptionList(patientId: string | undefined) {
     (query: PrescriptionListQuery & PageQuery, signal: AbortSignal) =>
       listPrescriptions(query, signal),
     { patientId },
+    5,
   );
   const { filters, setFilters } = list;
 
