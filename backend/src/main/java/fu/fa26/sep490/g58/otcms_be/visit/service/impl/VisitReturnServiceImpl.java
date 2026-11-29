@@ -155,7 +155,9 @@ public class VisitReturnServiceImpl implements VisitReturnService {
                 }
                 roomId = exam.roomId();
                 rooms.findByIdForUpdate(roomId).orElseThrow(() -> new VisitOperationException("MSG-41"));
-                number = queue.maxNumber(roomId, QueueEntryJpaEntity.STAGE_RESULT_REVIEW, day) + 1;
+                // R4-18: a returning patient keeps the exam number, so one room never shows two different numbers per patient.
+                number = exam.queueNumber() != null ? exam.queueNumber()
+                        : queue.maxNumber(roomId, QueueEntryJpaEntity.STAGE_RESULT_REVIEW, day) + 1;
                 if (reviewEntries.isEmpty()) {
                     queue.save(QueueEntryJpaEntity.resultReview(visitId, exam.doctorProfileId(), roomId, day, number, now));
                 } else {
