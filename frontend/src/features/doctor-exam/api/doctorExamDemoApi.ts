@@ -223,9 +223,6 @@ export const doctorDemoApi: DoctorExamApi = {
     visit.advice = next;
     return clone(next);
   },
-  async bookFollowUp() {
-    await wait();
-  },
   async listCatalog(signal) {
     await wait(signal);
     return clone(DEMO_CATALOG) as CatalogService[];

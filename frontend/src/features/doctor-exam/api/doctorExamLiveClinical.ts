@@ -33,6 +33,8 @@ export type AdviceDto = {
   rehabilitationAdvice: string | null;
   warningSigns: string | null;
   followUpRecommendation: string | null;
+  followUpIndicated?: boolean | null;
+  followUpDate?: string | null;
   examinationStatus: ExaminationStatus | null;
   updatedAt: string | null;
   version: number | null;
@@ -117,9 +119,26 @@ export function toAdvice(dto: AdviceDto): Advice {
     rehabilitationAdvice: text(dto.rehabilitationAdvice),
     warningSigns: text(dto.warningSigns),
     followUpRecommendation: text(dto.followUpRecommendation),
+    followUpDate: text(dto.followUpDate),
+    followUpIndicated: dto.followUpIndicated ?? null,
     examinationStatus: dto.examinationStatus,
     updatedAt: dto.updatedAt,
     version: dto.version,
+  };
+}
+
+export function advicePayload(input: AdviceInput) {
+  const followUpDate = input.followUpDate?.trim() || null;
+  const hasFollowUp =
+    followUpDate !== null || input.followUpRecommendation.trim().length > 0;
+  return {
+    homeCareAdvice: input.homeCareAdvice,
+    activityAdvice: input.activityAdvice,
+    rehabilitationAdvice: input.rehabilitationAdvice,
+    warningSigns: input.warningSigns,
+    followUpRecommendation: input.followUpRecommendation,
+    followUpDate,
+    followUpIndicated: input.followUpIndicated ?? hasFollowUp,
   };
 }
 
@@ -146,7 +165,7 @@ export async function saveAdvice(
   return toAdvice(
     await apiRequest<AdviceDto>(`${root(visitId)}/after-visit-advice`, {
       method: "PUT",
-      body: JSON.stringify(input),
+      body: JSON.stringify(advicePayload(input)),
     }),
   );
 }

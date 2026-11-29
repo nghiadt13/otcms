@@ -23,7 +23,6 @@ export const doctorLiveApi: DoctorExamApi = {
   getVisitContext: queue.getVisitContext,
   startExamination: queue.startExamination,
   finishVisit: queue.finishVisit,
-  bookFollowUp: visits.bookFollowUp,
   getMedicalHistory: visits.getMedicalHistory,
   saveMedicalHistory: visits.saveMedicalHistory,
   listPatientAppointments: visits.listPatientAppointments,

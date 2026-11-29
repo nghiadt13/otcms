@@ -9,12 +9,11 @@ import {
   usePrescription,
 } from "../hooks/useDoctorData";
 import { AdviceForm } from "./AdviceForm";
-import { FollowUpDialog } from "./FollowUpDialog";
 import { PrescriptionForm } from "./PrescriptionForm";
 import { isVisitClosed } from "./doctorStatus";
 import { useVisitWorkspace } from "./VisitWorkspaceProvider";
 
-// Tab Điều trị: lời dặn (UC35), đơn thuốc (UC36) và hẹn tái khám (UC21).
+// Tab Điều trị: lời dặn & mốc tái khám dự kiến (UC42), đơn thuốc (UC43).
 
 export function TreatmentScreen() {
   const { visitId, context } = useVisitWorkspace();
@@ -31,10 +30,7 @@ export function TreatmentScreen() {
     <>
       <PageHeader
         title="Điều trị và đơn thuốc"
-        description="Lời dặn sau khám, kê đơn điện tử và hẹn tái khám cho bệnh nhân."
-        actions={
-          <FollowUpDialog disabled={closed || !context?.doctorProfileId} />
-        }
+        description="Lời dặn sau khám, mốc ngày tái khám dự kiến và kê đơn điện tử cho bệnh nhân."
       />
       {loading || error ? (
         <DoctorLoadState

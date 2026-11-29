@@ -35,6 +35,7 @@ const order: ParaclinicalOrder = {
   code: null,
   round: null,
   kind: "IMAGING",
+  serviceId: "service-1",
   serviceName: "MRI",
   bodyArea: "Knee",
   clinicalReason: "Pain",

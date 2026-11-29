@@ -71,11 +71,14 @@ export function OrderTable({
             <TableRow key={order.id}>
               <TableCell>
                 <p className="font-medium">{order.serviceName}</p>
-                <p className="text-xs text-muted-foreground" title={order.code}>
+                <p
+                  className="text-xs text-muted-foreground"
+                  title={order.code ?? undefined}
+                >
                   {[
                     KIND_LABEL[order.kind],
                     order.round ? `Đợt ${order.round}` : null,
-                    shortOrderCode(order.code),
+                    order.code ? shortOrderCode(order.code) : null,
                   ]
                     .filter(Boolean)
                     .join(" · ")}

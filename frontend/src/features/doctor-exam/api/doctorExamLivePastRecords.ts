@@ -34,7 +34,14 @@ type HistoryPage = {
     }> }>;
   }>;
 };
-const adviceFields: Array<[keyof AdviceInput, string]> = [
+type TextAdviceKey =
+  | "homeCareAdvice"
+  | "activityAdvice"
+  | "rehabilitationAdvice"
+  | "warningSigns"
+  | "followUpRecommendation";
+
+const adviceFields: Array<[TextAdviceKey, string]> = [
   ["homeCareAdvice", "Chăm sóc tại nhà"],
   ["activityAdvice", "Vận động và sinh hoạt"],
   ["rehabilitationAdvice", "Phục hồi chức năng"],
@@ -82,7 +89,11 @@ export async function listPastVisits(
           .join(": "),
       )
       .filter(Boolean),
-    imagingStudies: item.imagingResults,
+    imagingStudies: item.imagingResults.map((result) => ({
+      imagingType: result.imagingType,
+      findingsText: result.findingsText,
+      studyRef: result.studyRef ?? null,
+    })),
     laboratory: (item.laboratoryResults ?? []).flatMap((result) =>
       result.values.map((value) => [result.serviceName, value.indicator, value.value,
         value.unit, value.referenceRange ? `Tham chiếu: ${value.referenceRange}` : null,
@@ -138,7 +149,11 @@ function mapVisits(items: HistoryPage["items"]): PastVisit[] {
           .join(": "),
       )
       .filter(Boolean),
-    imagingStudies: item.imagingResults,
+    imagingStudies: item.imagingResults.map((result) => ({
+      imagingType: result.imagingType,
+      findingsText: result.findingsText,
+      studyRef: result.studyRef ?? null,
+    })),
     laboratory: (item.laboratoryResults ?? []).flatMap((result) =>
       result.values.map((value) => [result.serviceName, value.indicator, value.value,
         value.unit, value.referenceRange ? `Tham chiếu: ${value.referenceRange}` : null,

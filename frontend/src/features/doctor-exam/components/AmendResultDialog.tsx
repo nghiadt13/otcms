@@ -39,7 +39,14 @@ import { InjuryFields } from "./InjuryFields";
 // UC38: bác sĩ phụ trách sửa chẩn đoán, phát hiện khám hoặc lời dặn của lượt đã hoàn tất. Lý do bắt buộc
 // (BR-47, MSG-39); BE giữ giá trị cũ trong nhật ký và sinh phiên bản phiếu mới (MSG-76).
 
-const ADVICE_FIELDS: Array<{ key: keyof AdviceInput; label: string }> = [
+type TextAdviceKey =
+  | "homeCareAdvice"
+  | "activityAdvice"
+  | "rehabilitationAdvice"
+  | "warningSigns"
+  | "followUpRecommendation";
+
+const ADVICE_FIELDS: Array<{ key: TextAdviceKey; label: string }> = [
   { key: "homeCareAdvice", label: "Chăm sóc tại nhà" },
   { key: "activityAdvice", label: "Vận động và sinh hoạt" },
   { key: "rehabilitationAdvice", label: "Phục hồi chức năng" },
@@ -53,6 +60,7 @@ const adviceOf = (value: AdviceInput): AdviceInput => ({
   rehabilitationAdvice: value.rehabilitationAdvice,
   warningSigns: value.warningSigns,
   followUpRecommendation: value.followUpRecommendation,
+  followUpDate: value.followUpDate ?? "",
 });
 
 export function AmendResultDialog({
@@ -268,6 +276,22 @@ function AmendFields({
             />
           </AdminFormField>
         ))}
+        <AdminFormField
+          id="amend-followUpDate"
+          label="Ngày tái khám dự kiến"
+        >
+          <Input
+            id="amend-followUpDate"
+            type="date"
+            value={advice.followUpDate ?? ""}
+            onChange={(e) =>
+              setAdvice((existing) => ({
+                ...existing,
+                followUpDate: e.target.value,
+              }))
+            }
+          />
+        </AdminFormField>
         {initialPrescription.length > 0 ? (
           <section className="space-y-3" aria-label="Đơn thuốc">
             <h3 className="font-semibold">Đơn thuốc</h3>

@@ -85,13 +85,16 @@ export type Examination = ExaminationInput & {
   version: number | null;
 };
 
-/** Lời dặn sau khám (UC35). BE chưa có trường "hướng điều trị" (BR-40). */
+/** Lời dặn sau khám (UC42): chăm sóc, vận động, phục hồi, dấu hiệu cảnh báo, mốc ngày tái khám dự kiến. */
 export type AdviceInput = {
   homeCareAdvice: string;
   activityAdvice: string;
   rehabilitationAdvice: string;
   warningSigns: string;
   followUpRecommendation: string;
+  /** Ngày tái khám dự kiến (YYYY-MM-DD, chỉ ngày không kèm giờ) dùng để nhắc hẹn. */
+  followUpDate?: string | null;
+  followUpIndicated?: boolean | null;
 };
 export type Advice = AdviceInput & {
   examinationStatus: ExaminationStatus | null;

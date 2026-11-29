@@ -7,6 +7,7 @@ import type {
   ResultSheet,
 } from "../types/doctorExam";
 import {
+  advicePayload,
   examinationPayload,
   toAdvice,
   toExamination,
@@ -94,6 +95,7 @@ export async function amendResult(
       ...changes,
       examination:
         changes.examination && examinationPayload(changes.examination),
+      advice: changes.advice && advicePayload(changes.advice),
       reason,
     }),
   });

@@ -92,22 +92,3 @@ export async function listPatientAppointments(
     totalPages: response.totalPages ?? 1,
   };
 }
-
-export async function bookFollowUp(
-  context: VisitContext,
-  input: {
-    serviceId: string;
-    startTime: string;
-    purpose: string;
-    reason: string;
-  },
-): Promise<void> {
-  if (!context.doctorProfileId) throw new ApiError(400, { code: "MSG-39" });
-  await apiRequest<unknown>(
-    `/api/v1/visits/${encodeURIComponent(context.visitId)}/follow-up-appointments`,
-    {
-      method: "POST",
-      body: JSON.stringify({ ...input, doctorId: context.doctorProfileId }),
-    },
-  );
-}

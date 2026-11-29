@@ -47,14 +47,6 @@ export type PatientAppointmentPage = {
   totalPages: number;
 };
 
-export type FollowUpInput = {
-  serviceId: string;
-  /** ISO có múi giờ. */
-  startTime: string;
-  purpose: string;
-  reason: string;
-};
-
 /**
  * Cổng duy nhất mà màn hình bác sĩ dùng để nói chuyện với dữ liệu. Có hai bản:
  *  - live: `apiRequest` tới BE `product` (hợp đồng lấy từ source, xem plans/reports);
@@ -80,7 +72,6 @@ export interface DoctorExamApi {
   ): Promise<Examination>;
   getAdvice(visitId: string, signal?: AbortSignal): Promise<Advice | null>;
   saveAdvice(visitId: string, input: AdviceInput): Promise<Advice>;
-  bookFollowUp(context: VisitContext, input: FollowUpInput): Promise<void>;
   listCatalog(signal?: AbortSignal): Promise<CatalogService[]>;
   listOrders(
     visitId: string,

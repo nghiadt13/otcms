@@ -66,7 +66,11 @@ it("sửa kết quả: POST phần đã đổi kèm lý do rồi đọc lại da
   expect(request.mock.calls[0][0]).toBe("/api/v1/visits/visit-1/amendments");
   expect(request.mock.calls[0][1].method).toBe("POST");
   expect(JSON.parse(request.mock.calls[0][1].body)).toEqual({
-    advice,
+    advice: {
+      ...advice,
+      followUpDate: null,
+      followUpIndicated: false,
+    },
     reason: "Nhập nhầm",
   });
   expect(sheets.map((sheet) => [sheet.version, sheet.status])).toEqual([
