@@ -91,7 +91,8 @@ async function linkedProfilesById(
 /**
  * Việc người bệnh làm được (BE không trả danh sách này):
  * - Chưa trả phí: được hủy (>= 2 giờ trước giờ hẹn) và trả online; không tự đổi lịch.
- * - Đã trả phí: không tự hủy; được tự đổi lịch (>= 2 giờ trước giờ hẹn và còn lượt trong tối đa 2 lần).
+ * - Đã trả phí: được hủy (>= 2 giờ trước giờ hẹn, phí không hoàn: BR-22, MSG-93) và tự đổi lịch
+ *   (>= 2 giờ trước giờ hẹn và còn lượt trong tối đa 2 lần).
  */
 function allowedActionsOf(
   status: AppointmentStatus,
@@ -105,8 +106,7 @@ function allowedActionsOf(
   const count = dto.patientRescheduleCount ?? 0;
   const remaining =
     dto.remainingReschedules ?? Math.max(0, maxReschedules - count);
-  if (!feePaid && isPatientCancellable(dto.startTime, now))
-    actions.push("cancel");
+  if (isPatientCancellable(dto.startTime, now)) actions.push("cancel");
   if (feePaid && isPatientCancellable(dto.startTime, now) && remaining > 0)
     actions.push("reschedule");
   if (dto.servicePrice != null && !feePaid) actions.push("payExamFee");

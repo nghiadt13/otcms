@@ -87,6 +87,14 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
     appointment.remainingReschedules ??
     Math.max(0, maxReschedules - (appointment.patientRescheduleCount ?? 0));
   const canSelfReschedule = appointment.allowedActions.includes("reschedule");
+  const canCancel = appointment.allowedActions.includes("cancel");
+  // Lịch đã trả phí còn đủ 2 giờ: được hủy (phí không hoàn, BR-22, MSG-93) và đổi lịch nếu còn lượt.
+  const reschedulesLeft = canSelfReschedule
+    ? `Bạn có thể đổi lịch tối đa ${maxReschedules} lần trước giờ hẹn ít nhất 2 giờ (còn ${remainingReschedules}/${maxReschedules} lượt).`
+    : `Bạn đã sử dụng hết ${maxReschedules}/${maxReschedules} lượt đổi lịch trực tuyến.`;
+  const paidNote = canCancel
+    ? `${reschedulesLeft} Nếu hủy lịch, phí khám đã thanh toán sẽ không được hoàn lại. Cần hỗ trợ hoàn tiền hoặc thay đổi đặc biệt, vui lòng liên hệ quầy lễ tân.`
+    : "Đã quá hạn tự đổi lịch (ít nhất 2 giờ trước giờ hẹn). Lịch hẹn đã thanh toán không thể tự hủy trực tuyến; nếu cần hỗ trợ đặc biệt, vui lòng liên hệ quầy lễ tân.";
 
   return (
     <DetailFrame
@@ -129,13 +137,7 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
         </p>
       ) : null}
       {appointment.status === "BOOKED" && !started && paid ? (
-        <p className="text-base text-muted-foreground">
-          {canSelfReschedule
-            ? `Lịch hẹn đã thanh toán không thể tự hủy trực tuyến. Bạn có thể đổi lịch tối đa ${maxReschedules} lần trước giờ hẹn ít nhất 2 giờ (còn ${remainingReschedules}/${maxReschedules} lượt). Nếu cần hỗ trợ hoàn tiền hoặc thay đổi đặc biệt, vui lòng liên hệ quầy lễ tân.`
-            : remainingReschedules <= 0
-              ? `Bạn đã sử dụng hết ${maxReschedules}/${maxReschedules} lượt đổi lịch trực tuyến. Lịch hẹn đã thanh toán không thể tự hủy trực tuyến; nếu cần hỗ trợ đặc biệt, vui lòng liên hệ quầy lễ tân.`
-              : "Đã quá hạn tự đổi lịch (ít nhất 2 giờ trước giờ hẹn). Lịch hẹn đã thanh toán không thể tự hủy trực tuyến; nếu cần hỗ trợ đặc biệt, vui lòng liên hệ quầy lễ tân."}
-        </p>
+        <p className="text-base text-muted-foreground">{paidNote}</p>
       ) : null}
       <PatientAppointmentActions
         appointment={appointment}

@@ -8,6 +8,8 @@ import fu.fa26.sep490.g58.otcms_be.clinical.model.ClinicalMedicalDocumentType;
 import fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalMedicalDocumentService.*;
 import fu.fa26.sep490.g58.otcms_be.clinical.validation.ClinicalMedicalDocumentFileValidator;
 import fu.fa26.sep490.g58.otcms_be.common.security.*;
+import fu.fa26.sep490.g58.otcms_be.visit.model.ExamQueueEntry;
+import fu.fa26.sep490.g58.otcms_be.visit.model.VisitExamStatus;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
@@ -137,6 +139,23 @@ class ClinicalMedicalDocumentServiceImplTest {
         when(f.care.hasCurrentCare(f.doctorId, f.patientId)).thenReturn(true);
         assertEquals(doc.id(), f.service.get(f.doctor(), doc.id()).id());
         error("MSG-42", () -> f.service.update(f.doctor(), f.visitId, doc.id(), 1L, "bad", null));
+    }
+    @Test void attendingDoctorReadsClosedVisitDocumentsButCannotChangeThem() {
+        var doc = f.service.upload(f.doctor(), f.visitId, ClinicalMedicalDocumentType.EXTERNAL_REPORT, "Outside", f.file("outside"));
+        f.open = false; when(f.examQueue.find(f.visitId)).thenReturn(Optional.of(queueOf(f.doctorId)));
+        assertEquals(doc.id(), f.service.list(f.doctor(), f.visitId).get(0).id());
+        assertEquals(doc.id(), f.service.get(f.doctor(), doc.id()).id());
+        assertArrayEquals(MedicalDocumentFixture.pdf("outside"), f.service.content(f.doctor(), doc.id()).bytes());
+        error("MSG-42", () -> f.service.update(f.doctor(), f.visitId, doc.id(), 1L, "bad", null));
+        error("MSG-42", () -> f.service.release(f.doctor(), f.visitId, doc.id(), 1L));
+    }
+    @Test void otherDoctorWithoutCareStillCannotReadClosedVisitDocuments() {
+        f.service.upload(f.doctor(), f.visitId, ClinicalMedicalDocumentType.EXTERNAL_REPORT, "Outside", f.file("outside"));
+        f.open = false; when(f.examQueue.find(f.visitId)).thenReturn(Optional.of(queueOf(UUID.randomUUID())));
+        error("MSG-40", () -> f.service.list(f.doctor(), f.visitId));
+    }
+    private static ExamQueueEntry queueOf(UUID doctorProfileId) {
+        return new ExamQueueEntry(null, doctorProfileId, null, null, 1, VisitExamStatus.COMPLETED, null, null, null, null, null);
     }
     @Test void documentCannotBeMutatedThroughAnotherVisitAndMissingContentIsNotSuccessfulEmptyData() {
         var doc = f.uploadReport();
