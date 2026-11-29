@@ -53,4 +53,10 @@ public interface PatientProfileRepository extends JpaRepository<PatientProfileJp
             @Param("email") String email,
             @Param("ownerType") EmailOwnerType ownerType,
             Pageable pageable);
+
+    @Query("select count(p) from PatientProfileJpaEntity p where trim(p.nationalId) = :nationalId")
+    long countByNationalId(@Param("nationalId") String nationalId);
+
+    @Query("select count(p) from PatientProfileJpaEntity p where trim(p.nationalId) = :nationalId and p.id <> :profileId")
+    long countByNationalIdExcept(@Param("nationalId") String nationalId, @Param("profileId") UUID profileId);
 }

@@ -42,6 +42,13 @@ public class AppointmentMutationImpactServiceImpl implements AppointmentMutation
         return occupancy.countBookingsForAssignment(doctorId, serviceId, clock.instant());
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasUpcomingLiveBookings(UUID patientProfileId) {
+        return patientProfileId != null
+                && occupancy.countUpcomingLiveBookingsForPatient(patientProfileId, clock.instant()) > 0;
+    }
+
     private static Instant toInstant(Object value) {
         if (value instanceof Instant instant) return instant;
         if (value instanceof OffsetDateTime offsetDateTime) return offsetDateTime.toInstant();

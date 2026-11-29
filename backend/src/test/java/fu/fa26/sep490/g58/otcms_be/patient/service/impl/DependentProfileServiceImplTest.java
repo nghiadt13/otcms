@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
@@ -15,6 +16,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import fu.fa26.sep490.g58.otcms_be.appointment.service.AppointmentMutationImpactService;
 import fu.fa26.sep490.g58.otcms_be.auth.model.entity.VerificationCodeJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.auth.service.EmailDeliveryService;
 import fu.fa26.sep490.g58.otcms_be.auth.service.EmailOtpService;
@@ -68,8 +70,10 @@ class DependentProfileServiceImplTest {
     private final EmailDeliveryService email = mock(EmailDeliveryService.class);
     private final AuthProperties auth = mock(AuthProperties.class);
     private final PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
+    private final AppointmentMutationImpactService bookings = mock(AppointmentMutationImpactService.class);
     private final DependentProfileServiceImpl service = new DependentProfileServiceImpl(profiles, patients, receptionists,
-            accounts, links, challenges, guard, otp, email, auth, Clock.fixed(NOW, ZoneOffset.UTC), transactions);
+            accounts, links, challenges, guard, otp, email, auth, Clock.fixed(NOW, ZoneOffset.UTC), transactions,
+            bookings);
 
     private final UUID actor = UUID.randomUUID();
     private final UUID ownProfileId = UUID.randomUUID();
@@ -93,6 +97,16 @@ class DependentProfileServiceImplTest {
         assertNotNull(result.linkId());
         assertNotNull(result.profile());
         verify(links).saveAndFlush(any());
+    }
+
+    @Test
+    void addRejectsDuplicateNationalIdWhenCreatingNewDependent() {
+        allowPatient();
+        when(profiles.nationalIdTaken("012345678901", null)).thenReturn(true);
+        assertEquals("CARE_LINK_NOT_AVAILABLE", assertThrows(CareRelationshipException.class,
+                () -> service.add(actor, addRequest("CCCD", "012345678901"))).getMessage());
+        verify(profiles, never()).create(any(), any());
+        verify(links, never()).saveAndFlush(any());
     }
 
     @Test
@@ -317,12 +331,27 @@ class DependentProfileServiceImplTest {
     }
 
     @Test
+    void updateRejectsDuplicateNationalIdWithCareLinkNotAvailable() {
+        allowPatient();
+        stubConfirmedDependent();
+        when(profiles.findProfile(depProfileId)).thenReturn(Optional.of(profile(depProfileId, null, "CCCD", "111222333444")));
+        when(profiles.nationalIdTaken("012345678901", depProfileId)).thenReturn(true);
+
+        var request = new UpdateDependentRequest("Trần Minh Anh", LocalDate.of(2015, 5, 1), "FEMALE", null, "Hà Nội",
+                "012345678901", "CCCD");
+        assertEquals("CARE_LINK_NOT_AVAILABLE", assertThrows(CareRelationshipException.class,
+                () -> service.update(actor, depProfileId, request)).getMessage());
+        verify(profiles, never()).update(any(), anyLong());
+    }
+
+    @Test
     void unlinkRevokesConfirmedRelationshipAndRejectsNullOrUnlinkedProfile() {
         allowPatient();
         assertEquals("CARE_LINK_NOT_FOUND", assertThrows(CareRelationshipException.class,
                 () -> service.unlink(actor, null)).getMessage());
 
         stubConfirmedDependent();
+        when(bookings.hasUpcomingLiveBookings(depProfileId)).thenReturn(false);
         service.unlink(actor, depProfileId);
 
         var captor = ArgumentCaptor.forClass(CareRelationshipJpaEntity.class);
@@ -330,6 +359,17 @@ class DependentProfileServiceImplTest {
         assertEquals(State.REVOKED, captor.getValue().getState());
         assertEquals(actor, captor.getValue().getRevokedByAccountId());
         assertEquals(NOW, captor.getValue().getRevokedAt());
+    }
+
+    @Test
+    void unlinkRejectsWhenDependentHasUpcomingLiveBookings() {
+        allowPatient();
+        stubConfirmedDependent();
+        when(bookings.hasUpcomingLiveBookings(depProfileId)).thenReturn(true);
+
+        assertEquals("CARE_LINK_HAS_UPCOMING_BOOKINGS", assertThrows(CareRelationshipException.class,
+                () -> service.unlink(actor, depProfileId)).getMessage());
+        verify(links, never()).saveAndFlush(any());
     }
 
     @Test

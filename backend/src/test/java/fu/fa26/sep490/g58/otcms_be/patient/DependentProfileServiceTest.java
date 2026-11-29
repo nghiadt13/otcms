@@ -1,5 +1,6 @@
 package fu.fa26.sep490.g58.otcms_be.patient;
 
+import fu.fa26.sep490.g58.otcms_be.appointment.service.AppointmentMutationImpactService;
 import fu.fa26.sep490.g58.otcms_be.auth.service.*;
 import fu.fa26.sep490.g58.otcms_be.auth.model.entity.VerificationCodeJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.auth.service.PatientProfileDirectory.ProfileRecord;
@@ -39,7 +40,7 @@ class DependentProfileServiceTest {
     final DependentProfileServiceImpl service = new DependentProfileServiceImpl(profiles, patients, receptionists,
             accounts, links, challenges, mock(CoordinationGuardService.class), otp, email,
             new AuthProperties(null, null, null, null, null, "v1", "v1"), Clock.fixed(now, ZoneOffset.UTC),
-            mock(PlatformTransactionManager.class));
+            mock(PlatformTransactionManager.class), mock(AppointmentMutationImpactService.class));
 
     @BeforeEach void setup() {
         Map<UUID, CareRelationshipJpaEntity> savedLinks = new HashMap<>();
@@ -145,6 +146,19 @@ class DependentProfileServiceTest {
                 .thenReturn(Optional.of(CareRelationshipMapper.toEntity(link(State.REQUESTED, PendingReason.COUNTER))));
         code("CARE_LINK_NOT_AVAILABLE", () -> service.add(actor, request("123", "CCCD")));
         verifyNoInteractions(email, challenges);
+    }
+    @Test void duplicateNationalIdOnAddAndUpdateFailsClosed() {
+        when(profiles.nationalIdTaken("123", null)).thenReturn(true);
+        code("CARE_LINK_NOT_AVAILABLE", () -> service.add(actor, request("123", "CCCD")));
+        verify(profiles, never()).create(any(), any());
+
+        when(profiles.findProfile(target)).thenReturn(Optional.of(profile(null, "CCCD", "123")));
+        when(links.findFirstByRequesterAccountIdAndDependentPatientProfileIdAndStateIn(eq(actor), eq(target), any()))
+                .thenReturn(Optional.of(CareRelationshipMapper.toEntity(link(State.CONFIRMED, null))));
+        when(profiles.nationalIdTaken("123", target)).thenReturn(true);
+        code("CARE_LINK_NOT_AVAILABLE", () -> service.update(actor, target,
+                new UpdateDependentRequest("Nguyễn An", dob, "OTHER", "0912345678", "Hà Nội", "123", "CCCD")));
+        verify(profiles, never()).update(any(), anyLong());
     }
     @Test void rateLimitAndDeliveryFailureUseSafeCodes() {
         var p = profile(recipient, "CCCD", "123"); existing(p);

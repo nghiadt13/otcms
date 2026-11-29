@@ -72,6 +72,9 @@ public class RescheduleAppointmentServiceImpl implements RescheduleAppointmentSe
     @Override
     @Transactional
     public CreatedAppointment reschedule(UUID appointmentId, RescheduleAppointmentCommand command) {
+        if (command != null && command.actor() == RescheduleAppointmentCommand.Actor.PATIENT) {
+            throw new AppointmentBookingException("ACCESS_DENIED");
+        }
         boolean isPatient = command != null && command.actor() == RescheduleAppointmentCommand.Actor.PATIENT;
         String normalizedReason = command == null || command.reason() == null ? null : command.reason().trim();
         if (isPatient && normalizedReason != null && normalizedReason.isEmpty()) {

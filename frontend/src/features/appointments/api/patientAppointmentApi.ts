@@ -18,14 +18,12 @@ import type {
   PatientAppointmentQuery,
 } from "../types/patientAppointment";
 import type { RescheduleSlot } from "../components/RescheduleAppointmentDialog";
-import { vnIsoAt } from "../schema/bookingTime";
 import { isPatientCancellable } from "../schema/patientCancelWindow";
-import { BOOKABLE_SERVICES, BOOKING_DOCTORS, doctorById } from "./bookingMockCatalog";
+import { BOOKABLE_SERVICES, doctorById } from "./bookingMockCatalog";
 import {
   bookingMockNow,
   cancelStoredAppointment,
   readStoredAppointments,
-  rescheduleStoredAppointment,
 } from "./bookingMockStore";
 import {
   RACE_APPOINTMENT_ID,
@@ -57,24 +55,17 @@ export function resetPatientAppointmentMock(): void {
 /**
  * Việc làm được theo trạng thái, mô phỏng BE:
  * - Chưa trả phí: hủy khi còn >= 120 phút; trả online khi PENDING_PAYMENT.
- * - Đã trả phí: hủy khi còn >= 120 phút (phí không hoàn); tự đổi lịch khi còn >= 120 phút và còn lượt (tối đa 2).
+ * - Đã trả phí: hủy khi còn >= 120 phút (phí không hoàn); không tự đổi lịch trực tuyến (BR-22).
  */
 function allowedActionsOf(
   status: AppointmentStatus,
   feeStatus: ExamFeeStatus,
   startAt: string,
-  remainingReschedules: number,
 ): PatientAppointmentAction[] {
   const now = bookingMockNow().getTime();
   if (status !== "BOOKED" || Date.parse(startAt) <= now) return [];
   const actions: PatientAppointmentAction[] = [];
   if (isPatientCancellable(startAt, now)) actions.push("cancel");
-  if (
-    feeStatus === "PAID" &&
-    isPatientCancellable(startAt, now) &&
-    remainingReschedules > 0
-  )
-    actions.push("reschedule");
   if (feeStatus === "PENDING_PAYMENT") actions.push("payExamFee");
   return actions;
 }
@@ -107,7 +98,6 @@ function withPatient(
       projection.status,
       projection.examFee.status,
       projection.startAt,
-      remainingReschedules,
     ),
   };
 }
@@ -288,76 +278,25 @@ export async function cancelMyAppointment(
   return findMine(id);
 }
 
-/** GET /api/v1/appointments/{id}/reschedule-availability (mock cho test) */
+/** GET /api/v1/appointments/{id}/reschedule-availability (mock: BR-22 cấm bệnh nhân đổi lịch) */
 export async function getMyRescheduleSlots(
   id: string,
   date: string,
   signal?: AbortSignal,
 ): Promise<RescheduleSlot[]> {
+  void id;
+  void date;
   await latency(signal);
-  const current = findMine(id);
-  const now = bookingMockNow().getTime();
-  if (
-    current.status !== "BOOKED" ||
-    current.examFee.status !== "PAID" ||
-    (current.remainingReschedules ?? 2) <= 0
-  )
-    mockFail(409, "MSG-32");
-  if (!isPatientCancellable(current.startAt, now)) mockFail(422, "MSG-32");
-  const times = ["08:30", "09:30", "14:00"];
-  const slots: RescheduleSlot[] = [];
-  for (const doctor of BOOKING_DOCTORS) {
-    for (const time of times) {
-      const startTime = vnIsoAt(date, time);
-      if (Date.parse(startTime) <= now) continue;
-      if (
-        doctor.id === current.doctor.id &&
-        Date.parse(startTime) === Date.parse(current.startAt)
-      )
-        continue;
-      slots.push({
-        doctorId: doctor.id,
-        doctorDisplayName: doctor.fullName,
-        startTime,
-      });
-    }
-  }
-  return slots;
+  mockFail(403, "MSG-50");
 }
 
-/** PATCH /api/v1/appointments/{id}/reschedule (mock cho test) */
+/** PATCH /api/v1/appointments/{id}/reschedule (mock: BR-22 cấm bệnh nhân đổi lịch → 403 MSG-50) */
 export async function rescheduleMyAppointment(
   id: string,
   input: { doctorId: string; startTime: string },
 ): Promise<PatientAppointment> {
+  void id;
+  void input;
   await latency();
-  const current = findMine(id);
-  const now = bookingMockNow().getTime();
-  if (
-    current.status !== "BOOKED" ||
-    id === RACE_APPOINTMENT_ID ||
-    current.examFee.status !== "PAID" ||
-    (current.remainingReschedules ?? 2) <= 0
-  )
-    mockFail(409, "MSG-32");
-  if (!isPatientCancellable(current.startAt, now)) mockFail(422, "MSG-32");
-  if (Date.parse(input.startTime) <= now) mockFail(422, "MSG-30");
-  if (
-    input.doctorId === current.doctor.id &&
-    Date.parse(input.startTime) === Date.parse(current.startAt)
-  )
-    mockFail(400, "MSG-31");
-  const doctor = doctorById(input.doctorId);
-  if (!doctor) mockFail(422, "MSG-24");
-
-  rescheduleStoredAppointment(id, {
-    doctor: { id: doctor.id, fullName: doctor.fullName },
-    roomName: doctor.room,
-    startAt: input.startTime,
-  });
-  patientRescheduleCounts.set(
-    id,
-    (patientRescheduleCounts.get(id) ?? 0) + 1,
-  );
-  return findMine(id);
+  mockFail(403, "MSG-50");
 }

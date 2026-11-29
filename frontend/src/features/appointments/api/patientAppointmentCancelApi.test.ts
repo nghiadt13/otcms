@@ -121,35 +121,20 @@ describe("cancelMyAppointment hạn tự hủy 120 phút", () => {
 });
 
 describe("rescheduleMyAppointment", () => {
-  it("đổi lịch đã thanh toán tối đa 2 lần; lần thứ 3 bị chặn 409 MSG-32", async () => {
-    const slots = await getMyRescheduleSlots("apt-1003", "2026-10-29");
-    expect(slots.length).toBeGreaterThan(1);
-
-    const first = await rescheduleMyAppointment("apt-1003", {
-      doctorId: slots[0].doctorId,
-      startTime: slots[0].startTime,
-    });
-    expect(first.remainingReschedules).toBe(1);
-    expect(first.allowedActions).toEqual(["cancel", "reschedule"]);
-
-    const second = await rescheduleMyAppointment("apt-1003", {
-      doctorId: slots[1].doctorId,
-      startTime: slots[1].startTime,
-    });
-    expect(second.remainingReschedules).toBe(0);
-    expect(second.allowedActions).toEqual(["cancel"]);
+  it("BR-22: bệnh nhân không được tự đổi lịch (cả lịch đã trả lẫn chưa trả đều bị từ chối 403 MSG-50)", async () => {
+    expect(
+      await errorOf(getMyRescheduleSlots("apt-1003", "2026-10-29")),
+    ).toMatchObject({ status: 403, code: "MSG-50" });
 
     expect(
       await errorOf(
         rescheduleMyAppointment("apt-1003", {
-          doctorId: slots[0].doctorId,
-          startTime: slots[0].startTime,
+          doctorId: "doctor-ha",
+          startTime: "2026-10-29T09:30:00+07:00",
         }),
       ),
-    ).toMatchObject({ status: 409, code: "MSG-32" });
-  });
+    ).toMatchObject({ status: 403, code: "MSG-50" });
 
-  it("lịch chưa thanh toán không được tự đổi lịch → 409 MSG-32", async () => {
     expect(
       await errorOf(
         rescheduleMyAppointment("apt-1001", {
@@ -157,6 +142,6 @@ describe("rescheduleMyAppointment", () => {
           startTime: "2026-10-29T09:30:00+07:00",
         }),
       ),
-    ).toMatchObject({ status: 409, code: "MSG-32" });
+    ).toMatchObject({ status: 403, code: "MSG-50" });
   });
 });

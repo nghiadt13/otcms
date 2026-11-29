@@ -8,6 +8,7 @@ import java.util.UUID;
 public interface AppointmentMutationImpactService {
     List<OccupiedBookingInterval> findProtectedBookingIntervals(UUID doctorId);
     long countBookingsForAssignment(UUID doctorId, UUID serviceId);
+    boolean hasUpcomingLiveBookings(UUID patientProfileId);
 
     class OccupiedBookingInterval {
         private final Instant startsAt;

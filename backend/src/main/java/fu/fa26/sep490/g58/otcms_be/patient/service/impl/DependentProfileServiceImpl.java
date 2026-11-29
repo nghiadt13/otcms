@@ -1,5 +1,6 @@
 package fu.fa26.sep490.g58.otcms_be.patient.service.impl;
 
+import fu.fa26.sep490.g58.otcms_be.appointment.service.AppointmentMutationImpactService;
 import fu.fa26.sep490.g58.otcms_be.auth.service.*;
 import fu.fa26.sep490.g58.otcms_be.auth.service.PatientProfileDirectory.ProfileRecord;
 import fu.fa26.sep490.g58.otcms_be.common.service.CoordinationGuardService;
@@ -38,17 +39,19 @@ public class DependentProfileServiceImpl implements DependentProfileService, Cou
     private final AuthProperties auth;
     private final Clock clock;
     private final TransactionTemplate transactions;
+    private final AppointmentMutationImpactService bookings;
 
     public DependentProfileServiceImpl(PatientProfileDirectory profiles, PatientIdentityDirectory patients,
             ReceptionistAccountAccessService receptionists, MyAccountQueryService accounts,
             CareRelationshipRepository links, CareLinkOtpChallengeRepository challenges, CoordinationGuardService guard,
             EmailOtpService otp, EmailDeliveryService email, AuthProperties auth, Clock clock,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager, AppointmentMutationImpactService bookings) {
         this.profiles = profiles; this.patients = patients; this.receptionists = receptionists;
         this.accounts = accounts; this.links = links; this.challenges = challenges; this.guard = guard;
         this.otp = otp; this.email = email; this.auth = auth; this.clock = clock;
         this.transactions = new TransactionTemplate(transactionManager);
         this.transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.bookings = bookings;
     }
 
     @Override
@@ -68,6 +71,7 @@ public class DependentProfileServiceImpl implements DependentProfileService, Cou
         if (candidates.size() > 1) throw unavailable();
         Instant now = clock.instant();
         if (candidates.isEmpty()) {
+            if (profiles.nationalIdTaken(input.nationalId(), null)) throw unavailable();
             var created = profiles.create(input, null);
             var link = new CareRelationship(UUID.randomUUID(), actor, created.id(), null, State.CONFIRMED,
                     now, now, null, null, request.relationship(), VerificationMethod.CREATED_WITHOUT_OTP, null, actor, now);
@@ -235,6 +239,7 @@ public class DependentProfileServiceImpl implements DependentProfileService, Cou
                 current.phoneOwnerType(), request.dateOfBirth(), request.gender(), request.address(), request.nationalId(),
                 request.identityDocumentType(), current.email(), current.emailOwnerType(), current.version(), false,
                 current.accountId() == null && current.phoneOwnerType() == null);
+        if (profiles.nationalIdTaken(input.nationalId(), profileId)) throw unavailable();
         return detail(profiles.update(input, current.version()));
     }
 
@@ -243,7 +248,11 @@ public class DependentProfileServiceImpl implements DependentProfileService, Cou
     public void unlink(UUID actor, UUID profileId) {
         requirePatient(actor);
         guard.acquire();
-        save(confirmed(actor, profileId).revoke(actor, clock.instant()));
+        var link = confirmed(actor, profileId);
+        if (bookings.hasUpcomingLiveBookings(profileId)) {
+            throw new CareRelationshipException("CARE_LINK_HAS_UPCOMING_BOOKINGS");
+        }
+        save(link.revoke(actor, clock.instant()));
     }
 
     @Override

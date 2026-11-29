@@ -118,6 +118,19 @@ public class PatientProfileDirectoryServiceImpl implements PatientProfileDirecto
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public boolean nationalIdTaken(String nationalId, UUID exceptProfileId) {
+        if (nationalId == null || nationalId.isBlank()) {
+            return false;
+        }
+        String trimmed = nationalId.trim();
+        long count = exceptProfileId == null
+                ? profiles.countByNationalId(trimmed)
+                : profiles.countByNationalIdExcept(trimmed, exceptProfileId);
+        return count > 0;
+    }
+
+    @Override
     @Transactional
     public ProfileRecord update(ProfileRecord record, long expectedVersion) {
         var entity = profiles.findById(record.id()).orElseThrow(() ->

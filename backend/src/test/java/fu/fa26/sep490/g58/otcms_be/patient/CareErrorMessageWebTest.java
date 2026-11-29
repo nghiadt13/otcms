@@ -30,6 +30,7 @@ class CareErrorMessageWebTest {
     @CsvSource(delimiter = '|', value = {
         "VALIDATION_FAILED|400|Thông tin hồ sơ chưa hợp lệ. Vui lòng kiểm tra và nhập lại.",
         "CARE_LINK_NOT_FOUND|404|Không thể quản lý hồ sơ người phụ thuộc này. Vui lòng kiểm tra lại mối quan hệ chăm sóc.",
+        "CARE_LINK_HAS_UPCOMING_BOOKINGS|409|Không thể thực hiện thao tác này với trạng thái hiện tại.",
         "OTP_INVALID|400|Mã OTP không đúng hoặc đã hết hạn. Vui lòng nhập lại hoặc yêu cầu mã mới.",
         "ACCESS_DENIED|403|Không thể quản lý hồ sơ người phụ thuộc này. Vui lòng kiểm tra lại mối quan hệ chăm sóc."
     })
@@ -40,6 +41,17 @@ class CareErrorMessageWebTest {
             mvc.perform(get("/api/v1/me/dependents/{id}", profile))
                     .andExpect(status().is(status)).andExpect(jsonPath("$.error.message").value(message))
                     .andExpect(jsonPath("$.error.message", not(containsString("?"))));
+        } finally { org.springframework.security.core.context.SecurityContextHolder.clearContext(); }
+    }
+
+    @Test void upcomingBookingsUnlinkConflictReturns409Msg42() throws Exception {
+        doThrow(new CareRelationshipException("CARE_LINK_HAS_UPCOMING_BOOKINGS")).when(service).unlink(actor, profile);
+        try {
+            authenticate();
+            mvc.perform(delete("/api/v1/me/dependents/{id}", profile))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("MSG-42"))
+                    .andExpect(jsonPath("$.error.message").value("Không thể thực hiện thao tác này với trạng thái hiện tại."));
         } finally { org.springframework.security.core.context.SecurityContextHolder.clearContext(); }
     }
     @Test void dependentPutMapsPersistenceConflictTo409WithoutClientVersion() throws Exception {

@@ -14,7 +14,6 @@ import fu.fa26.sep490.g58.otcms_be.appointment.model.SlotAvailabilityRequest;
 import fu.fa26.sep490.g58.otcms_be.billing.service.AppointmentInvoicePaidStatusQueryService;
 import fu.fa26.sep490.g58.otcms_be.config.AppointmentBookingProperties;
 import fu.fa26.sep490.g58.otcms_be.common.service.CoordinationGuardService;
-import fu.fa26.sep490.g58.otcms_be.patient.exception.PatientAuthorizationDeniedException;
 import fu.fa26.sep490.g58.otcms_be.patient.service.AuthorizePatientProfileService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -144,87 +143,20 @@ class RescheduleAppointmentServiceImplT024Test {
     }
 
     @Test
-    void patientCannotRescheduleUnpaidBookingAndNothingIsWritten() {
+    void patientCannotReschedulePaidOrUnpaidBookingAndNothingIsWritten() {
         Instant target = now.plusSeconds(3 * 86400L);
         var command = new RescheduleAppointmentCommand(accountId, RescheduleAppointmentCommand.Actor.PATIENT,
                 OffsetDateTime.ofInstant(target, ZoneId.of("UTC")), null, UUID.randomUUID().toString());
 
-        var failure = assertThrows(AppointmentBookingException.class, () -> handler.reschedule(appointmentId, command));
+        when(invoicePaidStatus.paidStatus(List.of(appointmentId))).thenReturn(Map.of(appointmentId, false));
+        var unpaidFailure = assertThrows(AppointmentBookingException.class, () -> handler.reschedule(appointmentId, command));
+        assertEquals("ACCESS_DENIED", unpaidFailure.code());
 
-        assertEquals("APPOINTMENT_NOT_CHANGEABLE", failure.code());
-        verify(auth).authorize(accountId, patientId);
-        verifyNoInteractions(slots);
-        verify(appointments, never()).reschedule(any(), any(), any(), any(), any(), any(), any(), any(), any());
-    }
-
-    @Test
-    void patientCanReschedulePaidBookingWithoutReasonWithinTwoTimesAndTwoHourDeadline() {
         when(invoicePaidStatus.paidStatus(List.of(appointmentId))).thenReturn(Map.of(appointmentId, true));
-        when(rescheduleCounts.countPatientReschedules(appointmentId)).thenReturn(1);
-        UUID replacement = UUID.randomUUID();
-        when(assignments.findActiveDoctorProfileIds(serviceId)).thenReturn(List.of(doctorId, replacement));
-        when(doctors.findAcceptingDoctorsInActiveDirectory()).thenReturn(List.of(
-                new fu.fa26.sep490.g58.otcms_be.staff.service.StaffAvailabilityProviderQueryService.AvailabilityProvider(doctorId, "Doctor", true),
-                new fu.fa26.sep490.g58.otcms_be.staff.service.StaffAvailabilityProviderQueryService.AvailabilityProvider(replacement, "Replacement", true)));
-        Instant target = now.plusSeconds(2 * 86400L);
-        var expected = new CreatedAppointment(appointmentId, patientId, serviceId, replacement, "CONFIRMED",
-                "PATIENT_ONLINE", "knee pain", target, target.plusSeconds(1800), 30, 5,
-                target.plusSeconds(2100), null, null, current.createdAt(), now);
-        when(slots.generate(any())).thenReturn(List.of(new AvailableSlot(serviceId, replacement, target,
-                target.plusSeconds(1800), target.plusSeconds(2100))));
-        when(appointments.reschedule(current, replacement, target, target.plusSeconds(1800), accountId,
-                "PATIENT", null, now, "corr-1")).thenReturn(expected);
+        var paidFailure = assertThrows(AppointmentBookingException.class, () -> handler.reschedule(appointmentId, command));
+        assertEquals("ACCESS_DENIED", paidFailure.code());
 
-        var result = handler.reschedule(appointmentId, new RescheduleAppointmentCommand(accountId,
-                RescheduleAppointmentCommand.Actor.PATIENT, OffsetDateTime.ofInstant(target, ZoneId.of("UTC")),
-                replacement, "   ", "corr-1"));
-
-        assertEquals(expected, result);
-        verify(appointments).reschedule(current, replacement, target, target.plusSeconds(1800), accountId,
-                "PATIENT", null, now, "corr-1");
-    }
-
-    @Test
-    void patientRescheduleRejectsMaxCountReachedUnderTwoHoursAndSameSlot() {
-        when(invoicePaidStatus.paidStatus(List.of(appointmentId))).thenReturn(Map.of(appointmentId, true));
-        Instant target = now.plusSeconds(3 * 86400L);
-
-        when(rescheduleCounts.countPatientReschedules(appointmentId)).thenReturn(2);
-        assertEquals("APPOINTMENT_NOT_CHANGEABLE", assertThrows(AppointmentBookingException.class,
-                () -> handler.reschedule(appointmentId, new RescheduleAppointmentCommand(accountId,
-                        RescheduleAppointmentCommand.Actor.PATIENT, OffsetDateTime.ofInstant(target, ZoneId.of("UTC")),
-                        null, "corr-max"))).code());
-
-        when(rescheduleCounts.countPatientReschedules(appointmentId)).thenReturn(0);
-        current = new ReschedulableAppointment(appointmentId, patientId, serviceId, doctorId, "CONFIRMED",
-                "knee pain", now.plusSeconds(119 * 60L), now.plusSeconds(119 * 60L + 1800), 30, 5,
-                "PATIENT_ONLINE", null, null, now.minusSeconds(86400));
-        when(appointments.findForUpdate(appointmentId)).thenReturn(Optional.of(current));
-        assertEquals("APPOINTMENT_CHANGE_TOO_LATE", assertThrows(AppointmentBookingException.class,
-                () -> handler.reschedule(appointmentId, new RescheduleAppointmentCommand(accountId,
-                        RescheduleAppointmentCommand.Actor.PATIENT, OffsetDateTime.ofInstant(target, ZoneId.of("UTC")),
-                        null, "corr-late"))).code());
-
-        current = new ReschedulableAppointment(appointmentId, patientId, serviceId, doctorId, "CONFIRMED",
-                "knee pain", target, target.plusSeconds(1800), 30, 5,
-                "PATIENT_ONLINE", null, null, now.minusSeconds(86400));
-        when(appointments.findForUpdate(appointmentId)).thenReturn(Optional.of(current));
-        assertEquals("VALIDATION_FAILED", assertThrows(AppointmentBookingException.class,
-                () -> handler.reschedule(appointmentId, new RescheduleAppointmentCommand(accountId,
-                        RescheduleAppointmentCommand.Actor.PATIENT, OffsetDateTime.ofInstant(target, ZoneId.of("UTC")),
-                        doctorId, null, "corr-same"))).code());
-        verifyNoInteractions(slots);
-    }
-
-    @Test
-    void patientOfAnotherProfileGetsNotFoundBeforeTheSelfRescheduleRule() {
-        when(auth.authorize(accountId, patientId)).thenThrow(new PatientAuthorizationDeniedException());
-        var command = new RescheduleAppointmentCommand(accountId, RescheduleAppointmentCommand.Actor.PATIENT,
-                OffsetDateTime.ofInstant(now.plusSeconds(3 * 86400L), ZoneId.of("UTC")), null, UUID.randomUUID().toString());
-
-        assertEquals("APPOINTMENT_NOT_FOUND", assertThrows(AppointmentBookingException.class,
-                () -> handler.reschedule(appointmentId, command)).code());
-        verifyNoInteractions(slots);
+        verifyNoInteractions(guard, auth, slots);
         verify(appointments, never()).reschedule(any(), any(), any(), any(), any(), any(), any(), any(), any());
     }
 

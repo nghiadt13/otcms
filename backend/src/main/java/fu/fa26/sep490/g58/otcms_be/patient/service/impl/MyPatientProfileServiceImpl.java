@@ -51,6 +51,8 @@ public class MyPatientProfileServiceImpl implements MyPatientProfileService {
         // BR-14: hồ sơ cùng SĐT, ngày sinh, họ tên đã có (tạo tại quầy) thì không tạo bản trùng.
         if (profiles.duplicateExists(validated.phoneCanonical(), validated.dateOfBirth(), validated.fullName()))
             throw new MyPatientProfileException(DUPLICATE);
+        if (profiles.nationalIdTaken(validated.nationalId(), null))
+            throw new MyPatientProfileException(DUPLICATE);
         return model(profiles.create(validated, validated.phoneOwnerType()));
     }
 
@@ -69,6 +71,9 @@ public class MyPatientProfileServiceImpl implements MyPatientProfileService {
             throw new MyPatientProfileException(INVALID_INPUT, invalid.fieldErrors().stream()
                     .map(f -> new FieldError(f.field(), "MSG-08")).toList());
         }
+        guard.acquire();
+        if (profiles.nationalIdTaken(validated.nationalId(), existing.id()))
+            throw new MyPatientProfileException(DUPLICATE);
         return model(profiles.update(validated, r.version()));
     }
 

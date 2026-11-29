@@ -132,6 +132,8 @@ public class PatientProfileServiceImpl implements PatientProfileService {
         coordinationGuard.acquire();
         if (profiles.duplicateExists(record.phoneCanonical(), record.dateOfBirth(), record.fullName()))
             throw new PatientProfileException("PATIENT_PROFILE_DUPLICATE");
+        if (profiles.nationalIdTaken(record.nationalId(), null))
+            throw new PatientProfileException("PATIENT_PROFILE_DUPLICATE");
         return toModel(profiles.create(record, record.phoneOwnerType()));
     }
 
@@ -164,6 +166,9 @@ public class PatientProfileServiceImpl implements PatientProfileService {
         }
         ProfileRecord record = administrativeRecord(patientProfileId, existing.accountId(), name, phone, owner, dob,
                 gender, address, nationalId, documentType, normalizedEmail, normalizedEmailOwner, version, false);
+        coordinationGuard.acquire();
+        if (profiles.nationalIdTaken(record.nationalId(), patientProfileId))
+            throw new PatientProfileException("PATIENT_PROFILE_DUPLICATE");
         return toModel(profiles.update(record, version));
     }
 

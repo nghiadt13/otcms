@@ -160,6 +160,13 @@ class PatientProfileServiceTest {
                 "PATIENT", dob, "OTHER", "Address", null, null));
         verify(directory, never()).create(any(), any());
     }
+    @Test void createDuplicateNationalIdRejectedBeforeInsert() {
+        when(directory.nationalIdTaken("012345678901", null)).thenReturn(true);
+        code("PATIENT_PROFILE_DUPLICATE", () -> service.create(actor, "Nguyễn An", phone,
+                "PATIENT", dob, "OTHER", "Address", " 012345678901 ", "CCCD"));
+        verify(directory).nationalIdTaken("012345678901", null);
+        verify(directory, never()).create(any(), any());
+    }
     @Test void createAbortsBeforeCheckingDuplicatesWhenGuardAcquisitionTimesOut() {
         var timeout = new CannotAcquireLockException("Lock timeout");
         doThrow(timeout).when(guard).acquire();
@@ -207,6 +214,23 @@ class PatientProfileServiceTest {
         verify(directory).update(argThat(p -> actor.equals(p.accountId())), eq(4L));
         verify(directory, never()).duplicateExists(any(), any(), any());
         code("STALE_VERSION", () -> service.update(actor, id, "Bình", phone, "PATIENT", dob, "OTHER", null, null, null, 3L));
+    }
+    @Test void updateDuplicateNationalIdRejectedAndOwnNationalIdAllowed() {
+        when(directory.findProfile(id)).thenReturn(Optional.of(new ProfileRecord(id, actor, "An", phone,
+                "PATIENT", dob, "OTHER", null, "012345678901", "CCCD", 4)));
+        when(directory.nationalIdTaken("012345678901", id)).thenReturn(true);
+        code("PATIENT_PROFILE_DUPLICATE", () -> service.update(actor, id, "Bình", phone, "PATIENT", dob, "OTHER",
+                null, "012345678901", "CCCD", 4L));
+        verify(guard).acquire();
+        verify(directory, never()).update(any(), anyLong());
+
+        when(directory.nationalIdTaken("012345678901", id)).thenReturn(false);
+        when(directory.update(any(), eq(4L))).thenAnswer(call -> call.getArgument(0));
+        var updated = service.update(actor, id, "Bình", phone, "PATIENT", dob, "OTHER",
+                null, "012345678901", "CCCD", 4L);
+        assertEquals("012345678901", updated.nationalId());
+        verify(directory, times(2)).nationalIdTaken("012345678901", id);
+        verify(directory).update(any(), eq(4L));
     }
     @Test void invalidUpdateVersionAndDocument() {
         code("VALIDATION_FAILED", () -> service.update(actor, id, "An", phone, "PATIENT", dob, "OTHER", null, null, null, null));

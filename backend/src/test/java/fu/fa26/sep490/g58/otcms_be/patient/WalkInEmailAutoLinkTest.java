@@ -203,4 +203,23 @@ class WalkInEmailAutoLinkTest {
         assertEquals("parent@example.com", created.email());
         assertEquals("RELATIVE", created.emailOwnerType());
     }
+
+    @Test
+    void directoryNationalIdTakenTrimsIgnoresBlankAndExcludesSelf() {
+        var repo = mock(PatientProfileRepository.class);
+        var directory = new PatientProfileDirectoryServiceImpl(repo);
+        var profileId = UUID.randomUUID();
+
+        assertFalse(directory.nationalIdTaken(null, null));
+        assertFalse(directory.nationalIdTaken("   ", profileId));
+        verifyNoInteractions(repo);
+
+        when(repo.countByNationalId("012345678901")).thenReturn(1L);
+        assertTrue(directory.nationalIdTaken("  012345678901 ", null));
+        verify(repo).countByNationalId("012345678901");
+
+        when(repo.countByNationalIdExcept("012345678901", profileId)).thenReturn(0L);
+        assertFalse(directory.nationalIdTaken("012345678901", profileId));
+        verify(repo).countByNationalIdExcept("012345678901", profileId);
+    }
 }

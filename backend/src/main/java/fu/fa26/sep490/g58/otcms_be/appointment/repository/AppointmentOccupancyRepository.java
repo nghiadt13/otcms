@@ -38,6 +38,16 @@ public interface AppointmentOccupancyRepository extends JpaRepository<Appointmen
             @Param("now") Instant now);
 
     @Query(value = """
+            select count(*) from appointments a
+            where a.patient_profile_id = :patientProfileId
+              and a.start_time > :now
+              and (a.status in ('CONFIRMED', 'CHECKED_IN')
+                   or (a.status = 'AWAITING_PAYMENT' and a.payment_deadline > :now))
+            """, nativeQuery = true)
+    long countUpcomingLiveBookingsForPatient(@Param("patientProfileId") UUID patientProfileId,
+            @Param("now") Instant now);
+
+    @Query(value = """
             select a.patient_profile_id, a.visit_id, a.doctor_profile_id, a.status,
                    a.start_time, a.end_time, a.occupied_until,
                    (select max(al.occurred_at) from audit_logs al

@@ -21,6 +21,7 @@ import java.util.Optional;
     java.util.List<ProfileRecord> match(String phone, LocalDate dateOfBirth, String normalizedFullName);
     java.util.List<ProfileRecord> matchDependent(String normalizedName, LocalDate dateOfBirth, String nationalId);
     boolean duplicateExists(String phone, LocalDate dateOfBirth, String normalizedFullName);
+    boolean nationalIdTaken(String nationalId, UUID exceptProfileId);
     ProfileRecord update(ProfileRecord profile, long expectedVersion);
 
     /**

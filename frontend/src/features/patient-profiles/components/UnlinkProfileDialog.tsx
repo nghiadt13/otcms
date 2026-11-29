@@ -78,7 +78,7 @@ export function UnlinkProfileDialog({
             từ tài khoản này. Hồ sơ và lịch sử khám tại phòng khám vẫn được giữ.
             {isSelf
               ? " Đây là hồ sơ Bản thân của bạn. Muốn đặt lịch cho chính mình, bạn cần gắn lại hồ sơ này."
-              : null}
+              : " Nếu người này còn lịch hẹn sắp tới, hãy hủy các lịch hẹn đó trước khi bỏ gắn."}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

@@ -128,9 +128,9 @@ describe("patientAppointmentLiveApi expired appointments", () => {
   });
 });
 
-// Đồng hồ ở beforeEach: 31/10/2026 09:00 giờ VN. Hạn tự hủy/đổi lịch 120 phút (plan mục 3, A11).
-describe("patientAppointmentLiveApi hạn tự hủy và đổi lịch 120 phút", () => {
-  it("đã thanh toán còn đúng 120 phút: được hủy (phí không hoàn) và đổi lịch", async () => {
+// Đồng hồ ở beforeEach: 31/10/2026 09:00 giờ VN. Hạn tự hủy 120 phút (BR-22).
+describe("patientAppointmentLiveApi hạn tự hủy 120 phút", () => {
+  it("đã thanh toán còn đúng 120 phút: chỉ được hủy (phí không hoàn), không có đổi lịch", async () => {
     apiRequest.mockResolvedValueOnce({
       ...dto(true),
       startTime: "2026-10-31T11:00:00+07:00",
@@ -140,7 +140,7 @@ describe("patientAppointmentLiveApi hạn tự hủy và đổi lịch 120 phút
     });
     const appointment = await getMyAppointment("apt-past");
     expect(appointment.status).toBe("BOOKED");
-    expect(appointment.allowedActions).toEqual(["cancel", "reschedule"]);
+    expect(appointment.allowedActions).toEqual(["cancel"]);
   });
 
   it("đã thanh toán hết 2 lượt đổi lịch: không còn nút đổi lịch, vẫn hủy được", async () => {
@@ -224,6 +224,6 @@ describe("patientAppointmentLiveApi reschedule", () => {
       },
     );
     expect(updated.remainingReschedules).toBe(1);
-    expect(updated.allowedActions).toEqual(["cancel", "reschedule"]);
+    expect(updated.allowedActions).toEqual(["cancel"]);
   });
 });

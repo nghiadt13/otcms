@@ -90,9 +90,8 @@ async function linkedProfilesById(
 
 /**
  * Việc người bệnh làm được (BE không trả danh sách này):
- * - Chưa trả phí: được hủy (>= 2 giờ trước giờ hẹn) và trả online; không tự đổi lịch.
- * - Đã trả phí: được hủy (>= 2 giờ trước giờ hẹn, phí không hoàn: BR-22, MSG-93) và tự đổi lịch
- *   (>= 2 giờ trước giờ hẹn và còn lượt trong tối đa 2 lần).
+ * - Chưa trả phí: được hủy (>= 2 giờ trước giờ hẹn) và trả online.
+ * - Đã trả phí: được hủy (>= 2 giờ trước giờ hẹn, phí không hoàn: BR-22, MSG-93); không tự đổi lịch trực tuyến.
  */
 function allowedActionsOf(
   status: AppointmentStatus,
@@ -102,13 +101,7 @@ function allowedActionsOf(
   if (status !== "BOOKED" || Date.parse(dto.startTime) <= now) return [];
   const actions: PatientAppointmentAction[] = [];
   const feePaid = dto.examFeePaid === true;
-  const maxReschedules = dto.maxPatientReschedules ?? 2;
-  const count = dto.patientRescheduleCount ?? 0;
-  const remaining =
-    dto.remainingReschedules ?? Math.max(0, maxReschedules - count);
   if (isPatientCancellable(dto.startTime, now)) actions.push("cancel");
-  if (feePaid && isPatientCancellable(dto.startTime, now) && remaining > 0)
-    actions.push("reschedule");
   if (dto.servicePrice != null && !feePaid) actions.push("payExamFee");
   return actions;
 }
@@ -120,8 +113,6 @@ function toPatientAppointment(
   const linked = profiles.get(dto.patientProfileId);
   const backendStatus = toStatus(dto.status);
   const now = Date.now();
-  const expired = Date.parse(dto.startTime) <= now;
-  const feePaid = dto.examFeePaid === true;
   const maxPatientReschedules = dto.maxPatientReschedules ?? 2;
   const patientRescheduleCount = dto.patientRescheduleCount ?? 0;
   const remainingReschedules =

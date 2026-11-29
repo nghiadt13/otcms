@@ -146,6 +146,17 @@ class MyPatientProfileServiceImplTest {
     }
 
     @Test
+    void createRejectsDuplicateNationalIdWithDuplicateReason() {
+        when(identities.isActivePatient(account)).thenReturn(true);
+        when(profiles.findPatientProfile(account)).thenReturn(Optional.empty());
+        when(profiles.nationalIdTaken("012345678901", null)).thenReturn(true);
+
+        assertEquals(Reason.DUPLICATE, reasonOf(() -> service.create(patient(), createRequest())));
+        verify(guard).acquire();
+        verify(profiles, never()).create(any(), any());
+    }
+
+    @Test
     void updateValidProfileReturnsUpdatedVersion() {
         linkedProfile();
         ProfileRecord updated = ownRecord(4L);
@@ -155,6 +166,18 @@ class MyPatientProfileServiceImplTest {
 
         assertEquals(4L, result.version());
         assertEquals(profileId, result.id());
+        verify(guard).acquire();
+        verify(profiles).nationalIdTaken("012345678901", profileId);
+    }
+
+    @Test
+    void updateRejectsDuplicateNationalIdWithDuplicateReason() {
+        linkedProfile();
+        when(profiles.nationalIdTaken("012345678901", profileId)).thenReturn(true);
+
+        assertEquals(Reason.DUPLICATE, reasonOf(() -> service.update(patient(), updateRequest(3L))));
+        verify(guard).acquire();
+        verify(profiles, never()).update(any(), anyLong());
     }
 
     @Test

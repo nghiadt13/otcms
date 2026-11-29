@@ -61,6 +61,22 @@ describe("PatientProfileDetailScreen", () => {
     ).toBeInTheDocument();
   });
 
+  it("bỏ gắn người thân: hộp thoại nhắc hủy lịch hẹn sắp tới trước khi bỏ gắn", async () => {
+    const user = userEvent.setup();
+    render(<PatientProfileDetailScreen profileId={PROFILE_MOCK_IDS.huy} />);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Bỏ gắn hồ sơ" }),
+    );
+    const dialog = await screen.findByRole("alertdialog");
+
+    expect(
+      within(dialog).getByText(
+        /Nếu người này còn lịch hẹn sắp tới, hãy hủy các lịch hẹn đó trước khi bỏ gắn\./,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("bỏ gắn xác nhận: gọi API và hiện MSG-85", async () => {
     const user = userEvent.setup();
     vi.mocked(apiRequest).mockResolvedValueOnce(undefined);
