@@ -62,6 +62,21 @@ class LaboratoryDraftServiceImplTest {
     }
 
     @Test
+    void correctionReplacesValuesOnlyOfAnApprovedResult() {
+        var repository = mock(DiagnosticReportJpaRepository.class);
+        var service = new LaboratoryDraftServiceImpl(repository);
+        var draft = newDraft(true);
+        when(repository.findLaboratoryVersions(orderId)).thenReturn(List.of(draft));
+        var corrected = List.of(new LaboratoryResultValue("Glucose", "5.4", "mmol/L", "3.9-6.1", "", false));
+        assertEquals(DiagnosticOperationOutcome.STATE_CONFLICT, assertThrows(DiagnosticOperationException.class,
+                () -> service.correct(orderId, corrected)).outcome());
+        draft.approveLaboratoryReport(accountId, NOW);
+        assertEquals(corrected, service.correct(orderId, corrected));
+        assertEquals(corrected, draft.getLaboratoryValues());
+        assertEquals(DiagnosticFindingsVersionState.COMPLETED, draft.getState());
+    }
+
+    @Test
     void issuedValuesFollowApprovalNotFile() {
         var repository = mock(DiagnosticReportJpaRepository.class);
         var service = new LaboratoryDraftServiceImpl(repository);
