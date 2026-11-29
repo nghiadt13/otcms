@@ -13,6 +13,8 @@ import fu.fa26.sep490.g58.otcms_be.config.SessionSecurityProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
@@ -183,11 +185,13 @@ class AuthSessionServiceImplTest {
         verify(sessions).saveAndFlush(argThat(s -> !s.isRememberMe()));
     }
 
-    @Test
-    void rotateRevokedTokenRevokesEntireTokenFamilyAsTokenReuse() {
+    // R4-07: reuse after the 30s grace window still revokes the whole family (security behaviour unchanged).
+    @ParameterizedTest
+    @ValueSource(longs = {30, 31, 600})
+    void rotateRevokedTokenRevokesEntireTokenFamilyAsTokenReuse(long secondsSinceRotation) {
         AccountJpaEntity active = account(AccountStatus.ACTIVE);
         AuthSessionJpaEntity previous = session(active, NOW.plusSeconds(3600));
-        previous.setRevokedAt(NOW.minusSeconds(10));
+        previous.setRevokedAt(NOW.minusSeconds(secondsSinceRotation));
         previous.setRevokeReason("ROTATED");
         AuthSessionJpaEntity sibling = session(active, NOW.plusSeconds(3600));
         sibling.setTokenFamilyId(previous.getTokenFamilyId());
@@ -202,6 +206,40 @@ class AuthSessionServiceImplTest {
         assertEquals("TOKEN_REUSE", sibling.getRevokeReason());
         verify(sessions).save(sibling);
         verify(sessions, never()).saveAndFlush(any());
+    }
+
+    // R4-07: two tabs refreshing with the same token at the same moment. The losing request is rejected alone;
+    // the family (including the token the winning tab just received) stays valid.
+    @ParameterizedTest
+    @ValueSource(longs = {0, 5, 29})
+    void rotateReuseWithinGraceRejectsWithoutRevokingFamily(long secondsSinceRotation) {
+        AccountJpaEntity active = account(AccountStatus.ACTIVE);
+        AuthSessionJpaEntity previous = session(active, NOW.plusSeconds(3600));
+        previous.setRevokedAt(NOW.minusSeconds(secondsSinceRotation));
+        previous.setRevokeReason("ROTATED");
+        stubRotateLookup(previous);
+
+        SessionException ex = assertThrows(SessionException.class, () -> service.rotate(REFRESH_TOKEN));
+
+        assertEquals("AUTHENTICATION_FAILED", ex.getMessage());
+        verify(sessions, never()).findAllByTokenFamilyIdAndRevokedAtIsNull(any(), any());
+        verify(sessions, never()).save(any());
+        verify(sessions, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void rotateReuseOfLoggedOutTokenWithinGraceStillRevokesFamily() {
+        AccountJpaEntity active = account(AccountStatus.ACTIVE);
+        AuthSessionJpaEntity previous = session(active, NOW.plusSeconds(3600));
+        previous.setRevokedAt(NOW.minusSeconds(5));
+        previous.setRevokeReason("LOGOUT");
+        stubRotateLookup(previous);
+        when(sessions.findAllByTokenFamilyIdAndRevokedAtIsNull(previous.getTokenFamilyId(), PageRequest.of(0, 1000)))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        assertThrows(SessionException.class, () -> service.rotate(REFRESH_TOKEN));
+
+        verify(sessions).findAllByTokenFamilyIdAndRevokedAtIsNull(previous.getTokenFamilyId(), PageRequest.of(0, 1000));
     }
 
     @Test

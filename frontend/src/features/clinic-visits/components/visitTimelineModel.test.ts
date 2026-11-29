@@ -210,6 +210,68 @@ describe("buildVisitTimeline", () => {
     });
   });
 
+  it("bị đánh vắng ở hàng khám: không hiện số, hiện cảnh báo báo lễ tân", () => {
+    const { steps, next } = buildVisitTimeline(
+      progress({
+        examQueue: queue({
+          queueNumber: null,
+          status: "ABSENT",
+          roomCode: "EXAM-1",
+          peopleAhead: 0,
+        }),
+      }),
+      summary("WAITING_FOR_EXAMINATION"),
+    );
+    expect(steps[0]).toMatchObject({
+      state: "active",
+      number: null,
+      room: "EXAM-1",
+      text: "Bạn đã bị đánh vắng ở hàng khám. Hãy báo lễ tân để được xếp lại hàng.",
+    });
+    expect(next).toEqual({
+      kind: "warning",
+      title: "Bạn đã bị đánh vắng",
+      detail: "Hãy báo lễ tân để được quay lại hàng khám.",
+      number: null,
+    });
+  });
+
+  it("bị đánh vắng khi chưa có summary vẫn hiện bước khám; nếu đang được gọi thì ưu tiên gọi", () => {
+    const absentNoSummary = buildVisitTimeline(
+      progress({
+        examQueue: queue({
+          queueNumber: null,
+          status: "ABSENT",
+          roomCode: "EXAM-1",
+        }),
+      }),
+      null,
+    );
+    expect(absentNoSummary.steps[0]).toMatchObject({
+      state: "active",
+      number: null,
+      text: "Bạn đã bị đánh vắng ở hàng khám. Hãy báo lễ tân để được xếp lại hàng.",
+    });
+    expect(absentNoSummary.next?.kind).toBe("warning");
+
+    const calledBeatsAbsent = buildVisitTimeline(
+      progress({
+        examQueue: queue({ queueNumber: null, status: "ABSENT" }),
+        serviceOrders: [
+          order({
+            roomName: "Phòng X-quang",
+            queue: queue({ queueNumber: 5, beingCalled: true }),
+          }),
+        ],
+      }),
+      summary("WAITING_FOR_EXAMINATION"),
+    );
+    expect(calledBeatsAbsent.next).toMatchObject({
+      kind: "called",
+      number: 5,
+    });
+  });
+
   it("chưa có gì để hiện thì trả rỗng", () => {
     expect(buildVisitTimeline(progress(), null)).toEqual({
       steps: [],

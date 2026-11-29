@@ -38,6 +38,7 @@ public class LaboratoryCollectionServiceImpl implements LaboratoryCollectionServ
     private final PatientProfileDirectory patients;
     private final ServiceQueueService serviceQueue;
     private final org.springframework.beans.factory.ObjectProvider<fu.fa26.sep490.g58.otcms_be.visit.service.ResultReviewQueueService> resultReview;
+    private final fu.fa26.sep490.g58.otcms_be.visit.service.VisitClinicalCareContextService visits;
 
     public LaboratoryCollectionServiceImpl(ServiceOrderRepository orders, StaffRoomAssignmentQueryService assignments,
             LaboratorySampleService samples, CoordinationGuardService guard, AuditLogWriter audit, Clock clock,
@@ -45,7 +46,7 @@ public class LaboratoryCollectionServiceImpl implements LaboratoryCollectionServ
             fu.fa26.sep490.g58.otcms_be.staff.service.DoctorProfileIdentityQueryService doctors,
             fu.fa26.sep490.g58.otcms_be.notification.service.NotificationPublisher notifications,
             GetClinicServiceCatalogService serviceCatalog, PatientProfileDirectory patients) {
-        this(orders, assignments, samples, guard, audit, clock, drafts, doctors, notifications, serviceCatalog, patients, null, null);
+        this(orders, assignments, samples, guard, audit, clock, drafts, doctors, notifications, serviceCatalog, patients, null, null, null);
     }
 
     @Autowired
@@ -56,8 +57,9 @@ public class LaboratoryCollectionServiceImpl implements LaboratoryCollectionServ
             fu.fa26.sep490.g58.otcms_be.notification.service.NotificationPublisher notifications,
             GetClinicServiceCatalogService serviceCatalog, PatientProfileDirectory patients,
             ServiceQueueService serviceQueue,
-            org.springframework.beans.factory.ObjectProvider<fu.fa26.sep490.g58.otcms_be.visit.service.ResultReviewQueueService> resultReview) {
-        this.orders = orders; this.assignments = assignments; this.samples = samples; this.guard = guard; this.audit = audit; this.clock = clock; this.drafts = drafts; this.doctors = doctors; this.notifications = notifications; this.serviceCatalog = serviceCatalog; this.patients = patients; this.serviceQueue = serviceQueue; this.resultReview = resultReview;
+            org.springframework.beans.factory.ObjectProvider<fu.fa26.sep490.g58.otcms_be.visit.service.ResultReviewQueueService> resultReview,
+            fu.fa26.sep490.g58.otcms_be.visit.service.VisitClinicalCareContextService visits) {
+        this.orders = orders; this.assignments = assignments; this.samples = samples; this.guard = guard; this.audit = audit; this.clock = clock; this.drafts = drafts; this.doctors = doctors; this.notifications = notifications; this.serviceCatalog = serviceCatalog; this.patients = patients; this.serviceQueue = serviceQueue; this.resultReview = resultReview; this.visits = visits;
     }
     @Override @Transactional
     public void approve(UUID orderId, AuthenticatedAccount actor, boolean checked, boolean critical) {
@@ -136,6 +138,43 @@ public class LaboratoryCollectionServiceImpl implements LaboratoryCollectionServ
         audit.record(AuditEntry.builder("laboratory", "LABORATORY", "SAVE_RESULT_DRAFT", "SERVICE_ORDER").entityId(orderId)
                 .actorAccountId(actor.accountId()).actorType("LAB_TECHNICIAN").afterState(Map.of("sampleId", sample.id().toString())).occurredAt(clock.instant()).build());
         return result;
+    }
+    // BR-47: an approved result is corrected with a mandatory reason while the visit is open; the old values go to the activity log.
+    @Override @Transactional
+    public java.util.List<LaboratoryResultValue> correct(UUID orderId, AuthenticatedAccount actor, String reason,
+            java.util.List<LaboratoryResultValue> values) {
+        guard.acquire();
+        latest(orderId, actor);
+        var assignment = orders.findLaboratoryAssignment(orderId).orElseThrow(() -> new ClinicalOperationException("MSG-41"));
+        if (!"RESULT_AVAILABLE".equals(assignment.getLabStatus())) throw new ClinicalOperationException("MSG-42");
+        var order = orders.findById(orderId).orElseThrow(() -> new ClinicalOperationException("MSG-41"));
+        var visit = visits.findClinicalCareContext(order.getVisitId()).orElseThrow(() -> new ClinicalOperationException("MSG-41"));
+        if (!visit.visitOpen()) throw new ClinicalOperationException("MSG-42");
+        if (reason == null || reason.isBlank()) throw new ClinicalOperationException("MSG-39");
+        var previous = drafts.issued(orderId);
+        if (previous.isEmpty() || values == null || values.size() != previous.size()) throw new ClinicalOperationException("MSG-39");
+        var corrected = new java.util.ArrayList<LaboratoryResultValue>(previous.size());
+        for (int index = 0; index < previous.size(); index++) {
+            var approved = previous.get(index);
+            var submitted = values.get(index);
+            if (submitted == null) throw new ClinicalOperationException("MSG-39");
+            corrected.add(new LaboratoryResultValue(approved.indicator(), submitted.value(),
+                    approved.unit(), approved.referenceRange(), submitted.comment(), submitted.abnormal()));
+        }
+        if (!fu.fa26.sep490.g58.otcms_be.diagnostic.validation.LaboratoryResultValidation.readyForRelease(corrected))
+            throw new ClinicalOperationException("MSG-39");
+        var now = clock.instant();
+        drafts.correct(orderId, corrected);
+        audit.record(AuditEntry.builder("laboratory", "LABORATORY", "CORRECT_RESULT", "SERVICE_ORDER").entityId(orderId)
+                .correctionReason(reason.trim()).actorAccountId(actor.accountId()).actorType("LAB_TECHNICIAN")
+                .beforeState(Map.of("values", previous)).afterState(Map.of("values", corrected)).occurredAt(now).build());
+        // BR-47: the responsible doctor is notified; the ordering doctor stands in while no doctor holds the visit.
+        var doctorProfile = visit.responsibleDoctorProfileId() != null ? visit.responsibleDoctorProfileId() : order.getRequestingDoctorId();
+        var doctorAccount = doctors.findDoctorAccountId(doctorProfile).orElseThrow(() -> new ClinicalOperationException("MSG-41"));
+        notifications.publish(doctorAccount, new fu.fa26.sep490.g58.otcms_be.notification.model.NotificationMessage("LAB_RESULT",
+                "Kết quả xét nghiệm đã được sửa", "Kết quả xét nghiệm trong lượt khám của bạn vừa được sửa. Vui lòng xem lại.",
+                fu.fa26.sep490.g58.otcms_be.notification.model.NotificationRelatedKind.VISIT, order.getVisitId()));
+        return corrected;
     }
     private LaboratorySampleService.Sample perform(UUID orderId, AuthenticatedAccount actor, String expected, String next) {
         if (actor == null || actor.accountId() == null || actor.accountRole() != AccountRole.LAB_TECHNICIAN) throw new ClinicalOperationException("MSG-40");

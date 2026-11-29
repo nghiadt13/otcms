@@ -285,7 +285,7 @@ export async function cancelOrder(
       throw new ApiError(409, { code: "MSG-42" });
     await apiRequest<unknown>(
       `/api/v1/clinical-service-orders/${encodeURIComponent(order.id)}/cancellations`,
-      { method: "POST", body: JSON.stringify({ reason }) },
+      { method: "POST", body: JSON.stringify({ reason, cause }) },
     );
     return;
   }

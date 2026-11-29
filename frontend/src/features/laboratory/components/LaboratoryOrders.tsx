@@ -163,8 +163,15 @@ function CollectionActions({
           Mã mẫu: <strong title={sample.code}>{displaySampleCode(sample.code)}</strong>
         </p>
       )}
-      {status === "COLLECTED" && (
-        <LaboratoryResultDraft orderId={order.id} onIssued={onChanged} />
+      {(status === "COLLECTED" || status === "RESULT_AVAILABLE") && (
+        <LaboratoryResultDraft
+          orderId={order.id}
+          approved={status === "RESULT_AVAILABLE"}
+          onIssued={() => {
+            setStatus("RESULT_AVAILABLE");
+            onChanged();
+          }}
+        />
       )}
       {!status && (
         <p>
@@ -441,7 +448,11 @@ export function LaboratoryOrders({
             </p>
           </div>
           <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary">
-            {selected.labStatus === "COLLECTED" ? "Đã lấy mẫu" : "Chờ lấy mẫu"}
+            {selected.labStatus === "RESULT_AVAILABLE"
+              ? "Đã có kết quả"
+              : selected.labStatus === "COLLECTED"
+                ? "Đã lấy mẫu"
+                : "Chờ lấy mẫu"}
           </span>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">

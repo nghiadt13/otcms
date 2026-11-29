@@ -99,7 +99,7 @@ class Kan27StaffAccountControllerTest {
     @ParameterizedTest @CsvSource({"CREATE_INPUT,400,VALIDATION_FAILED", "SEARCH_INPUT,400,VALIDATION_FAILED",
             "USERNAME_TAKEN,409,USERNAME_TAKEN", "ACTOR_DENIED,403,ACCESS_DENIED",
             "TARGET_UNAVAILABLE,404,ACCESS_DENIED", "STATUS_UNCHANGED,409,ACCOUNT_STATUS_UNCHANGED",
-            "OPERATION_FAILED,500,ACCOUNT_OPERATION_FAILED"})
+            "DOCTOR_HAS_OPEN_VISIT,409,ACCOUNT_HAS_OPEN_VISIT", "OPERATION_FAILED,500,ACCOUNT_OPERATION_FAILED"})
     void errorContractIsScopedAndCorrelated(StaffAccountAdminException.Reason reason, int status, String code) throws Exception {
         when(service.detail(actor, id)).thenThrow(new StaffAccountAdminException(reason));
         mvc.perform(get("/api/v1/admin/staff-accounts/" + id).header("X-Correlation-ID", correlation))

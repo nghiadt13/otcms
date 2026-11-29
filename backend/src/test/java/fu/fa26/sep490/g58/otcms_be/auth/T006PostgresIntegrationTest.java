@@ -48,5 +48,38 @@ class T006PostgresIntegrationTest {
         assertEquals(5, sessions.findAllByAccountIdAndRevokedAtIsNullOrderByCreatedAtAscIdAsc(account.getId()).size());
     }
 
-    @Test void concurrentRefreshAllowsAtMostOneRotationAndReplayRevokesFamily()throws Exception{var initial=service.create(account.getId(),null,"test");ExecutorService pool=Executors.newFixedThreadPool(2);CountDownLatch gate=new CountDownLatch(1);Callable<Boolean> call=()->{gate.await();try{service.rotate(initial.refreshToken());return true;}catch(SessionException ex){return false;}};Future<Boolean>a=pool.submit(call),b=pool.submit(call);gate.countDown();boolean ar=a.get(10,TimeUnit.SECONDS),br=b.get(10,TimeUnit.SECONDS);pool.shutdownNow();assertNotEquals(ar,br);assertTrue(sessions.findAllByAccountIdAndRevokedAtIsNullOrderByCreatedAtAscIdAsc(account.getId()).isEmpty());}
+    @Test void concurrentRefreshAllowsAtMostOneRotationAndKeepsWinnerSession() throws Exception {
+        var initial = service.create(account.getId(), null, "test");
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch gate = new CountDownLatch(1);
+        Callable<Boolean> call = () -> {
+            gate.await();
+            try {
+                service.rotate(initial.refreshToken());
+                return true;
+            } catch (SessionException ex) {
+                return false;
+            }
+        };
+        Future<Boolean> a = pool.submit(call), b = pool.submit(call);
+        gate.countDown();
+        boolean ar = a.get(10, TimeUnit.SECONDS), br = b.get(10, TimeUnit.SECONDS);
+        pool.shutdownNow();
+        assertNotEquals(ar, br);
+        // R4-07: the losing tab replayed inside the 30s grace window, so the winner's session must survive.
+        assertEquals(1, sessions.findAllByAccountIdAndRevokedAtIsNullOrderByCreatedAtAscIdAsc(account.getId()).size());
+    }
+
+    @Test void replayOfRotatedTokenAfterGraceWindowRevokesFamily() {
+        var initial = service.create(account.getId(), null, "test");
+        service.rotate(initial.refreshToken());
+        for (AuthSessionJpaEntity rotated : sessions.findAllByAccountId(account.getId())) {
+            if ("ROTATED".equals(rotated.getRevokeReason())) {
+                rotated.setRevokedAt(Instant.now().minusSeconds(31));
+                sessions.saveAndFlush(rotated);
+            }
+        }
+        assertThrows(SessionException.class, () -> service.rotate(initial.refreshToken()));
+        assertTrue(sessions.findAllByAccountIdAndRevokedAtIsNullOrderByCreatedAtAscIdAsc(account.getId()).isEmpty());
+    }
 }

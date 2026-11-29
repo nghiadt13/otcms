@@ -41,6 +41,12 @@ public class LaboratoryCollectionController {
             @AuthenticationPrincipal AuthenticatedAccount actor) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(java.util.Map.of("values", service.saveDraft(orderId, actor, request.values())));
     }
+    public record ResultCorrectionRequest(String reason, @NotNull @Size(min = 1, max = 200) java.util.List<fu.fa26.sep490.g58.otcms_be.diagnostic.model.LaboratoryResultValue> values) { }
+    @PostMapping("/result-corrections")
+    public ResponseEntity<?> correctResult(@PathVariable UUID orderId, @Valid @RequestBody ResultCorrectionRequest request,
+            @AuthenticationPrincipal AuthenticatedAccount actor) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(java.util.Map.of("values", service.correct(orderId, actor, request.reason(), request.values())));
+    }
     @GetMapping("/samples/latest")
     public ResponseEntity<?> latest(@PathVariable UUID orderId, @AuthenticationPrincipal AuthenticatedAccount actor) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.latest(orderId, actor));

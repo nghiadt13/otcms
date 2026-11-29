@@ -21,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -29,6 +30,11 @@ import java.util.UUID;
 
 @Service
 public class AuthSessionServiceImpl implements AuthSessionService {
+    // R4-07: two browser tabs can present the same refresh token at the same moment, so the losing request arrives
+    // just after the winner rotated it. Within this window only that request fails; the family is not revoked.
+    // Reuse of a token rotated earlier still revokes the whole family (TOKEN_REUSE).
+    private static final Duration ROTATION_REUSE_GRACE = Duration.ofSeconds(30);
+
     private final AuthSessionRepository sessions;
     private final AccountRepository accounts;
     private final JwtTokenService jwt;
@@ -107,7 +113,9 @@ public class AuthSessionServiceImpl implements AuthSessionService {
         AuthSessionJpaEntity previous = sessions.findByRefreshTokenHashForUpdate(hashedToken)
                 .orElseThrow(() -> new SessionException("AUTHENTICATION_FAILED"));
         if (previous.getRevokedAt() != null) {
-            revokeFamily(previous.getTokenFamilyId(), now, "TOKEN_REUSE");
+            if (!wasRotatedWithinGrace(previous, now)) {
+                revokeFamily(previous.getTokenFamilyId(), now, "TOKEN_REUSE");
+            }
             throw new SessionException("AUTHENTICATION_FAILED");
         }
         if (!previous.getExpiresAt().isAfter(now)
@@ -183,6 +191,12 @@ public class AuthSessionServiceImpl implements AuthSessionService {
 
     private void lockAccount(UUID accountId) {
         concurrency.lock("auth-session:" + accountId);
+    }
+
+    /** R4-07: a token rotated (not logged out or revoked otherwise) less than {@link #ROTATION_REUSE_GRACE} ago. */
+    private static boolean wasRotatedWithinGrace(AuthSessionJpaEntity session, Instant now) {
+        return "ROTATED".equals(session.getRevokeReason())
+                && now.isBefore(session.getRevokedAt().plus(ROTATION_REUSE_GRACE));
     }
 
     private void revokeFamily(UUID familyId, Instant now, String reason) {

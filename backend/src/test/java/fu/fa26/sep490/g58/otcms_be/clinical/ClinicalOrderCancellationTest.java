@@ -21,6 +21,7 @@ import fu.fa26.sep490.g58.otcms_be.clinical.service.impl.ClinicalOrderPreparatio
 import fu.fa26.sep490.g58.otcms_be.clinical.service.impl.ClinicalOrderingServiceImpl;
 import fu.fa26.sep490.g58.otcms_be.clinical.service.impl.ClinicalOrderingTransactionService;
 import fu.fa26.sep490.g58.otcms_be.common.service.CoordinationGuardService;
+import fu.fa26.sep490.g58.otcms_be.diagnostic.model.dto.DiagnosticDtos.CancellationCause;
 import fu.fa26.sep490.g58.otcms_be.visit.service.ServiceQueueService;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -60,7 +61,8 @@ class ClinicalOrderCancellationTest {
     @Test
     void cancelsPaidUnresultedLabOrderAndBillingSettlesItBeforeTheGuard() {
         var order = order(ClinicalServiceType.LABORATORY, true);
-        var result = service.cancelPendingPayment(order.getId(), doctorId, " Patient left before the blood draw ");
+        var result = service.cancelPendingPayment(order.getId(), doctorId, " Patient left before the blood draw ",
+                CancellationCause.CLINIC_UNABLE);
         assertEquals(ServiceOrderStatus.CANCELLED, result.orderStatus());
         assertEquals(ServiceOrderPaymentStatus.PAID, result.paymentStatus());
         assertEquals("Patient left before the blood draw", order.getCancelReason());
@@ -75,7 +77,8 @@ class ClinicalOrderCancellationTest {
     @Test
     void cancelsPaidImagingOrderWithoutDiagnosticRequestAndLeavesNoQueueWait() {
         var order = order(ClinicalServiceType.IMAGING, true);
-        var result = service.cancelPendingPayment(order.getId(), doctorId, "Replaced by another order");
+        var result = service.cancelPendingPayment(order.getId(), doctorId, "Replaced by another order",
+                CancellationCause.CLINIC_UNABLE);
         assertEquals(ServiceOrderStatus.CANCELLED, result.orderStatus());
         verify(billing).settleCancelledOrder(order.getId(), "Replaced by another order");
         verify(executions, never()).cancel(any(), anyLong(), any(), any(), any(), any());
@@ -89,10 +92,49 @@ class ClinicalOrderCancellationTest {
                 request(order.getId(), ExecutionStatus.PENDING, 3)));
         when(executions.cancel(eq(order.getId()), eq(3L), eq("CLINIC_UNABLE"), eq("Changed order"),
                 startsWith("doctor-order-cancel:"), anyString())).thenReturn(1);
-        var result = service.cancelPendingPayment(order.getId(), doctorId, "Changed order");
+        var result = service.cancelPendingPayment(order.getId(), doctorId, "Changed order", CancellationCause.CLINIC_UNABLE);
         assertEquals(ServiceOrderStatus.CANCELLED, result.orderStatus());
         verify(billing).settleCancelledOrder(order.getId(), "Changed order");
         verify(queue).leave(order.getId());
+    }
+
+    @Test
+    void patientDeclinedIsRecordedOnThePendingRequestAndBillingStillSettlesThePaidFee() {
+        var order = order(ClinicalServiceType.IMAGING, true);
+        when(executions.findForUpdate(order.getId())).thenReturn(Optional.of(
+                request(order.getId(), ExecutionStatus.PENDING, 5)));
+        when(executions.cancel(eq(order.getId()), eq(5L), eq("PATIENT_DECLINED"), eq("Patient refused the scan"),
+                startsWith("doctor-order-cancel:"), anyString())).thenReturn(1);
+        var result = service.cancelPendingPayment(order.getId(), doctorId, "Patient refused the scan",
+                CancellationCause.PATIENT_DECLINED);
+        assertEquals(ServiceOrderStatus.CANCELLED, result.orderStatus());
+        verify(executions).cancel(eq(order.getId()), eq(5L), eq("PATIENT_DECLINED"), eq("Patient refused the scan"),
+                startsWith("doctor-order-cancel:"), anyString());
+        verify(billing).settleCancelledOrder(order.getId(), "Patient refused the scan");
+        verify(queue).leave(order.getId());
+    }
+
+    @Test
+    void absentCauseIsRecordedAsClinicUnableAsBefore() {
+        var order = order(ClinicalServiceType.IMAGING, true);
+        when(executions.findForUpdate(order.getId())).thenReturn(Optional.of(
+                request(order.getId(), ExecutionStatus.PENDING, 6)));
+        when(executions.cancel(eq(order.getId()), eq(6L), eq("CLINIC_UNABLE"), eq("Replaced"),
+                startsWith("doctor-order-cancel:"), anyString())).thenReturn(1);
+        service.cancelPendingPayment(order.getId(), doctorId, "Replaced", null);
+        verify(executions).cancel(eq(order.getId()), eq(6L), eq("CLINIC_UNABLE"), eq("Replaced"),
+                startsWith("doctor-order-cancel:"), anyString());
+    }
+
+    @Test
+    void unpaidOrderIsSettledByBillingForEitherCauseAndNoImagingRequestIsTouched() {
+        var order = order(ClinicalServiceType.LABORATORY, false);
+        var result = service.cancelPendingPayment(order.getId(), doctorId, "Patient declined the blood draw",
+                CancellationCause.PATIENT_DECLINED);
+        assertEquals(ServiceOrderStatus.CANCELLED, result.orderStatus());
+        assertEquals(ServiceOrderPaymentStatus.PENDING_PAYMENT, result.paymentStatus());
+        verify(billing).settleCancelledOrder(order.getId(), "Patient declined the blood draw");
+        verify(executions, never()).cancel(any(), anyLong(), any(), any(), any(), any());
     }
 
     @Test
@@ -101,7 +143,7 @@ class ClinicalOrderCancellationTest {
         when(executions.findForUpdate(order.getId())).thenReturn(Optional.of(
                 request(order.getId(), ExecutionStatus.IN_PROGRESS, 2)));
         assertEquals("MSG-42", assertThrows(ClinicalOperationException.class,
-                () -> service.cancelPendingPayment(order.getId(), doctorId, "Patient left")).code());
+                () -> service.cancelPendingPayment(order.getId(), doctorId, "Patient left", CancellationCause.CLINIC_UNABLE)).code());
         assertEquals(ServiceOrderStatus.ORDERED, order.getOrderStatus());
         verify(executions, never()).cancel(any(), anyLong(), any(), any(), any(), any());
         verify(orders, never()).save(any());
@@ -115,7 +157,7 @@ class ClinicalOrderCancellationTest {
                 request(order.getId(), ExecutionStatus.PENDING, 4)));
         when(executions.cancel(eq(order.getId()), eq(4L), anyString(), anyString(), anyString(), anyString())).thenReturn(0);
         assertEquals("MSG-42", assertThrows(ClinicalOperationException.class,
-                () -> service.cancelPendingPayment(order.getId(), doctorId, "Patient left")).code());
+                () -> service.cancelPendingPayment(order.getId(), doctorId, "Patient left", CancellationCause.CLINIC_UNABLE)).code());
         verify(orders, never()).save(any());
         verifyNoInteractions(queue);
     }
@@ -125,14 +167,14 @@ class ClinicalOrderCancellationTest {
         var order = order(ClinicalServiceType.LABORATORY, true);
         order.markResult(NOW);
         assertEquals("MSG-42", assertThrows(ClinicalOperationException.class,
-                () -> service.cancelPendingPayment(order.getId(), doctorId, "Patient left")).code());
+                () -> service.cancelPendingPayment(order.getId(), doctorId, "Patient left", CancellationCause.PATIENT_DECLINED)).code());
         verifyNoInteractions(billing, guard, executions, queue);
     }
 
     @Test
     void unpaidOrderIsCancelledAndBillingDecidesItsFee() {
         var order = order(ClinicalServiceType.LABORATORY, false);
-        var result = service.cancelPendingPayment(order.getId(), doctorId, "Duplicate request");
+        var result = service.cancelPendingPayment(order.getId(), doctorId, "Duplicate request", CancellationCause.CLINIC_UNABLE);
         assertEquals(ServiceOrderStatus.CANCELLED, result.orderStatus());
         assertEquals(ServiceOrderPaymentStatus.PENDING_PAYMENT, result.paymentStatus());
         verify(billing).settleCancelledOrder(order.getId(), "Duplicate request");
@@ -142,7 +184,7 @@ class ClinicalOrderCancellationTest {
     void onlyTheRequestingDoctorMayCancel() {
         var order = order(ClinicalServiceType.LABORATORY, true);
         assertEquals("MSG-40", assertThrows(ClinicalOperationException.class,
-                () -> service.cancelPendingPayment(order.getId(), UUID.randomUUID(), "Patient left")).code());
+                () -> service.cancelPendingPayment(order.getId(), UUID.randomUUID(), "Patient left", CancellationCause.CLINIC_UNABLE)).code());
         verifyNoInteractions(billing, guard, queue);
     }
 
@@ -150,7 +192,7 @@ class ClinicalOrderCancellationTest {
     void blankReasonIsRejectedBeforeAnyWrite() {
         var order = order(ClinicalServiceType.LABORATORY, true);
         assertEquals("MSG-39", assertThrows(ClinicalOperationException.class,
-                () -> service.cancelPendingPayment(order.getId(), doctorId, " ")).code());
+                () -> service.cancelPendingPayment(order.getId(), doctorId, " ", CancellationCause.CLINIC_UNABLE)).code());
         verifyNoInteractions(billing, guard, queue);
     }
 

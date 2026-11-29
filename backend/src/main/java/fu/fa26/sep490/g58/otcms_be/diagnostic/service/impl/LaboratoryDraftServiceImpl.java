@@ -63,4 +63,13 @@ public class LaboratoryDraftServiceImpl implements LaboratoryDraftService {
         var versions = reports.findLaboratoryVersions(orderId);
         return versions.isEmpty() || versions.getFirst().getState() != DiagnosticFindingsVersionState.COMPLETED ? List.of() : versions.getFirst().getLaboratoryValues();
     }
+    // BR-47: only an approved result can be corrected; anything else is a state conflict (409), not a server error.
+    @Override @Transactional
+    public List<LaboratoryResultValue> correct(UUID orderId, List<LaboratoryResultValue> values) {
+        var versions = reports.findLaboratoryVersions(orderId);
+        if (versions.isEmpty() || versions.getFirst().getState() != DiagnosticFindingsVersionState.COMPLETED)
+            throw new DiagnosticOperationException(DiagnosticOperationOutcome.STATE_CONFLICT);
+        versions.getFirst().correctLaboratoryReport(values);
+        return List.copyOf(values);
+    }
 }

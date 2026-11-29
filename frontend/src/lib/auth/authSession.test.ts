@@ -10,6 +10,54 @@ import {
 
 // Chỉ giả `fetch` (ranh giới với backend); logic phiên, CSRF và refresh chạy thật.
 const fetchMock = vi.fn();
+let cleanupLocks: (() => void) | null = null;
+
+function installFakeNavigatorLocks() {
+  const queues = new Map<string, Promise<void>>();
+  const requestedLockNames: string[] = [];
+
+  const fakeLocks = {
+    request: <T>(
+      name: string,
+      callback: (lock: Lock | null) => Promise<T> | T,
+    ): Promise<T> => {
+      requestedLockNames.push(name);
+      const previous = queues.get(name) ?? Promise.resolve();
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      queues.set(name, gate);
+
+      return previous.then(async () => {
+        try {
+          return await callback({ name, mode: "exclusive" } as Lock);
+        } finally {
+          release();
+        }
+      });
+    },
+  };
+
+  const originalDescriptor = Object.getOwnPropertyDescriptor(
+    window.navigator,
+    "locks",
+  );
+  Object.defineProperty(window.navigator, "locks", {
+    configurable: true,
+    value: fakeLocks,
+  });
+
+  cleanupLocks = () => {
+    if (originalDescriptor) {
+      Object.defineProperty(window.navigator, "locks", originalDescriptor);
+    } else {
+      delete (window.navigator as { locks?: unknown }).locks;
+    }
+  };
+
+  return { requestedLockNames };
+}
 
 const tokenBody = (accessToken: string, expiresIn = 900) => ({
   accessToken,
@@ -37,6 +85,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanupLocks?.();
+  cleanupLocks = null;
   vi.unstubAllGlobals();
 });
 
@@ -163,6 +213,69 @@ describe("getSession", () => {
     expect(await getAccessToken()).toBe("fresh");
     expect(callsTo("/api/auth/csrf")).toHaveLength(2);
     expect(refreshCalls).toBe(2);
+  });
+
+  it("hai tab refresh đồng thời được tuần tự hoá qua navigator.locks nên không bị 401", async () => {
+    const { requestedLockNames } = installFakeNavigatorLocks();
+    window.localStorage.setItem("otcms.auth.hasSession", "1");
+
+    let sharedCookie = "rt-1";
+    let currentValidToken = "rt-1";
+    const consumedTokens = new Set<string>();
+    let rotationCount = 0;
+    let inFlightRefreshes = 0;
+    let maxConcurrentRefreshes = 0;
+    const refreshStatuses: number[] = [];
+
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).endsWith("/csrf")) {
+        return json({ csrfToken: "csrf-1" });
+      }
+      const presentedCookie = sharedCookie;
+      inFlightRefreshes += 1;
+      maxConcurrentRefreshes = Math.max(
+        maxConcurrentRefreshes,
+        inFlightRefreshes,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      inFlightRefreshes -= 1;
+
+      if (
+        consumedTokens.has(presentedCookie) ||
+        presentedCookie !== currentValidToken
+      ) {
+        refreshStatuses.push(401);
+        return json({}, 401);
+      }
+
+      consumedTokens.add(presentedCookie);
+      rotationCount += 1;
+      const nextRefreshToken = `rt-${rotationCount + 1}`;
+      currentValidToken = nextRefreshToken;
+      sharedCookie = nextRefreshToken;
+      refreshStatuses.push(200);
+      return json(tokenBody(`access-${rotationCount}`));
+    });
+
+    vi.resetModules();
+    const tab1 = await import("./authSession");
+    vi.resetModules();
+    const tab2 = await import("./authSession");
+
+    const [session1, session2] = await Promise.all([
+      tab1.getSession(),
+      tab2.getSession(),
+    ]);
+
+    expect(session1?.accessToken).toBe("access-1");
+    expect(session2?.accessToken).toBe("access-2");
+    expect(requestedLockNames).toEqual([
+      "otcms-auth-refresh",
+      "otcms-auth-refresh",
+    ]);
+    expect(refreshStatuses).toEqual([200, 200]);
+    expect(refreshStatuses).not.toContain(401);
+    expect(maxConcurrentRefreshes).toBe(1);
   });
 });
 

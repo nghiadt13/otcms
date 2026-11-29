@@ -131,7 +131,9 @@ public class VisitReceptionReadServiceImpl implements VisitReceptionReadService 
     }
 
     private VisitProgressResponse progress(Object[] row) {
-        boolean activeWalkInEntry = "WALK_IN".equals(row[2]) && row[6] != null && "WAITING".equals(row[7]);
+        // Q-09 (BR-29): an absent exam row has no number, so the reception position must not stand in for one.
+        boolean examAbsent = "ABSENT".equals(row[10]);
+        boolean activeWalkInEntry = "WALK_IN".equals(row[2]) && row[6] != null && "WAITING".equals(row[7]) && !examAbsent;
         Integer position = null;
         if (activeWalkInEntry) {
             LocalDate clinicDate = instant(row[4]).atZone(booking.clinicTimeZone()).toLocalDate();
@@ -154,6 +156,10 @@ public class VisitReceptionReadServiceImpl implements VisitReceptionReadService 
                     ((Number) entry[5]).intValue(), "CALLED".equals(entry[3]));
             if ("EXAM".equals(entry[0])) { if (examQueue == null) examQueue = info; }
             else if (entry[1] != null) queueByOrder.putIfAbsent(asUuid(entry[1]), info);
+        }
+        // Q-09: the exam row is ABSENT, so the exam queue says so with no number; people ahead is not counted.
+        if (examQueue == null && examAbsent) {
+            examQueue = new VisitProgressResponse.QueueInfo(null, "ABSENT", (String) row[11], 0, false);
         }
         var orderRows = orders.findByVisit(visitId);
         var namesByRoom = roomNames(orderRows.stream()

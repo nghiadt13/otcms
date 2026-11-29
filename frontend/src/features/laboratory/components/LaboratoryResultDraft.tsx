@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api/client";
+import { notifyError, notifySuccess } from "@/lib/messages/notify";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -19,11 +20,24 @@ function isValidResult(value: string) {
   return /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(value.trim());
 }
 
+function normalizeValues(raw: Value[]) {
+  return raw.map((v) => ({
+    indicator: v.indicator ?? "",
+    value: v.value ?? "",
+    unit: v.unit ?? "",
+    referenceRange: v.referenceRange ?? "",
+    comment: v.comment ?? "",
+    abnormal: v.abnormal ?? null,
+  }));
+}
+
 export function LaboratoryResultDraft({
   orderId,
+  approved = false,
   onIssued,
 }: {
   orderId: string;
+  approved?: boolean;
   onIssued?: () => void;
 }) {
   const [values, setValues] = useState<Value[]>([]);
@@ -35,25 +49,19 @@ export function LaboratoryResultDraft({
   const [dirty, setDirty] = useState(false);
   const [checked, setChecked] = useState(false);
   const [critical, setCritical] = useState("");
-  const [issued, setIssued] = useState(false);
+  const [issuedOverride, setIssuedOverride] = useState(false);
+  const issued = approved || issuedOverride;
+  const [correcting, setCorrecting] = useState(false);
+  const [reason, setReason] = useState("");
   useEffect(() => {
     const controller = new AbortController();
     apiRequest<{ values: Value[] }>(
-      `/api/v1/laboratory/orders/${encodeURIComponent(orderId)}/result-draft`,
+      `/api/v1/laboratory/orders/${encodeURIComponent(orderId)}/${approved ? "result" : "result-draft"}`,
       { signal: controller.signal },
     )
       .then((result) => {
         if (!controller.signal.aborted) {
-          setValues(
-            result.values.map((v) => ({
-              indicator: v.indicator ?? "",
-              value: v.value ?? "",
-              unit: v.unit ?? "",
-              referenceRange: v.referenceRange ?? "",
-              comment: v.comment ?? "",
-              abnormal: v.abnormal ?? null,
-            })),
-          );
+          setValues(normalizeValues(result.values));
           setLoadError(false);
         }
       })
@@ -64,7 +72,7 @@ export function LaboratoryResultDraft({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [orderId, reload]);
+  }, [orderId, approved, reload]);
   async function save() {
     setPending(true);
     try {
@@ -94,7 +102,7 @@ export function LaboratoryResultDraft({
           }),
         },
       );
-      setIssued(true);
+      setIssuedOverride(true);
       onIssued?.();
       toast.success("Đã gửi kết quả cho bác sĩ.");
     } catch {
@@ -105,11 +113,42 @@ export function LaboratoryResultDraft({
       setPending(false);
     }
   }
-  if (loading) return <p role="status">Đang tải bản nháp...</p>;
+  async function correct() {
+    setPending(true);
+    try {
+      const result = await apiRequest<{ values: Value[] }>(
+        `/api/v1/laboratory/orders/${encodeURIComponent(orderId)}/result-corrections`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            reason: reason.trim(),
+            values,
+          }),
+        },
+      );
+      setValues(normalizeValues(result.values));
+      setCorrecting(false);
+      setReason("");
+      setTouchedResults({});
+      notifySuccess("MSG-45");
+    } catch (error) {
+      notifyError(error);
+    } finally {
+      setPending(false);
+    }
+  }
+  if (loading)
+    return (
+      <p role="status">
+        {approved ? "Đang tải kết quả xét nghiệm..." : "Đang tải bản nháp..."}
+      </p>
+    );
   if (loadError)
     return (
       <div role="alert">
-        Không thể tải bản nháp.{" "}
+        {approved
+          ? "Không thể tải kết quả xét nghiệm."
+          : "Không thể tải bản nháp."}{" "}
         <Button
           variant="outline"
           onClick={() => {
@@ -128,9 +167,20 @@ export function LaboratoryResultDraft({
         viên kiểm tra danh mục dịch vụ.
       </p>
     );
+  const correctionInvalid =
+    !reason.trim() ||
+    values.some(
+      (v) =>
+        !isValidResult(v.value) ||
+        !v.unit.trim() ||
+        !v.referenceRange.trim() ||
+        v.abnormal === null,
+    );
   return (
     <section className="space-y-4 border-t pt-4">
-      <h3 className="font-semibold">Nhập kết quả xét nghiệm</h3>
+      <h3 className="font-semibold">
+        {issued ? "Kết quả xét nghiệm đã gửi bác sĩ" : "Nhập kết quả xét nghiệm"}
+      </h3>
       <p className="text-sm text-muted-foreground">
         Nhập kết quả dạng số không âm cho từng chỉ số. Tên chỉ số, đơn vị và
         khoảng tham chiếu được cấu hình sẵn.
@@ -138,7 +188,7 @@ export function LaboratoryResultDraft({
       {values.map((item, index) => (
         <fieldset
           key={index}
-          disabled={issued}
+          disabled={issued && !correcting}
           className="grid gap-3 rounded-md border p-4 sm:grid-cols-2"
         >
           <legend>Chỉ số {index + 1}</legend>
@@ -244,20 +294,62 @@ export function LaboratoryResultDraft({
           </label>
         </fieldset>
       ))}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          disabled={
-            pending ||
-            issued ||
-            values.some(
-              (item) => !item.indicator.trim() || !isValidResult(item.value),
-            )
-          }
-          onClick={() => void save()}
-        >
-          Lưu bản nháp
-        </Button>
-      </div>
+      {!issued && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            disabled={
+              pending ||
+              values.some(
+                (item) => !item.indicator.trim() || !isValidResult(item.value),
+              )
+            }
+            onClick={() => void save()}
+          >
+            Lưu bản nháp
+          </Button>
+        </div>
+      )}
+      {issued && !correcting && (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setCorrecting(true)}>
+            Sửa kết quả
+          </Button>
+        </div>
+      )}
+      {issued && correcting && (
+        <div className="space-y-3 rounded-md border p-4">
+          <label className="block space-y-1 text-sm">
+            <span>Lý do sửa</span>
+            <Input
+              required
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              placeholder="Nhập lý do sửa kết quả"
+            />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              disabled={pending || correctionInvalid}
+              onClick={() => void correct()}
+            >
+              Lưu sửa kết quả
+            </Button>
+            <Button
+              variant="outline"
+              disabled={pending}
+              onClick={() => {
+                setCorrecting(false);
+                setReason("");
+                setTouchedResults({});
+                setLoading(true);
+                setReload((n) => n + 1);
+              }}
+            >
+              Hủy
+            </Button>
+          </div>
+        </div>
+      )}
       {!issued && (
         <>
           <div className="space-y-3">

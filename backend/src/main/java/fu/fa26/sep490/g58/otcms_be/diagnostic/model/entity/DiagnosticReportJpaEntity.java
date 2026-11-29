@@ -128,6 +128,13 @@ public class DiagnosticReportJpaEntity {
         state = DiagnosticFindingsVersionState.COMPLETED; completedAt = now; releasedAt = now;
     }
 
+    /** BR-47: replaces the values of an approved laboratory report; its approval stamp stays as it was. */
+    public void correctLaboratoryReport(List<LaboratoryResultValue> values) {
+        if (state != DiagnosticFindingsVersionState.COMPLETED || !"LAB".equals(resultType))
+            throw new IllegalStateException("Only an approved laboratory result can be corrected");
+        laboratoryValues = List.copyOf(values);
+    }
+
     public DiagnosticReportJpaEntity(UUID id, UUID requestId, UUID visitId, String studyRef,
             int reportVersion, String storageRef, String contentSha256,
             DiagnosticReportValidationStatus validationStatus, UUID uploadedByDoctorId,

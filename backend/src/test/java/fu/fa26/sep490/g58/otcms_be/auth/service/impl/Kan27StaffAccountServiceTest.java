@@ -8,7 +8,11 @@ import fu.fa26.sep490.g58.otcms_be.auth.repository.*;
 import fu.fa26.sep490.g58.otcms_be.common.audit.AuditLogWriter;
 import fu.fa26.sep490.g58.otcms_be.auth.service.AuthSessionService;
 import fu.fa26.sep490.g58.otcms_be.common.security.*;
+import fu.fa26.sep490.g58.otcms_be.staff.service.DoctorProfileIdentityQueryService;
 import fu.fa26.sep490.g58.otcms_be.staff.service.StaffProfileAccountQueryService;
+import fu.fa26.sep490.g58.otcms_be.visit.model.VisitExamStatus;
+import fu.fa26.sep490.g58.otcms_be.visit.service.VisitDoctorActiveCareReadService;
+import fu.fa26.sep490.g58.otcms_be.visit.service.VisitDoctorActiveCareReadService.DoctorActiveVisit;
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Stream;
@@ -36,8 +40,10 @@ class Kan27StaffAccountServiceTest {
     private final VerificationCodeRepository resets = mock(VerificationCodeRepository.class);
     private final AuthSessionService sessions = mock(AuthSessionService.class);
     private final StaffProfileAccountQueryService profiles = mock(StaffProfileAccountQueryService.class);
+    private final DoctorProfileIdentityQueryService doctorProfiles = mock(DoctorProfileIdentityQueryService.class);
+    private final VisitDoctorActiveCareReadService visits = mock(VisitDoctorActiveCareReadService.class);
     private final StaffAccountAdminServiceImpl service = new StaffAccountAdminServiceImpl(accounts, locks, audits,
-            encoder, issuer, resets, sessions, profiles);
+            encoder, issuer, resets, sessions, profiles, doctorProfiles, visits);
     private final AuthenticatedAccount admin = new AuthenticatedAccount(UUID.randomUUID(), AccountRole.ADMIN, UUID.randomUUID());
     private final String correlation = UUID.randomUUID().toString();
 
@@ -241,6 +247,43 @@ class Kan27StaffAccountServiceTest {
         if (state != AccountStatus.ACTIVE)
             assertReason(Reason.STATUS_UNCHANGED, () -> service.deactivate(admin, account.getId(), correlation));
         verifyNoInteractions(audits, sessions);
+    }
+
+    // R4-03 (UC08 E2, MSG-42): a doctor attending an OPEN visit cannot be locked; once the visit is gone, it can.
+    @Test void doctorAttendingOpenVisitCannotBeDeactivatedUntilVisitIsGone() {
+        var doctor = account(AccountType.DOCTOR, AccountStatus.ACTIVE);
+        UUID doctorProfileId = UUID.randomUUID();
+        stubTarget(doctor);
+        when(doctorProfiles.findDoctorProfileId(doctor.getId())).thenReturn(Optional.of(doctorProfileId));
+        when(visits.findActiveVisits(doctorProfileId)).thenReturn(List.of(new DoctorActiveVisit(UUID.randomUUID(),
+                UUID.randomUUID(), "WALK_IN", null, UUID.randomUUID(), "EXAMINATION", Instant.now(),
+                Instant.now().plusSeconds(900), VisitExamStatus.IN_EXAMINATION, 1)));
+
+        assertReason(Reason.DOCTOR_HAS_OPEN_VISIT, () -> service.deactivate(admin, doctor.getId(), correlation));
+        assertEquals(AccountStatus.ACTIVE, doctor.getStatus());
+        verify(accounts, never()).saveAndFlush(any());
+        verifyNoInteractions(sessions, audits);
+
+        when(visits.findActiveVisits(doctorProfileId)).thenReturn(List.of());
+        service.deactivate(admin, doctor.getId(), correlation);
+        assertEquals(AccountStatus.DISABLED, doctor.getStatus());
+        verify(sessions).revokeAll(doctor.getId(), "ACCOUNT_DEACTIVATED");
+        assertAudit("DEACTIVATE", doctor.getId());
+    }
+
+    @Test void openVisitRuleOnlyChecksDoctorsWithAStaffProfile() {
+        var doctorWithoutProfile = account(AccountType.DOCTOR, AccountStatus.ACTIVE);
+        stubTarget(doctorWithoutProfile);
+        when(doctorProfiles.findDoctorProfileId(doctorWithoutProfile.getId())).thenReturn(Optional.empty());
+        service.deactivate(admin, doctorWithoutProfile.getId(), correlation);
+        assertEquals(AccountStatus.DISABLED, doctorWithoutProfile.getStatus());
+
+        var receptionist = account(AccountType.RECEPTIONIST, AccountStatus.ACTIVE);
+        stubTarget(receptionist);
+        service.deactivate(admin, receptionist.getId(), correlation);
+        assertEquals(AccountStatus.DISABLED, receptionist.getStatus());
+        verifyNoInteractions(visits);
+        verify(doctorProfiles, never()).findDoctorProfileId(receptionist.getId());
     }
 
     private AccountJpaEntity savedAccount() {

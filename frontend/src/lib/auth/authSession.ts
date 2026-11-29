@@ -193,9 +193,18 @@ async function requestRefresh(): Promise<AuthSession | null> {
   return null;
 }
 
+const REFRESH_LOCK_NAME = "otcms-auth-refresh";
+
+async function runRefreshExclusively<T>(task: () => Promise<T>): Promise<T> {
+  if (typeof navigator !== "undefined" && navigator?.locks) {
+    return await navigator.locks.request(REFRESH_LOCK_NAME, task);
+  }
+  return task();
+}
+
 /** Gộp nhiều lời gọi đồng thời thành một lần refresh (backend xoay refresh token mỗi lần). */
 export function refreshSession(): Promise<AuthSession | null> {
-  refreshing ??= requestRefresh().finally(() => {
+  refreshing ??= runRefreshExclusively(requestRefresh).finally(() => {
     refreshing = null;
   });
   return refreshing;

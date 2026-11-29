@@ -578,6 +578,22 @@ describe("chỉ định cận lâm sàng và kết luận hình ảnh", () => {
     });
   });
 
+  it("hủy chỉ định chưa thanh toán (không có imaging) gửi cả reason và cause", async () => {
+    request.mockResolvedValue(undefined);
+    await doctorLiveApi.cancelOrder(
+      { id: "o1", status: "PENDING_PAYMENT", imaging: null } as never,
+      "PATIENT_DECLINED",
+      "Bệnh nhân đổi ý",
+    );
+    const [path, init] = request.mock.lastCall!;
+    expect(path).toBe("/api/v1/clinical-service-orders/o1/cancellations");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body)).toEqual({
+      reason: "Bệnh nhân đổi ý",
+      cause: "PATIENT_DECLINED",
+    });
+  });
+
   it("hoàn tất kết luận: xem ảnh → lưu nháp → tải PDF (tùy chọn) → hoàn tất", async () => {
     const calls: string[] = [];
     request.mockImplementation(async (path: string, init?: RequestInit) => {

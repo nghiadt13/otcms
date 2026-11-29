@@ -12,4 +12,6 @@ public interface LaboratoryCollectionService {
     java.util.List<fu.fa26.sep490.g58.otcms_be.diagnostic.model.LaboratoryResultValue> saveDraft(UUID orderId, AuthenticatedAccount actor,
             java.util.List<fu.fa26.sep490.g58.otcms_be.diagnostic.model.LaboratoryResultValue> values);
     void approve(UUID orderId, AuthenticatedAccount actor, boolean checked, boolean critical);
+    java.util.List<fu.fa26.sep490.g58.otcms_be.diagnostic.model.LaboratoryResultValue> correct(UUID orderId, AuthenticatedAccount actor,
+            String reason, java.util.List<fu.fa26.sep490.g58.otcms_be.diagnostic.model.LaboratoryResultValue> values);
 }
