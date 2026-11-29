@@ -161,6 +161,16 @@ export const doctorDemoApi: DoctorExamApi = {
     await wait(signal);
     return clone(demoTodayPatients(visits));
   },
+  // Bản demo không có hàng phòng: không trực phòng nào, nên màn ẩn nút gọi và không tới đây.
+  async getCurrentRoomId() {
+    return null;
+  },
+  async listRoomQueue() {
+    return [];
+  },
+  async callNextPatient() {
+    return mockFail(409, "MSG-42");
+  },
   async getVisitContext(visitId, signal) {
     await wait(signal);
     return clone(visitOf(visitId).context);

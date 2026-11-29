@@ -238,3 +238,21 @@ export type DoctorCapabilities = {
 };
 
 export type CancelCause = "PATIENT_DECLINED" | "CLINIC_UNABLE";
+
+/** Khu hàng của phòng khám bác sĩ: khám mới (EXAM) hoặc đọc kết quả cận lâm sàng (RESULT_REVIEW, UC32). */
+export type RoomQueueStage = "EXAM" | "RESULT_REVIEW";
+
+/** Một lượt trong hàng của phòng (BE: QueueRoomDtos.Entry). `status`: WAITING, CALLED, IN_EXAMINATION, ABSENT... */
+export type RoomQueueEntry = {
+  id: string;
+  visitId: string;
+  /** Lượt đọc kết quả giữ số khám cũ của lượt (R4-18). */
+  queueNumber: number | null;
+  stage: RoomQueueStage;
+  status: string;
+  /** Thứ tự trong hàng: số nhỏ được gọi trước. */
+  sortOrder: number;
+};
+
+/** Kết quả gọi người kế tiếp (BE: QueueRoomDtos.Updated). `entry` là người vừa được gọi. */
+export type RoomCallResult = { message: string; entry: RoomQueueEntry };
