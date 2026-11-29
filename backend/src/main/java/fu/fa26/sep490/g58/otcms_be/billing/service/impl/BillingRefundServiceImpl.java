@@ -115,8 +115,18 @@ public class BillingRefundServiceImpl implements BillingRefundService {
     }
 
     @Override
+    public void voidUnpaidVisitFee(UUID visitId) {
+        // R4-09/R4-10: a walk-in cancelled or closed before payment must not stay collectable (BR-53).
+        voidUnpaidItemsOfInvoice(visitId == null ? null
+                : invoices.findFirstByVisitId(visitId).map(InvoiceJpaEntity::getId).orElse(null));
+    }
+
+    @Override
     public void voidUnpaidAppointmentFee(UUID appointmentId) {
-        UUID invoiceId = invoiceOfAppointment(appointmentId);
+        voidUnpaidItemsOfInvoice(invoiceOfAppointment(appointmentId));
+    }
+
+    private void voidUnpaidItemsOfInvoice(UUID invoiceId) {
         if (invoiceId == null) return;
         transactions.executeWithoutResult(status -> {
             InvoiceJpaEntity invoice = settlement.lockInvoiceFresh(invoiceId).orElse(null);
@@ -154,7 +164,7 @@ public class BillingRefundServiceImpl implements BillingRefundService {
 
     @Override
     public Refund confirmRefund(UUID itemId, String note, AuthenticatedAccount actor) {
-        requireAdmin(actor);
+        requireRefundStaff(actor);
         String cleanNote = clean(note);
         return transactions.execute(status -> {
             Locked locked = lockItem(itemId);
@@ -178,7 +188,7 @@ public class BillingRefundServiceImpl implements BillingRefundService {
 
     @Override
     public ResultPage<Refund> listRefunds(AuthenticatedAccount actor, String status, int page, int size) {
-        requireAdmin(actor);
+        requireRefundStaff(actor);
         String itemStatus = switch (status == null || status.isBlank() ? "PENDING" : status) {
             case "PENDING" -> InvoiceItemStatus.REFUND_PENDING_VALUE;
             case "REFUNDED" -> InvoiceItemStatus.REFUNDED_VALUE;
@@ -223,8 +233,10 @@ public class BillingRefundServiceImpl implements BillingRefundService {
         return unitPrice.multiply(BigDecimal.valueOf(quantity));
     }
 
-    private static void requireAdmin(AuthenticatedAccount actor) {
-        if (actor == null || (actor.accountRole() != AccountRole.ADMIN && actor.accountRole() != AccountRole.OWNER)) {
+    /** UC56 AF2: the receptionist (cash at the counter) and the administrator, and the owner, may list and confirm refunds. */
+    private static void requireRefundStaff(AuthenticatedAccount actor) {
+        if (actor == null || (actor.accountRole() != AccountRole.ADMIN && actor.accountRole() != AccountRole.OWNER
+                && actor.accountRole() != AccountRole.RECEPTIONIST)) {
             throw new BillingException("ACCESS_DENIED");
         }
     }

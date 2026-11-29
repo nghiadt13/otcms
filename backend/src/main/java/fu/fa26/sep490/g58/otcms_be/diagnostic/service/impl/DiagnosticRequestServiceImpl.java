@@ -243,13 +243,10 @@ public class DiagnosticRequestServiceImpl implements DiagnosticRequestService {
             // The patient leaves the room queue and the next paid order (if any) takes its turn.
             var queues = serviceQueue == null ? null : serviceQueue.getIfAvailable();
             if (queues != null) queues.leave(request.orderId());
-            // D7: only a clinic fault is refunded (REFUND_PENDING); a patient who declines loses a paid fee, and an
-            // unpaid fee is voided either way.
+            // BR-53 (3): a paid order the patient declined during the visit goes to Awaiting Refund, as a clinic fault
+            // does, whatever the cause. requestRefundForServiceOrder voids an unpaid fee instead.
             var billing = refunds == null ? null : refunds.getIfAvailable();
-            if (billing != null) {
-                if (cause == CancellationCause.CLINIC_UNABLE) billing.requestRefundForServiceOrder(request.orderId(), reason.trim());
-                else billing.voidUnpaidServiceOrder(request.orderId());
-            }
+            if (billing != null) billing.requestRefundForServiceOrder(request.orderId(), reason.trim());
         }
         DiagnosticRequestView result = toView(requests.find(requestId).orElseThrow(this::dependencyUnavailable));
         recordAudit(null, actor, request, operation, correlationId,

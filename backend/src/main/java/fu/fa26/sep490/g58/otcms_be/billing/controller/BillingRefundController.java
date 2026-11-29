@@ -21,7 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1")
-@PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_OWNER')")
+// UC56 AF2, BR-53: the receptionist refunds the cash at the counter and confirms it, as an administrator does.
+@PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_OWNER','ROLE_RECEPTIONIST')")
 public class BillingRefundController {
     private final BillingRefundService refunds;
     public BillingRefundController(BillingRefundService refunds) { this.refunds = refunds; }

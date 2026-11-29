@@ -134,6 +134,8 @@ public class VisitLifecycleVisitTransaction {
             examQueue.cancel(visitId, now);
             lifecycle.releaseOpenCare(visitId, now);
             visitWrites.closeOpenVisit(visitId, now);
+            // R4-09: an unpaid walk-in fee of a visit closed by the 23:30 job is voided; a paid one stays (BR-53).
+            if (status == VisitExamStatus.PENDING_PAYMENT) billing.voidUnpaidVisitFee(visitId);
             audit.lifecycleEvent("VISIT_LEFT", "VISIT", visitId, visitId, null, now,
                     Map.of("examStatus", status.name()), "visit-end-of-day");
             return true;

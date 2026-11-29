@@ -9,9 +9,11 @@ import fu.fa26.sep490.g58.otcms_be.clinical.service.*;
 import fu.fa26.sep490.g58.otcms_be.clinical.service.impl.*;
 import fu.fa26.sep490.g58.otcms_be.idempotency.service.IdempotencyService;
 import fu.fa26.sep490.g58.otcms_be.common.service.CoordinationGuardService;
+import fu.fa26.sep490.g58.otcms_be.visit.service.ServiceQueueService;
 import java.time.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
 class ClinicalClosureCoordinationTest {
     final UUID visit = UUID.randomUUID(), patient = UUID.randomUUID(), doctor = UUID.randomUUID();
@@ -25,7 +27,8 @@ class ClinicalClosureCoordinationTest {
     @Test void orderCancellationAcquiresSharedGuardBeforeReadingOrders() {
         var ordering = new fu.fa26.sep490.g58.otcms_be.clinical.service.impl.ClinicalOrderingServiceImpl(
                 mock(ClinicalOrderPreparationService.class), mock(ClinicalOrderingTransactionService.class), orders, rounds,
-                Clock.systemUTC(), guard, mock(ClinicalOrderCancellationBillingPort.class));
+                Clock.systemUTC(), guard, mock(ClinicalOrderCancellationBillingPort.class),
+                mock(ClinicalServiceOrderExecutionPort.class), new StaticListableBeanFactory().getBeanProvider(ServiceQueueService.class));
         doThrow(new IllegalStateException("guard unavailable")).when(guard).acquire();
         assertThrows(IllegalStateException.class, () -> ordering.cancel(UUID.randomUUID(), "Declined"));
         verifyNoInteractions(orders);

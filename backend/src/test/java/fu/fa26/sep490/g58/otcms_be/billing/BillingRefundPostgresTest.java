@@ -48,6 +48,7 @@ class BillingRefundPostgresTest extends HoldBillingTestSupport {
     private final UUID orderId = UUID.randomUUID();
     // doctorAccountId is a real account row (FK of refunded_by_account_id); only the role makes it an admin here.
     private AuthenticatedAccount admin() { return new AuthenticatedAccount(doctorAccountId, AccountRole.ADMIN, UUID.randomUUID()); }
+    private AuthenticatedAccount doctor() { return new AuthenticatedAccount(doctorAccountId, AccountRole.DOCTOR, UUID.randomUUID()); }
 
     private UUID paidFeeItem() {
         var invoice = invoiceFor(appointment("CONFIRMED", null));
@@ -86,11 +87,12 @@ class BillingRefundPostgresTest extends HoldBillingTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[?(@.itemId=='" + item + "')].status").value("REFUND_PENDING"))
                 .andExpect(jsonPath("$.items[?(@.itemId=='" + item + "')].patientName").value("Hold Billing Patient"));
-        mockMvc.perform(get("/api/v1/admin/refunds").with(as(receptionist))).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/admin/refunds").with(as(receptionist))).andExpect(status().isOk());
         mockMvc.perform(get("/api/v1/admin/refunds").param("status", "ALL").with(as(admin()))).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("MSG-54"));
 
-        mockMvc.perform(post("/api/v1/invoice-items/{id}/refund-confirmation", item).with(as(receptionist)).with(csrf())
+        // UC56 AF2: the receptionist may confirm a cash refund (see below); other roles are refused.
+        mockMvc.perform(post("/api/v1/invoice-items/{id}/refund-confirmation", item).with(as(doctor())).with(csrf())
                 .contentType("application/json").content("{\"note\":\"x\"}")).andExpect(status().isForbidden());
         mockMvc.perform(post("/api/v1/invoice-items/{id}/refund-confirmation", item).with(as(admin())).with(csrf())
                         .contentType("application/json").content("{\"note\":\"Hoàn tiền mặt tại quầy\"}"))
@@ -116,7 +118,7 @@ class BillingRefundPostgresTest extends HoldBillingTestSupport {
         assertEquals("REFUND_PENDING", pending.status());
 
         assertEquals("ACCESS_DENIED", assertThrows(BillingException.class,
-                () -> refunds.confirmRefund(item, "cash", receptionist)).code());
+                () -> refunds.confirmRefund(item, "cash", doctor())).code());
         var done = refunds.confirmRefund(item, "Paid back in cash at the desk", admin());
         assertEquals("REFUNDED", done.status());
         assertEquals("Hold Billing Patient", done.patientName());
@@ -129,7 +131,7 @@ class BillingRefundPostgresTest extends HoldBillingTestSupport {
         assertFalse(refunds.listRefunds(admin(), "PENDING", 0, 100).items().stream().anyMatch(r -> r.itemId().equals(item)));
         assertTrue(refunds.listRefunds(admin(), "REFUNDED", 0, 100).items().stream().anyMatch(r -> r.itemId().equals(item)));
         assertEquals("MSG-54", assertThrows(BillingException.class, () -> refunds.listRefunds(admin(), "ALL", 0, 20)).code());
-        assertEquals("ACCESS_DENIED", assertThrows(BillingException.class, () -> refunds.listRefunds(receptionist, "PENDING", 0, 20)).code());
+        assertEquals("ACCESS_DENIED", assertThrows(BillingException.class, () -> refunds.listRefunds(doctor(), "PENDING", 0, 20)).code());
     }
 
     @Test

@@ -80,7 +80,7 @@ describe("AppointmentPayOsPayment", () => {
     );
     expect(await screen.findByLabelText("Quét mã QR")).toBeInTheDocument();
     expect(
-      screen.getByText(/Khoản đã thanh toán không được hoàn lại/),
+      screen.getByText(/Phí khám đã thanh toán sẽ không được hoàn lại/),
     ).toBeInTheDocument();
   });
   it("hiện đã trả khi hóa đơn hết dư nợ", async () => {

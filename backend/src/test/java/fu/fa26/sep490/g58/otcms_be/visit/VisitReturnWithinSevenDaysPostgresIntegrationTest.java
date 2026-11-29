@@ -69,7 +69,9 @@ class VisitReturnWithinSevenDaysPostgresIntegrationTest {
         var ticket = returns.returnToVisit(f.visit, f.actor(), "return-test");
         assertEquals(f.visit, ticket.visitId());
         assertEquals("WAITING", ticket.status());
-        assertEquals(1, ticket.queueNumber());
+        // R4-18: the result-review entry keeps the patient's exam number.
+        assertEquals(jdbc.queryForObject("select queue_number from queue_entries where visit_id = ? and stage = 'EXAM'",
+                Integer.class, f.visit), ticket.queueNumber());
         assertEquals(1, jdbc.queryForObject("select count(*) from invoices where visit_id = ?", Integer.class, f.visit));
         assertEquals(1, jdbc.queryForObject("select count(*) from queue_entries where visit_id = ? and stage = 'EXAM' and status = 'AWAITING_CONCLUSION'", Integer.class, f.visit));
         assertEquals("CALLED", queue.callNext(f.room, "RESULT_REVIEW", f.actor()).status());

@@ -42,16 +42,19 @@ public interface BillingRefundService {
      */
     void voidUnpaidAppointmentFee(UUID appointmentId);
 
+    /** The walk-in visit was cancelled or closed unpaid: its PENDING visit fee is voided; a paid fee stays paid. Idempotent. */
+    void voidUnpaidVisitFee(UUID visitId);
+
     /**
      * The clinic cancelled the appointment (doctor absent, nobody to replace): an unpaid fee item is voided, a paid
      * one becomes REFUND_PENDING and the patient gets MSG-97 for the appointment that started at {@code appointmentStart}.
      */
     void refundAppointmentFee(UUID appointmentId, String reason, Instant appointmentStart);
 
-    /** ADMIN or OWNER. REFUND_PENDING becomes REFUNDED and an audit row is written; any other state is MSG-42. */
+    /** RECEPTIONIST, ADMIN or OWNER (UC56 AF2). REFUND_PENDING becomes REFUNDED and an audit row is written; any other state is MSG-42. */
     Refund confirmRefund(UUID itemId, String note, AuthenticatedAccount actor);
 
-    /** ADMIN or OWNER. {@code status}: PENDING (default, REFUND_PENDING items) or REFUNDED; anything else is MSG-54. */
+    /** RECEPTIONIST, ADMIN or OWNER. {@code status}: PENDING (default, REFUND_PENDING items) or REFUNDED; anything else is MSG-54. */
     ResultPage<Refund> listRefunds(AuthenticatedAccount actor, String status, int page, int size);
 
     /** {@code status} is REFUND_PENDING or REFUNDED; {@code amount} is the item's line total. */

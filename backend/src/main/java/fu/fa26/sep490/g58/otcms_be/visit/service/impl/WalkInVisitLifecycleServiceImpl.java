@@ -105,7 +105,15 @@ public class WalkInVisitLifecycleServiceImpl implements WalkInVisitLifecycleServ
         var cancelledAt = clock.instant();
         closeAndRecord(visitId, actorAccountId, actorRole, correlationId, "CANCELLED", cancelledAt, true);
         examQueue.cancel(visitId, cancelledAt);
+        // R4-10: the cancelled walk-in's unpaid fee must not stay collectable (BR-53).
+        if (fees != null) fees.voidUnpaidVisitFee(visitId);
     }
+
+    /** Optional so unit tests built with the long constructor keep working; always present in the application context. */
+    private fu.fa26.sep490.g58.otcms_be.billing.service.BillingRefundService fees;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setFees(fu.fa26.sep490.g58.otcms_be.billing.service.BillingRefundService fees) { this.fees = fees; }
 
     /** Fee not yet paid (PENDING_PAYMENT), or a free service (WAITING from the start). Any other state is refused. */
     private boolean cancellableInQueue(ExamQueueEntry entry) {
