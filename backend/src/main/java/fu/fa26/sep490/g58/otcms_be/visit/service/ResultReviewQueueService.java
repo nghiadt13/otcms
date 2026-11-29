@@ -12,4 +12,10 @@ public interface ResultReviewQueueService {
      * data that is simply missing (no doctor room, visit not OPEN).
      */
     void onOrderResultAvailable(UUID serviceOrderId);
+
+    /**
+     * CF-08 (UC45 AF1): a new imaging or laboratory round of the visit replaces the open RESULT_REVIEW entry, which is
+     * completed here; the patient joins the queue again when the new round has results. Idempotent.
+     */
+    void closeOpenReviewForVisit(UUID visitId);
 }

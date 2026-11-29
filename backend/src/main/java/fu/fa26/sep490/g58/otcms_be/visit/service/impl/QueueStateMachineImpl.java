@@ -8,6 +8,7 @@ import fu.fa26.sep490.g58.otcms_be.common.security.AccountRole;
 import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
 import fu.fa26.sep490.g58.otcms_be.config.AppointmentBookingProperties;
 import fu.fa26.sep490.g58.otcms_be.staff.service.DoctorScheduleService;
+import fu.fa26.sep490.g58.otcms_be.staff.service.StaffRoomAssignmentQueryService;
 import fu.fa26.sep490.g58.otcms_be.visit.exception.VisitOperationException;
 import fu.fa26.sep490.g58.otcms_be.visit.model.dto.response.QueueRoomDtos;
 import fu.fa26.sep490.g58.otcms_be.visit.model.entity.QueueEntryJpaEntity;
@@ -37,33 +38,46 @@ public class QueueStateMachineImpl implements QueueStateMachine {
     private final Clock clock;
     /** Room technicians run the SERVICE queue of their room (UC-46); null in unit tests that only use staff roles. */
     private final ImagingRoomQueueService imagingRooms;
+    /** Laboratory technicians on shift in the room run its SERVICE queue (UC-46); null in unit tests that do not use them. */
+    private final StaffRoomAssignmentQueryService staffAssignments;
 
     public QueueStateMachineImpl(QueueRoomRepository queue, VisitRoomJpaRepository rooms,
             ReceptionistAccountAccessService receptionists, DoctorAccountAccessService doctors,
             DoctorScheduleService schedules, AppointmentBookingProperties booking, AuditLogWriter audit, Clock clock) {
-        this(queue, rooms, receptionists, doctors, schedules, booking, audit, clock, null);
+        this(queue, rooms, receptionists, doctors, schedules, booking, audit, clock, null, null);
     }
 
     @Autowired
     public QueueStateMachineImpl(QueueRoomRepository queue, VisitRoomJpaRepository rooms,
             ReceptionistAccountAccessService receptionists, DoctorAccountAccessService doctors,
             DoctorScheduleService schedules, AppointmentBookingProperties booking, AuditLogWriter audit, Clock clock,
-            ImagingRoomQueueService imagingRooms) {
+            ImagingRoomQueueService imagingRooms, StaffRoomAssignmentQueryService staffAssignments) {
         this.queue = queue; this.rooms = rooms; this.receptionists = receptionists; this.doctors = doctors;
         this.schedules = schedules; this.booking = booking; this.audit = audit; this.clock = clock;
-        this.imagingRooms = imagingRooms;
+        this.imagingRooms = imagingRooms; this.staffAssignments = staffAssignments;
     }
 
     @Override
     @Transactional
     public QueueRoomDtos.Entry callNext(UUID roomId, String stage, AuthenticatedAccount actor) {
-        validateStage(stage);
-        authorize(actor, roomId, false, stage);
-        List<QueueEntryJpaEntity> rows = lock(roomId, stage);
-        if (rows.stream().anyMatch(q -> today(q) && ("CALLED".equals(q.getStatus()) || "IN_EXAMINATION".equals(q.getStatus())))) {
-            throw error("MSG-42");
+        // UC32 step 3: a blank stage lets the system choose the queue (result review first, then exam).
+        boolean auto = stage == null || stage.isBlank();
+        if (!auto) validateStage(stage);
+        authorize(actor, roomId, false, auto ? null : stage);
+        if (!auto && QueueEntryJpaEntity.STAGE_SERVICE.equals(stage)) {
+            List<QueueEntryJpaEntity> rows = lock(roomId, stage);
+            if (rows.stream().anyMatch(this::busy)) throw error("MSG-42");
+            QueueEntryJpaEntity next = rows.stream().filter(this::today).filter(q -> "WAITING".equals(q.getStatus()))
+                    .findFirst().orElseThrow(() -> error("MSG-41"));
+            next.call(clock.instant());
+            return dto(next);
         }
-        QueueEntryJpaEntity next = rows.stream().filter(this::today).filter(q -> "WAITING".equals(q.getStatus()))
+        // R4-16 (BR-28, UC32): a doctor's room serves one patient at a time, across its exam and result-review queues.
+        List<QueueEntryJpaEntity> rows = lockDoctorRoom(roomId);
+        if (rows.stream().anyMatch(this::busy)) throw error("MSG-42");
+        List<String> stages = auto ? List.of(QueueEntryJpaEntity.STAGE_RESULT_REVIEW, QueueEntryJpaEntity.STAGE_EXAM)
+                : List.of(stage);
+        QueueEntryJpaEntity next = stages.stream().map(s -> nextWaiting(rows, s)).filter(java.util.Objects::nonNull)
                 .findFirst().orElseThrow(() -> error("MSG-41"));
         next.call(clock.instant());
         return dto(next);
@@ -135,7 +149,8 @@ public class QueueStateMachineImpl implements QueueStateMachine {
     @Transactional(readOnly = true)
     public List<Integer> nowServing(UUID roomId) {
         if (!rooms.existsById(roomId)) throw error("MSG-41");
-        return List.of("EXAM", "SERVICE").stream().flatMap(stage -> queue.findRoom(roomId, stage).stream())
+        // R4-17: a patient called from the result-review queue shows on the call screen too.
+        return List.of("EXAM", "SERVICE", "RESULT_REVIEW").stream().flatMap(stage -> queue.findRoom(roomId, stage).stream())
                 .filter(this::today).filter(q -> "CALLED".equals(q.getStatus()))
                 .map(QueueEntryJpaEntity::getQueueNumber).filter(java.util.Objects::nonNull).toList();
     }
@@ -144,6 +159,14 @@ public class QueueStateMachineImpl implements QueueStateMachine {
         validateStage(stage);
         rooms.findByIdForUpdate(roomId).orElseThrow(() -> error("MSG-41"));
         return queue.lockRoom(roomId, stage);
+    }
+
+    /** Locks the room once, then the exam and result-review rows of a doctor's room together (R4-16). */
+    private List<QueueEntryJpaEntity> lockDoctorRoom(UUID roomId) {
+        rooms.findByIdForUpdate(roomId).orElseThrow(() -> error("MSG-41"));
+        List<QueueEntryJpaEntity> rows = new ArrayList<>(queue.lockRoom(roomId, QueueEntryJpaEntity.STAGE_EXAM));
+        rows.addAll(queue.lockRoom(roomId, QueueEntryJpaEntity.STAGE_RESULT_REVIEW));
+        return rows;
     }
 
     private QueueEntryJpaEntity lockedEntry(UUID id, QueueRoomRepository.Location location) {
@@ -160,6 +183,9 @@ public class QueueStateMachineImpl implements QueueStateMachine {
         // UC-46: the technician assigned to the room works its SERVICE queue (call, absent, return).
         if (QueueEntryJpaEntity.STAGE_SERVICE.equals(stage) && actor.accountRole() == AccountRole.IMAGING_TECHNICIAN
                 && imagingRooms != null && imagingRooms.isAssignedTechnician(actor.accountId(), roomId)) return;
+        // UC-46 / BR-28: the laboratory technician on shift in the room works its SERVICE queue the same way.
+        if (QueueEntryJpaEntity.STAGE_SERVICE.equals(stage) && actor.accountRole() == AccountRole.LAB_TECHNICIAN
+                && staffAssignments != null && staffAssignments.isLabTechnicianAssigned(actor.accountId(), roomId, clock.instant())) return;
         if (actor.accountRole() == AccountRole.RECEPTIONIST && receptionists.isActiveReceptionistAccount(actor.accountId())) return;
         Instant now = clock.instant();
         if (!receptionistOnly && actor.accountRole() == AccountRole.DOCTOR && doctors.isActiveDoctorAccount(actor.accountId())
@@ -173,6 +199,17 @@ public class QueueStateMachineImpl implements QueueStateMachine {
         java.time.LocalDate day = q.getClinicDate() != null ? q.getClinicDate()
                 : q.getEnteredAt().atZone(booking.clinicTimeZone()).toLocalDate();
         return day.equals(clock.instant().atZone(booking.clinicTimeZone()).toLocalDate());
+    }
+
+    /** A patient is being served in this room now: today's row is CALLED or IN_EXAMINATION. */
+    private boolean busy(QueueEntryJpaEntity q) {
+        return today(q) && ("CALLED".equals(q.getStatus()) || "IN_EXAMINATION".equals(q.getStatus()));
+    }
+
+    /** First patient of today waiting in the given stage (rows arrive in queue order). */
+    private QueueEntryJpaEntity nextWaiting(List<QueueEntryJpaEntity> rows, String stage) {
+        return rows.stream().filter(q -> stage.equals(q.getStage())).filter(this::today)
+                .filter(q -> "WAITING".equals(q.getStatus())).findFirst().orElse(null);
     }
 
     private static Long insertionOrder(List<QueueEntryJpaEntity> rows, int position) {

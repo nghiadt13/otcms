@@ -24,11 +24,23 @@ public class ClinicalOrderingServiceImpl implements ClinicalOrderingService {
     private final ClinicalOrderingRoundRepository rounds;
     private final Clock clock;
     private final fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalOrderCancellationBillingPort cancellationBilling;
+    /** Looked up lazily: the result-review service depends on this service, so it cannot be injected directly (as imaging does). */
+    private final org.springframework.beans.factory.ObjectProvider<fu.fa26.sep490.g58.otcms_be.visit.service.ResultReviewQueueService> resultReview;
 
     public ClinicalOrderingServiceImpl(ClinicalOrderPreparationService preparation,
             ClinicalOrderingTransactionService writer, ServiceOrderRepository orders, ClinicalOrderingRoundRepository rounds,
             Clock clock, fu.fa26.sep490.g58.otcms_be.common.service.CoordinationGuardService guard,
             fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalOrderCancellationBillingPort cancellationBilling) {
+        this(preparation, writer, orders, rounds, clock, guard, cancellationBilling, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ClinicalOrderingServiceImpl(ClinicalOrderPreparationService preparation,
+            ClinicalOrderingTransactionService writer, ServiceOrderRepository orders, ClinicalOrderingRoundRepository rounds,
+            Clock clock, fu.fa26.sep490.g58.otcms_be.common.service.CoordinationGuardService guard,
+            fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalOrderCancellationBillingPort cancellationBilling,
+            org.springframework.beans.factory.ObjectProvider<fu.fa26.sep490.g58.otcms_be.visit.service.ResultReviewQueueService> resultReview) {
+        this.resultReview = resultReview;
         this.guard = guard;
         this.preparation = preparation;
         this.writer = writer;
@@ -46,6 +58,8 @@ public class ClinicalOrderingServiceImpl implements ClinicalOrderingService {
         var context = preparation.requireCurrentCare(command.visitId(), command.doctorId());
         var snapshots = preparation.prepare(command.orders(), false);
         var round = writer.createRound(command.visitId(), context.patientId(), command.doctorId(), snapshots);
+        // CF-08: a new round replaces the open result-review entry of the visit until the new results are back.
+        if (resultReview != null) resultReview.ifAvailable(review -> review.closeOpenReviewForVisit(command.visitId()));
         // Legacy compatibility fields only: Visit lifecycle is OPEN/CLOSED; coordination is separate.
         return new SubmitRoundResult(round, ClinicalVisitStatus.OTHER, false);
     }

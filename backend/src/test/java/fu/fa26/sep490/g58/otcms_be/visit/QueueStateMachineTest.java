@@ -97,9 +97,78 @@ class QueueStateMachineTest {
         assertTrue(absent.getSortOrder() < second.getSortOrder());
     }
 
+    @Test
+    void resultReviewPatientBeingServedBlocksTheExamCall() {
+        QueueEntryJpaEntity review = reviewEntry(83, 0);
+        review.call(NOW);
+        QueueEntryJpaEntity waiting = entry(84, 1);
+        when(queue.lockRoom(room, "RESULT_REVIEW")).thenReturn(List.of(review));
+        when(queue.lockRoom(room, "EXAM")).thenReturn(List.of(waiting));
+        assertEquals("MSG-42", assertThrows(VisitOperationException.class,
+                () -> machine.callNext(room, "EXAM", actor)).code());
+        assertEquals("WAITING", waiting.getStatus());
+    }
+
+    @Test
+    void examPatientBeingServedBlocksTheResultReviewCall() {
+        QueueEntryJpaEntity exam = entry(84, 0);
+        exam.call(NOW);
+        QueueEntryJpaEntity review = reviewEntry(83, 1);
+        when(queue.lockRoom(room, "EXAM")).thenReturn(List.of(exam));
+        when(queue.lockRoom(room, "RESULT_REVIEW")).thenReturn(List.of(review));
+        assertEquals("MSG-42", assertThrows(VisitOperationException.class,
+                () -> machine.callNext(room, "RESULT_REVIEW", actor)).code());
+        assertEquals("WAITING", review.getStatus());
+    }
+
+    @Test
+    void autoPickCallsTheResultReviewQueueBeforeTheExamQueue() {
+        QueueEntryJpaEntity exam = entry(84, 0), review = reviewEntry(83, 5);
+        when(queue.lockRoom(room, "RESULT_REVIEW")).thenReturn(List.of(review));
+        when(queue.lockRoom(room, "EXAM")).thenReturn(List.of(exam));
+        var called = machine.callNext(room, null, actor);
+        assertEquals(review.getId(), called.id());
+        assertEquals("RESULT_REVIEW", called.stage());
+        assertEquals("CALLED", called.status());
+        assertEquals("WAITING", exam.getStatus());
+        assertEquals("MSG-42", assertThrows(VisitOperationException.class,
+                () -> machine.callNext(room, " ", actor)).code());
+    }
+
+    @Test
+    void autoPickFallsBackToTheExamQueueWhenNoResultReviewWaits() {
+        QueueEntryJpaEntity exam = entry(84, 0);
+        when(queue.lockRoom(room, "EXAM")).thenReturn(List.of(exam));
+        var called = machine.callNext(room, "", actor);
+        assertEquals(exam.getId(), called.id());
+        assertEquals("EXAM", called.stage());
+    }
+
+    @Test
+    void autoPickReportsNothingWaitingInEitherQueue() {
+        when(queue.lockRoom(room, "RESULT_REVIEW")).thenReturn(List.of());
+        when(queue.lockRoom(room, "EXAM")).thenReturn(List.of());
+        assertEquals("MSG-41", assertThrows(VisitOperationException.class,
+                () -> machine.callNext(room, null, actor)).code());
+    }
+
+    @Test
+    void nowServingShowsTheResultReviewPatientBeingCalled() {
+        when(rooms.existsById(room)).thenReturn(true);
+        QueueEntryJpaEntity review = reviewEntry(83, 0);
+        review.call(NOW);
+        when(queue.findRoom(room, "RESULT_REVIEW")).thenReturn(List.of(review));
+        assertEquals(List.of(83), machine.nowServing(room));
+    }
+
     private QueueEntryJpaEntity entry(int number, int seconds) {
         return QueueEntryJpaEntity.waiting(UUID.randomUUID(), doctor, room, null,
                 LocalDate.of(2026, 11, 17), number, NOW.plusSeconds(seconds));
+    }
+
+    private QueueEntryJpaEntity reviewEntry(int number, int seconds) {
+        return QueueEntryJpaEntity.resultReview(UUID.randomUUID(), doctor, room, LocalDate.of(2026, 11, 17), number,
+                NOW.plusSeconds(seconds));
     }
 
     private void location(QueueEntryJpaEntity row) {

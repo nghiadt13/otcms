@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.UUID;
 
 public interface QueueStateMachine {
+    /** Calls the next waiting patient. A blank stage lets the system pick: result review first, then exam (UC32). */
     QueueRoomDtos.Entry callNext(UUID roomId, String stage, AuthenticatedAccount actor);
     QueueRoomDtos.Entry markAbsent(UUID entryId, AuthenticatedAccount actor);
     QueueRoomDtos.Entry returnFromAbsence(UUID entryId, UUID beforeEntryId, String reason, AuthenticatedAccount actor);

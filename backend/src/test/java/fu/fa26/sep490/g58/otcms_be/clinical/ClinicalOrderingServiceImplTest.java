@@ -96,6 +96,25 @@ class ClinicalOrderingServiceImplTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void submittingANewRoundClosesTheOpenResultReviewOfTheVisit() {
+        var review = mock(fu.fa26.sep490.g58.otcms_be.visit.service.ResultReviewQueueService.class);
+        var reviewPort = (org.springframework.beans.factory.ObjectProvider<fu.fa26.sep490.g58.otcms_be.visit.service.ResultReviewQueueService>)
+                mock(org.springframework.beans.factory.ObjectProvider.class);
+        doAnswer(invocation -> {
+            ((java.util.function.Consumer<fu.fa26.sep490.g58.otcms_be.visit.service.ResultReviewQueueService>) invocation.getArgument(0)).accept(review);
+            return null;
+        }).when(reviewPort).ifAvailable(any());
+        var withReview = new ClinicalOrderingServiceImpl(
+                new fu.fa26.sep490.g58.otcms_be.clinical.service.impl.ClinicalOrderPreparationService(visits, catalog),
+                writer, orders, rounds, Clock.fixed(Instant.parse("2026-11-04T10:00:00Z"), ZoneOffset.UTC),
+                mock(fu.fa26.sep490.g58.otcms_be.common.service.CoordinationGuardService.class),
+                mock(ClinicalOrderCancellationBillingPort.class), reviewPort);
+        withReview.submit(command(request(labId, "Reason", null, null)));
+        verify(review).closeOpenReviewForVisit(visitId);
+    }
+
+    @Test
     void rejectsUnrelatedDoctor() {
         assertEquals("MSG-40", assertThrows(ClinicalOperationException.class,
                 () -> service.submit(new ClinicalOrderingService.SubmitRound(visitId, UUID.randomUUID(),

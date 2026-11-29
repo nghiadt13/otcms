@@ -11,6 +11,7 @@ import fu.fa26.sep490.g58.otcms_be.common.security.AccountRole;
 import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
 import fu.fa26.sep490.g58.otcms_be.config.AppointmentBookingProperties;
 import fu.fa26.sep490.g58.otcms_be.staff.service.DoctorScheduleService;
+import fu.fa26.sep490.g58.otcms_be.staff.service.StaffRoomAssignmentQueryService;
 import fu.fa26.sep490.g58.otcms_be.visit.exception.VisitOperationException;
 import fu.fa26.sep490.g58.otcms_be.visit.model.entity.QueueEntryJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.visit.model.entity.VisitRoomJpaEntity;
@@ -36,11 +37,12 @@ class ServiceQueueTechnicianAccessTest {
     private final VisitRoomJpaRepository rooms = mock(VisitRoomJpaRepository.class);
     private final AppointmentBookingProperties booking = mock(AppointmentBookingProperties.class);
     private final ImagingRoomQueueService imagingRooms = mock(ImagingRoomQueueService.class);
+    private final StaffRoomAssignmentQueryService staffAssignments = mock(StaffRoomAssignmentQueryService.class);
     private final AuthenticatedAccount technician = new AuthenticatedAccount(account, AccountRole.IMAGING_TECHNICIAN, UUID.randomUUID());
     private final QueueStateMachineImpl machine = new QueueStateMachineImpl(queue, rooms,
             mock(ReceptionistAccountAccessService.class), mock(DoctorAccountAccessService.class),
             mock(DoctorScheduleService.class), booking, mock(AuditLogWriter.class), Clock.fixed(NOW, ZoneId.of("UTC")),
-            imagingRooms);
+            imagingRooms, staffAssignments);
 
     @BeforeEach
     void setup() {
@@ -75,5 +77,33 @@ class ServiceQueueTechnicianAccessTest {
         when(imagingRooms.isAssignedTechnician(account, room)).thenReturn(true);
         assertEquals("MSG-40", assertThrows(VisitOperationException.class,
                 () -> machine.callNext(room, "EXAM", technician)).code());
+    }
+
+    @Test
+    void laboratoryTechnicianOnShiftCallsAndMarksAbsentInTheServiceQueueOnly() {
+        AuthenticatedAccount lab = new AuthenticatedAccount(account, AccountRole.LAB_TECHNICIAN, UUID.randomUUID());
+        when(staffAssignments.isLabTechnicianAssigned(account, room, NOW)).thenReturn(true);
+        QueueEntryJpaEntity entry = QueueEntryJpaEntity.service(UUID.randomUUID(), UUID.randomUUID(), room, null,
+                LocalDate.of(2026, 11, 17), 1, NOW.toEpochMilli(), NOW);
+        when(queue.lockRoom(room, "SERVICE")).thenReturn(List.of(entry));
+        QueueRoomRepository.Location location = mock(QueueRoomRepository.Location.class);
+        when(location.getRoomId()).thenReturn(room);
+        when(location.getStage()).thenReturn("SERVICE");
+        when(queue.findLocation(entry.getId())).thenReturn(Optional.of(location));
+
+        assertEquals("CALLED", machine.callNext(room, "SERVICE", lab).status());
+        assertEquals("ABSENT", machine.markAbsent(entry.getId(), lab).status());
+        assertEquals("MSG-40", assertThrows(VisitOperationException.class,
+                () -> machine.callNext(room, "EXAM", lab)).code());
+        assertEquals("MSG-40", assertThrows(VisitOperationException.class,
+                () -> machine.callNext(room, null, lab)).code());
+    }
+
+    @Test
+    void laboratoryTechnicianNotOnShiftInTheRoomIsDenied() {
+        AuthenticatedAccount lab = new AuthenticatedAccount(account, AccountRole.LAB_TECHNICIAN, UUID.randomUUID());
+        when(staffAssignments.isLabTechnicianAssigned(any(), any(), any())).thenReturn(false);
+        assertEquals("MSG-40", assertThrows(VisitOperationException.class,
+                () -> machine.callNext(room, "SERVICE", lab)).code());
     }
 }

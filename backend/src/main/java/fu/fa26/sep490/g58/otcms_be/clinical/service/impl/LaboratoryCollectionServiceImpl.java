@@ -37,6 +37,7 @@ public class LaboratoryCollectionServiceImpl implements LaboratoryCollectionServ
     private final GetClinicServiceCatalogService serviceCatalog;
     private final PatientProfileDirectory patients;
     private final ServiceQueueService serviceQueue;
+    private final org.springframework.beans.factory.ObjectProvider<fu.fa26.sep490.g58.otcms_be.visit.service.ResultReviewQueueService> resultReview;
 
     public LaboratoryCollectionServiceImpl(ServiceOrderRepository orders, StaffRoomAssignmentQueryService assignments,
             LaboratorySampleService samples, CoordinationGuardService guard, AuditLogWriter audit, Clock clock,
@@ -44,7 +45,7 @@ public class LaboratoryCollectionServiceImpl implements LaboratoryCollectionServ
             fu.fa26.sep490.g58.otcms_be.staff.service.DoctorProfileIdentityQueryService doctors,
             fu.fa26.sep490.g58.otcms_be.notification.service.NotificationPublisher notifications,
             GetClinicServiceCatalogService serviceCatalog, PatientProfileDirectory patients) {
-        this(orders, assignments, samples, guard, audit, clock, drafts, doctors, notifications, serviceCatalog, patients, null);
+        this(orders, assignments, samples, guard, audit, clock, drafts, doctors, notifications, serviceCatalog, patients, null, null);
     }
 
     @Autowired
@@ -54,8 +55,9 @@ public class LaboratoryCollectionServiceImpl implements LaboratoryCollectionServ
             fu.fa26.sep490.g58.otcms_be.staff.service.DoctorProfileIdentityQueryService doctors,
             fu.fa26.sep490.g58.otcms_be.notification.service.NotificationPublisher notifications,
             GetClinicServiceCatalogService serviceCatalog, PatientProfileDirectory patients,
-            ServiceQueueService serviceQueue) {
-        this.orders = orders; this.assignments = assignments; this.samples = samples; this.guard = guard; this.audit = audit; this.clock = clock; this.drafts = drafts; this.doctors = doctors; this.notifications = notifications; this.serviceCatalog = serviceCatalog; this.patients = patients; this.serviceQueue = serviceQueue;
+            ServiceQueueService serviceQueue,
+            org.springframework.beans.factory.ObjectProvider<fu.fa26.sep490.g58.otcms_be.visit.service.ResultReviewQueueService> resultReview) {
+        this.orders = orders; this.assignments = assignments; this.samples = samples; this.guard = guard; this.audit = audit; this.clock = clock; this.drafts = drafts; this.doctors = doctors; this.notifications = notifications; this.serviceCatalog = serviceCatalog; this.patients = patients; this.serviceQueue = serviceQueue; this.resultReview = resultReview;
     }
     @Override @Transactional
     public void approve(UUID orderId, AuthenticatedAccount actor, boolean checked, boolean critical) {
@@ -72,6 +74,9 @@ public class LaboratoryCollectionServiceImpl implements LaboratoryCollectionServ
         state.put("sampleId", sample.id().toString()); state.put("critical", critical);
         audit.record(AuditEntry.builder("laboratory", "LABORATORY", "RELEASE_RESULT", "SERVICE_ORDER").entityId(orderId)
                 .actorAccountId(actor.accountId()).actorType("LAB_TECHNICIAN").afterState(state).occurredAt(now).build());
+        // CF-04 (NF-04, BR-30): the released result may complete the round, so the patient joins the result-review queue
+        // in the same way as the imaging module does.
+        if (resultReview != null) resultReview.ifAvailable(review -> review.onOrderResultAvailable(orderId));
         notifications.publish(doctorAccount, new fu.fa26.sep490.g58.otcms_be.notification.model.NotificationMessage("LAB_RESULT",
                 critical ? "Kết quả xét nghiệm nguy cấp cần được xử lý" : "Kết quả xét nghiệm đã được duyệt",
                 critical ? "Có kết quả xét nghiệm nguy cấp mới. Vui lòng xem kết quả và thông báo cho bệnh nhân."

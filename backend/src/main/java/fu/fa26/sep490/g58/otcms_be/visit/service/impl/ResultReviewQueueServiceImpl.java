@@ -64,16 +64,18 @@ public class ResultReviewQueueServiceImpl implements ResultReviewQueueService {
         if (!queue.findOpenResultReviewByVisit(visit.getId(), ServiceQueueRepository.OPEN).isEmpty()) return;
         // BR-29: the attending doctor's room is the room of the visit's exam entry (follows doctor transfers).
         QueueEntryJpaEntity exam = queue.findExamByVisit(visit.getId()).orElse(null);
-        if (exam == null || exam.getRoomId() == null || "CANCELLED".equals(exam.getStatus())) {
-            log.warn("Visit {} has all round results but no attending doctor room; no result-review entry", visit.getId());
+        if (exam == null || exam.getRoomId() == null || exam.getQueueNumber() == null || "CANCELLED".equals(exam.getStatus())) {
+            log.warn("Visit {} has all round results but no attending doctor room or exam number; no result-review entry", visit.getId());
             return;
         }
         VisitRoomJpaEntity room = rooms.findByIdForUpdate(exam.getRoomId()).orElse(null);
         if (room == null) return;
         Instant now = clock.instant();
         LocalDate day = now.atZone(booking.clinicTimeZone()).toLocalDate();
-        int number = queue.maxNumber(room.getId(), QueueEntryJpaEntity.STAGE_RESULT_REVIEW, day) + 1;
-        queue.save(QueueEntryJpaEntity.resultReview(visit.getId(), exam.getDoctorProfileId(), room.getId(), day, number, now));
+        // R4-18: the review row reuses the patient's exam number (R3 asks for no new number). The unique index
+        // uq_queue_entries_exam_number covers EXAM rows only, so this number cannot violate it.
+        queue.save(QueueEntryJpaEntity.resultReview(visit.getId(), exam.getDoctorProfileId(), room.getId(), day,
+                exam.getQueueNumber(), now));
         var identity = patients.findClinicalIdentities(List.of(visit.getPatientProfileId())).get(visit.getPatientProfileId());
         String name = identity == null || identity.fullName() == null ? "bệnh nhân" : identity.fullName();
         String roomLabel = room.getDisplayLabel() == null || room.getDisplayLabel().isBlank() ? room.getRoomCode() : room.getDisplayLabel();
@@ -81,5 +83,13 @@ public class ResultReviewQueueServiceImpl implements ResultReviewQueueService {
         notifications.publishToPatient(visit.getPatientProfileId(), new NotificationMessage(NOTIFICATION_TYPE,
                 "Đã có kết quả cận lâm sàng", "Đã có đủ kết quả cận lâm sàng của " + name + ". Vui lòng đến phòng "
                 + roomLabel + " để bác sĩ đọc kết quả.", NotificationRelatedKind.VISIT, visit.getId()));
+    }
+
+    @Override
+    @Transactional
+    public void closeOpenReviewForVisit(UUID visitId) {
+        Instant now = clock.instant();
+        // Same open statuses as the idempotency check above, so an ABSENT review entry cannot block the next round.
+        queue.findOpenResultReviewByVisit(visitId, ServiceQueueRepository.OPEN).forEach(entry -> entry.closeStay(now));
     }
 }
