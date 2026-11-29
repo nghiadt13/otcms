@@ -158,6 +158,5 @@ class ProductionReadinessGateTest {
         assertTrue(gate.protects("patch", "/api/v1/visits/123/care-assignments/456/completion"));
         assertTrue(gate.protects("delete", "/api/v1/admin/visit-rooms/123"));
         assertTrue(gate.protects("POST", "/api/v1/visits/walk-ins"));
-        assertTrue(gate.protects("POST", "/api/v1/visits/123/follow-up-appointments"));
     }
 }

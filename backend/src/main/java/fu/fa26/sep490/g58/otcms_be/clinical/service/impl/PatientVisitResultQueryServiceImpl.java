@@ -240,13 +240,13 @@ public class PatientVisitResultQueryServiceImpl implements PatientVisitResultQue
         String direction = ClinicalExamFieldRules.directionText(source.treatmentDirections());
         String careAdvice = join(advice.homeCareAdvice(), advice.activityAdvice(), advice.rehabilitationAdvice(), advice.warningSigns());
         String followUpNote = null;
-        if (Boolean.TRUE.equals(advice.followUpIndicated())) {
+        if (advice.followUpDate() != null || Boolean.TRUE.equals(advice.followUpIndicated())) {
             followUpNote = advice.followUpRecommendation() == null || advice.followUpRecommendation().isBlank()
-                    ? "Bác sĩ có hẹn tái khám nhưng chưa ghi ngày."
+                    ? (advice.followUpDate() == null ? "Bác sĩ có hẹn tái khám nhưng chưa ghi ngày." : null)
                     : advice.followUpRecommendation();
         }
         return new ExaminationSection(value(source.reasonForVisit()), value(source.symptoms()), value(source.examinationFindings()),
-                primary, secondary, direction, careAdvice, null, followUpNote,
+                primary, secondary, direction, careAdvice, advice.followUpDate(), followUpNote,
                 source.injuryBodySite(), source.injurySide(), source.injuryMechanism(), source.injuryDescription());
     }
 

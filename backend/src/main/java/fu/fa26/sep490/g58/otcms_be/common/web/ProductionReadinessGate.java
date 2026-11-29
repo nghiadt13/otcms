@@ -85,7 +85,6 @@ public final class ProductionReadinessGate {
                 || path.startsWith("/api/v1/admin/clinic-services/")
                 || path.startsWith("/api/v1/admin/visit-rooms/") || path.equals("/api/v1/admin/visit-rooms")
                 || path.matches("/api/v1/visits/[^/]+/care-assignments(?:/[^/]+/(?:extensions|completion))?")
-                || path.matches("/api/v1/visits/[^/]+/follow-up-appointments")
                 // pending-hold/cancel only releases a payment hold (frees capacity), so it is never gated.
                 || path.matches("/api/v1/appointments/(?!pending-hold/)[^/]+/(?:status|check-in|reassign|cancel|reschedule)");
     }

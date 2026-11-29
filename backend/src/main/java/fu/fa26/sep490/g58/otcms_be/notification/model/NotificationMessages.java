@@ -1,6 +1,7 @@
 package fu.fa26.sep490.g58.otcms_be.notification.model;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -30,6 +31,9 @@ public final class NotificationMessages {
 
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu",
             Locale.forLanguageTag("vi-VN")).withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
+
+    private static final DateTimeFormatter LOCAL_DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu",
+            Locale.forLanguageTag("vi-VN"));
 
     private NotificationMessages() { }
     public static NotificationMessage appointmentBooked(UUID id, Instant at, String doctor) {
@@ -94,6 +98,20 @@ public final class NotificationMessages {
         return new NotificationMessage(FOLLOW_UP_OVERDUE, "Quá hạn tái khám", patientName(patientName)
                 + " chưa quay lại theo hẹn ngày " + DATE.format(at) + ", vui lòng liên hệ phòng khám để đặt lịch.",
                 NotificationRelatedKind.APPOINTMENT, appointmentId);
+    }
+    /** MSG-80 (date-only follow-up): reminder before a doctor-recommended follow-up date recorded in UC42. */
+    public static NotificationMessage followUpDateReminder(UUID visitId, LocalDate followUpDate, String patientName) {
+        return new NotificationMessage(FOLLOW_UP_REMINDER, "Nhắc lịch tái khám",
+                "Nhắc tái khám: " + patientName(patientName) + " có mốc hẹn tái khám dự kiến ngày "
+                + LOCAL_DATE.format(followUpDate) + ", vui lòng đặt lịch khám.",
+                NotificationRelatedKind.VISIT, visitId);
+    }
+    /** MSG-80 (date-only follow-up overdue): a doctor-recommended follow-up date has passed without a new booking/visit. */
+    public static NotificationMessage followUpDateOverdue(UUID visitId, LocalDate followUpDate, String patientName) {
+        return new NotificationMessage(FOLLOW_UP_OVERDUE, "Quá hạn tái khám", patientName(patientName)
+                + " chưa quay lại theo mốc tái khám ngày " + LOCAL_DATE.format(followUpDate)
+                + ", vui lòng liên hệ phòng khám để đặt lịch.",
+                NotificationRelatedKind.VISIT, visitId);
     }
     private static String patientName(String name) {
         return name == null || name.isBlank() ? "Bệnh nhân" : name.trim();

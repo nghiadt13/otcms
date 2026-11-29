@@ -1,7 +1,6 @@
 package fu.fa26.sep490.g58.otcms_be.appointment.exception;
 
 import fu.fa26.sep490.g58.otcms_be.appointment.controller.AppointmentBookingController;
-import fu.fa26.sep490.g58.otcms_be.appointment.controller.AppointmentFollowUpController;
 import fu.fa26.sep490.g58.otcms_be.appointment.exception.AppointmentBookingException;
 import fu.fa26.sep490.g58.otcms_be.common.api.ErrorResponse;
 import fu.fa26.sep490.g58.otcms_be.common.web.CorrelationIdFilter;
@@ -14,7 +13,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 
-@RestControllerAdvice(assignableTypes = {AppointmentBookingController.class, AppointmentFollowUpController.class,
+@RestControllerAdvice(assignableTypes = {AppointmentBookingController.class,
         fu.fa26.sep490.g58.otcms_be.appointment.controller.AppointmentArrivalController.class})
 public class AppointmentBookingExceptionHandler {
     /** Wrong role on a booking/arrival endpoint (MSG-50 = access denied in the appointment flow). */

@@ -36,7 +36,12 @@ public class AfterVisitAdviceServiceImpl implements AfterVisitAdviceService {
                 .orElseThrow(() -> new ClinicalOperationException("MSG-41"));
         examination.updateAfterVisitAdvice(command.homeCareAdvice(), command.activityAdvice(),
                 command.rehabilitationAdvice(), command.warningSigns(), command.followUpRecommendation(), now);
-        if (command.followUpIndicated() != null) examination.setFollowUpIndicated(command.followUpIndicated());
+        examination.setFollowUpDate(command.followUpDate());
+        if (command.followUpIndicated() != null) {
+            examination.setFollowUpIndicated(command.followUpIndicated());
+        } else if (command.followUpDate() != null) {
+            examination.setFollowUpIndicated(true);
+        }
         examination = examinations.save(examination);
         return view(examination);
     }
@@ -64,13 +69,14 @@ public class AfterVisitAdviceServiceImpl implements AfterVisitAdviceService {
         return new AdviceView(examination.getVisitId(), examination.getHomeCareAdvice(),
                 examination.getActivityAdvice(), examination.getRehabilitationAdvice(),
                 examination.getWarningSigns(), examination.getFollowUpRecommendation(),
-                examination.getStatus(), examination.getUpdatedAt(), examination.getVersion(), examination.getFollowUpIndicated());
+                examination.getStatus(), examination.getUpdatedAt(), examination.getVersion(),
+                examination.getFollowUpIndicated(), examination.getFollowUpDate());
     }
 
     private static boolean hasAdvice(AdviceCommand command) {
         return present(command.homeCareAdvice()) || present(command.activityAdvice())
                 || present(command.rehabilitationAdvice()) || present(command.warningSigns())
-                || present(command.followUpRecommendation());
+                || present(command.followUpRecommendation()) || command.followUpDate() != null;
     }
 
     private static boolean present(String value) {

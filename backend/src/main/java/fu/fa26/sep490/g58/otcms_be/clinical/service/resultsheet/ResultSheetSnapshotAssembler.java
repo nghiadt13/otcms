@@ -73,6 +73,9 @@ public class ResultSheetSnapshotAssembler {
         lines.add("Hoạt động: " + value(advice.activityAdvice()));
         lines.add("Phục hồi chức năng: " + value(advice.rehabilitationAdvice()));
         lines.add("Dấu hiệu cảnh báo: " + value(advice.warningSigns()));
+        if (advice.followUpDate() != null) {
+            lines.add("Ngày tái khám dự kiến: " + advice.followUpDate().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu")));
+        }
         lines.add("Tái khám: " + value(advice.followUpRecommendation()));
         lines.add("Bác sĩ: " + value(doctors.findDoctorNames(List.of(doctorId)).get(doctorId)));
         lines.add("Giờ phát hành: " + TIME.format(issuedAt));

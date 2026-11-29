@@ -8,6 +8,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -33,16 +34,28 @@ public final class ClinicalDtos {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record AdviceRequest(String homeCareAdvice, String activityAdvice, String rehabilitationAdvice,
-            String warningSigns, String followUpRecommendation, Boolean followUpIndicated) {
+            String warningSigns, String followUpRecommendation, Boolean followUpIndicated, LocalDate followUpDate) {
         public AdviceRequest(String homeCareAdvice, String activityAdvice, String rehabilitationAdvice,
                 String warningSigns, String followUpRecommendation) {
-            this(homeCareAdvice, activityAdvice, rehabilitationAdvice, warningSigns, followUpRecommendation, null);
+            this(homeCareAdvice, activityAdvice, rehabilitationAdvice, warningSigns, followUpRecommendation, null, null);
+        }
+        public AdviceRequest(String homeCareAdvice, String activityAdvice, String rehabilitationAdvice,
+                String warningSigns, String followUpRecommendation, Boolean followUpIndicated) {
+            this(homeCareAdvice, activityAdvice, rehabilitationAdvice, warningSigns, followUpRecommendation, followUpIndicated, null);
         }
     }
 
     public record AdviceResponse(UUID visitId, String homeCareAdvice, String activityAdvice,
             String rehabilitationAdvice, String warningSigns, String followUpRecommendation,
-            ClinicalExaminationStatus examinationStatus, Instant updatedAt, Long version, Boolean followUpIndicated) { }
+            ClinicalExaminationStatus examinationStatus, Instant updatedAt, Long version,
+            Boolean followUpIndicated, LocalDate followUpDate) {
+        public AdviceResponse(UUID visitId, String homeCareAdvice, String activityAdvice,
+                String rehabilitationAdvice, String warningSigns, String followUpRecommendation,
+                ClinicalExaminationStatus examinationStatus, Instant updatedAt, Long version, Boolean followUpIndicated) {
+            this(visitId, homeCareAdvice, activityAdvice, rehabilitationAdvice, warningSigns, followUpRecommendation,
+                    examinationStatus, updatedAt, version, followUpIndicated, null);
+        }
+    }
 
     /**
      * UC-38 amendment. A section that is present replaces the stored section as a whole; an absent section is left

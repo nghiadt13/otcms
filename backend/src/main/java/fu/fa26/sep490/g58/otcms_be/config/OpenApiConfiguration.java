@@ -124,7 +124,6 @@ public class OpenApiConfiguration {
                 Map.entry("/api/v1/appointments/{id}/reassign", Map.of(PathItem.HttpMethod.POST, List.of("400", "401", "403", "409", "503"))),
                 Map.entry("/api/v1/appointments/{id}/check-in", Map.of(PathItem.HttpMethod.POST, List.of("400", "401", "403", "409", "503"))),
                 Map.entry("/api/v1/appointments/{id}/status", Map.of(PathItem.HttpMethod.PATCH, List.of("400", "401", "403", "409", "503"))),
-                Map.entry("/api/v1/visits/{visitId}/follow-up-appointments", Map.of(PathItem.HttpMethod.POST, List.of("400", "401", "403", "409", "503"))),
                 Map.entry("/api/v1/visits/walk-ins", Map.of(PathItem.HttpMethod.POST, List.of("400", "401", "403", "409", "503"))),
                 Map.entry("/api/v1/system/production-readiness", Map.of(PathItem.HttpMethod.GET, List.of("401"))));
 
@@ -142,7 +141,6 @@ public class OpenApiConfiguration {
         });
 
         setCreatedResponse(openApi, "/api/v1/appointments", "Appointment", true);
-        setCreatedResponse(openApi, "/api/v1/visits/{visitId}/follow-up-appointments", "Appointment", true);
         setCreatedResponse(openApi, "/api/v1/visits/walk-ins", "WalkInResponse", false);
         responses.forEach((path, byMethod) -> {
             PathItem pathItem = openApi.getPaths().get(path);

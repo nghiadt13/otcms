@@ -191,8 +191,25 @@ class AfterVisitAdviceServiceImplTest {
         var view = service.getAdvice(visitId, doctorId);
         assertNull(view.homeCareAdvice());
         assertNull(view.followUpRecommendation());
+        assertNull(view.followUpDate());
         assertEquals(ClinicalExaminationStatus.DRAFT, view.examinationStatus());
         verify(examinations, never()).save(any());
+    }
+
+    @Test
+    void followUpDateAloneIsAcceptedAndAutoIndicatesFollowUp() {
+        var examination = ClinicalExaminationJpaEntity.create(visitId, "Reason", null, null, null, null,
+                null, ClinicalExaminationStatus.COMPLETED, now);
+        when(examinations.findByVisitId(visitId)).thenReturn(Optional.of(examination));
+        when(examinations.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        var targetDate = java.time.LocalDate.of(2027, 3, 28);
+        var view = service.recordAdvice(new AfterVisitAdviceService.AdviceCommand(
+                visitId, doctorId, null, null, null, null, null, null, targetDate));
+        assertEquals(targetDate, view.followUpDate());
+        assertEquals(Boolean.TRUE, view.followUpIndicated());
+        assertEquals(targetDate, examination.getFollowUpDate());
+        assertEquals(Boolean.TRUE, examination.getFollowUpIndicated());
+        verify(examinations).save(examination);
     }
 
     @Test

@@ -139,14 +139,21 @@ public class ResultAmendmentService {
     private void amendAdvice(ClinicalExaminationJpaEntity exam, AdviceRequest body, Map<String, Object> before,
             Map<String, Object> after, java.time.Instant now) {
         if (blank(body.homeCareAdvice()) && blank(body.activityAdvice()) && blank(body.rehabilitationAdvice())
-                && blank(body.warningSigns()) && blank(body.followUpRecommendation())) throw error("MSG-39");
+                && blank(body.warningSigns()) && blank(body.followUpRecommendation()) && body.followUpDate() == null) {
+            throw error("MSG-39");
+        }
         before.put("advice", adviceState(exam.getHomeCareAdvice(), exam.getActivityAdvice(), exam.getRehabilitationAdvice(),
-                exam.getWarningSigns(), exam.getFollowUpRecommendation(), exam.getFollowUpIndicated()));
+                exam.getWarningSigns(), exam.getFollowUpRecommendation(), exam.getFollowUpIndicated(), exam.getFollowUpDate()));
         exam.updateAfterVisitAdvice(body.homeCareAdvice(), body.activityAdvice(), body.rehabilitationAdvice(),
                 body.warningSigns(), body.followUpRecommendation(), now);
-        if (body.followUpIndicated() != null) exam.setFollowUpIndicated(body.followUpIndicated());
+        exam.setFollowUpDate(body.followUpDate());
+        if (body.followUpIndicated() != null) {
+            exam.setFollowUpIndicated(body.followUpIndicated());
+        } else if (body.followUpDate() != null) {
+            exam.setFollowUpIndicated(true);
+        }
         after.put("advice", adviceState(body.homeCareAdvice(), body.activityAdvice(), body.rehabilitationAdvice(),
-                body.warningSigns(), body.followUpRecommendation(), exam.getFollowUpIndicated()));
+                body.warningSigns(), body.followUpRecommendation(), exam.getFollowUpIndicated(), exam.getFollowUpDate()));
     }
 
     private void amendPrescription(UUID visitId, PrescriptionAmendment body, Map<String, Object> before, Map<String, Object> after) {
@@ -178,11 +185,12 @@ public class ResultAmendmentService {
     }
 
     private static Map<String, Object> adviceState(String homeCare, String activity, String rehabilitation, String warnings,
-            String followUp, Boolean followUpIndicated) {
+            String followUp, Boolean followUpIndicated, java.time.LocalDate followUpDate) {
         Map<String, Object> state = new LinkedHashMap<>();
         state.put("homeCareAdvice", homeCare); state.put("activityAdvice", activity);
         state.put("rehabilitationAdvice", rehabilitation); state.put("warningSigns", warnings);
         state.put("followUpRecommendation", followUp); state.put("followUpIndicated", followUpIndicated);
+        state.put("followUpDate", followUpDate == null ? null : followUpDate.toString());
         return state;
     }
 
@@ -201,7 +209,7 @@ public class ResultAmendmentService {
                         .map(d -> new DiagnosisResponse(d.getCode(), d.getType())).toList(), exam.getVersion(), exam.getInjuryDescription(), directionsOf(exam));
         var advice = new AdviceResponse(visitId, exam.getHomeCareAdvice(), exam.getActivityAdvice(), exam.getRehabilitationAdvice(),
                 exam.getWarningSigns(), exam.getFollowUpRecommendation(), exam.getStatus(), exam.getUpdatedAt(), exam.getVersion(),
-                exam.getFollowUpIndicated());
+                exam.getFollowUpIndicated(), exam.getFollowUpDate());
         var items = prescriptions.findByVisitId(visitId).filter(p -> p.getStatus() == ClinicalPrescriptionStatus.ISSUED)
                 .map(p -> prescriptionItems.findByPrescriptionIdOrderByLineNumberAsc(p.getId()).stream()
                         .map(i -> new ItemResponse(i.getLineNumber(), i.getMedicine(), i.getDose(), i.getFrequency(), i.getUsage())).toList())

@@ -52,6 +52,16 @@ class ResultSheetSnapshotAssemblerTest {
     }
 
     @Test
+    void sheetPrintsExpectedFollowUpDateWhenRecorded() {
+        var examination = new Examination("Đau gối", "Đau", "Sưng", null, null, null, List.of(), null, null);
+        var lines = assemble(examination, new Advice(null, null, null, null, "Chụp X-quang kiểm tra liền xương",
+                true, LocalDate.of(2027, 3, 28)));
+
+        assertTrue(lines.contains("Ngày tái khám dự kiến: 28/03/2027"), lines.toString());
+        assertTrue(lines.contains("Tái khám: Chụp X-quang kiểm tra liền xương"), lines.toString());
+    }
+
+    @Test
     void unrecordedInjuryFieldsPrintDashes() {
         var examination = new Examination("Đau", "Đau", "Sưng", null, null, null, List.of(), null, null);
         var lines = assemble(examination, new Advice(null, null, null, null, null, null));

@@ -30,7 +30,8 @@ public class ClinicalExaminationHistoryQueryServiceImpl implements ClinicalExami
                     .sorted(Comparator.comparing((ClinicalDiagnosisJpaEntity d) -> d.getType().name()).thenComparing(ClinicalDiagnosisJpaEntity::getCode))
                     .map(d -> new Diagnosis(d.getCode(), d.getType())).toList();
             var advice = new Advice(exam.getHomeCareAdvice(), exam.getActivityAdvice(), exam.getRehabilitationAdvice(),
-                    exam.getWarningSigns(), exam.getFollowUpRecommendation(), exam.getFollowUpIndicated());
+                    exam.getWarningSigns(), exam.getFollowUpRecommendation(), exam.getFollowUpIndicated(),
+                    exam.getFollowUpDate());
             var examination = new Examination(exam.getReasonForVisit(), exam.getSymptoms(), exam.getExaminationFindings(),
                     exam.getInjuryBodySite(), exam.getInjurySide(), exam.getInjuryMechanism(), lines, exam.getInjuryDescription(),
                     exam.getTreatmentDirections()==null?null:List.of(exam.getTreatmentDirections()));

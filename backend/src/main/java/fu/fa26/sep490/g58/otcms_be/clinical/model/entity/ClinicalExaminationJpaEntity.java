@@ -3,6 +3,7 @@ package fu.fa26.sep490.g58.otcms_be.clinical.model.entity;
 import fu.fa26.sep490.g58.otcms_be.clinical.model.ClinicalExaminationStatus;
 import jakarta.persistence.*;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -24,6 +25,7 @@ public class ClinicalExaminationJpaEntity {
     @Column(name="warning_signs", columnDefinition="text") private String warningSigns;
     @Column(name="follow_up_recommendation", columnDefinition="text") private String followUpRecommendation;
     @Column(name="follow_up_indicated") private Boolean followUpIndicated;
+    @Column(name="follow_up_date") private LocalDate followUpDate;
     @Enumerated(EnumType.STRING) @Column(nullable=false, length=16) private ClinicalExaminationStatus status;
     @Column(name="created_at", nullable=false) private Instant createdAt;
     @Column(name="updated_at", nullable=false) private Instant updatedAt;
@@ -59,5 +61,7 @@ public class ClinicalExaminationJpaEntity {
     public String getFollowUpRecommendation(){return followUpRecommendation;}
     public Boolean getFollowUpIndicated(){return followUpIndicated;}
     public void setFollowUpIndicated(Boolean indicated){followUpIndicated=indicated;}
+    public LocalDate getFollowUpDate(){return followUpDate;}
+    public void setFollowUpDate(LocalDate date){followUpDate=date;}
     public Instant getCreatedAt(){return createdAt;} public Instant getUpdatedAt(){return updatedAt;} public Long getVersion(){return version;}
 }
