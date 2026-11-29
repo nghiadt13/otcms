@@ -16,6 +16,9 @@ import type {
   Prescription,
   ResultSheet,
   AmendChanges,
+  RoomCallResult,
+  RoomQueueEntry,
+  RoomQueueStage,
   TodayPatient,
   VisitContext,
 } from "../types/doctorExam";
@@ -56,6 +59,16 @@ export type PatientAppointmentPage = {
 export interface DoctorExamApi {
   capabilities: DoctorCapabilities;
   listTodayPatients(signal?: AbortSignal): Promise<TodayPatient[]>;
+  /** Phòng bác sĩ đang trực lúc này; null khi ngoài ca hoặc ca chưa gắn phòng (UC32). */
+  getCurrentRoomId(signal?: AbortSignal): Promise<string | null>;
+  /** Hàng của phòng theo khu: EXAM (khám mới) hoặc RESULT_REVIEW (đọc kết quả), theo thứ tự hàng. */
+  listRoomQueue(
+    roomId: string,
+    stage: RoomQueueStage,
+    signal?: AbortSignal,
+  ): Promise<RoomQueueEntry[]>;
+  /** Gọi người kế tiếp của phòng, không gửi stage. BE trả MSG-42 khi phòng đang bận, MSG-41 khi không còn ai chờ. */
+  callNextPatient(roomId: string): Promise<RoomCallResult>;
   getVisitContext(visitId: string, signal?: AbortSignal): Promise<VisitContext>;
   /** Bác sĩ bắt đầu khám: hẹn đặt trước → IN_PROGRESS, vãng lai → bước chăm sóc. */
   startExamination(context: VisitContext): Promise<void>;

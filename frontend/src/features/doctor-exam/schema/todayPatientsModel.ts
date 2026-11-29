@@ -1,8 +1,8 @@
 import type { TodayPatient, TodayStatus } from "../types/doctorExam";
 
 // Lọc, đếm và sắp danh sách "Bệnh nhân hôm nay" (UC35, plan 261111-0208 mục 1). Thứ tự: đang khám,
-// chờ kết luận, chờ khám (theo số thứ tự), chưa đến (theo giờ), đã xong. Không có nhóm ưu tiên và
-// không có chức năng gọi bệnh nhân (UC31–33 nằm ngoài phạm vi).
+// chờ kết luận, chờ khám (theo số thứ tự), chưa đến (theo giờ), đã xong. Không có nhóm ưu tiên.
+// Chia nhóm theo hàng phòng nằm ở todayPatientGroups.ts; nút gọi bệnh nhân ở TodayCallPanel.
 
 export type TodayFilter = "ALL" | TodayStatus;
 
@@ -55,7 +55,7 @@ const GROUP_ORDER: Record<TodayStatus, number> = {
 };
 
 /** Số thứ tự tăng dần; dòng chưa có số xếp sau. */
-function byQueueNumber(a: TodayPatient, b: TodayPatient): number {
+export function byQueueNumber(a: TodayPatient, b: TodayPatient): number {
   if (a.queueNumber === b.queueNumber) return 0;
   if (a.queueNumber === null) return 1;
   if (b.queueNumber === null) return -1;

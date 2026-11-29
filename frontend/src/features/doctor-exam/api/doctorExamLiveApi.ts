@@ -6,6 +6,7 @@ import * as visits from "./doctorExamLiveVisits";
 import * as prescription from "./doctorExamLivePrescription";
 import * as records from "./doctorExamLivePastRecords";
 import * as resultSheets from "./doctorExamLiveResultSheets";
+import * as roomQueue from "./doctorExamLiveRoomQueue";
 
 // Live Clinical/Diagnostic integration. Laboratory results remain unavailable.
 
@@ -20,6 +21,9 @@ export const doctorLiveApi: DoctorExamApi = {
     findingsReportPdfRequired: false, // UC-50 AF2: the PDF report is optional
   },
   listTodayPatients: queue.listTodayPatients,
+  getCurrentRoomId: roomQueue.getCurrentRoomId,
+  listRoomQueue: roomQueue.listRoomQueue,
+  callNextPatient: roomQueue.callNextPatient,
   getVisitContext: queue.getVisitContext,
   startExamination: queue.startExamination,
   finishVisit: queue.finishVisit,
