@@ -26,6 +26,7 @@ const AREA_PATHS: ReadonlySet<string> = new Set([
   PATIENT_ROUTES.reviews,
   PATIENT_ROUTES.prescriptions,
   PATIENT_ROUTES.payments,
+  PATIENT_ROUTES.paymentHistory,
   PATIENT_ROUTES.notifications,
 ]);
 
@@ -48,6 +49,11 @@ export function PortalAreaFrame({ children }: { children: ReactNode }) {
   const isProfileHistory =
     pathname.startsWith(`${PATIENT_ROUTES.profiles}/`) &&
     pathname.endsWith("/history");
+  // Chi tiết lịch hẹn (/portal/appointments/{id}, nơi huỷ lịch) cũng giữ menu trái; form đặt lịch
+  // (/portal/appointments/new) vẫn là màn riêng một cột.
+  const isAppointmentDetail =
+    pathname.startsWith(`${PATIENT_ROUTES.appointments}/`) &&
+    pathname !== PATIENT_ROUTES.newAppointment;
   return AREA_PATHS.has(pathname) ||
     isResultDemo ||
     isVisitDetail ||
@@ -56,7 +62,8 @@ export function PortalAreaFrame({ children }: { children: ReactNode }) {
     isReviewDetail ||
     isPrescriptionDetail ||
     isPaymentDetail ||
-    isProfileHistory ? (
+    isProfileHistory ||
+    isAppointmentDetail ? (
     <AreaShellWithPerson
       boxed={!isResultDemo && pathname !== PATIENT_ROUTES.account}
       compactOnMobile={pathname === PATIENT_ROUTES.reviews}

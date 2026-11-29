@@ -73,12 +73,6 @@ export function appointmentSentenceTime(startAt: string): string {
 export const refundNotice = (examFee: ExamFee): string =>
   `Phí khám ${formatCurrencyVnd(examFee.amount)} đã thanh toán trực tuyến sẽ không được hoàn lại.`;
 
-/** Câu chỉ dẫn khi đến quầy, cho lịch còn Đã đặt. Có mã BN thì ghi kèm. */
-export const arrivalNote = (patientCode: string | undefined): string =>
-  patientCode
-    ? `Khi đến phòng khám, báo mã bệnh nhân ${patientCode} hoặc số điện thoại và ngày sinh ở quầy lễ tân.`
-    : "Khi đến phòng khám, báo số điện thoại và ngày sinh của người khám ở quầy lễ tân.";
-
 /** Đường tới tiến độ lượt khám (phase 05) khi lịch đã có lượt khám. */
 export const visitHrefOf = (visitId: string | null): string | null =>
   visitId ? PATIENT_ROUTES.visitDetail(visitId) : null;

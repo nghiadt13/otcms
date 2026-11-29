@@ -8,7 +8,6 @@ import { StatusBadge } from "@/components/admin/StatusBadge";
 import { PortalPageHeader } from "@/components/patient/PortalPageHeader";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useLinkedProfiles } from "@/hooks/useLinkedProfiles";
 import { isApiError } from "@/lib/api/apiError";
 import {
   APPOINTMENT_STATUS_LABELS,
@@ -34,7 +33,6 @@ import { PatientExamQueueStatus } from "./PatientExamQueueStatus";
 import { PatientLoadError } from "./PatientLoadError";
 import {
   appointmentDetailTitle,
-  arrivalNote,
   refundNotice,
 } from "./patientAppointmentPresentation";
 
@@ -44,7 +42,6 @@ import {
 export function PatientAppointmentDetail({ id }: { id: string }) {
   const { appointment, loadedAt, loading, error, reload, replace } =
     usePatientAppointment(id);
-  const { profiles } = useLinkedProfiles();
   const queue = usePatientExamQueueEntry(appointment?.visitId ?? null);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
@@ -69,9 +66,6 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
       </DetailFrame>
     );
 
-  const patientCode = profiles.find(
-    (profile) => profile.id === appointment.patient.id,
-  )?.patientCode;
   // Mốc tính theo lúc tải lịch (`loadedAt`, cùng lúc BE tính allowedActions): đã tới giờ chưa, và có
   // phải ngày hôm nay (giờ VN) không.
   const started = Date.parse(appointment.startAt) <= loadedAt;
@@ -141,11 +135,6 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
             : remainingReschedules <= 0
               ? `Bạn đã sử dụng hết ${maxReschedules}/${maxReschedules} lượt đổi lịch trực tuyến. Lịch hẹn đã thanh toán không thể tự hủy trực tuyến; nếu cần hỗ trợ đặc biệt, vui lòng liên hệ quầy lễ tân.`
               : "Đã quá hạn tự đổi lịch (ít nhất 2 giờ trước giờ hẹn). Lịch hẹn đã thanh toán không thể tự hủy trực tuyến; nếu cần hỗ trợ đặc biệt, vui lòng liên hệ quầy lễ tân."}
-        </p>
-      ) : null}
-      {appointment.status === "BOOKED" && !started ? (
-        <p className="text-base text-muted-foreground">
-          {arrivalNote(patientCode)}
         </p>
       ) : null}
       <PatientAppointmentActions

@@ -10,10 +10,8 @@ import { Label } from "@/components/ui/label";
 import { useLinkedProfiles } from "@/hooks/useLinkedProfiles";
 import { formatAppMessage } from "@/lib/messages/appMessages";
 import { isBillingDateRangeValid } from "@/lib/domain/billingDateRangeRules";
-import { PaymentBackLink } from "./PaymentBackLink";
 import { PaymentHistoryList } from "./PaymentHistoryList";
 import { historyHref } from "./patientBillingPresentation";
-import { PATIENT_ROUTES } from "@/lib/routes/patientRoutes";
 
 const RANGE_ERROR_ID = "payment-history-range-error";
 
@@ -51,7 +49,6 @@ export function MyPaymentHistory({
 
   return (
     <div className="space-y-8">
-      <PaymentBackLink href={PATIENT_ROUTES.payments} label="Thanh toán" />
       <PortalPageHeader
         description="Các khoản đã thanh toán thành công. Chọn một dòng để xem phiếu thu."
         title="Lịch sử thanh toán"

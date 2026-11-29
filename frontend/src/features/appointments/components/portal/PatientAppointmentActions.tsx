@@ -65,11 +65,6 @@ export function PatientAppointmentActions({
           </button>
         ) : null}
       </div>
-      {canCancel ? (
-        <p className="text-base text-muted-foreground">
-          Muốn đổi giờ? Hủy lịch này rồi đặt lịch mới.
-        </p>
-      ) : null}
     </div>
   );
 }

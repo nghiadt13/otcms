@@ -4,7 +4,6 @@ import {
   appointmentDetailTitle,
   appointmentSentenceTime,
   appointmentWhenLabel,
-  arrivalNote,
   examFeeLabel,
   patientOfLabel,
   refundNotice,
@@ -44,11 +43,6 @@ describe("patientAppointmentPresentation", () => {
     expect(refundNotice({ amount: 200000, status: "PAID" })).toBe(
       `Phí khám ${formatCurrencyVnd(200000)} đã thanh toán trực tuyến sẽ không được hoàn lại.`,
     );
-  });
-
-  it("chỉ dẫn quầy ghi mã BN khi biết mã, không thì nói chung", () => {
-    expect(arrivalNote("BN-000123")).toContain("mã bệnh nhân BN-000123");
-    expect(arrivalNote(undefined)).not.toContain("BN-");
   });
 
   it("đường tới lượt khám chỉ có khi lịch có lượt khám", () => {

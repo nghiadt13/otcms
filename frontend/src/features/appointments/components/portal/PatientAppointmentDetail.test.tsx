@@ -167,13 +167,6 @@ describe("PatientAppointmentDetail: lịch đã thanh toán (Lan)", () => {
     expect(screen.getByText(/còn 2\/2 lượt/)).toBeInTheDocument();
   });
 
-  it("nhắc mã BN của người khám này ở quầy", async () => {
-    render(<PatientAppointmentDetail id="apt-1003" />);
-    expect(
-      await screen.findByText(/báo mã bệnh nhân BN-000456 hoặc số điện thoại/),
-    ).toBeInTheDocument();
-  });
-
   it("đổi lịch hẹn thành công không cần nhập lý do và giảm số lượt còn lại", async () => {
     const user = userEvent.setup();
     render(<PatientAppointmentDetail id="apt-1003" />);
@@ -184,9 +177,8 @@ describe("PatientAppointmentDetail: lịch đã thanh toán (Lan)", () => {
     expect(
       within(rescheduleDialog).queryByLabelText("Lý do đổi giờ"),
     ).not.toBeInTheDocument();
-    const select = await within(rescheduleDialog).findByLabelText(
-      "Giờ và bác sĩ",
-    );
+    const select =
+      await within(rescheduleDialog).findByLabelText("Giờ và bác sĩ");
     const options = within(select).getAllByRole("option");
     const futureSlotOption = options.find((opt) =>
       (opt as HTMLOptionElement).value.includes("14:00"),
@@ -233,9 +225,6 @@ describe("PatientAppointmentDetail: lịch chưa thanh toán (An)", () => {
     expect(toast.success).toHaveBeenCalledWith("Đã hủy lịch hẹn khám.");
     expect(
       screen.queryByRole("button", { name: "Hủy lịch hẹn" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByText("Muốn đổi giờ? Hủy lịch này rồi đặt lịch mới."),
     ).not.toBeInTheDocument();
   });
 
@@ -381,9 +370,6 @@ describe("PatientAppointmentDetail: hạn tự hủy 120 phút", () => {
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Hủy lịch hẹn" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByText("Muốn đổi giờ? Hủy lịch này rồi đặt lịch mới."),
     ).not.toBeInTheDocument();
   });
 });

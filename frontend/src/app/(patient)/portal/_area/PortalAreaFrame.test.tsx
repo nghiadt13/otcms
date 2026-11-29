@@ -75,6 +75,37 @@ describe("PortalAreaFrame", () => {
     ).toHaveAttribute("aria-current", "page");
   });
 
+  it("Lịch sử thanh toán: giữ cột trái, mục Thanh toán sáng", async () => {
+    pathname = "/portal/payments/history";
+    render(
+      <PortalAreaFrame>
+        <p>Nội dung lịch sử thanh toán</p>
+      </PortalAreaFrame>,
+    );
+
+    expect(await screen.findByText("Nam, 21/07/1992")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Thanh toán" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByText("Nội dung lịch sử thanh toán")).toBeInTheDocument();
+  });
+
+  it("chi tiết lịch hẹn (huỷ lịch): giữ cột trái, mục Lịch hẹn sáng", async () => {
+    pathname = "/portal/appointments/appt-1";
+    render(
+      <PortalAreaFrame>
+        <p>Chi tiết lịch hẹn</p>
+      </PortalAreaFrame>,
+    );
+
+    expect(await screen.findByText("Nam, 21/07/1992")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Lịch hẹn" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
   it("màn ngoài menu (đặt lịch): không vẽ cột trái", () => {
     pathname = "/portal/appointments/new";
     render(
