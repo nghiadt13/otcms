@@ -32,6 +32,15 @@ describe("buildProfilePutBody", () => {
     });
   });
 
+  it("bản thân: ưu tiên version từ form thay vì current.version để bắt 409 khi xung đột", () => {
+    expect(
+      buildProfilePutBody("SELF", current, {
+        address: "12 Nguyễn Huệ",
+        version: 3,
+      }),
+    ).toMatchObject({ version: 3 });
+  });
+
   it("trường được sửa thay trường cũ, giới tính đi qua khóa gender", () => {
     const body = buildProfilePutBody("SELF", current, {
       fullName: "Nguyễn Văn A",

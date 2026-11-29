@@ -123,10 +123,12 @@ export function PersonalInfoForm({
     setPending(true);
     try {
       const updated = detail
-        ? await updatePatientProfile(
-            detail.id,
-            updateRequestFromValues(values, changed),
-          )
+        ? await updatePatientProfile(detail.id, {
+            ...updateRequestFromValues(values, changed),
+            ...(detail.version !== undefined
+              ? { version: detail.version }
+              : {}),
+          })
         : await createOwnPatientProfile(values);
       const next = valuesFromDetail(updated);
       setBaseline(next);

@@ -73,7 +73,7 @@ export function buildProfilePutBody(
     ...common,
     phone: phone ?? "",
     phoneOwnerType: current.phoneOwnerType ?? "PATIENT",
-    version: current.version ?? 0,
+    version: changes.version ?? current.version ?? 0,
   };
 }
 

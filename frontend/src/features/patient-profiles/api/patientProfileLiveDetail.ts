@@ -58,6 +58,7 @@ export function toLiveProfileDetail(
       relationship === "SELF"
         ? ["update", "editHistory"]
         : ["update", "unlink", "editHistory"],
+    ...(response.version !== undefined ? { version: response.version } : {}),
   };
 }
 

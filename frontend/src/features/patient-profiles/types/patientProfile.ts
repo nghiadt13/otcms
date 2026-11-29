@@ -32,6 +32,8 @@ export interface PatientProfileDetail {
   hasVisits: boolean;
   editableFields: EditableProfileField[];
   allowedActions: ProfileAction[];
+  /** Số phiên bản dùng cho khóa lạc quan khi cập nhật hồ sơ Bản thân. */
+  version?: number;
 }
 
 export type IdentityDocumentType = "CCCD" | "PERSONAL_ID" | "PASSPORT";
@@ -61,9 +63,9 @@ export type AddDependentResult =
   | { status: "OTP_SENT"; linkId: string; maskedEmail?: string }
   | { status: "COUNTER_REQUIRED" };
 
-/** PATCH /api/v1/me/patient-profiles/{id}: chỉ các trường trong `editableFields`. */
+/** PATCH /api/v1/me/patient-profiles/{id}: chỉ các trường trong `editableFields`, kèm `version` nếu có. */
 export type UpdateProfileRequest = Partial<
-  Pick<PatientProfileDetail, EditableProfileField>
+  Pick<PatientProfileDetail, EditableProfileField | "version">
 >;
 
 /** Thân POST/PATCH hồ sơ ở dạng chung, để lớp API giả kiểm tra như BE. */

@@ -56,10 +56,10 @@ export function ProfileEditForm({
 
     setPending(true);
     try {
-      await updatePatientProfile(
-        detail.id,
-        updateRequestFromValues(values, editable),
-      );
+      await updatePatientProfile(detail.id, {
+        ...updateRequestFromValues(values, editable),
+        ...(detail.version !== undefined ? { version: detail.version } : {}),
+      });
       notifySuccess("MSG-84");
       onSaved();
     } catch (error) {
