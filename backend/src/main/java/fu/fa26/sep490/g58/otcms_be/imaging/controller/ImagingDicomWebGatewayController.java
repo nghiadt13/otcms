@@ -82,14 +82,6 @@ public class ImagingDicomWebGatewayController {
             denyAttempt(request, response, HttpStatus.METHOD_NOT_ALLOWED, null, "METHOD_DENIED");
             return;
         }
-        URI archiveUri = settings.getOrthancBaseUri();
-        if (archiveUri == null || archiveUri.getHost() == null || archiveUri.getUserInfo() != null
-                || archiveUri.getQuery() != null || archiveUri.getFragment() != null
-                || !("http".equalsIgnoreCase(archiveUri.getScheme())
-                || "https".equalsIgnoreCase(archiveUri.getScheme()))) {
-            denyAttempt(request, response, HttpStatus.BAD_GATEWAY, null, "ARCHIVE_CONFIG_UNAVAILABLE");
-            return;
-        }
         String relativePath = relativePath(request);
         if (relativePath == null) {
             denyAttempt(request, response, HttpStatus.NOT_FOUND, null, "SCOPE_INVALID");
@@ -120,6 +112,14 @@ public class ImagingDicomWebGatewayController {
         }
         if (!authorized) {
             denyAttempt(request, response, HttpStatus.NOT_FOUND, studyRef, "GRANT_DENIED");
+            return;
+        }
+        URI archiveUri = settings.getOrthancBaseUri();
+        if (archiveUri == null || archiveUri.getHost() == null || archiveUri.getUserInfo() != null
+                || archiveUri.getQuery() != null || archiveUri.getFragment() != null
+                || !("http".equalsIgnoreCase(archiveUri.getScheme())
+                || "https".equalsIgnoreCase(archiveUri.getScheme()))) {
+            denyAttempt(request, response, HttpStatus.BAD_GATEWAY, studyRef, "ARCHIVE_CONFIG_UNAVAILABLE");
             return;
         }
         if (!recordAccess(request, studyRef, "ALLOWED", "GRANT_VALID")) {

@@ -30,7 +30,9 @@ public class ActivityLogServiceImpl implements ActivityLogService {
             LocalDate start = f.isEmpty() ? null : LocalDate.parse(f);
             LocalDate end = t.isEmpty() ? null : LocalDate.parse(t);
             String category = clean(action);
-            if ((start != null && end != null && start.isAfter(end)) || page < 0 || size < 1 || size > 100
+            if ((start != null && end != null && start.isAfter(end))
+                || (start != null && start.getYear() >= 9999) || (end != null && end.getYear() >= 9999)
+                || page < 0 || size < 1 || size > 100
                 || (!category.isEmpty() && !CATEGORIES.contains(category))
                 || clean(record).length() > 200 || clean(actor).length() > 200) {
                 throw new IllegalArgumentException();

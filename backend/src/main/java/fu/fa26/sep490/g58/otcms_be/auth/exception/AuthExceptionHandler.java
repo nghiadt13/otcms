@@ -35,7 +35,11 @@ public class AuthExceptionHandler {
     }
     @ExceptionHandler(PasswordRecoveryException.class)
     public ResponseEntity<ErrorResponse> password(PasswordRecoveryException ex) {
-        HttpStatus status = "AUTHENTICATION_FAILED".equals(ex.getMessage()) ? HttpStatus.UNAUTHORIZED : HttpStatus.BAD_REQUEST;
+        HttpStatus status = switch (ex.getMessage()) {
+            case "AUTHENTICATION_FAILED" -> HttpStatus.UNAUTHORIZED;
+            case "RATE_LIMIT_EXCEEDED" -> HttpStatus.TOO_MANY_REQUESTS;
+            default -> HttpStatus.BAD_REQUEST;
+        };
         String code = switch (ex.getMessage()) {
             case "VALIDATION_FAILED", "CURRENT_PASSWORD_INVALID", "PASSWORD_REUSE_NOT_ALLOWED" -> "MSG-08";
             default -> ex.getMessage();

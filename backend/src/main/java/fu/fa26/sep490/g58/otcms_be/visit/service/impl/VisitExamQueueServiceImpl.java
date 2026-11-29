@@ -98,7 +98,9 @@ public class VisitExamQueueServiceImpl implements VisitExamQueueService {
         }
         requireMove(row, VisitExamStatus.IN_EXAMINATION);
         if (queue.existsOtherExamRow(doctorProfileId,
-                VisitExamStatus.IN_EXAMINATION.name(), visitId)) {
+                VisitExamStatus.IN_EXAMINATION.name(), visitId)
+                || queue.existsOtherExamRow(doctorProfileId,
+                VisitExamStatus.CALLED.name(), visitId)) {
             throw conflict();
         }
         row.startExamination(now);

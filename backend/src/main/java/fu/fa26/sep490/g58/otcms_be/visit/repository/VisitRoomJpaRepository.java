@@ -49,6 +49,14 @@ public interface VisitRoomJpaRepository extends JpaRepository<VisitRoomJpaEntity
                 select 1 from room_reservations
                 where room_id = :roomId
                   and (status = 'IN_PROGRESS' or (status = 'CLEANING' and reserved_until > :now))
+            ) or exists(
+                select 1 from queue_entries
+                where room_id = :roomId
+                  and status in ('WAITING', 'CALLED', 'ABSENT', 'IN_EXAMINATION')
+            ) or exists(
+                select 1 from work_shifts
+                where room_id = :roomId
+                  and ends_at > :now
             )
             """, nativeQuery = true)
     boolean hasBlockingUse(@Param("roomId") UUID roomId, @Param("now") Instant now);

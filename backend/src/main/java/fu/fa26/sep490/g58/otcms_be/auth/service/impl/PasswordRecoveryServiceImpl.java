@@ -26,10 +26,13 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.Base64;
+import java.util.Deque;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class PasswordRecoveryServiceImpl implements PasswordRecoveryService {
@@ -42,6 +45,7 @@ public class PasswordRecoveryServiceImpl implements PasswordRecoveryService {
     private final SecureRandom random = new SecureRandom();
     private final Clock clock;
     private EmailOtpService otp = new EmailOtpServiceImpl();
+    private final ConcurrentHashMap<String, Deque<Instant>> forgotAttemptsByIdentifier = new ConcurrentHashMap<>();
 
     @Autowired
     public PasswordRecoveryServiceImpl(AccountRepository accounts, VerificationCodeRepository challenges,
@@ -70,10 +74,13 @@ public class PasswordRecoveryServiceImpl implements PasswordRecoveryService {
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = PasswordRecoveryException.class)
     public String forgot(String identifier, AccountType portal) {
         if (portal != AccountType.PATIENT) return GENERIC_MESSAGE;
         String normalized = normalize(identifier);
+        Instant now = Instant.now(clock);
+        AuthProperties.RateLimit limit = resendLimit();
+        enforceIdentifierRateLimit(normalized, now, limit);
         AccountJpaEntity account = accounts.findByNormalizedEmail(normalized).orElse(null);
         if (account == null || !matchesPortal(account.getAccountType(), portal)
                 || (account.getStatus() != AccountStatus.ACTIVE
@@ -87,16 +94,21 @@ public class PasswordRecoveryServiceImpl implements PasswordRecoveryService {
                 || (account.getStatus() != AccountStatus.ACTIVE && account.getStatus() != AccountStatus.TEMPORARILY_LOCKED)
                 || account.getPasswordHash() == null) return GENERIC_MESSAGE;
 
+        if (challenges.countByAccountIdAndPurposeAndCreatedAtAfter(account.getId(),
+                VerificationPurpose.PASSWORD_RESET, now.minusSeconds(limit.windowSeconds())) >= limit.requests()) {
+            throw new PasswordRecoveryException("RATE_LIMIT_EXCEEDED");
+        }
+
         // Supersede the open code first: uk_verification_codes_account_current allows one open code per purpose.
-        challenges.supersedeCurrent(account.getId(), VerificationPurpose.PASSWORD_RESET, Instant.now(clock));
+        challenges.supersedeCurrent(account.getId(), VerificationPurpose.PASSWORD_RESET, now);
         String resetToken = otp.generate();
         VerificationCodeJpaEntity challenge = new VerificationCodeJpaEntity();
         challenge.setAccountId(account.getId());
         challenge.setPurpose(VerificationPurpose.PASSWORD_RESET);
         challenge.setCodeHash(otp.hash(resetToken));
         challenge.setFailedAttempts(0);
-        challenge.setCreatedAt(Instant.now(clock));
-        challenge.setExpiresAt(otp.expiresAt(Instant.now(clock)));
+        challenge.setCreatedAt(now);
+        challenge.setExpiresAt(otp.expiresAt(now));
         challenges.saveAndFlush(challenge);
         try {
             email.sendPasswordReset(normalized, resetToken, account.getId());
@@ -107,7 +119,7 @@ public class PasswordRecoveryServiceImpl implements PasswordRecoveryService {
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = PasswordRecoveryException.class)
     public void reset(ResetPasswordRequest request, AccountType portal) {
         if (request == null || portal == null || !PasswordPolicy.isValid(request.newPassword())) {
             throw new PasswordRecoveryException("VALIDATION_FAILED");
@@ -226,6 +238,28 @@ public class PasswordRecoveryServiceImpl implements PasswordRecoveryService {
                     MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
         } catch (Exception exception) {
             throw new IllegalStateException(exception);
+        }
+    }
+
+    private AuthProperties.RateLimit resendLimit() {
+        return properties != null && properties.resend() != null
+                ? properties.resend() : new AuthProperties.RateLimit(3, 3600);
+    }
+
+    private void enforceIdentifierRateLimit(String normalizedEmail, Instant now, AuthProperties.RateLimit limit) {
+        if (forgotAttemptsByIdentifier.size() > 10_000) {
+            forgotAttemptsByIdentifier.clear();
+        }
+        Instant cutoff = now.minusSeconds(limit.windowSeconds());
+        Deque<Instant> timestamps = forgotAttemptsByIdentifier.computeIfAbsent(normalizedEmail, k -> new ArrayDeque<>());
+        synchronized (timestamps) {
+            while (!timestamps.isEmpty() && !timestamps.peekFirst().isAfter(cutoff)) {
+                timestamps.pollFirst();
+            }
+            if (timestamps.size() >= limit.requests()) {
+                throw new PasswordRecoveryException("RATE_LIMIT_EXCEEDED");
+            }
+            timestamps.addLast(now);
         }
     }
 

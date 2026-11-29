@@ -145,7 +145,17 @@ public class PaymentServiceImpl implements PaymentService {
                 }
             }
             for (PaymentAttemptJpaEntity existing : attempts.findAllByInvoiceIdOrderByCreatedAtDesc(invoiceId)) {
-                if (existing.getChannel() != channel || existing.getStatus() != PaymentAttemptStatus.PENDING) continue;
+                if (existing.getStatus() != PaymentAttemptStatus.PENDING) continue;
+                if (existing.getChannel() != channel) {
+                    if (existing.isOpenAt(now) && requestedIds != null) {
+                        var heldIds = snapshot.linkedTo(existing.getId()).stream()
+                                .map(InvoiceItemJpaEntity::getId).collect(java.util.stream.Collectors.toSet());
+                        if (requestedIds.stream().anyMatch(heldIds::contains)) {
+                            throw new BillingException("MSG-49");
+                        }
+                    }
+                    continue;
+                }
                 if (existing.isOpenAt(now)) {
                     // Asking again for the same items (or for "everything") returns the open checkout; else MSG-49.
                     if (requestedIds == null || sameItems(snapshot.linkedTo(existing.getId()), requestedIds)) {
@@ -179,7 +189,17 @@ public class PaymentServiceImpl implements PaymentService {
         });
         PaymentAttemptJpaEntity attempt = reservation.attempt();
         if (attempt.getCheckoutUrl() != null) return mapper.toPaymentAttempt(attempt);
-        if (!reservation.createLink()) return mapper.toPaymentAttempt(attempt);
+        if (!reservation.createLink()) {
+            PaymentAttemptJpaEntity latest = attempts.findById(attempt.getId()).orElse(attempt);
+            if (latest.getCheckoutUrl() != null) return mapper.toPaymentAttempt(latest);
+            if (latest.getStatus() == PaymentAttemptStatus.RECONCILIATION_REQUIRED) {
+                throw new BillingException("PAYMENT_RECONCILIATION_FAILED");
+            }
+            if (latest.getStatus() == PaymentAttemptStatus.PENDING) {
+                throw new BillingException("GATEWAY_UNAVAILABLE");
+            }
+            return mapper.toPaymentAttempt(latest);
+        }
         Instant now = Instant.now(clock);
         Instant expiry = now.plusSeconds(gateway.linkTtlSeconds());
         try {

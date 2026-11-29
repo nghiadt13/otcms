@@ -9,14 +9,21 @@ import fu.fa26.sep490.g58.otcms_be.staff.model.dto.response.StaffProfileResponse
 import fu.fa26.sep490.g58.otcms_be.staff.model.dto.response.StaffProfileResponse.DoctorInfo;
 import fu.fa26.sep490.g58.otcms_be.staff.model.dto.response.StaffProfilesPageResponse;
 import fu.fa26.sep490.g58.otcms_be.staff.model.entity.StaffProfileJpaEntity;
+import fu.fa26.sep490.g58.otcms_be.staff.repository.DoctorWorkShiftRepository;
 import fu.fa26.sep490.g58.otcms_be.staff.repository.StaffProfileRepository;
+import fu.fa26.sep490.g58.otcms_be.visit.service.VisitMutationImpactService;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.time.Instant;
+import javax.imageio.ImageIO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -29,12 +36,29 @@ public class StaffProfileAdminService {
     private final StaffAccountDirectory accounts;
     private final AppointmentMutationImpactService appointments;
     private final ObjectStoragePort storage;
+    private final VisitMutationImpactService visits;
+    private final DoctorWorkShiftRepository shifts;
+
+    @Autowired
+    public StaffProfileAdminService(StaffProfileRepository profiles,
+            StaffAccountDirectory accounts, AppointmentMutationImpactService appointments,
+            ObjectStoragePort storage, VisitMutationImpactService visits,
+            DoctorWorkShiftRepository shifts) {
+        this.profiles = profiles; this.accounts = accounts;
+        this.appointments = appointments; this.storage = storage;
+        this.visits = visits; this.shifts = shifts;
+    }
+
+    public StaffProfileAdminService(StaffProfileRepository profiles,
+            StaffAccountDirectory accounts, AppointmentMutationImpactService appointments,
+            ObjectStoragePort storage, VisitMutationImpactService visits) {
+        this(profiles, accounts, appointments, storage, visits, null);
+    }
 
     public StaffProfileAdminService(StaffProfileRepository profiles,
             StaffAccountDirectory accounts, AppointmentMutationImpactService appointments,
             ObjectStoragePort storage) {
-        this.profiles = profiles; this.accounts = accounts;
-        this.appointments = appointments; this.storage = storage;
+        this(profiles, accounts, appointments, storage, null, null);
     }
 
     @Transactional(readOnly = true)
@@ -128,10 +152,20 @@ public class StaffProfileAdminService {
     @Transactional
     public void remove(UUID id) {
         StaffProfileJpaEntity profile = findActive(id);
-        if (profile.isDoctor() && appointments.findProtectedBookingIntervals(id).stream()
-                .anyMatch(interval -> interval.occupiedUntil().isAfter(Instant.now())))
-            throw new StaffProfileException("DOCTOR_HAS_FUTURE_APPOINTMENTS");
-        if (profile.isDoctor()) profile.updateDirectoryState(false, false, false);
+        Instant now = Instant.now();
+        if (profile.isDoctor()) {
+            boolean hasFutureAppointments = appointments.findProtectedBookingIntervals(id).stream()
+                    .anyMatch(interval -> interval.occupiedUntil().isAfter(now));
+            boolean hasActiveCare = visits != null && !visits.findActiveCareIntervals(id).isEmpty();
+            if (hasFutureAppointments || hasActiveCare)
+                throw new StaffProfileException("DOCTOR_HAS_FUTURE_APPOINTMENTS");
+        }
+        if (shifts != null && shifts.existsByDoctorProfileIdAndEndsAtAfter(id, now)) {
+            throw new StaffProfileException("STAFF_SHIFT_CONFLICT");
+        }
+        if (profile.isDoctor()) {
+            profile.updateDirectoryState(false, false, false);
+        }
         profile.remove();
         profiles.save(profile);
     }
@@ -161,15 +195,27 @@ public class StaffProfileAdminService {
                 || !List.of("image/jpeg", "image/png", "image/webp").contains(type)) throw invalid();
         boolean signature = switch (type) {
             case "image/jpeg" -> bytes.length >= 3 && (bytes[0] & 255) == 0xFF
-                    && (bytes[1] & 255) == 0xD8 && (bytes[2] & 255) == 0xFF;
+                    && (bytes[1] & 255) == 0xD8 && (bytes[2] & 255) == 0xFF
+                    && isDecodableImage(bytes);
             case "image/png" -> bytes.length >= 8 && (bytes[0] & 255) == 0x89
-                    && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G';
+                    && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G'
+                    && bytes[4] == 0x0D && bytes[5] == 0x0A && bytes[6] == 0x1A && bytes[7] == 0x0A
+                    && (bytes.length == 8 || isDecodableImage(bytes));
             case "image/webp" -> bytes.length >= 12 && bytes[0] == 'R' && bytes[1] == 'I'
                     && bytes[2] == 'F' && bytes[3] == 'F' && bytes[8] == 'W'
                     && bytes[9] == 'E' && bytes[10] == 'B' && bytes[11] == 'P';
             default -> false;
         };
         if (!signature) throw invalid();
+    }
+
+    private static boolean isDecodableImage(byte[] bytes) {
+        try {
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));
+            return image != null && image.getWidth() > 0 && image.getHeight() > 0;
+        } catch (IOException | RuntimeException ex) {
+            return false;
+        }
     }
 
     /** Writes the photo under a fresh key; the caller stores that key on the row afterwards. */

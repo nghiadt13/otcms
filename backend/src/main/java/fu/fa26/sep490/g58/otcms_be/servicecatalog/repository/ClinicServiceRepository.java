@@ -1,6 +1,7 @@
 package fu.fa26.sep490.g58.otcms_be.servicecatalog.repository;
 
 import fu.fa26.sep490.g58.otcms_be.servicecatalog.model.entity.ClinicServiceJpaEntity;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -39,4 +40,32 @@ public interface ClinicServiceRepository extends JpaRepository<ClinicServiceJpaE
     List<ClinicServiceJpaEntity> findByActiveTrueOrderByNameAscIdAsc();
 
     List<ClinicServiceJpaEntity> findByActiveTrueAndOnlineBookableTrueOrderByNameAscIdAsc();
+
+    @Query(value = """
+            select exists(
+                select 1 from service_orders
+                where service_id = :serviceId
+                  and order_status not in ('CANCELLED', 'RESULTS_AVAILABLE')
+            ) or exists(
+                select 1 from invoice_items ii
+                join invoices i on i.id = ii.invoice_id
+                where ii.service_id = :serviceId
+                  and ii.voided_at is null
+                  and i.status = 'OPEN'
+                  and not exists(
+                      select 1 from payment_attempts p
+                      where p.id = ii.payment_attempt_id
+                        and p.status = 'CONFIRMED'
+                  )
+            ) or exists(
+                select 1 from appointments
+                where service_id = :serviceId
+                  and (
+                      status in ('CHECKED_IN', 'IN_PROGRESS')
+                      or (status = 'CONFIRMED' and occupied_until > :now)
+                      or (status = 'AWAITING_PAYMENT' and payment_deadline > :now)
+                  )
+            )
+            """, nativeQuery = true)
+    boolean hasActiveReferences(@Param("serviceId") UUID serviceId, @Param("now") Instant now);
 }

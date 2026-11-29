@@ -12,6 +12,8 @@ import jakarta.validation.constraints.Pattern;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
@@ -29,8 +31,19 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/imaging/studies")
 public class ImagingViewerGrantController {
     private final ImagingViewerGrantService grants;
+    private final boolean cookieSecure;
 
-    public ImagingViewerGrantController(ImagingViewerGrantService grants) { this.grants = grants; }
+    public ImagingViewerGrantController(ImagingViewerGrantService grants) {
+        this(grants, true);
+    }
+
+    @Autowired
+    public ImagingViewerGrantController(
+            ImagingViewerGrantService grants,
+            @Value("${app.auth.session-security.cookie-secure:true}") boolean cookieSecure) {
+        this.grants = grants;
+        this.cookieSecure = cookieSecure;
+    }
 
     @PostMapping("/{studyRef}/viewer-grants")
     @PreAuthorize("hasAnyAuthority('ROLE_DOCTOR', 'ROLE_PATIENT', 'ROLE_IMAGING_TECHNICIAN')")
@@ -51,7 +64,7 @@ public class ImagingViewerGrantController {
                 request.purpose(), correlationId);
         long maxAge = Math.max(1, Duration.between(Instant.now(), grant.expiresAt()).toSeconds());
         ResponseCookie cookie = ResponseCookie.from(grant.cookieName(), grant.token())
-                .httpOnly(true).secure(true).sameSite("Strict").path("/dicom-web/")
+                .httpOnly(true).secure(cookieSecure).sameSite("Strict").path("/dicom-web/")
                 .maxAge(Duration.ofSeconds(maxAge)).build();
         return ResponseEntity.status(201).header(HttpHeaders.SET_COOKIE, cookie.toString())
                 .cacheControl(CacheControl.noStore())

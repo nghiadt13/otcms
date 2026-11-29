@@ -23,6 +23,7 @@ public interface DoctorWorkShiftRepository extends JpaRepository<DoctorWorkShift
 
     List<DoctorWorkShiftJpaEntity> findAllByDoctorProfileIdOrderByStartsAtAscIdAsc(UUID doctorProfileId);
     java.util.Optional<DoctorWorkShiftJpaEntity> findByIdAndDoctorProfileId(UUID id, UUID doctorProfileId);
+    boolean existsByDoctorProfileIdAndEndsAtAfter(UUID doctorProfileId, Instant now);
     boolean existsByDoctorProfileIdAndStartsAtLessThanEqualAndEndsAtGreaterThanEqual(
             UUID doctorProfileId, Instant startsAt, Instant endsAt);
 
