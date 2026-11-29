@@ -13,5 +13,5 @@ public interface LaboratoryDraftService {
     List<LaboratoryResultValue> save(UUID orderId, UUID visitId, UUID sampleId, UUID actorId, List<LaboratoryResultValue> values, Instant now);
     void approve(UUID orderId, UUID actorId, Instant now);
     List<LaboratoryResultValue> issued(UUID orderId);
-    List<LaboratoryResultValue> correct(UUID orderId, List<LaboratoryResultValue> values);
+    List<LaboratoryResultValue> correct(UUID orderId, UUID actorId, String reason, List<LaboratoryResultValue> values, Instant now);
 }

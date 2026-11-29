@@ -107,7 +107,7 @@ class LaboratoryCollectionServiceImplTest {
 
         var expected = List.of(new LaboratoryResultValue("CRP", "7.5", "mg/L", "0 - 5", "Đã đối chiếu máy", true));
         assertEquals(expected, result);
-        verify(drafts).correct(orderId, expected);
+        verify(drafts).correct(orderId, lab.accountId(), "Nhập sai giá trị", expected, NOW);
         var entry = ArgumentCaptor.forClass(AuditEntry.class);
         verify(audit).record(entry.capture());
         assertEquals("CORRECT_RESULT", entry.getValue().action());
@@ -125,7 +125,7 @@ class LaboratoryCollectionServiceImplTest {
 
         assertEquals("MSG-39", assertThrows(ClinicalOperationException.class, () -> service.correct(orderId, lab, " ",
                 List.of(new LaboratoryResultValue("CRP", "7.5", "", "", "", true)))).code());
-        verify(drafts, never()).correct(any(), any());
+        verify(drafts, never()).correct(any(), any(), any(), any(), any());
         verifyNoInteractions(audit, notifications);
     }
 
@@ -133,7 +133,7 @@ class LaboratoryCollectionServiceImplTest {
     void correctionIsRefusedWhileTheResultIsNotApproved() {
         assertEquals("MSG-42", assertThrows(ClinicalOperationException.class, () -> service.correct(orderId, lab, "Sửa",
                 List.of(new LaboratoryResultValue("CRP", "7.5", "", "", "", true)))).code());
-        verify(drafts, never()).correct(any(), any());
+        verify(drafts, never()).correct(any(), any(), any(), any(), any());
         verifyNoInteractions(audit, notifications);
     }
 
@@ -143,7 +143,7 @@ class LaboratoryCollectionServiceImplTest {
 
         assertEquals("MSG-42", assertThrows(ClinicalOperationException.class, () -> service.correct(orderId, lab, "Sửa",
                 List.of(new LaboratoryResultValue("CRP", "7.5", "", "", "", true)))).code());
-        verify(drafts, never()).correct(any(), any());
+        verify(drafts, never()).correct(any(), any(), any(), any(), any());
         verifyNoInteractions(audit, notifications);
     }
 

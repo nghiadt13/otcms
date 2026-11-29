@@ -62,18 +62,27 @@ class LaboratoryDraftServiceImplTest {
     }
 
     @Test
-    void correctionReplacesValuesOnlyOfAnApprovedResult() {
+    void correctionCreatesNextApprovedVersionWithoutMutatingPriorVersion() {
         var repository = mock(DiagnosticReportJpaRepository.class);
+        when(repository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         var service = new LaboratoryDraftServiceImpl(repository);
         var draft = newDraft(true);
         when(repository.findLaboratoryVersions(orderId)).thenReturn(List.of(draft));
         var corrected = List.of(new LaboratoryResultValue("Glucose", "5.4", "mmol/L", "3.9-6.1", "", false));
         assertEquals(DiagnosticOperationOutcome.STATE_CONFLICT, assertThrows(DiagnosticOperationException.class,
-                () -> service.correct(orderId, corrected)).outcome());
+                () -> service.correct(orderId, accountId, "Sửa", corrected, NOW)).outcome());
         draft.approveLaboratoryReport(accountId, NOW);
-        assertEquals(corrected, service.correct(orderId, corrected));
-        assertEquals(corrected, draft.getLaboratoryValues());
-        assertEquals(DiagnosticFindingsVersionState.COMPLETED, draft.getState());
+        var correctionTime = NOW.plusSeconds(60);
+        assertEquals(corrected, service.correct(orderId, accountId, "  Nhập nhầm  ", corrected, correctionTime));
+        var saved = org.mockito.ArgumentCaptor.forClass(DiagnosticReportJpaEntity.class);
+        verify(repository).saveAndFlush(saved.capture());
+        assertEquals(2, saved.getValue().getVersionNumber());
+        assertEquals("Nhập nhầm", saved.getValue().getCorrectionReason());
+        assertEquals(corrected, saved.getValue().getLaboratoryValues());
+        assertEquals(DiagnosticFindingsVersionState.COMPLETED, saved.getValue().getState());
+        assertEquals(correctionTime, saved.getValue().getReleasedAt());
+        assertNotEquals(draft.getId(), saved.getValue().getId());
+        assertEquals("5.2", draft.getLaboratoryValues().getFirst().value());
     }
 
     @Test

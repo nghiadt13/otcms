@@ -128,11 +128,30 @@ public class DiagnosticReportJpaEntity {
         state = DiagnosticFindingsVersionState.COMPLETED; completedAt = now; releasedAt = now;
     }
 
-    /** BR-47: replaces the values of an approved laboratory report; its approval stamp stays as it was. */
-    public void correctLaboratoryReport(List<LaboratoryResultValue> values) {
+    /** BR-47: creates the next completed version of an approved laboratory report without mutating earlier versions. */
+    public DiagnosticReportJpaEntity nextLaboratoryCorrection(UUID actorId, String reason,
+            List<LaboratoryResultValue> values, Instant now) {
         if (state != DiagnosticFindingsVersionState.COMPLETED || !"LAB".equals(resultType))
             throw new IllegalStateException("Only an approved laboratory result can be corrected");
-        laboratoryValues = List.copyOf(values);
+        if (reason == null || reason.isBlank())
+            throw new IllegalArgumentException("Correction reason is required");
+        var corrected = new DiagnosticReportJpaEntity();
+        corrected.id = UUID.randomUUID();
+        corrected.requestId = requestId;
+        corrected.visitId = visitId;
+        corrected.reportVersion = reportVersion + 1;
+        corrected.resultType = "LAB";
+        corrected.laboratorySampleId = laboratorySampleId;
+        corrected.laboratoryRecordedByAccountId = actorId;
+        corrected.laboratoryConfirmedBy = actorId;
+        corrected.laboratoryConfirmedAt = now;
+        corrected.correctionReason = reason.trim();
+        corrected.laboratoryValues = List.copyOf(values);
+        corrected.occurredAt = now;
+        corrected.state = DiagnosticFindingsVersionState.COMPLETED;
+        corrected.completedAt = now;
+        corrected.releasedAt = now;
+        return corrected;
     }
 
     public DiagnosticReportJpaEntity(UUID id, UUID requestId, UUID visitId, String studyRef,

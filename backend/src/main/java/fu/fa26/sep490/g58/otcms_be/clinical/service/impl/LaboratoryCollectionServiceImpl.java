@@ -164,7 +164,7 @@ public class LaboratoryCollectionServiceImpl implements LaboratoryCollectionServ
         if (!fu.fa26.sep490.g58.otcms_be.diagnostic.validation.LaboratoryResultValidation.readyForRelease(corrected))
             throw new ClinicalOperationException("MSG-39");
         var now = clock.instant();
-        drafts.correct(orderId, corrected);
+        drafts.correct(orderId, actor.accountId(), reason.trim(), corrected, now);
         audit.record(AuditEntry.builder("laboratory", "LABORATORY", "CORRECT_RESULT", "SERVICE_ORDER").entityId(orderId)
                 .correctionReason(reason.trim()).actorAccountId(actor.accountId()).actorType("LAB_TECHNICIAN")
                 .beforeState(Map.of("values", previous)).afterState(Map.of("values", corrected)).occurredAt(now).build());
