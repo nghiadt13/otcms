@@ -1,6 +1,8 @@
 package fu.fa26.sep490.g58.otcms_be.visit;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -8,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import fu.fa26.sep490.g58.otcms_be.billing.exception.BillingException;
 import fu.fa26.sep490.g58.otcms_be.common.service.CoordinationGuardService;
 import fu.fa26.sep490.g58.otcms_be.visit.integration.billing.VisitFeeSettlementAdapter;
 import fu.fa26.sep490.g58.otcms_be.visit.model.ExamQueueEntry;
@@ -44,7 +47,7 @@ class VisitFeeSettlementAdapterTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = VisitExamStatus.class, names = {"WAITING", "IN_EXAMINATION", "AWAITING_CONCLUSION", "COMPLETED", "CANCELLED"})
+    @EnumSource(value = VisitExamStatus.class, names = {"WAITING", "IN_EXAMINATION", "AWAITING_CONCLUSION", "COMPLETED"})
     void leavesAnyOtherStateAloneWithoutFailingThePayment(VisitExamStatus status) {
         when(examQueue.find(VISIT)).thenReturn(Optional.of(entry(status)));
 
@@ -60,6 +63,17 @@ class VisitFeeSettlementAdapterTest {
         assertDoesNotThrow(() -> adapter.onVisitInvoicePaid(VISIT));
 
         verify(guard).acquire();
+        verify(examQueue, never()).admitAfterPayment(any(), any());
+    }
+
+    /** BR-53: a cancelled or left walk-in must not collect its fee; the refusal rolls the payment back. */
+    @Test
+    void refusesFeeOfWalkInCancelledOrLeftSoThePaymentRollsBack() {
+        when(examQueue.find(VISIT)).thenReturn(Optional.of(entry(VisitExamStatus.CANCELLED)));
+
+        var refused = assertThrows(BillingException.class, () -> adapter.onVisitInvoicePaid(VISIT));
+
+        assertEquals("MSG-42", refused.code());
         verify(examQueue, never()).admitAfterPayment(any(), any());
     }
 
