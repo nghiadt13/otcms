@@ -31,6 +31,9 @@ public class StaffAccountAdminApiExceptionHandler {
             case TARGET_UNAVAILABLE -> error(404, "ACCESS_DENIED", DENIED, request);
             case STATUS_UNCHANGED -> error(409, "ACCOUNT_STATUS_UNCHANGED",
                     "Không thể thực hiện thao tác này với trạng thái hiện tại.", request);
+            // MSG-42 (R3 UC08 E2): the same text as STATUS_UNCHANGED, returned while the doctor still attends an OPEN visit.
+            case DOCTOR_HAS_OPEN_VISIT -> error(409, "ACCOUNT_HAS_OPEN_VISIT",
+                    "Không thể thực hiện thao tác này với trạng thái hiện tại.", request);
             case OPERATION_FAILED -> error(500, "ACCOUNT_OPERATION_FAILED",
                     "Không thể hoàn tất yêu cầu. Hãy tải lại trạng thái trước khi thử lại.", request);
         };

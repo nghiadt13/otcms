@@ -15,8 +15,10 @@ import fu.fa26.sep490.g58.otcms_be.auth.service.StaffAccountAdminService;
 import fu.fa26.sep490.g58.otcms_be.auth.validation.AdministratorUsernamePolicy;
 import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
 import fu.fa26.sep490.g58.otcms_be.common.security.AccountRole;
+import fu.fa26.sep490.g58.otcms_be.staff.service.DoctorProfileIdentityQueryService;
 import fu.fa26.sep490.g58.otcms_be.staff.service.StaffProfileAccountQueryService;
 import fu.fa26.sep490.g58.otcms_be.staff.service.StaffProfileAccountQueryService.StaffProfileSummary;
+import fu.fa26.sep490.g58.otcms_be.visit.service.VisitDoctorActiveCareReadService;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
@@ -42,11 +44,14 @@ public class StaffAccountAdminServiceImpl implements StaffAccountAdminService {
     private final VerificationCodeRepository challenges;
     private final AuthSessionService sessions;
     private final StaffProfileAccountQueryService profiles;
+    private final DoctorProfileIdentityQueryService doctorProfiles;
+    private final VisitDoctorActiveCareReadService visits;
 
     public StaffAccountAdminServiceImpl(AccountRepository accounts, AuthConcurrencyRepository concurrency,
             AuditLogWriter audits, PasswordEncoder encoder, AdministratorPasswordIssuer passwords,
             VerificationCodeRepository challenges, AuthSessionService sessions,
-            StaffProfileAccountQueryService profiles) {
+            StaffProfileAccountQueryService profiles, DoctorProfileIdentityQueryService doctorProfiles,
+            VisitDoctorActiveCareReadService visits) {
         this.accounts = accounts;
         this.concurrency = concurrency;
         this.audits = audits;
@@ -55,6 +60,8 @@ public class StaffAccountAdminServiceImpl implements StaffAccountAdminService {
         this.challenges = challenges;
         this.sessions = sessions;
         this.profiles = profiles;
+        this.doctorProfiles = doctorProfiles;
+        this.visits = visits;
     }
 
     @Override
@@ -143,6 +150,10 @@ public class StaffAccountAdminServiceImpl implements StaffAccountAdminService {
         requireAdmin(actor);
         var account = lockedTarget(accountId);
         if (account.getStatus() != AccountStatus.ACTIVE) throw failure(Reason.STATUS_UNCHANGED);
+        // UC08 E2 / MSG-42 (R4-03): a doctor still attending an OPEN visit cannot be locked, because nobody else
+        // could then close that visit or take it over. The admin must transfer or close those visits first.
+        if (account.getAccountType() == AccountType.DOCTOR && attendsOpenVisit(accountId))
+            throw failure(Reason.DOCTOR_HAS_OPEN_VISIT);
         account.setStatus(AccountStatus.DISABLED);
         account.setUpdatedAt(Instant.now());
         accounts.saveAndFlush(account);
@@ -179,6 +190,13 @@ public class StaffAccountAdminServiceImpl implements StaffAccountAdminService {
     private AccountJpaEntity target(AccountJpaEntity account) {
         if (account == null || !MANAGED.contains(account.getAccountType())) throw failure(Reason.TARGET_UNAVAILABLE);
         return account;
+    }
+
+    /** True when the doctor has IN_PROGRESS care on an OPEN visit (the only state that stays stuck after a lock). */
+    private boolean attendsOpenVisit(UUID accountId) {
+        return doctorProfiles.findDoctorProfileId(accountId)
+                .map(doctorProfileId -> !visits.findActiveVisits(doctorProfileId).isEmpty())
+                .orElse(false);
     }
 
     private AccountType role(String value, Reason reason) {
