@@ -53,10 +53,11 @@ export function buildVisitTimeline(
   );
   const exam = progress.examQueue;
   const examNumber = exam?.queueNumber ?? null;
+  const examAbsent = exam?.status === "ABSENT";
 
   if (status === "INCOMPLETE" || status === "CANCELLED_LEFT")
     return { steps: [], next: null };
-  if (!status && examNumber === null && orders.length === 0)
+  if (!status && examNumber === null && !examAbsent && orders.length === 0)
     return { steps: [], next: null };
 
   const steps: TimelineStep[] = [];
@@ -78,7 +79,7 @@ export function buildVisitTimeline(
     flag: null,
     ...patch,
   });
-  if (exam && examNumber !== null) {
+  if (exam && examNumber !== null && !examAbsent) {
     steps.push(
       examStep({
         state: exam.beingCalled ? "called" : "active",
@@ -86,6 +87,14 @@ export function buildVisitTimeline(
         number: examNumber,
         ahead: exam.peopleAhead,
         text: queueAheadText(exam) + (exam.beingCalled ? CALLED_SUFFIX : ""),
+      }),
+    );
+  } else if (examAbsent) {
+    steps.push(
+      examStep({
+        state: "active",
+        room: exam?.roomCode ?? null,
+        text: "Bạn đã bị đánh vắng ở hàng khám. Hãy báo lễ tân để được xếp lại hàng.",
       }),
     );
   } else if (examDone) {
@@ -172,14 +181,20 @@ export function buildVisitTimeline(
       status,
       pending: pending.length,
       unpaid: unpaid.length,
+      examAbsent,
     }),
   };
 }
 
-/** Chọn một việc nên làm ngay: được gọi > đang chờ (ít người trước nhất) > cần thanh toán > đang diễn ra > xong. */
+/** Chọn một việc nên làm ngay: được gọi > bị đánh vắng > đang chờ (ít người trước nhất) > cần thanh toán > đang diễn ra > xong. */
 function chooseNextAction(
   steps: TimelineStep[],
-  ctx: { status: string | null; pending: number; unpaid: number },
+  ctx: {
+    status: string | null;
+    pending: number;
+    unpaid: number;
+    examAbsent: boolean;
+  },
 ): NextAction | null {
   const called = steps.find((step) => step.state === "called");
   if (called) {
@@ -188,6 +203,14 @@ function chooseNextAction(
       title: "Đang gọi bạn",
       detail: `Vui lòng vào ${called.room ?? "phòng"} ngay${called.key === "exam" ? "" : ` để ${called.title}`}.`,
       number: called.number,
+    };
+  }
+  if (ctx.examAbsent) {
+    return {
+      kind: "warning",
+      title: "Bạn đã bị đánh vắng",
+      detail: "Hãy báo lễ tân để được quay lại hàng khám.",
+      number: null,
     };
   }
 
