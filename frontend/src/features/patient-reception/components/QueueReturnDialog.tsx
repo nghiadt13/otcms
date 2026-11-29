@@ -44,6 +44,7 @@ export function QueueReturnDialog({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
     if (!reason.trim()) {
       setReasonError(formatAppMessage("MSG-39"));
       return;
@@ -98,7 +99,7 @@ export function QueueReturnDialog({
             {saveError}
           </p>
         ) : null}
-        <FormActions onClose={onClose} label="Đưa lại" />
+        <FormActions onClose={onClose} label="Đưa lại" disabled={saving} />
       </form>
     </FormModal>
   );
