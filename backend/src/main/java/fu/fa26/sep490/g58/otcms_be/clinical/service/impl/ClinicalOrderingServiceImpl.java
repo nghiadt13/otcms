@@ -72,8 +72,6 @@ public class ClinicalOrderingServiceImpl implements ClinicalOrderingService {
         var context = preparation.requireCurrentCare(command.visitId(), command.doctorId());
         var snapshots = preparation.prepare(command.orders(), false);
         var round = writer.createRound(command.visitId(), context.patientId(), command.doctorId(), snapshots);
-        // CF-08: a new round replaces the open result-review entry of the visit until the new results are back.
-        if (resultReview != null) resultReview.ifAvailable(review -> review.closeOpenReviewForVisit(command.visitId()));
         // Legacy compatibility fields only: Visit lifecycle is OPEN/CLOSED; coordination is separate.
         return new SubmitRoundResult(round, ClinicalVisitStatus.OTHER, false);
     }

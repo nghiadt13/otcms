@@ -57,6 +57,14 @@ public class ClinicalOrderingTransactionService {
         this.events = events;
     }
 
+    /** Lazy: the result-review service depends on clinical ordering, so it cannot be a constructor dependency. */
+    private org.springframework.beans.factory.ObjectProvider<fu.fa26.sep490.g58.otcms_be.visit.service.ResultReviewQueueService> resultReview;
+
+    @Autowired
+    public void setResultReview(org.springframework.beans.factory.ObjectProvider<fu.fa26.sep490.g58.otcms_be.visit.service.ResultReviewQueueService> resultReview) {
+        this.resultReview = resultReview;
+    }
+
     @Transactional
     public ClinicalOrderingService.RoundView createRound(UUID visitId, UUID patientId, UUID doctorId,
             List<OrderSnapshot> snapshots) {
@@ -91,6 +99,9 @@ public class ClinicalOrderingTransactionService {
             throw new DuplicateKeyException("ORDER_ROUND_SUBMIT key already recorded");
         }
         rounds.save(new ClinicalOrderingRoundJpaEntity(roundId, visitId, roundNumber, doctorId, now));
+        // CF-08: every ordering path (imaging, laboratory, generic) lands here; a new round replaces the visit's open
+        // result-review entry until the new results are back (UC45 AF1).
+        if (resultReview != null) resultReview.ifAvailable(review -> review.closeOpenReviewForVisit(visitId));
         var savedOrders = new ArrayList<ServiceOrderJpaEntity>();
         for (var snapshot : snapshots) {
             var request = snapshot.request();

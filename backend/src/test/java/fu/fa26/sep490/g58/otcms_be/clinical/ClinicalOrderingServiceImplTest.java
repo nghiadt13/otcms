@@ -108,13 +108,9 @@ class ClinicalOrderingServiceImplTest {
             ((java.util.function.Consumer<fu.fa26.sep490.g58.otcms_be.visit.service.ResultReviewQueueService>) invocation.getArgument(0)).accept(review);
             return null;
         }).when(reviewPort).ifAvailable(any());
-        var withReview = new ClinicalOrderingServiceImpl(
-                new fu.fa26.sep490.g58.otcms_be.clinical.service.impl.ClinicalOrderPreparationService(visits, catalog),
-                writer, orders, rounds, Clock.fixed(Instant.parse("2026-11-04T10:00:00Z"), ZoneOffset.UTC),
-                mock(fu.fa26.sep490.g58.otcms_be.common.service.CoordinationGuardService.class),
-                mock(ClinicalOrderCancellationBillingPort.class),
-                mock(fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalServiceOrderExecutionPort.class), null, reviewPort);
-        withReview.submit(command(request(labId, "Reason", null, null)));
+        // CF-08 lives in the shared round writer, so imaging and laboratory submissions close the review entry too.
+        writer.setResultReview(reviewPort);
+        service.submit(command(request(labId, "Reason", null, null)));
         verify(review).closeOpenReviewForVisit(visitId);
     }
 
