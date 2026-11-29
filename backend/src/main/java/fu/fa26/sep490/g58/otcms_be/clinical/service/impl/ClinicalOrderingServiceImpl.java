@@ -3,15 +3,22 @@ package fu.fa26.sep490.g58.otcms_be.clinical.service.impl;
 import fu.fa26.sep490.g58.otcms_be.clinical.exception.ClinicalOperationException;
 import fu.fa26.sep490.g58.otcms_be.clinical.model.ClinicalServiceType;
 import fu.fa26.sep490.g58.otcms_be.clinical.model.ClinicalVisitStatus;
-import fu.fa26.sep490.g58.otcms_be.clinical.model.ServiceOrderPaymentStatus;
 import fu.fa26.sep490.g58.otcms_be.clinical.model.ServiceOrderStatus;
 import fu.fa26.sep490.g58.otcms_be.clinical.model.entity.ServiceOrderJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.clinical.repository.ClinicalOrderingRoundRepository;
 import fu.fa26.sep490.g58.otcms_be.clinical.repository.ServiceOrderRepository;
 import fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalOrderingService;
+import fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalServiceOrderExecutionPort;
+import fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalServiceOrderExecutionPort.ExecutionStatus;
+import fu.fa26.sep490.g58.otcms_be.visit.service.ServiceQueueService;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,11 +31,15 @@ public class ClinicalOrderingServiceImpl implements ClinicalOrderingService {
     private final ClinicalOrderingRoundRepository rounds;
     private final Clock clock;
     private final fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalOrderCancellationBillingPort cancellationBilling;
+    private final ClinicalServiceOrderExecutionPort executions;
+    // Lazy: ImagingServiceAdmissionHandler depends on ClinicalOrderingService, so a direct reference would be circular.
+    private final ObjectProvider<ServiceQueueService> serviceQueue;
 
     public ClinicalOrderingServiceImpl(ClinicalOrderPreparationService preparation,
             ClinicalOrderingTransactionService writer, ServiceOrderRepository orders, ClinicalOrderingRoundRepository rounds,
             Clock clock, fu.fa26.sep490.g58.otcms_be.common.service.CoordinationGuardService guard,
-            fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalOrderCancellationBillingPort cancellationBilling) {
+            fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalOrderCancellationBillingPort cancellationBilling,
+            ClinicalServiceOrderExecutionPort executions, ObjectProvider<ServiceQueueService> serviceQueue) {
         this.guard = guard;
         this.preparation = preparation;
         this.writer = writer;
@@ -36,6 +47,8 @@ public class ClinicalOrderingServiceImpl implements ClinicalOrderingService {
         this.rounds = rounds;
         this.clock = clock;
         this.cancellationBilling = cancellationBilling;
+        this.executions = executions;
+        this.serviceQueue = serviceQueue;
     }
 
     @Override
@@ -105,26 +118,49 @@ public class ClinicalOrderingServiceImpl implements ClinicalOrderingService {
         if (reason == null || reason.isBlank()) throw new ClinicalOperationException("MSG-39");
         var initial = orders.findById(orderId).orElseThrow(() -> new ClinicalOperationException("MSG-41"));
         if (!doctorId.equals(initial.getRequestingDoctorId())) throw new ClinicalOperationException("MSG-40");
-        if (initial.getPaymentStatus() != ServiceOrderPaymentStatus.PENDING_PAYMENT
-                || initial.getOrderStatus() != ServiceOrderStatus.ORDERED) {
-            throw new ClinicalOperationException("MSG-42");
-        }
+        // BR-53 (2), UC45 AF2: the doctor may cancel an order that has no result yet, paid or not.
+        if (initial.getOrderStatus() != ServiceOrderStatus.ORDERED) throw new ClinicalOperationException("MSG-42");
+        String cleanReason = reason.trim();
         // Billing locks invoice/items before the shared coordination guard, matching payment settlement.
-        cancellationBilling.voidUnpaidOrder(orderId);
+        // BR-53 (3): an unpaid fee is voided; a paid fee becomes REFUND_PENDING whatever the reason.
+        cancellationBilling.settleCancelledOrder(orderId, cleanReason);
         guard.acquire();
         var order = orders.findById(orderId).orElseThrow(() -> new ClinicalOperationException("MSG-41"));
         if (!doctorId.equals(order.getRequestingDoctorId())) throw new ClinicalOperationException("MSG-40");
         preparation.requireCurrentCare(order.getVisitId(), doctorId);
-        if (order.getPaymentStatus() != ServiceOrderPaymentStatus.PENDING_PAYMENT
-                || order.getOrderStatus() != ServiceOrderStatus.ORDERED) {
+        if (order.getOrderStatus() != ServiceOrderStatus.ORDERED) throw new ClinicalOperationException("MSG-42");
+        cancelUnstartedImagingRequest(orderId, cleanReason);
+        order.cancel(cleanReason, clock.instant());
+        var cancelled = view(orders.save(order));
+        // The patient leaves the room queue; the next paid order of the visit takes its place.
+        serviceQueue.getObject().leave(orderId);
+        return cancelled;
+    }
+
+    /**
+     * A dispatched imaging request that nobody has started is cancelled together with its order. A started one
+     * (IN_PROGRESS) is not, because the diagnostic cancel takes PENDING requests only. An order without a request
+     * (laboratory, or imaging not yet assigned to a room) has nothing to cancel here.
+     */
+    private void cancelUnstartedImagingRequest(UUID orderId, String reason) {
+        var request = executions.findForUpdate(orderId).orElse(null);
+        if (request == null) return;
+        if (request.status() != ExecutionStatus.PENDING) throw new ClinicalOperationException("MSG-42");
+        // This endpoint takes no Idempotency-Key, so every cancel gets its own replay key.
+        String key = "doctor-order-cancel:" + UUID.randomUUID();
+        // The endpoint carries no cause, so the request is recorded as the clinic's (CLINIC_UNABLE).
+        if (executions.cancel(orderId, request.executionVersion(), "CLINIC_UNABLE", reason, key, sha256(reason)) != 1) {
             throw new ClinicalOperationException("MSG-42");
         }
+    }
+
+    private static String sha256(String value) {
         try {
-            order.cancel(reason.trim(), clock.instant());
-        } catch (IllegalStateException exception) {
-            throw new ClinicalOperationException("MSG-42");
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
         }
-        return view(orders.save(order));
     }
 
     private OrderView view(ServiceOrderJpaEntity order) {

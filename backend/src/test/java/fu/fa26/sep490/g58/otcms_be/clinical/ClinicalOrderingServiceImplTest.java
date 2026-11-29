@@ -11,12 +11,14 @@ import fu.fa26.sep490.g58.otcms_be.clinical.repository.*;
 import fu.fa26.sep490.g58.otcms_be.clinical.service.*;
 import fu.fa26.sep490.g58.otcms_be.clinical.service.impl.ClinicalOrderingServiceImpl;
 import fu.fa26.sep490.g58.otcms_be.clinical.service.impl.ClinicalOrderingTransactionService;
+import fu.fa26.sep490.g58.otcms_be.visit.service.ServiceQueueService;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.time.*;
 import java.util.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.transaction.annotation.Transactional;
 
 class ClinicalOrderingServiceImplTest {
@@ -37,7 +39,8 @@ class ClinicalOrderingServiceImplTest {
     private final ClinicalOrderingServiceImpl service = new ClinicalOrderingServiceImpl(new fu.fa26.sep490.g58.otcms_be.clinical.service.impl.ClinicalOrderPreparationService(visits, catalog),
             writer, orders, rounds, Clock.fixed(Instant.parse("2026-11-04T10:00:00Z"), ZoneOffset.UTC),
             mock(fu.fa26.sep490.g58.otcms_be.common.service.CoordinationGuardService.class),
-            mock(ClinicalOrderCancellationBillingPort.class));
+            mock(ClinicalOrderCancellationBillingPort.class),
+            mock(ClinicalServiceOrderExecutionPort.class), new StaticListableBeanFactory().getBeanProvider(ServiceQueueService.class));
 
     @BeforeEach
     void setUp() {

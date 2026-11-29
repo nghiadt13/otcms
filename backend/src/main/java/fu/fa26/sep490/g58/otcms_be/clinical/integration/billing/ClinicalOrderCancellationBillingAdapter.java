@@ -14,7 +14,7 @@ public class ClinicalOrderCancellationBillingAdapter implements ClinicalOrderCan
     }
 
     @Override
-    public void voidUnpaidOrder(UUID orderId) {
-        billing.voidUnpaidServiceOrder(orderId);
+    public void settleCancelledOrder(UUID orderId, String reason) {
+        billing.requestRefundForServiceOrder(orderId, reason);
     }
 }
