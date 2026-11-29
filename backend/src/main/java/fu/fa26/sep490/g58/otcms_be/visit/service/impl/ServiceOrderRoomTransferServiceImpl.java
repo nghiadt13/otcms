@@ -12,6 +12,7 @@ import fu.fa26.sep490.g58.otcms_be.visit.repository.ClinicVisitJpaRepository;
 import fu.fa26.sep490.g58.otcms_be.visit.repository.VisitLifecycleRepository;
 import fu.fa26.sep490.g58.otcms_be.visit.repository.VisitRoomJpaRepository;
 import fu.fa26.sep490.g58.otcms_be.visit.service.ImagingRoomQueueService;
+import fu.fa26.sep490.g58.otcms_be.visit.service.LaboratoryRoomStaffingService;
 import fu.fa26.sep490.g58.otcms_be.visit.service.ServiceOrderRoomTransferService;
 import java.time.Clock;
 import java.util.Comparator;
@@ -30,13 +31,15 @@ public class ServiceOrderRoomTransferServiceImpl implements ServiceOrderRoomTran
     private final ClinicVisitJpaRepository visits;
     private final VisitRoomJpaRepository rooms;
     private final ImagingRoomQueueService imagingRooms;
+    private final LaboratoryRoomStaffingService labRoomStaffing;
     private final VisitLifecycleRepository lifecycle;
     private final VisitAuditRecorder audit;
     private final Clock clock;
 
     public ServiceOrderRoomTransferServiceImpl(ReceptionistAccountAccessService receptionists,
             CoordinationGuardService guard, ClinicalServiceOrderRoomService orderRooms, ClinicVisitJpaRepository visits,
-            VisitRoomJpaRepository rooms, ImagingRoomQueueService imagingRooms, VisitLifecycleRepository lifecycle,
+            VisitRoomJpaRepository rooms, ImagingRoomQueueService imagingRooms,
+            LaboratoryRoomStaffingService labRoomStaffing, VisitLifecycleRepository lifecycle,
             VisitAuditRecorder audit, Clock clock) {
         this.receptionists = receptionists;
         this.guard = guard;
@@ -44,6 +47,7 @@ public class ServiceOrderRoomTransferServiceImpl implements ServiceOrderRoomTran
         this.visits = visits;
         this.rooms = rooms;
         this.imagingRooms = imagingRooms;
+        this.labRoomStaffing = labRoomStaffing;
         this.lifecycle = lifecycle;
         this.audit = audit;
         this.clock = clock;
@@ -75,6 +79,11 @@ public class ServiceOrderRoomTransferServiceImpl implements ServiceOrderRoomTran
             } catch (VisitOperationException unsuitable) {
                 throw new VisitOperationException("MSG-42");
             }
+        }
+        // A laboratory room with no laboratory technician on shift cannot take the order (409, as imaging does).
+        if ("LABORATORY".equals(order.serviceType())
+                && !labRoomStaffing.staffedRoomIds(List.of(newRoomId)).contains(newRoomId)) {
+            throw new VisitOperationException("MSG-42");
         }
         // Same lock order as the queue (room rows by id), so a call-next on either room cannot interleave.
         List<UUID> toLock = List.of(order.roomId(), newRoomId).stream().sorted(Comparator.comparing(UUID::toString)).toList();

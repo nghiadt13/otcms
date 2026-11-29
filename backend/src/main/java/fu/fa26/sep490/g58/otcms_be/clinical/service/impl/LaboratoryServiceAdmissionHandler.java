@@ -4,6 +4,7 @@ import fu.fa26.sep490.g58.otcms_be.clinical.model.ClinicalServiceType;
 import fu.fa26.sep490.g58.otcms_be.clinical.model.ServiceOrderStatus;
 import fu.fa26.sep490.g58.otcms_be.clinical.repository.ServiceOrderRepository;
 import fu.fa26.sep490.g58.otcms_be.visit.service.LaboratoryRoomQueryService;
+import fu.fa26.sep490.g58.otcms_be.visit.service.LaboratoryRoomStaffingService;
 import fu.fa26.sep490.g58.otcms_be.visit.service.ServiceAdmissionHandler;
 import java.time.Clock;
 import java.util.List;
@@ -18,12 +19,14 @@ import org.springframework.stereotype.Component;
 public class LaboratoryServiceAdmissionHandler implements ServiceAdmissionHandler {
     private final ServiceOrderRepository orders;
     private final LaboratoryRoomQueryService rooms;
+    private final LaboratoryRoomStaffingService staffing;
     private final Clock clock;
 
     public LaboratoryServiceAdmissionHandler(ServiceOrderRepository orders, LaboratoryRoomQueryService rooms,
-            Clock clock) {
+            LaboratoryRoomStaffingService staffing, Clock clock) {
         this.orders = orders;
         this.rooms = rooms;
+        this.staffing = staffing;
         this.clock = clock;
     }
 
@@ -37,8 +40,14 @@ public class LaboratoryServiceAdmissionHandler implements ServiceAdmissionHandle
         return orders.findById(serviceOrderId)
                 .filter(order -> order.getServiceType() == ClinicalServiceType.LABORATORY
                         && order.getOrderStatus() == ServiceOrderStatus.ORDERED)
-                .map(order -> rooms.eligibleRooms(order.getServiceId()).stream()
-                        .map(LaboratoryRoomQueryService.Room::id).toList())
+                .map(order -> {
+                    var eligible = rooms.eligibleRooms(order.getServiceId()).stream()
+                            .map(LaboratoryRoomQueryService.Room::id).toList();
+                    // Only a room with a laboratory technician on shift takes an automatically admitted order; otherwise
+                    // the paid order waits for the receptionist's manual dispatch.
+                    var staffed = staffing.staffedRoomIds(eligible);
+                    return eligible.stream().filter(staffed::contains).toList();
+                })
                 .orElse(List.of());
     }
 

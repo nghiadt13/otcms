@@ -1,5 +1,6 @@
 package fu.fa26.sep490.g58.otcms_be.visit.integration.billing;
 
+import fu.fa26.sep490.g58.otcms_be.billing.exception.BillingException;
 import fu.fa26.sep490.g58.otcms_be.billing.integration.VisitFeeSettlementPort;
 import fu.fa26.sep490.g58.otcms_be.common.service.CoordinationGuardService;
 import fu.fa26.sep490.g58.otcms_be.visit.model.VisitExamStatus;
@@ -29,8 +30,13 @@ public class VisitFeeSettlementAdapter implements VisitFeeSettlementPort {
         // The guard is taken before reading the row: admission assigns max+1 and must not race a cancel.
         coordinationGuard.acquire();
         var entry = examQueue.find(visitId);
+        // BR-53: a walk-in cancelled or left must not collect its fee. Refused as 409 MSG-42; the payment being
+        // recorded joins this transaction, so it rolls back with the refusal.
+        if (entry.isPresent() && entry.get().examStatus() == VisitExamStatus.CANCELLED) {
+            throw new BillingException("MSG-42");
+        }
         // Only a walk-in still waiting for its fee is admitted. Any other state is left alone and is not an error,
-        // because throwing here would roll back the payment that already happened.
+        // because throwing here would roll back a payment that already happened.
         if (entry.isEmpty() || entry.get().examStatus() != VisitExamStatus.PENDING_PAYMENT) {
             return;
         }
