@@ -498,8 +498,8 @@ export function dispatchClinicalImagingRound(
 // Hàng chờ theo phòng (UC-32, UC-33). Thứ tự hàng do BE quyết (sort_order); FE chỉ hiển thị.
 // Lỗi nghiệp vụ đi qua ApiError và đổi sang mã MSG bằng messageFromError.
 
-/** Khu hàng chờ: phòng khám (EXAM) hoặc phòng dịch vụ (SERVICE, UC-46). */
-export type RoomQueueStage = "EXAM" | "SERVICE";
+/** Khu hàng chờ: phòng khám (EXAM), hàng đọc kết quả của phòng khám (RESULT_REVIEW, UC-33) hoặc phòng dịch vụ (SERVICE, UC-46). */
+export type RoomQueueStage = "EXAM" | "SERVICE" | "RESULT_REVIEW";
 
 /** Một lượt trong hàng của phòng (BE: QueueRoomDtos.Entry). `status`: WAITING, CALLED, IN_EXAMINATION, ABSENT, AWAITING_CONCLUSION... */
 export type RoomQueueEntry = {
@@ -527,8 +527,11 @@ export function listRoomQueue(
   );
 }
 
-/** Gọi người kế tiếp của phòng. BE trả MSG-42 khi đang có người được gọi hoặc đang khám. */
-export function callNextInRoom(roomId: string, stage: RoomQueueStage) {
+/**
+ * Gọi người kế tiếp của phòng. Không truyền `stage` thì BE tự chọn: hàng đọc kết quả trước, hết mới đến
+ * hàng khám (BR-29, UC-33). BE trả MSG-42 khi đang có người được gọi hoặc đang khám.
+ */
+export function callNextInRoom(roomId: string, stage?: RoomQueueStage) {
   const params = toQueryString({ stage });
   return apiRequest<RoomQueueUpdate>(
     `/api/v1/queue/rooms/${encodeURIComponent(roomId)}/call-next${params}`,
