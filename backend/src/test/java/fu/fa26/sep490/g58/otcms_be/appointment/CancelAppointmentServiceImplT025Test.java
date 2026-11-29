@@ -9,7 +9,6 @@ import fu.fa26.sep490.g58.otcms_be.appointment.exception.*;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.*;
 import fu.fa26.sep490.g58.otcms_be.appointment.repository.*;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.impl.*;
-import fu.fa26.sep490.g58.otcms_be.billing.service.AppointmentInvoicePaidStatusQueryService;
 import fu.fa26.sep490.g58.otcms_be.config.AppointmentBookingProperties;
 import fu.fa26.sep490.g58.otcms_be.common.service.CoordinationGuardService;
 import fu.fa26.sep490.g58.otcms_be.notification.service.NotificationPublisher;
@@ -24,8 +23,6 @@ import org.mockito.InOrder;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -51,7 +48,6 @@ class CancelAppointmentServiceImplT025Test {
     private final NotificationPublisher notifications = mock(NotificationPublisher.class);
     private final StaffAvailabilityProviderQueryService doctors = mock(StaffAvailabilityProviderQueryService.class);
     private final fu.fa26.sep490.g58.otcms_be.billing.service.BillingRefundService fees = mock(fu.fa26.sep490.g58.otcms_be.billing.service.BillingRefundService.class);
-    private final AppointmentInvoicePaidStatusQueryService invoicePaidStatus = mock(AppointmentInvoicePaidStatusQueryService.class);
     /** Without the checked-in collaborators (patient and online paths only). */
     private CancelAppointmentServiceImpl handler;
     /** With the lifecycle and visit collaborators (checked-in paths). */
@@ -64,11 +60,10 @@ class CancelAppointmentServiceImplT025Test {
                 ZoneId.of("Asia/Ho_Chi_Minh"), new AppointmentBookingProperties.PublicRateLimit(60, 60), 15, 30000L, false);
         var clock = Clock.fixed(now, ZoneId.of("UTC"));
         handler = new CancelAppointmentServiceImpl(guard, appointments, auth, properties, clock, notifications, doctors, fees,
-                org.mockito.Mockito.mock(fu.fa26.sep490.g58.otcms_be.common.audit.AuditLogWriter.class), invoicePaidStatus);
+                org.mockito.Mockito.mock(fu.fa26.sep490.g58.otcms_be.common.audit.AuditLogWriter.class));
         fullHandler = new CancelAppointmentServiceImpl(guard, appointments, auth, properties, clock, lifecycle, visits,
                 notifications, doctors, fees, null,
-                org.mockito.Mockito.mock(fu.fa26.sep490.g58.otcms_be.common.audit.AuditLogWriter.class), invoicePaidStatus);
-        when(invoicePaidStatus.paidStatus(List.of(appointmentId))).thenReturn(Map.of(appointmentId, false));
+                org.mockito.Mockito.mock(fu.fa26.sep490.g58.otcms_be.common.audit.AuditLogWriter.class));
         current = appointment("CONFIRMED", now.plusSeconds(86400), null);
         when(appointments.findForUpdate(appointmentId)).thenReturn(Optional.of(current));
         when(auth.authorize(accountId, patientId)).thenReturn(new AuthorizePatientProfileService.AuthorizedPatientProfile(
@@ -179,13 +174,32 @@ class CancelAppointmentServiceImplT025Test {
     }
 
     @Test
-    void patientCannotSelfCancelPaidAppointmentWhileStaffStillCan() {
-        when(invoicePaidStatus.paidStatus(List.of(appointmentId))).thenReturn(Map.of(appointmentId, true));
-        assertEquals("APPOINTMENT_NOT_CHANGEABLE", assertThrows(AppointmentBookingException.class,
+    void patientCancelsPaidAppointmentTwoHoursAheadAndFeeStaysPaid() {
+        current = appointment("CONFIRMED", now.plusSeconds(121 * 60L), null);
+        when(appointments.findForUpdate(appointmentId)).thenReturn(Optional.of(current));
+        var expected = cancelledResult(current);
+        when(appointments.cancel(current, accountId, "PATIENT", null, now, "trace-id")).thenReturn(expected);
+
+        assertEquals(expected, handler.cancel(appointmentId, new CancelAppointmentCommand(accountId,
+                CancelAppointmentCommand.Actor.PATIENT, null, "trace-id")));
+        // BR-22 + MSG-93: no refund item; only unpaid fees are voided, so the paid fee stays PAID.
+        verify(fees).voidUnpaidAppointmentFee(appointmentId);
+        verify(fees, never()).refundAppointmentFee(any(), any(), any());
+    }
+
+    @Test
+    void patientCannotCancelPaidAppointmentWithinTwoHours() {
+        var tooSoon = appointment("CONFIRMED", now.plusSeconds(119 * 60L), null);
+        when(appointments.findForUpdate(appointmentId)).thenReturn(Optional.of(tooSoon));
+        assertEquals("APPOINTMENT_CHANGE_TOO_LATE", assertThrows(AppointmentBookingException.class,
                 () -> handler.cancel(appointmentId, new CancelAppointmentCommand(accountId,
                         CancelAppointmentCommand.Actor.PATIENT, null, "trace-id"))).code());
         verify(appointments, never()).cancel(any(), any(), any(), any(), any(), any());
+        verifyNoInteractions(fees);
+    }
 
+    @Test
+    void staffClinicFaultCancellationStillRefundsPaidFee() {
         var expected = cancelledResult(current);
         when(appointments.cancel(current, adminAccountId, "ADMIN", "clinic fault", now, "trace-id")).thenReturn(expected);
         var staffResult = handler.cancel(appointmentId, new CancelAppointmentCommand(adminAccountId,

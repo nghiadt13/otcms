@@ -110,14 +110,14 @@ describe("kho phí khám dùng chung: đặt mới, thanh toán, hủy", () => {
     ).toBe("PAID");
     const item = await getMyAppointment("apt-1001");
     expect(item.examFee).toEqual({ amount: 200000, status: "PAID" });
-    expect(item.allowedActions).toEqual(["reschedule"]);
+    expect(item.allowedActions).toEqual(["cancel", "reschedule"]);
   });
 
   it("lịch riêng khu bệnh nhân đã trả (apt-race) cũng thành PAID ở chi tiết", async () => {
     markMockAppointmentFeePaid(RACE_APPOINTMENT_ID);
     const item = await getMyAppointment(RACE_APPOINTMENT_ID);
     expect(item.examFee.status).toBe("PAID");
-    expect(item.allowedActions).toEqual(["reschedule"]);
+    expect(item.allowedActions).toEqual(["cancel", "reschedule"]);
   });
 
   it("hủy lịch chưa trả: kho ghi Đã hủy, phí vẫn chưa trả nhưng không còn là khoản phải trả", async () => {
@@ -135,13 +135,10 @@ describe("kho phí khám dùng chung: đặt mới, thanh toán, hủy", () => {
     );
   });
 
-  it("lịch đã trả không được bệnh nhân tự hủy: vẫn BOOKED và phí giữ PAID", async () => {
-    await expect(cancelMyAppointment("apt-1003")).rejects.toMatchObject({
-      status: 409,
-      code: "MSG-32",
-    });
+  it("lịch đã trả còn đủ 2 giờ: bệnh nhân tự hủy được, kho ghi Đã hủy và phí giữ PAID", async () => {
+    await cancelMyAppointment("apt-1003");
     expect(findMockAppointmentFee("apt-1003")).toMatchObject({
-      appointmentStatus: "BOOKED",
+      appointmentStatus: "CANCELLED",
       examFeeStatus: "PAID",
     });
   });

@@ -3,9 +3,11 @@ package fu.fa26.sep490.g58.otcms_be.diagnostic.service;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import fu.fa26.sep490.g58.otcms_be.diagnostic.exception.DiagnosticOperationException;
 import fu.fa26.sep490.g58.otcms_be.diagnostic.model.LaboratoryResultValue;
 import fu.fa26.sep490.g58.otcms_be.diagnostic.model.entity.DiagnosticReportJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.diagnostic.model.entity.enums.DiagnosticFindingsVersionState;
+import fu.fa26.sep490.g58.otcms_be.diagnostic.model.entity.enums.DiagnosticOperationOutcome;
 import fu.fa26.sep490.g58.otcms_be.diagnostic.repository.DiagnosticReportJpaRepository;
 import fu.fa26.sep490.g58.otcms_be.diagnostic.service.impl.LaboratoryDraftServiceImpl;
 import java.time.Instant;
@@ -41,6 +43,22 @@ class LaboratoryDraftServiceImplTest {
         var draft = newDraft(null);
         assertThrows(IllegalStateException.class, () -> draft.approveLaboratoryReport(accountId, NOW));
         assertEquals(DiagnosticFindingsVersionState.DRAFT, draft.getState());
+    }
+
+    @Test
+    void draftingAnApprovedResultIsStateConflictNotServerError() {
+        var repository = mock(DiagnosticReportJpaRepository.class);
+        var service = new LaboratoryDraftServiceImpl(repository);
+        var draft = newDraft(true);
+        draft.approveLaboratoryReport(accountId, NOW);
+        when(repository.findLaboratoryVersions(orderId)).thenReturn(List.of(draft));
+        var configured = List.of(new LaboratoryResultValue("Glucose", "", "mmol/L", "3.9-6.1", "", null));
+        var submitted = List.of(new LaboratoryResultValue("Glucose", "5.2", "mmol/L", "3.9-6.1", "", true));
+        assertEquals(DiagnosticOperationOutcome.STATE_CONFLICT, assertThrows(DiagnosticOperationException.class,
+                () -> service.initialize(orderId, visitId, sampleId, accountId, configured, NOW)).outcome());
+        assertEquals(DiagnosticOperationOutcome.STATE_CONFLICT, assertThrows(DiagnosticOperationException.class,
+                () -> service.save(orderId, visitId, sampleId, accountId, submitted, NOW)).outcome());
+        assertEquals(DiagnosticFindingsVersionState.COMPLETED, draft.getState());
     }
 
     @Test

@@ -48,13 +48,18 @@ describe("cancelMyAppointment", () => {
     expect(upcoming.items.map((row) => row.id)).not.toContain("apt-1001");
   });
 
-  it("lịch đã thanh toán không được tự hủy → 409 MSG-32", async () => {
-    expect(await errorOf(cancelMyAppointment("apt-1003"))).toMatchObject({
-      status: 409,
-      code: "MSG-32",
+  it("lịch đã thanh toán còn đủ 2 giờ: hủy được, phí giữ Đã thanh toán (BR-22, MSG-93)", async () => {
+    const item = await cancelMyAppointment("apt-1003");
+    expect(item.status).toBe("CANCELLED");
+    expect(item.examFee.status).toBe("PAID");
+    expect(item.allowedActions).toEqual([]);
+    const stored = readStoredAppointments().find(
+      (record) => record.id === "apt-1003",
+    );
+    expect(stored).toMatchObject({
+      status: "CANCELLED",
+      examFee: { status: "PAID" },
     });
-    const item = await getMyAppointment("apt-1003");
-    expect(item.status).toBe("BOOKED");
   });
 
   it("hủy lịch riêng khu bệnh nhân (bác sĩ vắng): chuyển sang Đã qua", async () => {
@@ -125,14 +130,14 @@ describe("rescheduleMyAppointment", () => {
       startTime: slots[0].startTime,
     });
     expect(first.remainingReschedules).toBe(1);
-    expect(first.allowedActions).toEqual(["reschedule"]);
+    expect(first.allowedActions).toEqual(["cancel", "reschedule"]);
 
     const second = await rescheduleMyAppointment("apt-1003", {
       doctorId: slots[1].doctorId,
       startTime: slots[1].startTime,
     });
     expect(second.remainingReschedules).toBe(0);
-    expect(second.allowedActions).toEqual([]);
+    expect(second.allowedActions).toEqual(["cancel"]);
 
     expect(
       await errorOf(

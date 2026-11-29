@@ -1,8 +1,10 @@
 package fu.fa26.sep490.g58.otcms_be.diagnostic.service.impl;
 
+import fu.fa26.sep490.g58.otcms_be.diagnostic.exception.DiagnosticOperationException;
 import fu.fa26.sep490.g58.otcms_be.diagnostic.model.LaboratoryResultValue;
 import fu.fa26.sep490.g58.otcms_be.diagnostic.model.entity.DiagnosticReportJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.diagnostic.model.entity.enums.DiagnosticFindingsVersionState;
+import fu.fa26.sep490.g58.otcms_be.diagnostic.model.entity.enums.DiagnosticOperationOutcome;
 import fu.fa26.sep490.g58.otcms_be.diagnostic.repository.DiagnosticReportJpaRepository;
 import fu.fa26.sep490.g58.otcms_be.diagnostic.service.LaboratoryDraftService;
 import fu.fa26.sep490.g58.otcms_be.diagnostic.validation.LaboratoryResultValidation;
@@ -29,8 +31,9 @@ public class LaboratoryDraftServiceImpl implements LaboratoryDraftService {
         var versions = reports.findLaboratoryVersions(orderId);
         if (!versions.isEmpty()) {
             var draft = versions.getFirst();
+            // BR-47: an approved result is no longer a draft; the caller gets 409 MSG-42, not a server error.
             if (draft.getState() != DiagnosticFindingsVersionState.DRAFT)
-                throw new IllegalStateException("Result already issued");
+                throw new DiagnosticOperationException(DiagnosticOperationOutcome.STATE_CONFLICT);
             return draft.getLaboratoryValues();
         }
         var draft = reports.save(DiagnosticReportJpaEntity.laboratoryDraft(
@@ -44,7 +47,7 @@ public class LaboratoryDraftServiceImpl implements LaboratoryDraftService {
         if (versions.isEmpty()) reports.save(DiagnosticReportJpaEntity.laboratoryDraft(orderId, visitId, sampleId, actorId, values, now));
         else {
             var draft = versions.getFirst();
-            if (draft.getState() != DiagnosticFindingsVersionState.DRAFT) throw new IllegalStateException("Result already issued");
+            if (draft.getState() != DiagnosticFindingsVersionState.DRAFT) throw new DiagnosticOperationException(DiagnosticOperationOutcome.STATE_CONFLICT);
             draft.reviseLaboratoryDraft(sampleId, actorId, values, now);
         }
         return List.copyOf(values);

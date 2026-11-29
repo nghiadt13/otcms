@@ -51,6 +51,7 @@ public class ClinicalMedicalDocumentAccess {
         if (actor.accountRole() == AccountRole.DOCTOR) {
             UUID doctorId = doctors.requireDoctorProfile(actor);
             if (!(doctorId.equals(visit.responsibleDoctorProfileId()) && visit.clinicalWorkAllowed())
+                    && !attendedClosedVisit(doctorId, visitId)
                     && !care.hasCurrentCare(doctorId, visit.patientProfileId())) throw error("MSG-40");
             return new Scope(visitId, visit.patientProfileId(), doctorId, AccountRole.DOCTOR);
         }
@@ -85,6 +86,10 @@ public class ClinicalMedicalDocumentAccess {
     }
     public boolean isClosed(UUID visitId) {
         return visitSources.find(visitId).map(visit -> "CLOSED".equals(visit.status())).orElse(false);
+    }
+    /** CF-01 (UC-38): the attending doctor still reads a CLOSED visit's documents; writes keep requiring open work. */
+    private boolean attendedClosedVisit(UUID doctorId, UUID visitId) {
+        return isClosed(visitId) && examQueue.find(visitId).map(q -> doctorId.equals(q.doctorProfileId())).orElse(false);
     }
     public Scope regenerateResultSheet(AuthenticatedAccount actor, UUID visitId) {
         UUID doctorId = doctors.requireDoctorProfile(actor);

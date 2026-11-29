@@ -57,7 +57,7 @@ export function resetPatientAppointmentMock(): void {
 /**
  * Việc làm được theo trạng thái, mô phỏng BE:
  * - Chưa trả phí: hủy khi còn >= 120 phút; trả online khi PENDING_PAYMENT.
- * - Đã trả phí: không tự hủy; tự đổi lịch khi còn >= 120 phút và còn lượt (tối đa 2).
+ * - Đã trả phí: hủy khi còn >= 120 phút (phí không hoàn); tự đổi lịch khi còn >= 120 phút và còn lượt (tối đa 2).
  */
 function allowedActionsOf(
   status: AppointmentStatus,
@@ -68,8 +68,7 @@ function allowedActionsOf(
   const now = bookingMockNow().getTime();
   if (status !== "BOOKED" || Date.parse(startAt) <= now) return [];
   const actions: PatientAppointmentAction[] = [];
-  if (feeStatus !== "PAID" && isPatientCancellable(startAt, now))
-    actions.push("cancel");
+  if (isPatientCancellable(startAt, now)) actions.push("cancel");
   if (
     feeStatus === "PAID" &&
     isPatientCancellable(startAt, now) &&
@@ -268,18 +267,15 @@ export async function getMyAppointment(
 /**
  * POST /api/v1/appointments/{id}/cancel: chỉ lịch Đã đặt. Lịch đã check-in ở quầy (kịch bản
  * `RACE_APPOINTMENT_ID`) hoặc đã qua → 409 MSG-32. Còn dưới hạn tự hủy 120 phút → 422 MSG-32 (BE:
- * APPOINTMENT_CHANGE_TOO_LATE). Hủy xong giờ được nhả; phí đã trả không hoàn lại.
+ * APPOINTMENT_CHANGE_TOO_LATE). Lịch đã trả phí vẫn hủy được khi đủ hạn. Hủy xong giờ được nhả; phí đã
+ * trả không hoàn lại.
  */
 export async function cancelMyAppointment(
   id: string,
 ): Promise<PatientAppointment> {
   await latency();
   const current = findMine(id);
-  if (
-    current.status !== "BOOKED" ||
-    id === RACE_APPOINTMENT_ID ||
-    current.examFee.status === "PAID"
-  )
+  if (current.status !== "BOOKED" || id === RACE_APPOINTMENT_ID)
     mockFail(409, "MSG-32");
   if (!isPatientCancellable(current.startAt, bookingMockNow().getTime()))
     mockFail(422, "MSG-32");

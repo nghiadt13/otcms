@@ -12,9 +12,10 @@ import fu.fa26.sep490.g58.otcms_be.appointment.service.AppointmentArrivalApplica
 import fu.fa26.sep490.g58.otcms_be.appointment.service.CheckInAppointmentCommand;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.CheckInAppointmentService;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.ClinicArrivalProofService;
-import fu.fa26.sep490.g58.otcms_be.auth.service.PatientProfileDirectory;
 import fu.fa26.sep490.g58.otcms_be.common.service.CoordinationGuardService;
 import fu.fa26.sep490.g58.otcms_be.config.AppointmentBookingProperties;
+import fu.fa26.sep490.g58.otcms_be.patient.exception.PatientAuthorizationDeniedException;
+import fu.fa26.sep490.g58.otcms_be.patient.service.AuthorizePatientProfileService;
 import fu.fa26.sep490.g58.otcms_be.visit.service.AppointmentArrivalClaimStore;
 import fu.fa26.sep490.g58.otcms_be.visit.service.AppointmentArrivalClaimStore.ArrivalClaim;
 import fu.fa26.sep490.g58.otcms_be.visit.service.ReceptionWorkflowService;
@@ -40,7 +41,7 @@ public class AppointmentArrivalApplicationServiceImpl implements AppointmentArri
     private final AppointmentJpaRepository appointments;
     private final CheckInAppointmentService checkIn;
     private final ReceptionWorkflowService reception;
-    private final PatientProfileDirectory profiles;
+    private final AuthorizePatientProfileService patientAuthorization;
     private final AppointmentArrivalClaimStore arrivals;
     private final ClinicArrivalProofService proofs;
     private final AppointmentBookingProperties booking;
@@ -49,14 +50,14 @@ public class AppointmentArrivalApplicationServiceImpl implements AppointmentArri
     public AppointmentArrivalApplicationServiceImpl(CoordinationGuardService guard,
             AppointmentCheckInRepository checkIns, AppointmentJpaRepository appointments,
             CheckInAppointmentService checkIn, ReceptionWorkflowService reception,
-            PatientProfileDirectory profiles, AppointmentArrivalClaimStore arrivals,
+            AuthorizePatientProfileService patientAuthorization, AppointmentArrivalClaimStore arrivals,
             ClinicArrivalProofService proofs, AppointmentBookingProperties booking, Clock clock) {
         this.guard = guard;
         this.checkIns = checkIns;
         this.appointments = appointments;
         this.checkIn = checkIn;
         this.reception = reception;
-        this.profiles = profiles;
+        this.patientAuthorization = patientAuthorization;
         this.arrivals = arrivals;
         this.proofs = proofs;
         this.booking = booking;
@@ -72,12 +73,9 @@ public class AppointmentArrivalApplicationServiceImpl implements AppointmentArri
             Instant now = Instant.now(clock);
             proofs.validate(proof, now);
             guard.acquire();
-            UUID patientProfileId = profiles.findPatientProfile(accountId)
-                    .orElseThrow(() -> new AppointmentBookingException("ACCESS_DENIED"));
             CheckInAppointment appointment = lock(appointmentId);
-            if (!patientProfileId.equals(appointment.patientProfileId())) {
-                throw new AppointmentBookingException("ACCESS_DENIED");
-            }
+            // BR-16: the appointment's own patient, or a dependent of the caller through a confirmed care relationship.
+            UUID patientProfileId = authorizedPatientProfile(accountId, appointment.patientProfileId());
             var existing = find(appointmentId);
             ArrivalClaim claim;
             if (existing.isPresent()) {
@@ -183,6 +181,14 @@ public class AppointmentArrivalApplicationServiceImpl implements AppointmentArri
                     .orElseThrow(() -> new AppointmentBookingException("APPOINTMENT_NOT_FOUND"));
         } catch (DataAccessException exception) {
             throw new AppointmentBookingException("DEPENDENCY_UNAVAILABLE", exception);
+        }
+    }
+
+    private UUID authorizedPatientProfile(UUID accountId, UUID appointmentPatientProfileId) {
+        try {
+            return patientAuthorization.authorize(accountId, appointmentPatientProfileId).patientProfileId();
+        } catch (PatientAuthorizationDeniedException denied) {
+            throw new AppointmentBookingException("ACCESS_DENIED", denied);
         }
     }
 
