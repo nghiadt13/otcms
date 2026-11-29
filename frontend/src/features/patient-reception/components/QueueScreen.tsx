@@ -35,13 +35,15 @@ const REFRESH_MS = 15_000;
 
 /**
  * Hàng chờ khám hôm nay theo phòng (UC-32, UC-33): gọi người kế, đánh vắng, đưa người vắng quay lại.
- * Lượt chờ thu phí nằm riêng để lễ tân thu tiếp. Thứ tự hàng và trạng thái lấy từ BE.
+ * Mỗi phòng có hai hàng: khám và đọc kết quả; Gọi tiếp để BE chọn hàng. Lượt chờ thu phí nằm riêng để
+ * lễ tân thu tiếp. Thứ tự hàng và trạng thái lấy từ BE.
  */
 export function QueueScreen() {
   const [items, setItems] = useState<ExamQueueItem[]>([]);
   const [roomId, setRoomId] = useState<string | null>(null);
   const [transferring, setTransferring] = useState<RoomQueueEntry | null>(null);
   const [entries, setEntries] = useState<RoomQueueEntry[]>([]);
+  const [resultEntries, setResultEntries] = useState<RoomQueueEntry[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -63,12 +65,18 @@ export function QueueScreen() {
       const next = rooms.some((room) => room.id === wanted)
         ? wanted
         : (rooms[0]?.id ?? null);
-      const rows = next ? await listRoomQueue(next, "EXAM") : [];
+      const [rows, reviewRows]: [RoomQueueEntry[], RoomQueueEntry[]] = next
+        ? await Promise.all([
+            listRoomQueue(next, "EXAM"),
+            listRoomQueue(next, "RESULT_REVIEW"),
+          ])
+        : [[], []];
       if (!mounted.current || request !== latestRequest.current) return;
       selectedRoom.current = next;
       setItems(page.items);
       setRoomId(next);
       setEntries(rows);
+      setResultEntries(reviewRows);
       setError("");
     } catch (cause) {
       if (mounted.current && request === latestRequest.current)
@@ -115,7 +123,10 @@ export function QueueScreen() {
   const unassigned = items.filter(
     (item) => !item.roomId && item.examStatus !== "PENDING_PAYMENT",
   );
-  const waitingForReturn = splitRoomEntries(entries).waiting;
+  // Người vắng quay lại đúng hàng của mình (UC-33): chỗ chèn chỉ gồm người đang chờ trong cùng hàng.
+  const waitingIn = (stage: RoomQueueEntry["stage"]) =>
+    splitRoomEntries(stage === "RESULT_REVIEW" ? resultEntries : entries)
+      .waiting;
 
   return (
     <>
@@ -200,10 +211,11 @@ export function QueueScreen() {
                   rooms.find((room) => room.id === roomId)?.label ?? ""
                 }
                 entries={entries}
+                resultEntries={resultEntries}
                 itemOf={itemOf}
                 busy={busy}
                 onCallNext={() =>
-                  void runRoomAction(() => callNextInRoom(roomId, "EXAM"))
+                  void runRoomAction(() => callNextInRoom(roomId))
                 }
                 onAbsent={(entry) =>
                   void runRoomAction(() => markQueueEntryAbsent(entry.id))
@@ -268,7 +280,7 @@ export function QueueScreen() {
       {returning && roomId && (
         <QueueReturnDialog
           entry={returning}
-          waiting={waitingForReturn}
+          waiting={waitingIn(returning.stage)}
           nameOf={(entry) => itemOf(entry.visitId)?.patientName ?? "—"}
           onClose={() => setReturning(null)}
           onSaved={() => {

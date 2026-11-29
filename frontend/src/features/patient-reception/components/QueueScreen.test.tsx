@@ -87,6 +87,19 @@ const queue = [
     appointmentId: null,
     queuedAt: null,
   }),
+  // Hai người đã có kết quả, đang ở hàng đọc kết quả của phòng 101 (số khám 7 và 8).
+  item({
+    visitId: "v10",
+    queueNumber: 7,
+    examStatus: "AWAITING_CONCLUSION",
+    patientName: "Đinh Quang",
+  }),
+  item({
+    visitId: "v11",
+    queueNumber: 8,
+    examStatus: "AWAITING_CONCLUSION",
+    patientName: "Bùi Hạnh",
+  }),
 ];
 
 const entry = (
@@ -95,17 +108,20 @@ const entry = (
   queueNumber: number,
   status: string,
   sortOrder: number,
+  stage: RoomQueueEntry["stage"] = "EXAM",
 ): RoomQueueEntry => ({
   id,
   visitId,
   queueNumber,
-  stage: "EXAM",
+  stage,
   status,
   sortOrder,
 });
 
 /** Hàng của phòng 101 theo thứ tự BE: một người đang được gọi, hai người chờ, một người vắng. */
 let roomRows: RoomQueueEntry[];
+/** Hàng đọc kết quả của phòng 101: hai người quay lại đang chờ. */
+let resultRows: RoomQueueEntry[];
 
 beforeEach(() => {
   request.mockReset();
@@ -118,10 +134,17 @@ beforeEach(() => {
     entry("e4", "v4", 4, "ABSENT", 4000),
     entry("e5", "v5", 5, "AWAITING_CONCLUSION", 5000),
   ];
+  resultRows = [
+    entry("r1", "v10", 7, "WAITING", 1000, "RESULT_REVIEW"),
+    entry("r2", "v11", 8, "WAITING", 2000, "RESULT_REVIEW"),
+  ];
   request.mockImplementation(async (path: string) => {
     if (path === "/api/v1/exam-queue") return { items: queue };
     if (path === "/api/v1/queue/rooms/room-101?stage=EXAM") return roomRows;
+    if (path === "/api/v1/queue/rooms/room-101?stage=RESULT_REVIEW")
+      return resultRows;
     if (path === "/api/v1/queue/rooms/room-202?stage=EXAM") return [];
+    if (path === "/api/v1/queue/rooms/room-202?stage=RESULT_REVIEW") return [];
     if (path.startsWith("/api/v1/queue/"))
       return { messageCode: "MSG-43", entry: roomRows[0] };
     throw new Error(`Unexpected request ${path}`);
@@ -137,9 +160,23 @@ function mount() {
 }
 
 const tableNamed = (name: string) => screen.findByRole("table", { name });
-const waitingTable = () => tableNamed("Đang chờ ở Phòng 101");
+const waitingTable = () => tableNamed("Chờ khám ở Phòng 101");
+const reviewTable = () => tableNamed("Quay lại đọc kết quả ở Phòng 101");
 const servingTable = () => tableNamed("Đang phục vụ ở Phòng 101");
 const absentTable = () => tableNamed("Vắng mặt ở Phòng 101");
+/** Dòng của bảng chứa tên bệnh nhân đã cho. */
+const rowOf = (table: HTMLElement, name: string) =>
+  within(table).getByText(name).closest("tr") as HTMLElement;
+/** Người quay lại đọc kết quả (số 7) đang được gọi; hàng khám không còn ai được gọi. */
+function reviewPatientCalled() {
+  roomRows = roomRows.map((row) =>
+    row.id === "e1" ? { ...row, status: "WAITING" } : row,
+  );
+  resultRows = [
+    entry("r1", "v10", 7, "CALLED", 1000, "RESULT_REVIEW"),
+    entry("r2", "v11", 8, "WAITING", 2000, "RESULT_REVIEW"),
+  ];
+}
 
 describe("QueueScreen (hàng chờ theo phòng, UC-32/UC-33)", () => {
   it("chọn phòng đầu tiên, chia hàng theo nhóm và không có nút đổi vị trí người đang có mặt", async () => {
@@ -153,9 +190,18 @@ describe("QueueScreen (hàng chờ theo phòng, UC-32/UC-33)", () => {
     expect(within(rows[1]).getByText("Lê Hoa")).toBeInTheDocument();
     expect(within(rows[1]).getByText("Lịch hẹn")).toBeInTheDocument();
 
+    const reviewRows = within(await reviewTable())
+      .getAllByRole("row")
+      .slice(1);
+    expect(reviewRows).toHaveLength(2);
+    expect(within(reviewRows[0]).getByText("Đinh Quang")).toBeInTheDocument();
+    expect(within(reviewRows[0]).getByText("7")).toBeInTheDocument();
+    expect(within(reviewRows[0]).getByText("Chờ đọc KQ")).toBeInTheDocument();
+
     expect(
       within(await servingTable()).getByText("Nguyễn Minh Anh"),
     ).toBeInTheDocument();
+    expect(screen.getByText("Đang gọi: Số 1 – Khám")).toBeInTheDocument();
     expect(
       within(await absentTable()).getByRole("button", { name: "Đưa lại" }),
     ).toBeEnabled();
@@ -174,6 +220,10 @@ describe("QueueScreen (hàng chờ theo phòng, UC-32/UC-33)", () => {
     expect(request).toHaveBeenCalledWith("/api/v1/exam-queue");
     expect(request).toHaveBeenCalledWith(
       "/api/v1/queue/rooms/room-101?stage=EXAM",
+      expect.anything(),
+    );
+    expect(request).toHaveBeenCalledWith(
+      "/api/v1/queue/rooms/room-101?stage=RESULT_REVIEW",
       expect.anything(),
     );
 
@@ -201,7 +251,7 @@ describe("QueueScreen (hàng chờ theo phòng, UC-32/UC-33)", () => {
     expect(await servingTable()).not.toHaveTextContent("Võ Lan");
   });
 
-  it("Gọi tiếp khi phòng trống gửi call-next đúng phòng và báo MSG-43", async () => {
+  it("Gọi tiếp khi phòng trống gửi call-next không kèm hàng (BE chọn hàng) và báo MSG-43", async () => {
     const user = userEvent.setup();
     roomRows = roomRows.map((row) =>
       row.id === "e1" ? { ...row, status: "WAITING" } : row,
@@ -214,11 +264,104 @@ describe("QueueScreen (hàng chờ theo phòng, UC-32/UC-33)", () => {
 
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith(
-        "/api/v1/queue/rooms/room-101/call-next?stage=EXAM",
+        "/api/v1/queue/rooms/room-101/call-next",
         { method: "POST" },
       ),
     );
     expect(toast.success).toHaveBeenCalledWith(APP_MESSAGES["MSG-43"]);
+  });
+
+  it("Gọi tiếp vẫn bật khi chỉ có người quay lại đọc kết quả đang chờ", async () => {
+    const user = userEvent.setup();
+    roomRows = [
+      entry("e4", "v4", 4, "ABSENT", 4000),
+      entry("e5", "v5", 5, "AWAITING_CONCLUSION", 5000),
+    ];
+    mount();
+
+    const callNext = await screen.findByRole("button", { name: "Gọi tiếp" });
+    expect(callNext).toBeEnabled();
+    await user.click(callNext);
+
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        "/api/v1/queue/rooms/room-101/call-next",
+        { method: "POST" },
+      ),
+    );
+  });
+
+  it("khi người đọc kết quả đang được gọi thì Gọi tiếp bị khoá và dòng đang gọi ghi rõ số và hàng", async () => {
+    reviewPatientCalled();
+    mount();
+
+    expect(
+      await screen.findByText("Đang gọi: Số 7 – Đọc KQ"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Gọi tiếp" })).toBeDisabled();
+    const serving = await servingTable();
+    expect(within(serving).getByText("Đinh Quang")).toBeInTheDocument();
+    expect(within(serving).getByText("Đọc KQ")).toBeInTheDocument();
+  });
+
+  it("Vắng với người đang gọi ở hàng đọc kết quả gửi absence đúng lượt đó", async () => {
+    const user = userEvent.setup();
+    reviewPatientCalled();
+    mount();
+
+    await user.click(
+      within(rowOf(await servingTable(), "Đinh Quang")).getByRole("button", {
+        name: "Vắng",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith("/api/v1/queue/entries/r1/absence", {
+        method: "POST",
+      }),
+    );
+    expect(toast.success).toHaveBeenCalledWith(APP_MESSAGES["MSG-43"]);
+  });
+
+  it("Đưa lại người vắng đọc kết quả chỉ liệt kê người chờ đọc kết quả và gửi đúng beforeEntryId", async () => {
+    const user = userEvent.setup();
+    resultRows = [
+      entry("r1", "v10", 7, "WAITING", 1000, "RESULT_REVIEW"),
+      entry("r2", "v11", 8, "ABSENT", 2000, "RESULT_REVIEW"),
+    ];
+    mount();
+
+    await user.click(
+      within(rowOf(await absentTable(), "Bùi Hạnh")).getByRole("button", {
+        name: "Đưa lại",
+      }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByRole("option", { name: "Trước số 7 · Đinh Quang" }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole("option", { name: /Trần Thu/ }),
+    ).not.toBeInTheDocument();
+    await user.selectOptions(
+      within(dialog).getByLabelText("Vị trí trong hàng"),
+      "r1",
+    );
+    await user.type(
+      within(dialog).getByLabelText("Lý do"),
+      "Đã có kết quả xét nghiệm",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Đưa lại" }));
+
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith("/api/v1/queue/entries/r2/return", {
+        method: "POST",
+        body: JSON.stringify({
+          beforeEntryId: "r1",
+          reason: "Đã có kết quả xét nghiệm",
+        }),
+      }),
+    );
   });
 
   it("Vắng gửi absence cho người đang được gọi", async () => {
@@ -312,6 +455,8 @@ describe("QueueScreen (hàng chờ theo phòng, UC-32/UC-33)", () => {
     request.mockImplementation(async (path: string) => {
       if (path === "/api/v1/exam-queue") return { items: queue };
       if (path === "/api/v1/queue/rooms/room-101?stage=EXAM") return roomRows;
+      if (path === "/api/v1/queue/rooms/room-101?stage=RESULT_REVIEW")
+        return resultRows;
       throw new ApiError(409, { code: "MSG-42" });
     });
     mount();
