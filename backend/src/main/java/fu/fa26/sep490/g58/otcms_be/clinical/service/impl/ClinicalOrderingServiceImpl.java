@@ -10,6 +10,7 @@ import fu.fa26.sep490.g58.otcms_be.clinical.repository.ServiceOrderRepository;
 import fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalOrderingService;
 import fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalServiceOrderExecutionPort;
 import fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalServiceOrderExecutionPort.ExecutionStatus;
+import fu.fa26.sep490.g58.otcms_be.diagnostic.model.dto.DiagnosticDtos.CancellationCause;
 import fu.fa26.sep490.g58.otcms_be.visit.service.ServiceQueueService;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -103,9 +104,9 @@ public class ClinicalOrderingServiceImpl implements ClinicalOrderingService {
     @Override
     @Transactional(readOnly = true)
     public boolean isLatestRoundReadyForReview(UUID visitId) {
-        var latest = rounds.findTopByVisitIdOrderByRoundNumberDesc(visitId);
-        if (latest.isEmpty()) return false;
-        List<ServiceOrderJpaEntity> effective = orders.findByOrderingRoundId(latest.get().getId()).stream()
+        // R4-15 (BR-30, UC45): one ordering decision sent as imaging and laboratory becomes two rounds, so readiness
+        // covers every non-cancelled order of the visit, not only the latest round.
+        List<ServiceOrderJpaEntity> effective = orders.findByVisitId(visitId).stream()
                 .filter(order -> order.getOrderStatus() != ServiceOrderStatus.CANCELLED).toList();
         return !effective.isEmpty()
                 && effective.stream().allMatch(order -> order.getOrderStatus() == ServiceOrderStatus.RESULTS_AVAILABLE);
@@ -127,7 +128,7 @@ public class ClinicalOrderingServiceImpl implements ClinicalOrderingService {
 
     @Override
     @Transactional
-    public OrderView cancelPendingPayment(UUID orderId, UUID doctorId, String reason) {
+    public OrderView cancelPendingPayment(UUID orderId, UUID doctorId, String reason, CancellationCause cause) {
         if (reason == null || reason.isBlank()) throw new ClinicalOperationException("MSG-39");
         var initial = orders.findById(orderId).orElseThrow(() -> new ClinicalOperationException("MSG-41"));
         if (!doctorId.equals(initial.getRequestingDoctorId())) throw new ClinicalOperationException("MSG-40");
@@ -142,7 +143,8 @@ public class ClinicalOrderingServiceImpl implements ClinicalOrderingService {
         if (!doctorId.equals(order.getRequestingDoctorId())) throw new ClinicalOperationException("MSG-40");
         preparation.requireCurrentCare(order.getVisitId(), doctorId);
         if (order.getOrderStatus() != ServiceOrderStatus.ORDERED) throw new ClinicalOperationException("MSG-42");
-        cancelUnstartedImagingRequest(orderId, cleanReason);
+        // Cause is optional: an absent cause keeps the old meaning, the clinic's fault (CLINIC_UNABLE).
+        cancelUnstartedImagingRequest(orderId, cleanReason, cause == null ? CancellationCause.CLINIC_UNABLE : cause);
         order.cancel(cleanReason, clock.instant());
         var cancelled = view(orders.save(order));
         // The patient leaves the room queue; the next paid order of the visit takes its place.
@@ -155,14 +157,14 @@ public class ClinicalOrderingServiceImpl implements ClinicalOrderingService {
      * (IN_PROGRESS) is not, because the diagnostic cancel takes PENDING requests only. An order without a request
      * (laboratory, or imaging not yet assigned to a room) has nothing to cancel here.
      */
-    private void cancelUnstartedImagingRequest(UUID orderId, String reason) {
+    private void cancelUnstartedImagingRequest(UUID orderId, String reason, CancellationCause cause) {
         var request = executions.findForUpdate(orderId).orElse(null);
         if (request == null) return;
         if (request.status() != ExecutionStatus.PENDING) throw new ClinicalOperationException("MSG-42");
         // This endpoint takes no Idempotency-Key, so every cancel gets its own replay key.
         String key = "doctor-order-cancel:" + UUID.randomUUID();
-        // The endpoint carries no cause, so the request is recorded as the clinic's (CLINIC_UNABLE).
-        if (executions.cancel(orderId, request.executionVersion(), "CLINIC_UNABLE", reason, key, sha256(reason)) != 1) {
+        // The cause is recorded on the request; billing above is the same for PATIENT_DECLINED and CLINIC_UNABLE.
+        if (executions.cancel(orderId, request.executionVersion(), cause.name(), reason, key, sha256(reason)) != 1) {
             throw new ClinicalOperationException("MSG-42");
         }
     }

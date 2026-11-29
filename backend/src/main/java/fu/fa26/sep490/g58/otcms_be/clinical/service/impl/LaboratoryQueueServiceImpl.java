@@ -2,6 +2,7 @@ package fu.fa26.sep490.g58.otcms_be.clinical.service.impl;
 
 import fu.fa26.sep490.g58.otcms_be.billing.service.ClinicalRoundPaymentTimeQueryService;
 import fu.fa26.sep490.g58.otcms_be.clinical.exception.ClinicalOperationException;
+import fu.fa26.sep490.g58.otcms_be.clinical.model.ServiceOrderStatus;
 import fu.fa26.sep490.g58.otcms_be.clinical.model.entity.ClinicalOrderingRoundJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.clinical.repository.ClinicalOrderingRoundRepository;
 import fu.fa26.sep490.g58.otcms_be.clinical.repository.ServiceOrderRepository;
@@ -46,7 +47,10 @@ public class LaboratoryQueueServiceImpl implements LaboratoryQueueService {
                 .stream().filter(row -> assignments.isLabTechnicianAssigned(actor.accountId(), row.getRoomId(), now))
                 .collect(Collectors.toMap(ServiceOrderRepository.LaboratoryQueueRow::getOrderId, row -> row));
         if (rows.isEmpty()) return List.of();
-        var found = orders.findAllById(rows.keySet());
+        // A cancelled order leaves the list even while its lab row still says ASSIGNED or COLLECTED (UC46).
+        var found = orders.findAllById(rows.keySet()).stream()
+                .filter(o -> o.getOrderStatus() != ServiceOrderStatus.CANCELLED).toList();
+        if (found.isEmpty()) return List.of();
         var names = patients.findClinicalIdentities(found.stream().map(o -> o.getPatientId()).distinct().toList());
         var paid = payments.confirmedPaymentTimes(found.stream().map(o -> o.getOrderingRoundId()).distinct().toList());
         var orderedAt = rounds.findAllById(found.stream().map(o -> o.getOrderingRoundId()).distinct().toList()).stream()

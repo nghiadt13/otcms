@@ -239,35 +239,25 @@ class ClinicalOrderingServiceImplTest {
     }
 
     @Test
-    void readinessUsesOnlyLatestRoundAndIgnoresCancelledOrders() {
-        UUID oldRoundId = UUID.randomUUID(), latestRoundId = UUID.randomUUID();
-        var old = new ClinicalOrderingRoundJpaEntity(oldRoundId, visitId, 1, doctorId, Instant.now());
-        var latest = new ClinicalOrderingRoundJpaEntity(latestRoundId, visitId, 2, doctorId, Instant.now());
-        when(rounds.findTopByVisitIdOrderByRoundNumberDesc(visitId)).thenReturn(Optional.of(old));
-        when(orders.findByOrderingRoundId(oldRoundId)).thenReturn(List.of(persistedOrderWithStatus(
-                oldRoundId, ServiceOrderStatus.RESULTS_AVAILABLE)));
-        assertTrue(service.isLatestRoundReadyForReview(visitId));
-
-        when(rounds.findTopByVisitIdOrderByRoundNumberDesc(visitId)).thenReturn(Optional.of(latest));
-        var pending = persistedOrderWithStatus(latest.getId(), ServiceOrderStatus.ORDERED);
-        when(orders.findByOrderingRoundId(latestRoundId)).thenReturn(List.of(pending));
+    void readinessCoversEveryRoundOfTheVisitAndIgnoresCancelledOrders() {
+        // R4-15: imaging (round 1) and laboratory (round 2) sent from one decision; the patient waits for both.
+        UUID imagingRoundId = UUID.randomUUID(), labRoundId = UUID.randomUUID();
+        var imaging = persistedOrderWithStatus(imagingRoundId, ServiceOrderStatus.RESULTS_AVAILABLE);
+        var pendingLab = persistedOrderWithStatus(labRoundId, ServiceOrderStatus.ORDERED);
+        when(orders.findByVisitId(visitId)).thenReturn(List.of(imaging, pendingLab));
         assertFalse(service.isLatestRoundReadyForReview(visitId));
 
-        var ready = persistedOrderWithStatus(latest.getId(), ServiceOrderStatus.RESULTS_AVAILABLE);
-        var cancelled = persistedOrderWithStatus(latest.getId(), ServiceOrderStatus.CANCELLED);
-        when(orders.findByOrderingRoundId(latestRoundId)).thenReturn(List.of(ready, cancelled));
+        var readyLab = persistedOrderWithStatus(labRoundId, ServiceOrderStatus.RESULTS_AVAILABLE);
+        var cancelled = persistedOrderWithStatus(labRoundId, ServiceOrderStatus.CANCELLED);
+        when(orders.findByVisitId(visitId)).thenReturn(List.of(imaging, readyLab, cancelled));
         assertTrue(service.isLatestRoundReadyForReview(visitId));
     }
 
     @Test
-    void latestRoundMustHaveAtLeastOneEffectiveOrder() {
-        UUID latestRoundId = UUID.randomUUID();
-        var latest = new ClinicalOrderingRoundJpaEntity(latestRoundId, visitId, 1, doctorId, Instant.now());
-        when(rounds.findTopByVisitIdOrderByRoundNumberDesc(visitId)).thenReturn(Optional.of(latest));
-        when(orders.findByOrderingRoundId(latestRoundId)).thenReturn(List.of(
-                persistedOrderWithStatus(latestRoundId, ServiceOrderStatus.CANCELLED)));
+    void readinessNeedsAtLeastOneEffectiveOrderInTheVisit() {
         assertFalse(service.isLatestRoundReadyForReview(visitId));
-        when(rounds.findTopByVisitIdOrderByRoundNumberDesc(visitId)).thenReturn(Optional.empty());
+        when(orders.findByVisitId(visitId)).thenReturn(List.of(persistedOrderWithStatus(
+                UUID.randomUUID(), ServiceOrderStatus.CANCELLED)));
         assertFalse(service.isLatestRoundReadyForReview(visitId));
     }
 

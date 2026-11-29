@@ -36,8 +36,10 @@ class VisitProgressAuthorizationTest {
             orders, roomQueues, rooms);
     @BeforeEach void setup() { when(booking.clinicTimeZone()).thenReturn(ZoneId.of("Asia/Ho_Chi_Minh")); }
     AuthenticatedAccount actor(AccountRole role) { return new AuthenticatedAccount(account, role, null); }
+    /** The 12 columns of VisitReceptionReadRepository.findProgress, with no reception row and no exam row by default. */
     Object[] row(UUID profile) {
-        return new Object[]{visit, profile, "WALK_IN", "OPEN", Instant.parse("2026-11-05T00:00:00Z"), "EXAMINATION", null, null, "ROOM-1"};
+        return new Object[]{visit, profile, "WALK_IN", "OPEN", Instant.parse("2026-11-05T00:00:00Z"), "EXAMINATION", null, null,
+                "ROOM-1", null, null, null};
     }
     void denial(Runnable operation) { assertEquals("MSG-40", assertThrows(VisitOperationException.class, operation::run).code()); }
     void doctorCare(UUID assigned, boolean allowed) {
@@ -131,6 +133,23 @@ class VisitProgressAuthorizationTest {
         when(reads.findPosition(eq(entry), any(), any())).thenReturn(3);
         assertEquals(3, service.getProgress(actor(AccountRole.RECEPTIONIST), visit).queuePosition());
     }
+    @Test void absentExamPatientHasNoNumberAndNoReceptionPositionButIsMarkedAbsent() {
+        // Q-09: the walk-in row is still WAITING at reception, but the exam row was marked ABSENT with number 19.
+        UUID entry = UUID.randomUUID();
+        var row = row(patient);
+        row[6] = entry; row[7] = "WAITING"; row[9] = 19; row[10] = "ABSENT"; row[11] = "EXAM-1";
+        when(reads.findProgress(visit)).thenReturn(row);
+        var result = service.getProgress(actor(AccountRole.PATIENT), visit);
+        assertNull(result.queueNumber());
+        assertNull(result.queuePosition());
+        assertNull(result.peopleAhead());
+        assertFalse(result.beingCalled());
+        assertEquals("ABSENT", result.examQueue().status());
+        assertNull(result.examQueue().queueNumber());
+        assertEquals("EXAM-1", result.examQueue().roomCode());
+        verify(reads, never()).findPosition(any(), any(), any());
+    }
+
     @Test void serviceOrderCarriesRoomNameFromRoomTable() {
         UUID room = UUID.randomUUID(), order = UUID.randomUUID();
         when(receptionists.isActiveReceptionistAccount(account)).thenReturn(true);
