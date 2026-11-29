@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   isReceptionSectionAvailable,
+  receptionHref,
   receptionNavigation,
   type ReceptionSection,
 } from "./navigation";
@@ -16,6 +17,7 @@ const LIVE_SECTIONS: ReceptionSection[] = [
   "orders",
   "payments",
   "payment-history",
+  "refunds",
   "rooms",
 ];
 const ALL_SECTIONS = receptionNavigation.map((item) => item.section);
@@ -25,6 +27,19 @@ const MOCK_SECTIONS = ALL_SECTIONS.filter(
 
 afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+describe("receptionNavigation", () => {
+  it("Chờ hoàn tiền nằm trong nhóm Thanh toán và mở tại /reception/refunds", () => {
+    const item = receptionNavigation.find(
+      (entry) => entry.section === "refunds",
+    );
+    expect(item).toMatchObject({
+      title: "Chờ hoàn tiền",
+      group: "Thanh toán",
+    });
+    expect(receptionHref("refunds")).toBe("/reception/refunds");
+  });
 });
 
 describe("isReceptionSectionAvailable", () => {

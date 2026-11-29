@@ -5,6 +5,7 @@ import {
   CreditCard,
   DoorOpen,
   FileCheck2,
+  HandCoins,
   History,
   LayoutDashboard,
   ListOrdered,
@@ -84,6 +85,14 @@ export const receptionNavigation = [
     group: "Thanh toán",
   },
   {
+    section: "refunds",
+    title: "Chờ hoàn tiền",
+    description:
+      "Khoản đã thu cần hoàn tiền mặt tại quầy, xác nhận khi đã trả.",
+    icon: HandCoins,
+    group: "Thanh toán",
+  },
+  {
     section: "results",
     title: "Phiếu kết quả khám",
     description: "Mở và in phiếu kết quả đã được hệ thống phát hành.",
@@ -136,6 +145,7 @@ const LIVE_RECEPTION_SECTIONS: ReadonlySet<ReceptionSection> =
     "orders",
     "payments",
     "payment-history",
+    "refunds",
     "results",
     "rooms",
     "services",
