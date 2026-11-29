@@ -1,13 +1,22 @@
 package fu.fa26.sep490.g58.otcms_be.staff.exception;
 
 import fu.fa26.sep490.g58.otcms_be.common.api.ErrorResponse;
+import fu.fa26.sep490.g58.otcms_be.staff.controller.StaffProfileAdminController;
+import fu.fa26.sep490.g58.otcms_be.staff.controller.StaffShiftAdminController;
+import fu.fa26.sep490.g58.otcms_be.staff.controller.StaffShiftSelfController;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
-@RestControllerAdvice
+@RestControllerAdvice(assignableTypes = {
+        StaffProfileAdminController.class,
+        StaffShiftAdminController.class,
+        StaffShiftSelfController.class
+})
 public class StaffProfileExceptionHandler {
     @ExceptionHandler(StaffProfileException.class)
     public ResponseEntity<ErrorResponse> handle(StaffProfileException ex) {
@@ -19,6 +28,18 @@ public class StaffProfileExceptionHandler {
         };
         return ResponseEntity.status(status).body(ErrorResponse.of(msgCodeFor(ex.getMessage()),
                 "Staff profile request could not be completed", UUID.randomUUID().toString()));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> oversize(MaxUploadSizeExceededException ex) {
+        return ResponseEntity.status(413).body(ErrorResponse.of("MSG-22",
+                "Staff photo exceeds the maximum allowed size", UUID.randomUUID().toString()));
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ErrorResponse> missingPart(MissingServletRequestPartException ex) {
+        return ResponseEntity.badRequest().body(ErrorResponse.of("MSG-22",
+                "Required multipart part is missing", UUID.randomUUID().toString()));
     }
 
     /** Maps the technical staff code to its R3 MSG code; the technical code only drives the HTTP status. */

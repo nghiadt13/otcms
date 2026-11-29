@@ -30,6 +30,22 @@ public class ImagingApiExceptionHandler {
                 "Invalid imaging request", CorrelationIdFilter.current(request)));
     }
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> oversize(org.springframework.web.multipart.MaxUploadSizeExceededException exception,
+            HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(ErrorResponse.of(
+                isIngest(request.getRequestURI()) ? "MSG-47" : "IMAGING_FILE_INVALID",
+                "Invalid imaging request", CorrelationIdFilter.current(request)));
+    }
+
+    @ExceptionHandler({org.springframework.web.multipart.MultipartException.class,
+            org.springframework.web.multipart.support.MissingServletRequestPartException.class})
+    public ResponseEntity<ErrorResponse> multipart(Exception exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(ErrorResponse.of(
+                isIngest(request.getRequestURI()) ? "MSG-47" : "IMAGING_FILE_INVALID",
+                "Invalid imaging request", CorrelationIdFilter.current(request)));
+    }
+
     @ExceptionHandler({HandlerMethodValidationException.class, MissingRequestHeaderException.class,
             IllegalArgumentException.class})
     public ResponseEntity<ErrorResponse> malformedRequest(Exception exception, HttpServletRequest request) {

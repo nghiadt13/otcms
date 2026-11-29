@@ -12,6 +12,7 @@ spring:
     multipart:
       max-file-size: 2MB
       max-request-size: 3MB
+      resolve-lazily: true
 
   datasource:
     url: jdbc:postgresql://127.0.0.1:${OTCMS_DB_PORT:5433}/${OTCMS_DB_NAME:otcms_dev}

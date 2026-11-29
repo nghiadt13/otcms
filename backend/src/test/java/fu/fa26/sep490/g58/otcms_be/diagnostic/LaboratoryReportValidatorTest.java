@@ -28,7 +28,7 @@ class LaboratoryReportValidatorTest {
         var validator = new PdfBoxClamAvReportValidator(bytes -> ClamAvScanner.ScanResult.UNAVAILABLE);
 
         assertEquals(ReportValidationStatus.PENDING, validator.validate(pdf()));
-        assertEquals(ReportValidationStatus.PENDING, validator.validate(new byte[] {1}));
+        assertEquals(ReportValidationStatus.INVALID, validator.validate(new byte[] {1}));
     }
 
     private static byte[] pdf() throws IOException {

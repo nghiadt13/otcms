@@ -176,9 +176,13 @@ public class ImagingDicomStudyValidator {
     private void readZip(InputStream payload, List<DicomInstanceMetadata> instances) throws IOException {
         Set<String> entryNames = new HashSet<>();
         long[] expandedBytes = {0};
+        long totalEntries = 0;
+        long maxZipEntries = Math.min(Long.MAX_VALUE,
+                (long) limits.getMaxUploadFiles() + Math.min(limits.getMaxUploadFiles(), 128));
         try (ZipInputStream zip = new ZipInputStream(payload)) {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
+                if (++totalEntries > maxZipEntries) invalid("FILE_COUNT_LIMIT_EXCEEDED");
                 validateEntryName(entry.getName());
                 if (!entryNames.add(entry.getName())) invalid("DUPLICATE_ZIP_ENTRY");
                 if (entry.isDirectory()) {

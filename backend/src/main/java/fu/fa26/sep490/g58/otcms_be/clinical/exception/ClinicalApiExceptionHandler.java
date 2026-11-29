@@ -98,7 +98,8 @@ public class ClinicalApiExceptionHandler {
         return problem(400, "VALIDATION_FAILED", List.of(), request);
     }
 
-    @ExceptionHandler({OptimisticLockingFailureException.class, OptimisticLockException.class})
+    @ExceptionHandler({OptimisticLockingFailureException.class, OptimisticLockException.class,
+            org.springframework.dao.DataIntegrityViolationException.class})
     public ResponseEntity<ErrorResponse> optimistic(Exception error, HttpServletRequest request) {
         return problem(409, "MSG-42", List.of(), request);
     }

@@ -171,8 +171,8 @@ class Kan29MyAccountPostgresIntegrationTest {
     @ParameterizedTest @ValueSource(strings = {"image/jpeg", "image/png", "image/webp"})
     void avatarRoundTripAndIdempotentDelete(String type) throws Exception {
         byte[] bytes = switch (type) {
-            case "image/jpeg" -> new byte[] {(byte)255, (byte)216, (byte)255, 1};
-            case "image/png" -> png(8);
+            case "image/jpeg" -> encodeImage("jpg");
+            case "image/png" -> encodeImage("png");
             default -> new byte[] {'R','I','F','F',4,0,0,0,'W','E','B','P'};
         };
         upload(bytes, type).andExpect(status().isOk())
@@ -370,7 +370,19 @@ class Kan29MyAccountPostgresIntegrationTest {
         return json.writeValueAsString(Map.of("fullName",name,"phone","0912345678","phoneOwnerType","PATIENT", "dateOfBirth","2000-01-02",
                 "gender","OTHER","address"," Hanoi ","nationalId","12345","identityDocumentType","CCCD","version",version));
     }
-    byte[] png(int size) { byte[] result = new byte[size]; byte[] sig = {(byte)137,80,78,71,13,10,26,10}; System.arraycopy(sig,0,result,0,Math.min(size,8)); return result; }
+    byte[] png(int size) {
+        byte[] valid = encodeImage("png");
+        byte[] result = new byte[size];
+        System.arraycopy(valid, 0, result, 0, Math.min(size, valid.length));
+        return result;
+    }
+    byte[] encodeImage(String format) {
+        try {
+            var out = new java.io.ByteArrayOutputStream();
+            javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_RGB), format, out);
+            return out.toByteArray();
+        } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+    }
     ResultActions upload(byte[] bytes, String type) throws Exception {
         return mvc.perform(multipart("/api/v1/me/avatar").file(new MockMultipartFile("photo","avatar",type,bytes))
                 .with(r -> { r.setMethod("PUT"); return r; }).with(csrf()).header("Authorization","Bearer "+token));

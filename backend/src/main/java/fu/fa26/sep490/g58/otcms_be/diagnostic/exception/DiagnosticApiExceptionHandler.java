@@ -65,6 +65,22 @@ public class DiagnosticApiExceptionHandler {
                 CorrelationIdFilter.current(request)));
     }
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> oversize(org.springframework.web.multipart.MaxUploadSizeExceededException exception,
+            HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(ErrorResponse.of(
+                isFindings(request.getRequestURI()) ? "MSG-47" : "VALIDATION_FAILED",
+                "Invalid diagnostic request", CorrelationIdFilter.current(request)));
+    }
+
+    @ExceptionHandler({org.springframework.web.multipart.MultipartException.class,
+            org.springframework.web.multipart.support.MissingServletRequestPartException.class})
+    public ResponseEntity<ErrorResponse> multipart(Exception exception, HttpServletRequest request) {
+        return ResponseEntity.badRequest().body(ErrorResponse.of(
+                isFindings(request.getRequestURI()) ? "MSG-47" : "VALIDATION_FAILED",
+                "Invalid diagnostic request", CorrelationIdFilter.current(request)));
+    }
+
     @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class,
             MethodArgumentTypeMismatchException.class, IllegalArgumentException.class,
             jakarta.validation.ConstraintViolationException.class})

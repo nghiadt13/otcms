@@ -33,17 +33,17 @@ public final class PdfBoxClamAvReportValidator implements ReportContentValidator
         if (content == null || content.length == 0 || content.length > MAX_REPORT_BYTES) {
             return ReportValidationStatus.INVALID;
         }
-        ClamAvScanner.ScanResult scan = scanner.scan(content);
-        if (scan == ClamAvScanner.ScanResult.INFECTED) return ReportValidationStatus.INVALID;
-        if (scan != ClamAvScanner.ScanResult.CLEAN) return ReportValidationStatus.PENDING;
         try (var document = Loader.loadPDF(content)) {
             if (document.isEncrypted() || document.getNumberOfPages() < 1 || containsActiveContent(document)) {
                 return ReportValidationStatus.INVALID;
             }
-            return ReportValidationStatus.VALIDATED;
         } catch (IOException | RuntimeException exception) {
             return ReportValidationStatus.INVALID;
         }
+        ClamAvScanner.ScanResult scan = scanner.scan(content);
+        if (scan == ClamAvScanner.ScanResult.INFECTED) return ReportValidationStatus.INVALID;
+        if (scan != ClamAvScanner.ScanResult.CLEAN) return ReportValidationStatus.PENDING;
+        return ReportValidationStatus.VALIDATED;
     }
 
     private boolean containsActiveContent(PDDocument document) throws IOException {

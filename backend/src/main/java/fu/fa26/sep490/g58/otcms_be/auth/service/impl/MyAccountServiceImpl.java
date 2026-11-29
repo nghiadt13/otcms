@@ -11,8 +11,13 @@ import fu.fa26.sep490.g58.otcms_be.auth.service.*;
 import fu.fa26.sep490.g58.otcms_be.common.security.AccountRole;
 import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
 import fu.fa26.sep490.g58.otcms_be.common.storage.ObjectStoragePort;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
+import javax.imageio.ImageIO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -53,11 +58,12 @@ public class MyAccountServiceImpl implements MyAccountService {
     @Override @Transactional
     public MyAccountQueryService.MyAccountView updateAvatar(AuthenticatedAccount actor, byte[] content, String type) {
         String previousKey = require(actor, true, true).getAvatarStorageKey();
-        if (!validImage(content, type)) throw new MyAccountOperationException(INVALID_INPUT);
-        String key = avatarKey(actor.accountId(), type);
-        storage.put(key, type, content);
+        String normalizedType = normalizeImageType(type);
+        if (!validImage(content, normalizedType)) throw new MyAccountOperationException(INVALID_INPUT);
+        String key = avatarKey(actor.accountId(), normalizedType);
+        storage.put(key, normalizedType, content);
         try {
-            accounts.updateAvatar(actor.accountId(), key, type, Instant.now());
+            accounts.updateAvatar(actor.accountId(), key, normalizedType, Instant.now());
         } catch (RuntimeException e) {
             deleteQuietly(key);
             throw e;
@@ -99,16 +105,33 @@ public class MyAccountServiceImpl implements MyAccountService {
         return a;
     }
 
+    private static String normalizeImageType(String raw) {
+        if (raw == null) return null;
+        int semicolon = raw.indexOf(';');
+        String base = (semicolon >= 0 ? raw.substring(0, semicolon) : raw).trim().toLowerCase(Locale.ROOT);
+        return base.isEmpty() ? null : base;
+    }
+
     private boolean validImage(byte[] b, String type) {
         if (b == null || b.length == 0 || b.length > 2 * 1024 * 1024 || type == null) return false;
         return switch (type) {
-            case "image/jpeg" -> b.length >= 3 && (b[0] & 255) == 255 && (b[1] & 255) == 216 && (b[2] & 255) == 255;
+            case "image/jpeg" -> b.length >= 3 && (b[0] & 255) == 255 && (b[1] & 255) == 216 && (b[2] & 255) == 255
+                    && decodableImage(b);
             case "image/png" -> b.length >= 8 && b[0] == (byte) 137 && b[1] == 80 && b[2] == 78 && b[3] == 71
-                    && b[4] == 13 && b[5] == 10 && b[6] == 26 && b[7] == 10;
+                    && b[4] == 13 && b[5] == 10 && b[6] == 26 && b[7] == 10 && decodableImage(b);
             case "image/webp" -> b.length >= 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
                     && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P';
             default -> false;
         };
+    }
+
+    private static boolean decodableImage(byte[] bytes) {
+        try {
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));
+            return image != null && image.getWidth() > 0 && image.getHeight() > 0;
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
     }
 
     private static String avatarKey(UUID accountId, String type) {

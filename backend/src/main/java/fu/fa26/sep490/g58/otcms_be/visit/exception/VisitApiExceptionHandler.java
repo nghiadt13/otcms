@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice(assignableTypes = {
         fu.fa26.sep490.g58.otcms_be.visit.controller.WalkInVisitController.class,
@@ -81,6 +82,16 @@ public class VisitApiExceptionHandler {
             HttpServletRequest request) {
         String code = isRoomAdmin(request.getRequestURI()) ? "MSG-62" : usesMsgCodes(request.getRequestURI()) ? "MSG-39" : "VALIDATION_FAILED";
         return ResponseEntity.badRequest().body(ErrorResponse.of(code, "Invalid request body",
+                CorrelationIdFilter.current(request)));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> invalidPathOrQueryParam(MethodArgumentTypeMismatchException exception,
+            HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        String code = isRoomAdmin(uri) ? "MSG-62"
+                : (usesMsgCodes(uri) || uri.startsWith("/api/v1/public/queue/")) ? "MSG-39" : "VALIDATION_FAILED";
+        return ResponseEntity.badRequest().body(ErrorResponse.of(code, "Invalid request parameter",
                 CorrelationIdFilter.current(request)));
     }
 
