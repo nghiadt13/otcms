@@ -29,6 +29,13 @@ public class InvoiceController {
         return invoices.createForClinicalRound(roundId, actor);
     }
 
+    @GetMapping("/visits/{visitId}/clinical-order-payment-items")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAuthority('ROLE_RECEPTIONIST')")
+    public InvoiceService.ClinicalVisitOrderItems clinicalVisitOrderItems(@PathVariable UUID visitId,
+            @AuthenticationPrincipal AuthenticatedAccount actor) {
+        return invoices.clinicalVisitOrderItems(visitId, actor);
+    }
+
     @PostMapping("/visits/{visitId}/invoices")
     public InvoiceResponse createForVisit(@PathVariable UUID visitId,
             @Valid @RequestBody CreateVisitInvoiceRequest request,

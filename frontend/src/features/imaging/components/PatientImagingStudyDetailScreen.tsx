@@ -11,6 +11,7 @@ import {
   listPatientImagingHistory,
   type PatientImagingHistoryItem,
 } from "../api/patientImagingHistoryApi";
+import { formatImagingDisplayCode } from "./patientIdentityPresentation";
 import { ImagingViewerLauncher } from "./ImagingViewerLauncher";
 
 export function PatientImagingStudyDetailScreen({
@@ -67,10 +68,7 @@ export function PatientImagingStudyDetailScreen({
 
   return (
     <div className="space-y-6">
-      <PortalPageHeader
-        title="Chi tiết study"
-        description="Chi tiết được tải từ lịch sử ảnh đã phân quyền; OHIF chỉ mở sau khi cấp grant."
-      />
+      <PortalPageHeader title="Chi tiết study" />
       {visitProfile ? (
         <p className="text-base font-medium">{visitProfile.fullName}</p>
       ) : linked.profiles.length > 1 ? (
@@ -117,7 +115,9 @@ export function PatientImagingStudyDetailScreen({
           <dl className="grid gap-3 text-sm sm:grid-cols-2">
             <div>
               <dt className="text-muted-foreground">Mã chỉ định</dt>
-              <dd className="font-mono">{item.requestId}</dd>
+              <dd className="font-mono">
+                {formatImagingDisplayCode("CD", item.requestId)}
+              </dd>
             </div>
             <div>
               <dt className="text-muted-foreground">Loại ảnh</dt>
@@ -142,7 +142,7 @@ export function PatientImagingStudyDetailScreen({
           ) : null}
           {item.studyRef ? (
             <section className="space-y-3 border-t pt-4">
-              <h2 className="font-semibold">Ảnh DICOM</h2>
+              <h2 className="font-semibold">Ảnh chụp chiếu</h2>
               <ImagingViewerLauncher
                 studyRef={item.studyRef}
                 purpose="PATIENT_VIEW"

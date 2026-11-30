@@ -105,6 +105,69 @@ export interface BillingInvoicePage {
   items: BillingInvoice[];
 }
 
+export interface ClinicalVisitOrderPaymentItems {
+  visitId: string;
+  payable: boolean;
+  blockedReason: string | null;
+  resumableAttempt: PayOsPaymentAttempt | null;
+  resumableItemIds: string[];
+  items: Array<{
+    itemId: string;
+    serviceOrderId: string;
+    serviceName: string;
+    serviceType: "IMAGING" | "LABORATORY";
+    roundNumber: number;
+    quantity: number;
+    unitPrice: number;
+    lineTotal: number;
+    status: InvoiceItemStatus;
+  }>;
+}
+
+export function getClinicalVisitOrderPaymentItems(
+  visitId: string,
+  signal?: AbortSignal,
+): Promise<ClinicalVisitOrderPaymentItems> {
+  return apiRequest<ClinicalVisitOrderPaymentItems>(
+    `/api/v1/visits/${encodeURIComponent(visitId)}/clinical-order-payment-items`,
+    { signal },
+  );
+}
+
+export function recordClinicalVisitCounterPayment(
+  visitId: string,
+  itemIds: readonly string[],
+  idempotencyKey: string,
+  signal?: AbortSignal,
+): Promise<PayOsPaymentAttempt> {
+  return apiRequest<PayOsPaymentAttempt>(
+    `/api/v1/visits/${encodeURIComponent(visitId)}/clinical-order-counter-payments`,
+    {
+      method: "POST",
+      headers: { "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify({ itemIds: [...itemIds], method: "CASH" }),
+      signal,
+    },
+  );
+}
+
+export function createClinicalVisitCounterQrAttempt(
+  visitId: string,
+  itemIds: readonly string[],
+  idempotencyKey: string,
+  signal?: AbortSignal,
+): Promise<PayOsPaymentAttempt> {
+  return apiRequest<PayOsPaymentAttempt>(
+    `/api/v1/visits/${encodeURIComponent(visitId)}/clinical-order-payment-attempts`,
+    {
+      method: "POST",
+      headers: { "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify({ itemIds: [...itemIds], channel: "COUNTER_QR" }),
+      signal,
+    },
+  );
+}
+
 export function createAppointmentInvoice(
   appointmentId: string,
   signal?: AbortSignal,

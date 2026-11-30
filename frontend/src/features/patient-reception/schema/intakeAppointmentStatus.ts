@@ -1,5 +1,7 @@
 // Trạng thái lịch hẹn trên màn tiếp nhận. Chỉ các trạng thái này được liệt kê trong ngày (BE đã lọc
 // giữ giờ thanh toán ra khỏi danh sách lễ tân).
+import { effectiveAppointmentStatus } from "@/lib/domain/effectiveAppointmentStatus";
+
 export const DAILY_RECEPTION_STATUSES = new Set([
   "CONFIRMED",
   "NO_SHOW",
@@ -15,14 +17,7 @@ export function effectiveReceptionStatus(
   examFeePaid: boolean | null,
   now = Date.now(),
 ) {
-  if (
-    status === "CONFIRMED" &&
-    examFeePaid !== true &&
-    Date.parse(startTime) <= now
-  ) {
-    return "CANCELLED";
-  }
-  return status;
+  return effectiveAppointmentStatus(status, startTime, examFeePaid, now);
 }
 
 /** Khoá nhãn trạng thái của `Status` (ReceptionUi) ứng với trạng thái lịch hẹn của BE. */

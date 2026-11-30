@@ -2,8 +2,12 @@ package fu.fa26.sep490.g58.otcms_be.billing.service.impl;
 
 import fu.fa26.sep490.g58.otcms_be.billing.exception.BillingException;
 import fu.fa26.sep490.g58.otcms_be.billing.model.InvoiceItemStatus;
+import fu.fa26.sep490.g58.otcms_be.billing.model.PaymentAllocationScope;
+import fu.fa26.sep490.g58.otcms_be.billing.model.PaymentAttemptStatus;
+import fu.fa26.sep490.g58.otcms_be.billing.model.PaymentChannel;
 import fu.fa26.sep490.g58.otcms_be.billing.model.entity.InvoiceItemJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.billing.model.entity.InvoiceJpaEntity;
+import fu.fa26.sep490.g58.otcms_be.billing.model.entity.PaymentAttemptJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.billing.repository.BillingReadRepository;
 import fu.fa26.sep490.g58.otcms_be.billing.repository.InvoiceItemRepository;
 import fu.fa26.sep490.g58.otcms_be.billing.repository.InvoiceRepository;
@@ -81,7 +85,7 @@ public class BillingRefundServiceImpl implements BillingRefundService {
                 }
                 case PENDING, PAYMENT_PENDING -> {
                     // Never delivered and never paid: void it. The invoice may now be fully paid without it.
-                    locked.item().markVoided(now);
+                    voidUnpaidClinicalOrder(locked, now);
                     settlement.settleByItems(locked.invoice(), locked.snapshot(), null);
                 }
                 case VOID, REFUND_PENDING, REFUNDED -> { }
@@ -105,7 +109,7 @@ public class BillingRefundServiceImpl implements BillingRefundService {
             Locked locked = lockItem(itemId);
             switch (locked.snapshot().status(locked.item())) {
                 case PENDING, PAYMENT_PENDING -> {
-                    locked.item().markVoided(Instant.now(clock));
+                    voidUnpaidClinicalOrder(locked, Instant.now(clock));
                     settlement.settleByItems(locked.invoice(), locked.snapshot(), null);
                 }
                 // Paid items stay paid (BR-53: no refund when the order is cancelled for an Incomplete visit).
@@ -233,6 +237,19 @@ public class BillingRefundServiceImpl implements BillingRefundService {
         if (text == null || text.isBlank()) return null;
         String trimmed = text.trim();
         return trimmed.length() <= MAX_TEXT ? trimmed : trimmed.substring(0, MAX_TEXT);
+    }
+
+    private static void voidUnpaidClinicalOrder(Locked locked, Instant now) {
+        InvoiceItemJpaEntity item = locked.item();
+        PaymentAttemptJpaEntity attempt = locked.snapshot().attemptOf(item);
+        if (attempt != null && attempt.getAllocationScope() == PaymentAllocationScope.CLINICAL_VISIT
+                && attempt.getChannel() == PaymentChannel.COUNTER_QR
+                && attempt.getStatus() == PaymentAttemptStatus.PENDING) {
+            // The PayOS link cannot be trusted for a changed order set. Hide it at reception and require a provider
+            // status check; if money still arrives for the voided line, settlement flags it for a manual refund.
+            attempt.requireReconciliation("A clinical order in the visit QR was cancelled", null);
+        }
+        item.markVoided(now);
     }
 
     private record Locked(InvoiceJpaEntity invoice, InvoiceItemSnapshot snapshot, InvoiceItemJpaEntity item) { }

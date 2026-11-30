@@ -19,9 +19,11 @@ public interface ClinicalRoundWorkflowService {
             @jakarta.validation.constraints.NotNull UUID roomId) { }
     record RoomOptions(UUID serviceOrderId,
             List<fu.fa26.sep490.g58.otcms_be.visit.service.ImagingRoomQueueService.QueueRoom> items) { }
+    record LaboratoryAssignment(UUID roomId, String status) { }
     record Order(UUID orderId, String orderCode, UUID orderingRoundId, int roundNumber, UUID serviceId,
             String serviceName, fu.fa26.sep490.g58.otcms_be.clinical.model.ClinicalServiceType serviceType, String clinicalReason, String bodyArea, BigDecimal priceSnapshot,
-            ServiceOrderStatus orderStatus, ServiceOrderPaymentStatus paymentStatus, OrderDiagnosticStatus diagnostic) { }
+            ServiceOrderStatus orderStatus, ServiceOrderPaymentStatus paymentStatus, OrderDiagnosticStatus diagnostic,
+            LaboratoryAssignment laboratoryAssignment) { }
     record Round(UUID roundId, UUID visitId, UUID patientProfileId, String patientName, int roundNumber,
             Instant orderedAt, List<Order> orders) { }
     record RoundPage(int page, int size, boolean hasMore, List<Round> items) { }

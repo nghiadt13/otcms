@@ -10,7 +10,12 @@ import {
 import { addDays, todayIsoDate } from "@/lib/format/formatDate";
 import { isBillingDateRangeValid } from "@/lib/domain/billingDateRangeRules";
 
-type PaymentRecordFilters = { from: string; to: string; patientId: string };
+type PaymentRecordFilters = {
+  from: string;
+  to: string;
+  patientId: string;
+  sourceType: string;
+};
 
 /** Mặc định: 30 ngày gần nhất tới hôm nay (giờ Việt Nam). */
 function defaultRange(now: Date) {
@@ -35,14 +40,16 @@ export function usePaymentRecordList(options?: {
           from: options.from ?? "",
           to: options.to ?? "",
           patientId: options.patientId ?? "",
+          sourceType: "",
         }
-      : { ...defaultRange(new Date()), patientId: "" },
+      : { ...defaultRange(new Date()), patientId: "", sourceType: "" },
   );
   const fetchPage = useCallback(
     (query: PaymentListQuery & PaymentRecordFilters, signal: AbortSignal) =>
       listPayments(
         {
           patientId: query.patientId || undefined,
+          sourceType: query.sourceType || undefined,
           from: query.from,
           to: query.to,
           page: query.page,
@@ -88,5 +95,7 @@ export function usePaymentRecordList(options?: {
     range,
     rangeError,
     setDateRange,
+    sourceType: list.filters.sourceType,
+    setSourceType: (sourceType: string) => setFilters({ sourceType }),
   };
 }

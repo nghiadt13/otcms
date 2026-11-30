@@ -3,6 +3,7 @@ package fu.fa26.sep490.g58.otcms_be.billing.service.impl;
 import fu.fa26.sep490.g58.otcms_be.billing.exception.BillingException;
 import fu.fa26.sep490.g58.otcms_be.billing.model.InvoiceItemStatus;
 import fu.fa26.sep490.g58.otcms_be.billing.model.PaymentAttemptStatus;
+import fu.fa26.sep490.g58.otcms_be.billing.model.PaymentAllocationScope;
 import fu.fa26.sep490.g58.otcms_be.billing.model.entity.InvoiceItemJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.billing.model.entity.PaymentAttemptJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.billing.repository.InvoiceItemRepository;
@@ -107,6 +108,15 @@ final class InvoiceItemSnapshot {
         return total(items.stream().filter(item -> {
             var attempt = attemptOf(item);
             return attempt != null && attempt.getStatus() == PaymentAttemptStatus.CONFIRMED;
+        }).toList());
+    }
+
+    /** Paid lines allocated to an ordinary single-invoice attempt. Cross-invoice batches are balanced by their lines. */
+    BigDecimal regularPaidItemsTotal() {
+        return total(items.stream().filter(item -> {
+            var attempt = attemptOf(item);
+            return attempt != null && attempt.getStatus() == PaymentAttemptStatus.CONFIRMED
+                    && attempt.getAllocationScope() == PaymentAllocationScope.INVOICE;
         }).toList());
     }
 

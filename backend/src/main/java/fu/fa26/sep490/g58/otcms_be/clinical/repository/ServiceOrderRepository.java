@@ -17,6 +17,10 @@ public interface ServiceOrderRepository extends JpaRepository<ServiceOrderJpaEnt
     interface LaboratoryQueueRow {
         UUID getOrderId(); UUID getRoomId(); String getLabStatus();
     }
+    @org.springframework.data.jpa.repository.Query(value = "select id as \"orderId\", room_id as \"roomId\", lab_status as \"labStatus\" "
+            + "from service_orders where service_type = 'LABORATORY' and id in (:orderIds)", nativeQuery = true)
+    List<LaboratoryQueueRow> findLaboratoryAssignmentsByOrderIds(
+            @org.springframework.data.repository.query.Param("orderIds") Collection<UUID> orderIds);
     @org.springframework.data.jpa.repository.Query(value = "select o.id as \"orderId\", o.room_id as \"roomId\", o.lab_status as \"labStatus\" "
             + "from service_orders o join service_order_rounds r on r.id = o.ordering_round_id "
             + "where o.service_type = 'LABORATORY' "

@@ -8,6 +8,12 @@ import java.util.UUID;
 public interface ClinicalRoundBillingPort {
     ClinicalRoundBillingSource requirePayableRound(UUID roundId);
     void markRoundPaid(UUID roundId);
+    /** Current unpaid orders of one visit, used to build a single itemized payment at reception. */
+    List<VisitUnpaidOrder> findUnpaidOrders(UUID visitId);
+    /** All ordering rounds of one visit, including rounds whose orders were later cancelled. */
+    List<UUID> findRoundIdsByVisit(UUID visitId);
     record ClinicalRoundBillingSource(UUID roundId, UUID visitId, UUID patientId, List<PayableOrder> orders) { }
     record PayableOrder(UUID orderId, UUID serviceId, String serviceNameSnapshot, BigDecimal priceSnapshot) { }
+    record VisitUnpaidOrder(UUID orderId, UUID roundId, int roundNumber, UUID patientId, UUID serviceId,
+            String serviceNameSnapshot, String serviceType, BigDecimal priceSnapshot) { }
 }

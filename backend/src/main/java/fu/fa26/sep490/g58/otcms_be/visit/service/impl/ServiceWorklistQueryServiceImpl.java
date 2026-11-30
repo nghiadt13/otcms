@@ -8,6 +8,8 @@ import fu.fa26.sep490.g58.otcms_be.common.security.AccountRole;
 import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
 import fu.fa26.sep490.g58.otcms_be.config.AppointmentBookingProperties;
 import fu.fa26.sep490.g58.otcms_be.patient.service.PatientClinicalIdentityQueryService;
+import fu.fa26.sep490.g58.otcms_be.staff.service.StaffRoomAssignmentQueryService;
+import org.springframework.beans.factory.annotation.Autowired;
 import fu.fa26.sep490.g58.otcms_be.visit.exception.VisitOperationException;
 import fu.fa26.sep490.g58.otcms_be.visit.model.dto.response.ServiceWorklistDtos;
 import fu.fa26.sep490.g58.otcms_be.visit.model.entity.QueueEntryJpaEntity;
@@ -38,11 +40,14 @@ public class ServiceWorklistQueryServiceImpl implements ServiceWorklistQueryServ
     private final ImagingRoomQueueService imagingRooms;
     private final AppointmentBookingProperties booking;
     private final Clock clock;
+    private final StaffRoomAssignmentQueryService staffRooms;
 
+    @Autowired
     public ServiceWorklistQueryServiceImpl(QueueRoomRepository queue, VisitRoomJpaRepository rooms,
             ClinicVisitJpaRepository visits, ClinicalServiceOrderQueueService orders, BillingQueryService billing,
             PatientClinicalIdentityQueryService patients, ReceptionistAccountAccessService receptionists,
-            ImagingRoomQueueService imagingRooms, AppointmentBookingProperties booking, Clock clock) {
+            ImagingRoomQueueService imagingRooms, AppointmentBookingProperties booking, Clock clock,
+            StaffRoomAssignmentQueryService staffRooms) {
         this.queue = queue;
         this.rooms = rooms;
         this.visits = visits;
@@ -53,6 +58,7 @@ public class ServiceWorklistQueryServiceImpl implements ServiceWorklistQueryServ
         this.imagingRooms = imagingRooms;
         this.booking = booking;
         this.clock = clock;
+        this.staffRooms = staffRooms;
     }
 
     @Override
@@ -94,6 +100,8 @@ public class ServiceWorklistQueryServiceImpl implements ServiceWorklistQueryServ
         if (actor == null || actor.accountId() == null || roomId == null) throw new VisitOperationException("MSG-40");
         if (actor.accountRole() == AccountRole.RECEPTIONIST && receptionists.isActiveReceptionistAccount(actor.accountId())) return;
         if (actor.accountRole() == AccountRole.IMAGING_TECHNICIAN && imagingRooms.isAssignedTechnician(actor.accountId(), roomId)) return;
+        if (actor.accountRole() == AccountRole.LAB_TECHNICIAN && staffRooms != null
+                && staffRooms.isLabTechnicianAssigned(actor.accountId(), roomId, clock.instant())) return;
         throw new VisitOperationException("MSG-40");
     }
 }

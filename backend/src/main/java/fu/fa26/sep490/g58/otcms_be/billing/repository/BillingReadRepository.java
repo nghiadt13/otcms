@@ -16,6 +16,7 @@ public interface BillingReadRepository extends Repository<InvoiceJpaEntity, UUID
         UUID getInvoiceId();
         UUID getPatientId();
         String getInvoiceNumber();
+        String getSourceType();
         BigDecimal getAmount();
         String getCurrency();
         String getChannel();
@@ -49,15 +50,18 @@ public interface BillingReadRepository extends Repository<InvoiceJpaEntity, UUID
                 and (:staff = true or i.patientProfileId in :profiles)
                 and (cast(:fromTime as Instant) is null or p.confirmedAt >= :fromTime)
                 and (cast(:toTime as Instant) is null or p.confirmedAt < :toTime)
+                and (:sourceType is null or i.sourceType = :sourceType
+                    or (:sourceType = 'EXAM_FEE' and i.sourceType in ('APPOINTMENT', 'VISIT')))
             """;
     @Query(value = """
             select p.id as id, i.id as invoiceId, i.patientProfileId as patientId, i.invoiceNumber as invoiceNumber,
+                i.sourceType as sourceType,
                 p.amount as amount, p.currencyCode as currency, cast(p.channel as String) as channel,
                 p.confirmedAt as confirmedAt
             """ + PAYMENT_SCOPE + " order by p.confirmedAt desc, p.id desc",
             countQuery = "select count(p.id) " + PAYMENT_SCOPE)
     Page<PaymentRow> completedPayments(@Param("staff") boolean staff, @Param("profiles") Collection<UUID> profiles,
-            @Param("fromTime") Instant from, @Param("toTime") Instant to, Pageable pageable);
+            @Param("fromTime") Instant from, @Param("toTime") Instant to, @Param("sourceType") String sourceType, Pageable pageable);
 
     String REFUNDS = " from InvoiceItemJpaEntity l, InvoiceJpaEntity i where i.id = l.invoiceId and l.refundStatus = :status";
     /** Items waiting for / done with a manual refund (status REFUND_PENDING or REFUNDED), oldest invoice first. */
@@ -70,7 +74,10 @@ public interface BillingReadRepository extends Repository<InvoiceJpaEntity, UUID
 
     // Void items are not owed: they leave the total (same rule as the invoice response).
     String TOTAL = "(select coalesce(sum(l.unitPriceSnapshot * l.quantity), 0) from InvoiceItemJpaEntity l where l.invoiceId = i.id and l.voidedAt is null)";
-    String PAID = "(select coalesce(sum(p.amount), 0) from PaymentAttemptJpaEntity p where p.invoiceId = i.id"
+    // A visit-level clinical payment is anchored to one invoice but its items settle across several invoices.
+    // Derive each invoice's paid amount from its own confirmed lines, never from the payment's anchor invoice.
+    String PAID = "(select coalesce(sum(l.unitPriceSnapshot * l.quantity), 0) from InvoiceItemJpaEntity l"
+            + " join PaymentAttemptJpaEntity p on p.id = l.paymentAttemptId where l.invoiceId = i.id"
             + " and p.status = fu.fa26.sep490.g58.otcms_be.billing.model.PaymentAttemptStatus.CONFIRMED)";
     String UNPAID = " from InvoiceJpaEntity i where i.status = fu.fa26.sep490.g58.otcms_be.billing.model.InvoiceStatus.OPEN"
             + " and " + TOTAL + " > " + PAID;

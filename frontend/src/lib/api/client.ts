@@ -1,9 +1,11 @@
 import { apiBaseUrl } from "./apiBaseUrl";
 import {
+  clearLocalAuthSession,
   getAccessToken,
   getCsrfToken,
   refreshSession,
 } from "@/lib/auth/authSession";
+import { redirectAfterSessionExpiry } from "@/lib/auth/expiredSessionRedirect";
 import { ApiError, type ApiFieldError, type MsgCode } from "./apiError";
 
 type ProblemDetail = {
@@ -23,7 +25,10 @@ const isMutation = (init: RequestInit) =>
 
 async function authorizedHeaders(init: RequestInit) {
   const accessToken = await getAccessToken();
-  if (!accessToken) throw new Error("Bạn cần đăng nhập để tiếp tục.");
+  if (!accessToken) {
+    redirectAfterSessionExpiry();
+    throw new Error("Bạn cần đăng nhập để tiếp tục.");
+  }
 
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${accessToken}`);
@@ -94,6 +99,10 @@ export async function apiRequest<T>(
   // bộ lọc JWT nên request còn ẩn danh. Lấy token mới và thử lại đúng một lần.
   if ((response.status === 403 || response.status === 401) && isMutation(init))
     response = await send(path, init);
+  if (response.status === 401) {
+    clearLocalAuthSession();
+    redirectAfterSessionExpiry();
+  }
   if (!response.ok) throw await toApiError(response);
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
@@ -108,6 +117,10 @@ export async function apiRequestWithUploadProgress<T>(
   let response = await sendWithUploadProgress(path, init, onProgress);
   if ((response.status === 403 || response.status === 401) && isMutation(init))
     response = await sendWithUploadProgress(path, init, onProgress);
+  if (response.status === 401) {
+    clearLocalAuthSession();
+    redirectAfterSessionExpiry();
+  }
   if (!response.ok) throw await toApiError(response);
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
@@ -217,12 +230,11 @@ export async function fetchBlob(
   path: `/api/v1/${string}`,
   init: RequestInit = {},
 ): Promise<{ blob: Blob; fileName: string }> {
-  const headers = await authorizedHeaders(init);
-  const response = await fetch(`${apiBaseUrl}${path}`, {
-    ...init,
-    headers,
-    cache: "no-store",
-  });
+  const response = await send(path, init);
+  if (response.status === 401) {
+    clearLocalAuthSession();
+    redirectAfterSessionExpiry();
+  }
   if (!response.ok) throw await toApiError(response);
   const disposition = response.headers.get("Content-Disposition") ?? "";
   const match = /filename="?([^";]+)"?/i.exec(disposition);

@@ -31,9 +31,22 @@ public interface BillingDetailService {
      * {@code method} is CASH for the counter or PAYOS; {@code receivedByName} is the receptionist of a counter payment,
      * {@code providerTransactionReference} the PayOS reference. {@code refundReason} of a line is shown to admin/owner only.
      */
-    record PaymentDetail(UUID id, String receiptNumber, UUID invoiceId, String invoiceNumber, UUID patientProfileId,
+    record PaymentDetail(UUID id, String receiptNumber, UUID invoiceId, String invoiceNumber, List<String> invoiceNumbers,
+            UUID patientProfileId,
             String patientName, BigDecimal amount, String currency, String method, String channel, Instant confirmedAt,
-            String receivedByName, String providerTransactionReference, List<Line> items) { }
+            String receivedByName, String providerTransactionReference, List<Line> items) {
+        public PaymentDetail {
+            invoiceNumbers = List.copyOf(invoiceNumbers);
+            items = List.copyOf(items);
+        }
+        public PaymentDetail(UUID id, String receiptNumber, UUID invoiceId, String invoiceNumber,
+                UUID patientProfileId, String patientName, BigDecimal amount, String currency, String method,
+                String channel, Instant confirmedAt, String receivedByName, String providerTransactionReference,
+                List<Line> items) {
+            this(id, receiptNumber, invoiceId, invoiceNumber, List.of(invoiceNumber), patientProfileId, patientName,
+                    amount, currency, method, channel, confirmedAt, receivedByName, providerTransactionReference, items);
+        }
+    }
 
     record Line(UUID itemId, int lineNumber, String description, int quantity, BigDecimal unitPrice,
             BigDecimal lineTotal, String status, String refundReason) { }

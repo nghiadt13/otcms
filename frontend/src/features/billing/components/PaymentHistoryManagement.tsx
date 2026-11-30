@@ -5,7 +5,12 @@ import { TablePagination } from "@/components/admin/TablePagination";
 import { TableStateRows } from "@/components/admin/TableStateRows";
 import { PageHeader } from "@/components/PageHeader";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import {
   Table,
   TableBody,
@@ -18,11 +23,21 @@ import { formatCurrencyVnd } from "@/lib/format/formatCurrencyVnd";
 import { formatDateTime } from "@/lib/format/formatDate";
 import { formatAppMessage } from "@/lib/messages/appMessages";
 import { usePaymentRecordList } from "@/hooks/usePaymentRecordList";
-import { paymentChannelLabel } from "@/lib/domain/billingLabels";
+import {
+  invoiceSourceLabel,
+  paymentChannelLabel,
+} from "@/lib/domain/billingLabels";
+import { PaymentDetailDialog } from "@/components/billing/PaymentDetailDialog";
+import { useState } from "react";
 
 /** Màn Lịch sử thanh toán (admin, owner): các giao dịch đã xác nhận, chỉ để xem. */
 export function PaymentHistoryManagement() {
   const history = usePaymentRecordList();
+  const [selected, setSelected] = useState<{
+    paymentId: string;
+    patientCode: string | null;
+    sourceType: string;
+  } | null>(null);
   const rangeInvalid = history.rangeError !== null;
   const showData = !history.loading && !history.error && !rangeInvalid;
 
@@ -32,7 +47,7 @@ export function PaymentHistoryManagement() {
         title="Lịch sử thanh toán"
         description="Các giao dịch đã xác nhận, theo thời điểm thu. Chỉ để xem."
       />
-      <div className="mb-4 grid gap-3 sm:grid-cols-2">
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-1.5">
           <Label htmlFor="payment-from">Từ ngày</Label>
           <Input
@@ -66,21 +81,40 @@ export function PaymentHistoryManagement() {
             </p>
           )}
         </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="payment-source-type">Loại hóa đơn</Label>
+          <NativeSelect
+            id="payment-source-type"
+            className="w-full"
+            value={history.sourceType}
+            onChange={(event) => history.setSourceType(event.target.value)}
+          >
+            <NativeSelectOption value="">
+              Tất cả loại hóa đơn
+            </NativeSelectOption>
+            <NativeSelectOption value="EXAM_FEE">Phí khám</NativeSelectOption>
+            <NativeSelectOption value="CLINICAL_ROUND">
+              Chỉ định cận lâm sàng
+            </NativeSelectOption>
+          </NativeSelect>
+        </div>
       </div>
       <TableFrame>
-        <Table className="min-w-[760px]">
+        <Table className="min-w-[960px]">
           <TableHeader>
             <TableRow>
               <TableHead>Hóa đơn</TableHead>
-              <TableHead>Thời điểm xác nhận</TableHead>
-              <TableHead>Bệnh nhân (mã hồ sơ)</TableHead>
+              <TableHead>Mã bệnh nhân</TableHead>
+              <TableHead>Loại hóa đơn</TableHead>
               <TableHead>Hình thức</TableHead>
               <TableHead className="text-right">Số tiền</TableHead>
+              <TableHead>Thời gian nộp tiền</TableHead>
+              <TableHead className="text-right">Chi tiết</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             <TableStateRows
-              colSpan={5}
+              colSpan={7}
               loading={history.loading && !rangeInvalid}
               error={rangeInvalid ? null : history.error}
               empty={!rangeInvalid && showData && history.items.length === 0}
@@ -97,17 +131,36 @@ export function PaymentHistoryManagement() {
                     <TableCell className="font-medium tabular-nums">
                       {payment.invoiceNumber}
                     </TableCell>
-                    <TableCell className="tabular-nums">
-                      {formatDateTime(payment.confirmedAt)}
+                    <TableCell className="whitespace-nowrap font-medium tabular-nums">
+                      {payment.patientCode ?? "—"}
                     </TableCell>
-                    <TableCell className="break-all">
-                      {payment.patientId}
+                    <TableCell>
+                      {invoiceSourceLabel(payment.sourceType)}
                     </TableCell>
                     <TableCell>
                       {paymentChannelLabel(payment.channel)}
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap tabular-nums">
                       {formatCurrencyVnd(payment.amount)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap tabular-nums">
+                      {formatDateTime(payment.confirmedAt)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setSelected({
+                            paymentId: payment.id,
+                            patientCode: payment.patientCode,
+                            sourceType: payment.sourceType,
+                          })
+                        }
+                        type="button"
+                      >
+                        Chi tiết
+                      </Button>
                     </TableCell>
                   </TableRow>
                 ))
@@ -121,6 +174,15 @@ export function PaymentHistoryManagement() {
           totalPages={history.totalPages}
           totalItems={history.totalItems}
           onPageChange={history.setPage}
+        />
+      ) : null}
+      {selected ? (
+        <PaymentDetailDialog
+          mode="detail"
+          paymentId={selected.paymentId}
+          patientCode={selected.patientCode}
+          sourceType={selected.sourceType}
+          onClose={() => setSelected(null)}
         />
       ) : null}
     </>

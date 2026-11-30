@@ -30,6 +30,30 @@ public class PaymentController {
         return payments.recordCounterPayment(invoiceId, request, actor, key);
     }
 
+    @PostMapping("/visits/{visitId}/clinical-order-counter-payments")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAuthority('ROLE_RECEPTIONIST')")
+    public PaymentAttemptResponse clinicalVisitCounterPayment(@PathVariable UUID visitId,
+            @Valid @RequestBody CounterPaymentRequest request,
+            @RequestHeader("Idempotency-Key") String key,
+            @AuthenticationPrincipal AuthenticatedAccount actor) {
+        if (request == null || !"CASH".equals(request.method())) {
+            throw new fu.fa26.sep490.g58.otcms_be.billing.exception.BillingException("PAYMENT_METHOD_INVALID");
+        }
+        return payments.recordClinicalVisitCounterPayment(visitId, request.itemIds(), actor, key);
+    }
+
+    @PostMapping("/visits/{visitId}/clinical-order-payment-attempts")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAuthority('ROLE_RECEPTIONIST')")
+    public PaymentAttemptResponse clinicalVisitCounterQr(@PathVariable UUID visitId,
+            @RequestBody(required = false) PaymentAttemptRequest request,
+            @RequestHeader("Idempotency-Key") String key,
+            @AuthenticationPrincipal AuthenticatedAccount actor) {
+        if (request == null || request.channel() != fu.fa26.sep490.g58.otcms_be.billing.model.PaymentChannel.COUNTER_QR) {
+            throw new fu.fa26.sep490.g58.otcms_be.billing.exception.BillingException("PAYMENT_CHANNEL_INVALID");
+        }
+        return payments.createClinicalVisitCounterQrAttempt(visitId, request.itemIds(), actor, key);
+    }
+
     @PostMapping("/invoices/{invoiceId}/payment-attempts")
     public PaymentAttemptResponse onlineAttempt(@PathVariable UUID invoiceId,
             @RequestBody(required = false) PaymentAttemptRequest request,

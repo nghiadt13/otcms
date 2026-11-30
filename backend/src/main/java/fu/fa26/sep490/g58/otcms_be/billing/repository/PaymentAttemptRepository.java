@@ -33,4 +33,10 @@ public interface PaymentAttemptRepository extends JpaRepository<PaymentAttemptJp
             + "where payment.invoiceId = :invoiceId and payment.status = :status")
     BigDecimal sumByInvoiceAndStatus(@Param("invoiceId") UUID invoiceId,
             @Param("status") PaymentAttemptStatus status);
+
+    @Query("select coalesce(sum(payment.amount), 0) from PaymentAttemptJpaEntity payment "
+            + "where payment.invoiceId = :invoiceId and payment.status = :status "
+            + "and payment.allocationScope = fu.fa26.sep490.g58.otcms_be.billing.model.PaymentAllocationScope.INVOICE")
+    BigDecimal sumRegularByInvoiceAndStatus(@Param("invoiceId") UUID invoiceId,
+            @Param("status") PaymentAttemptStatus status);
 }

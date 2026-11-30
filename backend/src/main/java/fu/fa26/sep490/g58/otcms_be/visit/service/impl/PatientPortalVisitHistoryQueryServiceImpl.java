@@ -32,7 +32,7 @@ public class PatientPortalVisitHistoryQueryServiceImpl implements PatientPortalV
             int page, int size) {
         validate(patientProfileIds, page, size);
         if (patientProfileIds.isEmpty()) return new VisitPage(List.of(), page, size, 0, 0);
-        var result = visits.findPatientPortalHistory(patientProfileIds, fromInclusive,
+        var result = visits.findPatientPortalHistory(patientProfileIds, fromInclusive != null, fromInclusive,
                 resultStatus == null ? "" : resultStatus,
                 PageRequest.of(page, size));
         return new VisitPage(result.getContent().stream().map(PatientPortalVisitHistoryQueryServiceImpl::map).toList(),
@@ -43,7 +43,8 @@ public class PatientPortalVisitHistoryQueryServiceImpl implements PatientPortalV
     public long countVisits(List<UUID> patientProfileIds, Instant fromInclusive) {
         if (patientProfileIds == null || patientProfileIds.stream().anyMatch(Objects::isNull))
             throw new IllegalArgumentException("Invalid patient visit history scope");
-        return patientProfileIds.isEmpty() ? 0 : visits.countPatientPortalHistory(patientProfileIds, fromInclusive);
+        return patientProfileIds.isEmpty() ? 0
+                : visits.countPatientPortalHistory(patientProfileIds, fromInclusive != null, fromInclusive);
     }
 
     @Override
@@ -51,7 +52,7 @@ public class PatientPortalVisitHistoryQueryServiceImpl implements PatientPortalV
         if (patientProfileIds == null || patientProfileIds.stream().anyMatch(Objects::isNull))
             throw new IllegalArgumentException("Invalid patient visit history scope");
         return patientProfileIds.isEmpty() ? 0
-                : visits.countCompletedPatientPortalHistory(patientProfileIds, fromInclusive);
+                : visits.countCompletedPatientPortalHistory(patientProfileIds, fromInclusive != null, fromInclusive);
     }
 
     @Override

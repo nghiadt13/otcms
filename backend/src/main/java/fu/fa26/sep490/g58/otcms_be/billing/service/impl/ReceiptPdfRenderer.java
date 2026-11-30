@@ -41,7 +41,7 @@ public class ReceiptPdfRenderer {
                 float y = page.getMediaBox().getHeight() - MARGIN;
                 y = text(content, fonts.bold(), 15, MARGIN, y, "BIÊN LAI THANH TOÁN") - 6;
                 y = line(content, fonts.regular(), y, "Số biên lai: " + payment.receiptNumber());
-                y = line(content, fonts.regular(), y, "Hóa đơn: " + payment.invoiceNumber());
+                y = line(content, fonts.regular(), y, "Hóa đơn: " + String.join(", ", payment.invoiceNumbers()));
                 y = line(content, fonts.regular(), y, "Bệnh nhân: " + orDash(payment.patientName()));
                 y = line(content, fonts.regular(), y, "Ngày thanh toán: " + DATE_TIME.format(payment.confirmedAt().atZone(CLINIC_ZONE)));
                 y = line(content, fonts.regular(), y, "Phương thức: " + ("PAYOS".equals(payment.method()) ? "PayOS" : "Tiền mặt"));
