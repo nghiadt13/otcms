@@ -66,10 +66,13 @@ public class ServiceQueueServiceImpl implements ServiceQueueService {
         ClinicVisitJpaEntity visit = visits.findByIdForUpdate(order.visitId()).orElse(null);
         if (visit == null || !"OPEN".equals(visit.getStatus())) return;
         orders.markPaid(serviceOrderId);
-        if (order.roomId() == null) {
+        // A payment callback and the retry sweep may both reach this order. Recheck under the visit lock.
+        QueueOrder current = orders.find(serviceOrderId).orElse(null);
+        if (current == null || !"ORDERED".equals(current.orderStatus())) return;
+        if (current.roomId() == null) {
             UUID room = leastWaitingRoom(handler.eligibleRoomIds(serviceOrderId));
             if (room == null) {
-                log.warn("Paid service order {} has no eligible room; reception must assign one", serviceOrderId);
+                log.debug("Paid service order {} is waiting for an eligible staffed room", serviceOrderId);
                 return;
             }
             handler.assignRoom(serviceOrderId, room);

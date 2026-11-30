@@ -53,6 +53,12 @@ public class ClinicalServiceOrderQueueServiceImpl implements ClinicalServiceOrde
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<UUID> findPaidOrdersWithoutRoom(Instant since) {
+        return orders.findPaidOrdersWithoutRoom(since);
+    }
+
+    @Override
     public void markPaid(UUID orderId) {
         orders.findById(orderId).ifPresent(order -> {
             order.markPaid(clock.instant());

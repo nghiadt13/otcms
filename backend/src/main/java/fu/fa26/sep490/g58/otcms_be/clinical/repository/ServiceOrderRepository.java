@@ -8,6 +8,14 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ServiceOrderRepository extends JpaRepository<ServiceOrderJpaEntity, UUID> {
+    @org.springframework.data.jpa.repository.Query(value = """
+            select id from service_orders
+            where order_status = 'ORDERED' and payment_status = 'PAID' and room_id is null
+              and service_type in ('IMAGING', 'LABORATORY') and created_at >= :since
+            order by created_at, id
+            """, nativeQuery = true)
+    List<UUID> findPaidOrdersWithoutRoom(@org.springframework.data.repository.query.Param("since") java.time.Instant since);
+
     List<ServiceOrderJpaEntity> findByVisitIdAndServiceIdInAndOrderStatusNot(UUID visitId,
             Collection<UUID> serviceIds, ServiceOrderStatus orderStatus);
     interface LaboratoryAssignmentRow {

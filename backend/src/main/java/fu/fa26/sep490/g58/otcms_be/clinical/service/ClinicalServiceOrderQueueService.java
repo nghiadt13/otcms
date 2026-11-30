@@ -28,6 +28,9 @@ public interface ClinicalServiceOrderQueueService {
     /** Orders of the visit, oldest first (ordered_at, order_code). */
     List<QueueOrder> findByVisit(UUID visitId);
 
+    /** Paid orders still waiting for a room and created within the current visit window. */
+    List<UUID> findPaidOrdersWithoutRoom(Instant since);
+
     /**
      * Marks the order's payment status PAID after billing confirmed its fee item (per-item payment, D7). Idempotent;
      * a cancelled order stays as it is.

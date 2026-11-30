@@ -550,7 +550,7 @@ export function ClinicalRoundOrdersScreen() {
     <>
       <PageHeader
         title="Chỉ định cận lâm sàng"
-        description="Chọn lượt khám để thu tiền và điều phối các dịch vụ."
+        description="Thu tiền theo lượt khám. Sau khi thanh toán, hệ thống tự xếp bệnh nhân vào phòng dịch vụ phù hợp khi có kỹ thuật viên trực."
         actions={
           <Button
             variant="outline"
@@ -1306,7 +1306,7 @@ export function ClinicalRoundOrdersScreen() {
           emptyMessage="Không có chỉ định nào cần thu trong lượt khám này."
           title="Thanh toán tổng chỉ định"
           description="Tổng tiền các chỉ định chưa thanh toán trong lượt khám, liệt kê từng dịch vụ."
-          note="Sau khi thu, từng chỉ định vẫn được gửi đến phòng thực hiện riêng."
+          note="Sau khi thu, hệ thống tự chọn phòng và cấp số thứ tự cho dịch vụ đầu tiên."
           onClose={() => setVisitPayment(null)}
           onPaid={async (paymentId) => {
             await reload();
