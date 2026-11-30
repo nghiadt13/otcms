@@ -54,13 +54,12 @@ export function validateForCompletion(
   if (!input.symptoms.trim()) errors.symptoms = "Nhập triệu chứng.";
   if (!input.examinationFindings.trim())
     errors.examinationFindings = "Nhập phát hiện khi khám.";
-  // Trường chấn thương và hướng điều trị thiếu thì BE cũng trả MSG-39, nên báo đúng mã đó.
+  // Trường chấn thương thiếu thì BE cũng trả MSG-39, nên báo đúng mã đó. Hướng điều trị là tùy chọn.
   const missing = formatAppMessage("MSG-39");
   if (!input.injuryBodySite.trim()) errors.injuryBodySite = missing;
   if (!isInjurySide(input.injurySide)) errors.injurySide = missing;
   if (!input.injuryMechanism.trim()) errors.injuryMechanism = missing;
   if (!input.injuryDescription?.trim()) errors.injuryDescription = missing;
-  if (!input.treatmentDirections?.length) errors.treatmentDirections = missing;
   const primary = input.diagnoses.filter((d) => d.type === "PRIMARY");
   if (primary.length !== 1) errors.diagnoses = "Chọn đúng một chẩn đoán chính.";
   else if (input.diagnoses.some((d) => !ICD_CODE_PATTERN.test(d.code)))

@@ -21,6 +21,8 @@ import java.time.Clock; import java.time.Instant; import java.util.*; import jav
   Instant now=clock.instant();
   var existing=exams.findByVisitId(c.visitId());
   if(existing.isPresent()&&existing.get().getStatus()==ClinicalExaminationStatus.COMPLETED)throw new ClinicalOperationException("MSG-42");
+  // Không cho bỏ chọn hướng điều trị khi lời dặn tương ứng đã có nội dung.
+  existing.ifPresent(x->ClinicalExamFieldRules.requireAdviceMatchesDirections(c.treatmentDirections(),x.getHomeCareAdvice(),x.getRehabilitationAdvice()));
   var e=existing.orElseGet(()->ClinicalExaminationJpaEntity.create(c.visitId(),c.reasonForVisit(),c.symptoms(),c.examinationFindings(),site,side,mechanism,status,now));
   e.update(c.reasonForVisit(),c.symptoms(),c.examinationFindings(),site,side,mechanism,status,now);
   e.setExamFields(ClinicalExamFieldRules.trimToNull(c.injuryDescription()),ClinicalExamFieldRules.normalizeDirections(c.treatmentDirections()));

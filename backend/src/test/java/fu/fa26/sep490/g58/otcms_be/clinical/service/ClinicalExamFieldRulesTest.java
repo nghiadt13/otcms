@@ -12,7 +12,7 @@ class ClinicalExamFieldRulesTest {
     private static final List<String> DIRECTIONS = List.of("HOME_CARE");
 
     @Test
-    void completionRequiresBodySiteSideMechanismDescriptionAndDirections() {
+    void completionRequiresBodySiteSideMechanismAndDescriptionButDirectionsAreOptional() {
         ClinicalExamFieldRules.validate("Gối", "LEFT", "Ngã", "Sưng", List.of("HOME_CARE", "PROCEDURE_ELSEWHERE"), true);
         assertInvalid(() -> ClinicalExamFieldRules.validate(null, "LEFT", "Ngã", "Sưng", DIRECTIONS, true));
         assertInvalid(() -> ClinicalExamFieldRules.validate(" ", "LEFT", "Ngã", "Sưng", DIRECTIONS, true));
@@ -20,8 +20,9 @@ class ClinicalExamFieldRulesTest {
         assertInvalid(() -> ClinicalExamFieldRules.validate("Gối", "Trái", "Ngã", "Sưng", DIRECTIONS, true));
         assertInvalid(() -> ClinicalExamFieldRules.validate("Gối", "LEFT", " ", "Sưng", DIRECTIONS, true));
         assertInvalid(() -> ClinicalExamFieldRules.validate("Gối", "LEFT", "Ngã", null, DIRECTIONS, true));
-        assertInvalid(() -> ClinicalExamFieldRules.validate("Gối", "LEFT", "Ngã", "Sưng", null, true));
-        assertInvalid(() -> ClinicalExamFieldRules.validate("Gối", "LEFT", "Ngã", "Sưng", List.of(), true));
+        ClinicalExamFieldRules.validate("Gối", "LEFT", "Ngã", "Sưng", null, true);
+        ClinicalExamFieldRules.validate("Gối", "LEFT", "Ngã", "Sưng", List.of(), true);
+        assertInvalid(() -> ClinicalExamFieldRules.validate("Gối", "LEFT", "Ngã", "Sưng", List.of("OTHER"), true));
     }
 
     @Test
@@ -64,6 +65,18 @@ class ClinicalExamFieldRulesTest {
         assertEquals("Chăm sóc tại nhà, Thủ thuật hoặc phẫu thuật tại cơ sở khác",
                 ClinicalExamFieldRules.directionText(List.of("HOME_CARE", "PROCEDURE_ELSEWHERE")));
         assertEquals("", ClinicalExamFieldRules.directionText(null));
+    }
+
+    @Test
+    void adviceNeedsTheMatchingTreatmentDirection() {
+        ClinicalExamFieldRules.requireAdviceMatchesDirections(List.of("HOME_CARE"), "Chườm lạnh", null);
+        ClinicalExamFieldRules.requireAdviceMatchesDirections(List.of("PHYSICAL_THERAPY"), " ", "Tập gập gối");
+        ClinicalExamFieldRules.requireAdviceMatchesDirections(null, null, "  ");
+        assertInvalid(() -> ClinicalExamFieldRules.requireAdviceMatchesDirections(null, "Chườm lạnh", null));
+        assertInvalid(() -> ClinicalExamFieldRules.requireAdviceMatchesDirections(
+                List.of("PHYSICAL_THERAPY"), "Chườm lạnh", null));
+        assertInvalid(() -> ClinicalExamFieldRules.requireAdviceMatchesDirections(
+                List.of("HOME_CARE"), null, "Tập gập gối"));
     }
 
     private static void assertInvalid(Executable action) {

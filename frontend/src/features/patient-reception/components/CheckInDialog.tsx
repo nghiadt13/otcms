@@ -17,6 +17,7 @@ import {
   type ReceptionReturnCandidate,
 } from "../api/receptionLiveApi";
 import { queuedFeedbackText } from "../schema/receptionMessages";
+import { formatReceptionDisplayCode } from "../format/receptionDisplayCode";
 import { CheckInAppointmentRow } from "./CheckInAppointmentRow";
 import { ReceptionPatientPicker } from "./ReceptionPatientPicker";
 import { dateText, FormModal } from "./ReceptionUi";
@@ -191,7 +192,9 @@ export function CheckInDialog({
     >
       <form className="space-y-5" onSubmit={(event) => event.preventDefault()}>
         {initialAppointment && (
-          <p className="text-sm">Lịch hẹn: {initialAppointment}</p>
+          <p className="text-sm">
+            Lịch hẹn: {formatReceptionDisplayCode("AP", initialAppointment)}
+          </p>
         )}
         {!initialPatient && (
           <ReceptionPatientPicker

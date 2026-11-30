@@ -139,6 +139,7 @@ beforeEach(() => {
     entry("r2", "v11", 8, "WAITING", 2000, "RESULT_REVIEW"),
   ];
   request.mockImplementation(async (path: string) => {
+    if (path === "/api/v1/staff/rooms") return { items: [] };
     if (path === "/api/v1/exam-queue") return { items: queue };
     if (path === "/api/v1/queue/rooms/room-101?stage=EXAM") return roomRows;
     if (path === "/api/v1/queue/rooms/room-101?stage=RESULT_REVIEW")
@@ -453,6 +454,7 @@ describe("QueueScreen (hàng chờ theo phòng, UC-32/UC-33)", () => {
       row.id === "e1" ? { ...row, status: "WAITING" } : row,
     );
     request.mockImplementation(async (path: string) => {
+      if (path === "/api/v1/staff/rooms") return { items: [] };
       if (path === "/api/v1/exam-queue") return { items: queue };
       if (path === "/api/v1/queue/rooms/room-101?stage=EXAM") return roomRows;
       if (path === "/api/v1/queue/rooms/room-101?stage=RESULT_REVIEW")
@@ -473,7 +475,17 @@ describe("QueueScreen (hàng chờ theo phòng, UC-32/UC-33)", () => {
 
   it("lỗi tải hiện đúng mã MSG và cho thử lại", async () => {
     const user = userEvent.setup();
-    request.mockRejectedValueOnce(new ApiError(403, { code: "MSG-38" }));
+    let failed = false;
+    request.mockImplementation(async (path: string) => {
+      if (path === "/api/v1/staff/rooms") return { items: [] };
+      if (path === "/api/v1/exam-queue" && !failed) {
+        failed = true;
+        throw new ApiError(403, { code: "MSG-38" });
+      }
+      if (path === "/api/v1/exam-queue") return { items: queue };
+      if (path === "/api/v1/queue/rooms/room-101?stage=EXAM") return roomRows;
+      throw new Error(`Unexpected request ${path}`);
+    });
     mount();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -484,7 +496,11 @@ describe("QueueScreen (hàng chờ theo phòng, UC-32/UC-33)", () => {
   });
 
   it("hàng chờ rỗng hiện hướng dẫn thay vì bảng trống", async () => {
-    request.mockResolvedValueOnce({ items: [] });
+    request.mockImplementation(async (path: string) => {
+      if (path === "/api/v1/staff/rooms" || path === "/api/v1/exam-queue")
+        return { items: [] };
+      throw new Error(`Unexpected request ${path}`);
+    });
     mount();
 
     expect(

@@ -19,6 +19,7 @@ import {
   validateForCompletion,
   type ExaminationField,
 } from "../schema/examinationRules";
+import type { TreatmentDirection } from "@/lib/domain/injuryLabels";
 import type { Examination, ExaminationInput } from "../types/doctorExam";
 import { CharacterLimitHint } from "./CharacterLimitHint";
 import { FormSection } from "./FormSection";
@@ -38,6 +39,7 @@ export function ExaminationForm({
   initial,
   locked,
   aside,
+  lockedDirections,
   onSaved,
 }: {
   visitId: string;
@@ -46,6 +48,8 @@ export function ExaminationForm({
   locked: boolean;
   /** Khối phụ dưới ô chẩn đoán, ví dụ kết quả cận lâm sàng đã có. */
   aside?: ReactNode;
+  /** Hướng điều trị không được bỏ chọn vì lời dặn tương ứng đã có nội dung. */
+  lockedDirections?: readonly TreatmentDirection[];
   onSaved: () => void;
 }) {
   const [input, setInput] = useState<ExaminationInput>(
@@ -149,6 +153,7 @@ export function ExaminationForm({
               errors={errors}
               onSet={set}
               disabled={readOnly}
+              lockedDirections={lockedDirections}
             />
           </FormSection>
         </div>

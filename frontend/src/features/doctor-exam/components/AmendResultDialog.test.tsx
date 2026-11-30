@@ -223,3 +223,45 @@ it("giữ hộp thoại mở khi BE từ chối", async () => {
   expect(onAmended).not.toHaveBeenCalled();
   expect(onClose).not.toHaveBeenCalled();
 });
+
+it("khóa hướng điều trị khi lời dặn tương ứng có chữ và mở lại khi xóa chữ", async () => {
+  mocks.current.mockResolvedValue({
+    ...current,
+    examination: {
+      ...current.examination,
+      treatmentDirections: ["HOME_CARE"],
+    },
+  });
+  setup();
+  const checkbox = await screen.findByRole("checkbox", {
+    name: "Chăm sóc tại nhà",
+  });
+  expect(checkbox).toHaveAttribute("aria-disabled", "true");
+  await userEvent.clear(
+    screen.getByRole("textbox", { name: "Chăm sóc tại nhà" }),
+  );
+  expect(checkbox).not.toHaveAttribute("aria-disabled", "true");
+});
+
+it("khóa ô lời dặn trống khi hướng điều trị tương ứng chưa được chọn", async () => {
+  mocks.current.mockResolvedValue({
+    ...current,
+    examination: {
+      ...current.examination,
+      treatmentDirections: ["HOME_CARE"],
+    },
+  });
+  setup();
+  expect(
+    await screen.findByRole("textbox", { name: "Phục hồi chức năng" }),
+  ).toBeDisabled();
+  expect(
+    screen.getByRole("textbox", { name: "Vận động và sinh hoạt" }),
+  ).toBeEnabled();
+  await userEvent.click(
+    screen.getByRole("checkbox", { name: "Vật lý trị liệu" }),
+  );
+  expect(
+    screen.getByRole("textbox", { name: "Phục hồi chức năng" }),
+  ).toBeEnabled();
+});

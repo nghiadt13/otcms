@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ApiError } from "@/lib/api/apiError";
+import type { StaffRole } from "@/lib/domain/clinicRoles";
 import { notifyError } from "@/lib/messages/notify";
 import { useEligibleStaffAccounts } from "../hooks/useEligibleStaffAccounts";
 import { useStaffProfileActions } from "../hooks/useStaffProfileActions";
@@ -25,6 +26,8 @@ import { StaffCommonFields } from "./StaffCommonFields";
 type StaffProfileCreateDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Khi mở từ tab vai trò, chỉ cho tạo hồ sơ từ tài khoản cùng vai trò. */
+  role?: StaffRole;
   /** Tài khoản chọn sẵn, đến từ màn Tài khoản (`?accountId=`). */
   initialAccountId?: string;
   onCreated: () => void;
@@ -33,6 +36,7 @@ type StaffProfileCreateDialogProps = {
 export function StaffProfileCreateDialog({
   open,
   onOpenChange,
+  role,
   initialAccountId,
   onCreated,
 }: StaffProfileCreateDialogProps) {
@@ -47,6 +51,7 @@ export function StaffProfileCreateDialog({
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         {/* Body chỉ mount khi Dialog mở nên form luôn bắt đầu trống. */}
         <CreateDialogBody
+          expectedRole={role}
           initialAccountId={initialAccountId}
           pending={pending}
           setPending={setPending}
@@ -59,6 +64,7 @@ export function StaffProfileCreateDialog({
 }
 
 type BodyProps = {
+  expectedRole?: StaffRole;
   initialAccountId?: string;
   pending: boolean;
   setPending: (value: boolean) => void;
@@ -67,6 +73,7 @@ type BodyProps = {
 };
 
 function CreateDialogBody({
+  expectedRole,
   initialAccountId,
   pending,
   setPending,
@@ -91,7 +98,11 @@ function CreateDialogBody({
     const wanted = pendingInitial.current;
     pendingInitial.current = undefined;
     if (!wanted) return;
-    const found = list.find((item) => item.accountId === wanted);
+    const found = list.find(
+      (item) =>
+        item.accountId === wanted &&
+        (!expectedRole || item.role === expectedRole),
+    );
     if (found) select(found);
     else {
       // Tài khoản đến từ ?accountId= không còn đủ điều kiện (MSG-23).
@@ -102,7 +113,13 @@ function CreateDialogBody({
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (!role || !accountId || pending) return;
+    if (
+      !role ||
+      !accountId ||
+      pending ||
+      (expectedRole !== undefined && role !== expectedRole)
+    )
+      return;
     if (!form.validate(role)) return;
     setPending(true);
     const result = await actions.create(
@@ -133,7 +150,13 @@ function CreateDialogBody({
         </DialogDescription>
       </DialogHeader>
       <StaffAccountPicker
-        accounts={accountsState.accounts}
+        accounts={
+          expectedRole
+            ? accountsState.accounts.filter(
+                (account) => account.role === expectedRole,
+              )
+            : accountsState.accounts
+        }
         loading={accountsState.loading}
         error={accountsState.error}
         onRetry={accountsState.reload}

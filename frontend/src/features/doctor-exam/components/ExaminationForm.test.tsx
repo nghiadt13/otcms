@@ -101,3 +101,45 @@ describe("Form ghi nhận khám: chấn thương và hướng điều trị (UC3
     expect(save).not.toHaveBeenCalled();
   });
 });
+
+describe("Form ghi nhận khám: khóa hướng điều trị theo lời dặn", () => {
+  const withDirections: Examination = {
+    ...EXAMINATION,
+    treatmentDirections: ["HOME_CARE", "PHYSICAL_THERAPY"],
+  };
+
+  it("không cho bỏ chọn hướng điều trị khi lời dặn tương ứng đã có chữ", () => {
+    render(
+      <ExaminationForm
+        visitId="demo-visit-1"
+        initial={withDirections}
+        locked={false}
+        lockedDirections={["HOME_CARE"]}
+        onSaved={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole("checkbox", { name: "Chăm sóc tại nhà" }),
+    ).toHaveAttribute("aria-disabled", "true");
+    expect(
+      screen.getByRole("checkbox", { name: "Vật lý trị liệu" }),
+    ).not.toHaveAttribute("aria-disabled", "true");
+    expect(
+      screen.getByText(/xóa lời dặn đó trước khi bỏ chọn/),
+    ).toBeInTheDocument();
+  });
+
+  it("cho bỏ chọn khi không có lời dặn nào khóa", async () => {
+    render(
+      <ExaminationForm
+        visitId="demo-visit-1"
+        initial={withDirections}
+        locked={false}
+        onSaved={vi.fn()}
+      />,
+    );
+    const checkbox = screen.getByRole("checkbox", { name: "Chăm sóc tại nhà" });
+    await userEvent.click(checkbox);
+    expect(checkbox).not.toBeChecked();
+  });
+});

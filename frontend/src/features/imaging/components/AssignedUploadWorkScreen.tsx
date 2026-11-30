@@ -71,6 +71,7 @@ function WorkTable({
                   <Button
                     variant="outline"
                     size="sm"
+                    nativeButton={false}
                     render={
                       <Link
                         href={`/imaging/orders/${encodeURIComponent(item.requestId)}`}
@@ -89,6 +90,7 @@ function WorkTable({
                     <Button
                       variant="secondary"
                       size="sm"
+                      nativeButton={false}
                       render={
                         <Link
                           href={`/imaging/orders/${encodeURIComponent(item.requestId)}/upload`}

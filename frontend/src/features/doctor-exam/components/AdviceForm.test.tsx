@@ -92,4 +92,66 @@ describe("AdviceForm — mốc ngày tái khám dự kiến (UC42 / BR-63)", () 
       screen.getByText("Ngày tái khám không được ở quá khứ."),
     ).toBeInTheDocument();
   });
+
+  describe("ẩn ô theo hướng điều trị", () => {
+    const renderWith = (
+      treatmentDirections: string[] | null,
+      initial: Parameters<typeof AdviceForm>[0]["initial"] = null,
+    ) =>
+      render(
+        <AdviceForm
+          visitId="visit-1"
+          initial={initial}
+          disabled={false}
+          treatmentDirections={treatmentDirections}
+          onSaved={vi.fn()}
+        />,
+      );
+
+    it("chỉ hiện ô Chăm sóc tại nhà khi chọn HOME_CARE, ô Phục hồi khi chọn PHYSICAL_THERAPY", () => {
+      renderWith(["MEDICATION"]);
+      expect(screen.queryByLabelText("Chăm sóc tại nhà")).toBeNull();
+      expect(screen.queryByLabelText("Phục hồi chức năng")).toBeNull();
+      expect(
+        screen.getByLabelText("Vận động và sinh hoạt"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByLabelText("Dấu hiệu cần quay lại khám"),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText("Đề xuất tái khám")).toBeInTheDocument();
+      expect(
+        screen.getByLabelText("Ngày tái khám dự kiến"),
+      ).toBeInTheDocument();
+    });
+
+    it("hiện ô tương ứng khi hướng điều trị được chọn", () => {
+      renderWith(["HOME_CARE", "PHYSICAL_THERAPY"]);
+      expect(screen.getByLabelText("Chăm sóc tại nhà")).toBeInTheDocument();
+      expect(screen.getByLabelText("Phục hồi chức năng")).toBeInTheDocument();
+    });
+
+    it("hiện đủ ô khi chưa có ghi nhận khám", () => {
+      renderWith(null);
+      expect(screen.getByLabelText("Chăm sóc tại nhà")).toBeInTheDocument();
+      expect(screen.getByLabelText("Phục hồi chức năng")).toBeInTheDocument();
+    });
+
+    it("không giấu ô đã có nội dung dù hướng điều trị không còn được chọn", () => {
+      renderWith([], {
+        homeCareAdvice: "Nghỉ ngơi",
+        activityAdvice: "",
+        rehabilitationAdvice: "",
+        warningSigns: "",
+        followUpRecommendation: "",
+        followUpDate: null,
+        examinationStatus: "DRAFT",
+        updatedAt: null,
+        version: 1,
+      });
+      expect(screen.getByLabelText("Chăm sóc tại nhà")).toHaveValue(
+        "Nghỉ ngơi",
+      );
+      expect(screen.queryByLabelText("Phục hồi chức năng")).toBeNull();
+    });
+  });
 });

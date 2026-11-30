@@ -48,6 +48,26 @@ class QueueStateMachineTest {
     }
 
     @Test
+    void serviceReturnIsPlacedImmediatelyAfterPersonBeingServed() {
+        QueueEntryJpaEntity serving = QueueEntryJpaEntity.service(UUID.randomUUID(), UUID.randomUUID(), room, null,
+                LocalDate.of(2026, 11, 17), 1, 1000, NOW);
+        QueueEntryJpaEntity waiting = QueueEntryJpaEntity.service(UUID.randomUUID(), UUID.randomUUID(), room, null,
+                LocalDate.of(2026, 11, 17), 2, 3000, NOW);
+        QueueEntryJpaEntity absent = QueueEntryJpaEntity.service(UUID.randomUUID(), UUID.randomUUID(), room, null,
+                LocalDate.of(2026, 11, 17), 3, 2000, NOW);
+        serving.call(NOW); absent.call(NOW); absent.markAbsent(NOW);
+        QueueRoomRepository.Location location = mock(QueueRoomRepository.Location.class);
+        when(location.getRoomId()).thenReturn(room);
+        when(location.getStage()).thenReturn("SERVICE");
+        when(queue.findLocation(absent.getId())).thenReturn(Optional.of(location));
+        when(queue.lockRoom(room, "SERVICE")).thenReturn(List.of(serving, absent, waiting));
+        machine.returnFromAbsence(absent.getId(), null, "Patient returned", actor);
+        assertEquals("WAITING", absent.getStatus());
+        assertTrue(serving.getSortOrder() < absent.getSortOrder());
+        assertTrue(absent.getSortOrder() < waiting.getSortOrder());
+    }
+
+    @Test
     void callsFirstWaitingAndDoesNotCallAnother() {
         QueueEntryJpaEntity first = entry(1, 0), second = entry(2, 1);
         when(queue.lockRoom(room, "EXAM")).thenReturn(List.of(first, second));

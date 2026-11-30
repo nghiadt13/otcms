@@ -42,6 +42,9 @@ class BillingReadServiceTest {
         when(patients.accessibleProfileIds(account)).thenReturn(List.of(patient, dependent));
         when(reads.completedPayments(anyBoolean(), any(), any(), any(), any(), any())).thenReturn(Page.empty());
         var date = LocalDate.of(2026, 11, 5);
+        service.payments(actor(AccountRole.PATIENT), dependent, date, date, 0, 20, "EXAM_FEE");
+        verify(reads).completedPayments(false, List.of(dependent), Instant.parse("2026-11-04T17:00:00Z"),
+                Instant.parse("2026-11-05T17:00:00Z"), "EXAM_FEE", PageRequest.of(0, 20));
         service.payments(actor(AccountRole.PATIENT), dependent, date, date, 0, 20, null);
         verify(reads).completedPayments(false, List.of(dependent), Instant.parse("2026-11-04T17:00:00Z"),
                 Instant.parse("2026-11-05T17:00:00Z"), null, PageRequest.of(0, 20));
@@ -59,6 +62,7 @@ class BillingReadServiceTest {
     @Test void malformedRangeAndUnboundedPageRejected() {
         var staff = actor(AccountRole.RECEPTIONIST);
         code("MSG-54", () -> service.payments(staff, null, LocalDate.of(2026, 2, 2), LocalDate.of(2026, 2, 1), 0, 20, null));
+        code("MSG-54", () -> service.payments(staff, null, null, null, 0, 20, "INVALID"));
         code("MSG-39", () -> service.unpaid(staff, -1, 20));
         code("MSG-39", () -> service.unpaid(staff, 0, 101));
         code("MSG-39", () -> service.unpaid(staff, Integer.MAX_VALUE, 100));

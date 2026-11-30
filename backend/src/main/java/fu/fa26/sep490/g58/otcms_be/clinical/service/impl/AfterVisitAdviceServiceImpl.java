@@ -4,6 +4,7 @@ import fu.fa26.sep490.g58.otcms_be.clinical.exception.ClinicalOperationException
 import fu.fa26.sep490.g58.otcms_be.clinical.model.entity.ClinicalExaminationJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.clinical.repository.ClinicalExaminationRepository;
 import fu.fa26.sep490.g58.otcms_be.clinical.service.AfterVisitAdviceService;
+import fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalExamFieldRules;
 import fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalFollowUpDateRule;
 import fu.fa26.sep490.g58.otcms_be.clinical.service.VisitClinicalContextPort;
 import java.time.Clock;
@@ -30,11 +31,15 @@ public class AfterVisitAdviceServiceImpl implements AfterVisitAdviceService {
         if (command == null) throw new ClinicalOperationException("MSG-39");
         var context = requireResponsibleDoctor(command.visitId(), command.doctorId());
         if (!context.clinicalWorkAllowed()) throw new ClinicalOperationException("MSG-42");
-        if (!hasAdvice(command)) throw new ClinicalOperationException("MSG-39");
 
         var now = clock.instant();
         var examination = examinations.findByVisitId(command.visitId())
                 .orElseThrow(() -> new ClinicalOperationException("MSG-41"));
+        // Lời dặn rỗng chỉ được lưu khi để xóa lời dặn đã có (ví dụ để bỏ chọn một hướng điều trị).
+        if (!hasAdvice(command) && !hasStoredAdvice(examination)) throw new ClinicalOperationException("MSG-39");
+        ClinicalExamFieldRules.requireAdviceMatchesDirections(
+                ClinicalExamFieldRules.directionsOf(examination.getTreatmentDirections()),
+                command.homeCareAdvice(), command.rehabilitationAdvice());
         ClinicalFollowUpDateRule.requireNotPastWhenChanged(command.followUpDate(), examination.getFollowUpDate(), now);
         examination.updateAfterVisitAdvice(command.homeCareAdvice(), command.activityAdvice(),
                 command.rehabilitationAdvice(), command.warningSigns(), command.followUpRecommendation(), now);
@@ -79,6 +84,12 @@ public class AfterVisitAdviceServiceImpl implements AfterVisitAdviceService {
         return present(command.homeCareAdvice()) || present(command.activityAdvice())
                 || present(command.rehabilitationAdvice()) || present(command.warningSigns())
                 || present(command.followUpRecommendation()) || command.followUpDate() != null;
+    }
+
+    private static boolean hasStoredAdvice(ClinicalExaminationJpaEntity examination) {
+        return present(examination.getHomeCareAdvice()) || present(examination.getActivityAdvice())
+                || present(examination.getRehabilitationAdvice()) || present(examination.getWarningSigns())
+                || present(examination.getFollowUpRecommendation()) || examination.getFollowUpDate() != null;
     }
 
     private static boolean present(String value) {

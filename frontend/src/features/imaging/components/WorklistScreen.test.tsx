@@ -103,7 +103,7 @@ it("shows MSG-95 and no link for an unpaid order", async () => {
   expect(screen.queryByRole("link", { name: "X-quang gối" })).toBeNull();
 });
 
-it("marks a called patient absent and returns an absent one with a reason", async () => {
+it("marks a called patient absent and directs an absent patient to reception", async () => {
   queue.getServiceWorklist.mockResolvedValue({
     roomId: "r1",
     entries: [entry({ status: "CALLED" })],
@@ -121,16 +121,10 @@ it("marks a called patient absent and returns an absent one with a reason", asyn
   cleanup();
   render(<WorklistScreen />);
   fireEvent.click(await screen.findByRole("tab", { name: /Vắng mặt/ }));
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Trở lại hàng đợi" }),
-  );
-  fireEvent.change(screen.getByLabelText("Lý do đưa trở lại hàng"), {
-    target: { value: "Đã quay lại" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }));
-  await waitFor(() =>
-    expect(queue.returnServiceEntry).toHaveBeenCalledWith("e1", "Đã quay lại"),
-  );
+  expect(
+    await screen.findByText("Liên hệ lễ tân để đưa lại hàng"),
+  ).toBeInTheDocument();
+  expect(queue.returnServiceEntry).not.toHaveBeenCalled();
 });
 
 it("reports that a called patient's order cannot be performed with a reason", async () => {

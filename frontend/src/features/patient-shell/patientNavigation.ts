@@ -5,6 +5,7 @@ import {
   Pill,
   ScanLine,
   Star,
+  Stethoscope,
   UserCog,
   Users,
   type LucideIcon,
@@ -80,6 +81,26 @@ export const PATIENT_NAV_ITEMS: readonly PatientNavItem[] = [
     icon: Users,
     group: "Hồ sơ",
   },
+];
+
+/** Các lối tắt mobile lấy href/icon từ nhóm Khám bệnh; “Khám bệnh” mở danh sách kết quả. */
+function mobileLink(
+  href: string,
+  label: string,
+): Omit<PatientNavItem, "group"> {
+  const item = PATIENT_NAV_ITEMS.find((candidate) => candidate.href === href);
+  if (!item) throw new Error(`Missing patient navigation item for ${href}`);
+  return { label, href: item.href, icon: item.icon };
+}
+
+export const PATIENT_MOBILE_NAV_ITEMS: readonly Omit<
+  PatientNavItem,
+  "group"
+>[] = [
+  { label: "Khám bệnh", href: PATIENT_ROUTES.results, icon: Stethoscope },
+  mobileLink(PATIENT_ROUTES.appointments, "Lịch hẹn"),
+  mobileLink(PATIENT_ROUTES.visits, "Lượt khám"),
+  mobileLink(PATIENT_ROUTES.prescriptions, "Đơn thuốc"),
 ];
 
 /**

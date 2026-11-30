@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { todayIsoDate } from "@/lib/format/formatDate";
+import type { TreatmentDirection } from "@/lib/domain/injuryLabels";
+import { ADVICE_FIELD_DIRECTION } from "../schema/adviceDirectionRules";
 import { getDoctorExamApi } from "../api/doctorExamApi";
 import { useAsyncAction } from "../hooks/useAsyncAction";
 import { CLINICAL_TEXT_MAX_LENGTH } from "../schema/examinationRules";
@@ -36,6 +38,11 @@ const FIELDS: Array<{ key: TextAdviceKey; label: string; rows: number }> = [
   { key: "followUpRecommendation", label: "Đề xuất tái khám", rows: 2 },
 ];
 
+// Ô lời dặn gắn với một hướng điều trị chọn ở tab Khám bệnh (xem adviceDirectionRules); chỉ hiện khi hướng đó được chọn.
+// Các ô còn lại (vận động, dấu hiệu quay lại, đề xuất tái khám, ngày hẹn) luôn hiện.
+const FIELD_DIRECTION: Partial<Record<TextAdviceKey, TreatmentDirection>> =
+  ADVICE_FIELD_DIRECTION;
+
 const QUICK_OFFSETS: Array<{ label: string; days?: number; months?: number }> =
   [
     { label: "+2 tuần", days: 14 },
@@ -58,12 +65,15 @@ export function AdviceForm({
   initial,
   disabled,
   disabledReason,
+  treatmentDirections,
   onSaved,
 }: {
   visitId: string;
   initial: Advice | null;
   disabled: boolean;
   disabledReason?: string;
+  /** Hướng điều trị đã lưu ở tab Khám bệnh; null/undefined (chưa có ghi nhận khám) thì hiện đủ các ô. */
+  treatmentDirections?: string[] | null;
   onSaved: () => void;
 }) {
   const [value, setValue] = useState<AdviceInput>(() => ({
@@ -81,9 +91,26 @@ export function AdviceForm({
   }));
   const [dateError, setDateError] = useState<string>();
   const { pending, run } = useAsyncAction();
+  // Ô đã có nội dung đã lưu luôn hiện để không giấu lời dặn (vẫn nằm trong phiếu kết quả); xét theo bản đã lưu
+  // để ô không biến mất giữa lúc bác sĩ đang xóa chữ.
+  const visibleFields = FIELDS.filter(({ key }) => {
+    const direction = FIELD_DIRECTION[key];
+    return (
+      !direction ||
+      !treatmentDirections ||
+      treatmentDirections.includes(direction) ||
+      (initial?.[key] ?? "").trim() !== ""
+    );
+  });
+  const hasHiddenFields = visibleFields.length < FIELDS.length;
   const empty =
     FIELDS.every(({ key }) => !value[key].trim()) &&
     !(value.followUpDate ?? "").trim();
+  // Lời dặn đã lưu được phép xóa trắng (ví dụ để bỏ chọn một hướng điều trị ở tab Khám bệnh).
+  const hadSavedAdvice =
+    !!initial &&
+    (FIELDS.some(({ key }) => initial[key].trim() !== "") ||
+      !!initial.followUpDate);
 
   async function save() {
     // Chỉ chặn khi người dùng đổi sang một ngày đã qua; ngày cũ đã lưu thì giữ nguyên được.
@@ -112,7 +139,7 @@ export function AdviceForm({
       disabled={disabled || pending}
     >
       <div className="grid gap-4 lg:grid-cols-2">
-        {FIELDS.map(({ key, label, rows }) => (
+        {visibleFields.map(({ key, label, rows }) => (
           <AdminFormField key={key} id={`advice-${key}`} label={label}>
             <Textarea
               id={`advice-${key}`}
@@ -185,6 +212,12 @@ export function AdviceForm({
           </div>
         </AdminFormField>
       </div>
+      {hasHiddenFields ? (
+        <p className="text-sm text-muted-foreground">
+          Các ô Chăm sóc tại nhà và Phục hồi chức năng chỉ hiện khi chọn hướng
+          điều trị tương ứng ở tab Khám bệnh.
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center justify-end gap-3">
         {disabledReason ? (
           <p className="mr-auto text-sm text-muted-foreground">
@@ -193,7 +226,7 @@ export function AdviceForm({
         ) : null}
         <Button
           type="button"
-          disabled={disabled || pending || empty}
+          disabled={disabled || pending || (empty && !hadSavedAdvice)}
           onClick={() => void save()}
         >
           {pending ? "Đang lưu..." : "Lưu lời dặn"}

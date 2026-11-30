@@ -10,6 +10,8 @@ import type { PatientAppointment } from "../../types/patientAppointment";
 // vi.mock được đưa lên đầu file: biến dùng trong factory khai báo bằng vi.hoisted.
 // Ranh giới HTTP là apiRequest: lớp API thật chạy, chỉ thay đường gọi mạng.
 const apiRequest = vi.hoisted(() => vi.fn());
+const nav = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => nav }));
 vi.mock("@/lib/api/client", () => ({ apiRequest }));
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
@@ -57,18 +59,20 @@ function checkInResult(
   };
 }
 
-/** Mở khung quét, dán mã rồi bấm xác nhận. */
+/** Mở khung quét, chọn nhập thủ công rồi bấm xác nhận. */
 async function submitQr(
   user: ReturnType<typeof userEvent.setup>,
   proof: string,
 ) {
   await user.click(screen.getByRole("button", { name: "Quét QR tại quầy" }));
+  await user.click(screen.getByRole("button", { name: "Nhập mã QR thủ công" }));
   await user.type(screen.getByLabelText("Mã QR"), proof);
   await user.click(screen.getByRole("button", { name: "Xác nhận mã QR" }));
 }
 
 beforeEach(() => {
   apiRequest.mockReset();
+  nav.push.mockReset();
   vi.mocked(toast.success).mockClear();
 });
 
@@ -94,6 +98,7 @@ describe("PatientArrivalQrCheckIn: check-in thành công", () => {
     expect(toast.success).toHaveBeenCalledWith(
       "Đã tiếp nhận bệnh nhân. Số thứ tự 3, phòng Phòng khám 2.",
     );
+    expect(nav.push).toHaveBeenCalledWith("/portal/visits/vis-lan-today");
   });
 
   it("lịch chưa gắn phòng: MSG-88 ghi phòng là —", async () => {
@@ -180,14 +185,19 @@ describe("PatientArrivalQrCheckIn: check-in bị từ chối", () => {
     );
     const onRecorded = vi.fn();
     render(
-      <PatientArrivalQrCheckIn appointment={appointment} onRecorded={onRecorded} />,
+      <PatientArrivalQrCheckIn
+        appointment={appointment}
+        onRecorded={onRecorded}
+      />,
     );
 
     await submitQr(userEvent.setup(), "expired-proof");
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Mã QR đã hết hạn.");
-    expect(alert).toHaveTextContent("quét mã mới đang hiển thị tại quầy lễ tân");
+    expect(alert).toHaveTextContent(
+      "quét mã mới đang hiển thị tại quầy lễ tân",
+    );
     expect(onRecorded).not.toHaveBeenCalled();
   });
 
@@ -207,7 +217,9 @@ describe("PatientArrivalQrCheckIn: check-in bị từ chối", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Bạn đã có lượt khám đang mở.");
-    expect(alert).toHaveTextContent("nhờ lễ tân hướng dẫn tiếp tục lượt khám hiện tại");
+    expect(alert).toHaveTextContent(
+      "nhờ lễ tân hướng dẫn tiếp tục lượt khám hiện tại",
+    );
     expect(onRecorded).not.toHaveBeenCalled();
   });
 

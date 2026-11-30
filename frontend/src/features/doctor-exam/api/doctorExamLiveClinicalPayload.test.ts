@@ -51,14 +51,14 @@ describe("chấn thương và hướng điều trị trên API khám (UC37, UC42
       injurySide: "RIGHT",
       injuryMechanism: "Ngã",
       injuryDescription: "Sưng",
-      treatmentDirections: ["MEDICATION"],
+      treatmentDirections: ["HOME_CARE"],
     });
     expect(payload).toMatchObject({
       injuryBodySite: "Gối",
       injurySide: "RIGHT",
       injuryMechanism: "Ngã",
       injuryDescription: "Sưng",
-      treatmentDirections: ["MEDICATION"],
+      treatmentDirections: ["HOME_CARE"],
     });
     expect(payload).not.toHaveProperty("injuryType");
   });
@@ -90,5 +90,22 @@ describe("chấn thương và hướng điều trị trên API khám (UC37, UC42
       injuryDescription: "Sưng",
       treatmentDirections: ["PHYSICAL_THERAPY"],
     });
+  });
+
+  it("bỏ các hướng điều trị cũ không còn trên form khi đọc từ BE", () => {
+    const dto: ExaminationDto = {
+      reasonForVisit: "Đau",
+      symptoms: "Sưng",
+      examinationFindings: "Tràn dịch",
+      injuryBodySite: "Gối",
+      injurySide: "BOTH",
+      injuryMechanism: "Ngã",
+      injuryDescription: "Sưng",
+      treatmentDirections: ["MEDICATION", "HOME_CARE", "PROCEDURE_ELSEWHERE"],
+      status: "DRAFT",
+      diagnoses: [],
+      version: 1,
+    };
+    expect(toExamination(dto).treatmentDirections).toEqual(["HOME_CARE"]);
   });
 });

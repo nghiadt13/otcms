@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { AuthCard, authLinkClass } from "@/features/auth/components/AuthCard";
+import { AuthCard } from "@/features/auth/components/AuthCard";
 import { SignInForm } from "@/features/auth/components/SignInForm";
 
 export const metadata: Metadata = { title: "Đăng nhập nhân viên | OTCMS" };
@@ -11,11 +10,6 @@ export default function StaffLoginPage() {
   return (
     <AuthCard
       description="Dùng tên đăng nhập để vào khu làm việc. Tài khoản nhân viên cũ vẫn có thể dùng email."
-      footer={
-        <Link className={authLinkClass} href="/login">
-          Đăng nhập tài khoản bệnh nhân
-        </Link>
-      }
       title="Đăng nhập nhân viên"
     >
       <SignInForm staff />

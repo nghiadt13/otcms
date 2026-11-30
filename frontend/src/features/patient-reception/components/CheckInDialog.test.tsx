@@ -221,6 +221,11 @@ function renderDialog(
 }
 
 describe("CheckInDialog (tiếp nhận tại quầy)", () => {
+  it("hiển thị mã lịch hẹn theo định dạng dùng ở màn chi tiết", () => {
+    renderDialog({ appointmentId: "beee90b9-934b-4c77-bcfc-c09cff2eb171" });
+    expect(screen.getByText("Lịch hẹn: AP-BEEE90B9")).toBeInTheDocument();
+  });
+
   const candidate = {
     visitId: "v-return",
     firstCheckInAt: "2026-11-11T08:00:00+07:00",

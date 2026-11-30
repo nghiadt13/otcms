@@ -32,6 +32,10 @@ import {
   validateForCompletion,
   type ExaminationField,
 } from "../schema/examinationRules";
+import {
+  ADVICE_FIELD_DIRECTION,
+  directionsLockedByAdvice,
+} from "../schema/adviceDirectionRules";
 import { isChangedPastFollowUpDate } from "../schema/followUpDateRules";
 import type {
   AdviceInput,
@@ -63,6 +67,18 @@ const ADVICE_FIELDS: Array<{ key: TextAdviceKey; label: string }> = [
   { key: "warningSigns", label: "Dấu hiệu cần quay lại khám" },
   { key: "followUpRecommendation", label: "Đề xuất tái khám" },
 ];
+
+/** Ô lời dặn gắn với hướng điều trị chưa được chọn và còn trống thì không nhập được. */
+function isAdviceFieldClosed(
+  key: TextAdviceKey,
+  text: string,
+  chosenDirections: readonly string[],
+) {
+  const direction = (
+    ADVICE_FIELD_DIRECTION as Partial<Record<TextAdviceKey, string>>
+  )[key];
+  return !!direction && !chosenDirections.includes(direction) && !text.trim();
+}
 
 const adviceOf = (value: AdviceInput): AdviceInput => ({
   homeCareAdvice: value.homeCareAdvice,
@@ -162,6 +178,10 @@ function AmendFields({
     {},
   );
   const { pending, run } = useAsyncAction();
+  // Đồng bộ hai chiều ngay trong form: lời dặn có chữ thì khóa hướng điều trị đã chọn;
+  // hướng chưa chọn thì khóa ô lời dặn còn trống (ô đã có chữ vẫn sửa/xóa được).
+  const lockedDirections = directionsLockedByAdvice(advice);
+  const chosenDirections = examination.treatmentDirections ?? [];
 
   const setExam = <K extends keyof ExaminationInput>(
     key: K,
@@ -307,6 +327,7 @@ function AmendFields({
           input={examination}
           errors={errors}
           onSet={setExam}
+          lockedDirections={lockedDirections}
         />
         <IcdDiagnosisPicker
           value={examination.diagnoses}
@@ -320,6 +341,11 @@ function AmendFields({
               id={`amend-${key}`}
               rows={2}
               maxLength={CLINICAL_TEXT_MAX_LENGTH}
+              disabled={isAdviceFieldClosed(
+                key,
+                initialAdvice[key],
+                chosenDirections,
+              )}
               value={advice[key]}
               onChange={(e) =>
                 setAdvice((existing) => ({

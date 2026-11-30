@@ -14,6 +14,7 @@ import fu.fa26.sep490.g58.otcms_be.clinical.service.impl.AfterVisitAdviceService
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -109,6 +110,7 @@ class AfterVisitAdviceServiceImplTest {
         var completed = ClinicalExaminationJpaEntity.create(visitId, "Reason", "Symptoms", "Findings",
                 "Knee", "LEFT", "Twist", ClinicalExaminationStatus.COMPLETED, now);
         when(examinations.findByVisitId(visitId)).thenReturn(Optional.of(completed));
+        completed.setExamFields(null, List.of("HOME_CARE"));
         completed.updateAfterVisitAdvice("Old advice", null, null, null, null, now.minusSeconds(60));
 
         var view = service.recordAdvice(command("Rest", null, null, "Return for swelling", null));
@@ -161,10 +163,11 @@ class AfterVisitAdviceServiceImplTest {
     }
 
     @Test
-    void allWhitespaceAdviceIsRejectedWithCurrentValidationMessage() {
+    void allWhitespaceAdviceIsRejectedWhenNothingIsStoredToClear() {
+        existingExamination(ClinicalExaminationStatus.DRAFT);
         assertEquals("MSG-39", assertThrows(ClinicalOperationException.class,
                 () -> service.recordAdvice(command("  ", "\t", "\n", "\r\n", " "))).code());
-        verifyNoInteractions(examinations);
+        verify(examinations, never()).save(any());
     }
 
     @Test
@@ -228,6 +231,7 @@ class AfterVisitAdviceServiceImplTest {
         var examination = ClinicalExaminationJpaEntity.create(visitId, null, null, null, null, null, null,
                 ClinicalExaminationStatus.COMPLETED, now);
         examination.setFollowUpDate(past);
+        examination.setExamFields(null, List.of("HOME_CARE"));
         when(examinations.findByVisitId(visitId)).thenReturn(Optional.of(examination));
         var view = service.recordAdvice(new AfterVisitAdviceService.AdviceCommand(
                 visitId, doctorId, "Rest", null, null, null, null, null, past));
@@ -299,9 +303,39 @@ class AfterVisitAdviceServiceImplTest {
         assertNull(service.recordAdvice(command(null, null, null, null, "No follow-up required")).followUpIndicated());
     }
 
+    @Test void homeCareOrRehabAdviceNeedsTheMatchingDirectionOnTheExamination() {
+        existingExamination(ClinicalExaminationStatus.DRAFT);
+        saved = null;
+        var examination = examinations.findByVisitId(visitId).orElseThrow();
+        examination.setExamFields(null, List.of("PHYSICAL_THERAPY"));
+
+        assertEquals("MSG-39", assertThrows(ClinicalOperationException.class,
+                () -> service.recordAdvice(command("Chườm lạnh", null, null, null, null))).code());
+        verify(examinations, never()).save(any());
+        assertEquals("Tập gập gối", service.recordAdvice(command(null, null, "Tập gập gối", null, null))
+                .rehabilitationAdvice());
+
+        examination.setExamFields(null, null);
+        assertEquals("MSG-39", assertThrows(ClinicalOperationException.class,
+                () -> service.recordAdvice(command(null, null, "Tập gập gối", null, null))).code());
+        assertEquals("Đi bộ nhẹ", service.recordAdvice(command(null, "Đi bộ nhẹ", null, null, null)).activityAdvice());
+    }
+
+    @Test void existingAdviceCanBeClearedToFreeADirection() {
+        existingExamination(ClinicalExaminationStatus.DRAFT);
+        service.recordAdvice(command("Chườm lạnh", null, null, null, null));
+
+        var cleared = service.recordAdvice(command(null, null, null, null, null));
+
+        assertNull(cleared.homeCareAdvice());
+        assertEquals("MSG-39", assertThrows(ClinicalOperationException.class,
+                () -> service.recordAdvice(command(null, null, null, null, null))).code());
+    }
+
     private void existingExamination(ClinicalExaminationStatus status) {
         var examination = ClinicalExaminationJpaEntity.create(visitId, null, null, null,
                 null, null, null, status, now);
+        examination.setExamFields(null, List.of("HOME_CARE", "PHYSICAL_THERAPY"));
         when(examinations.findByVisitId(visitId)).thenAnswer(invocation -> Optional.ofNullable(saved == null
                 ? examination : saved));
     }

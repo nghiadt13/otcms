@@ -125,14 +125,13 @@ class ClinicalExaminationServiceImplTest {
     }
 
     @Test
-    void completionRequiresBodySiteSideMechanismDescriptionAndDirections() {
+    void completionRequiresBodySiteSideMechanismAndDescription() {
         var primary = List.of(new ClinicalExaminationService.Diagnosis("M25.5", DiagnosisType.PRIMARY));
         var invalidCommands = List.of(
                 command("Pain", primary, null, "LEFT", "Twist", "Pain", List.of("HOME_CARE")),
                 command("Pain", primary, "Knee", null, "Twist", "Pain", List.of("HOME_CARE")),
                 command("Pain", primary, "Knee", "LEFT", null, "Pain", List.of("HOME_CARE")),
-                command("Pain", primary, "Knee", "LEFT", "Twist", null, List.of("HOME_CARE")),
-                command("Pain", primary, "Knee", "LEFT", "Twist", "Pain", List.of()));
+                command("Pain", primary, "Knee", "LEFT", "Twist", null, List.of("HOME_CARE")));
         for (var invalid : invalidCommands) {
             assertEquals("MSG-39", assertThrows(ClinicalOperationException.class, () -> service.completeExamination(invalid)).code());
         }
@@ -199,6 +198,32 @@ class ClinicalExaminationServiceImplTest {
         verify(examinations, times(1)).save(any());
         assertEquals("Pain", savedExamination.getReasonForVisit());
         assertEquals(ClinicalExaminationStatus.COMPLETED, savedExamination.getStatus());
+    }
+
+    @Test
+    void completionWithoutTreatmentDirectionsIsAccepted() {
+        var primary = List.of(new ClinicalExaminationService.Diagnosis("M25.5", DiagnosisType.PRIMARY));
+
+        var result = service.completeExamination(command("Pain", primary, "Knee", "LEFT", "Twist", "Pain", List.of()));
+
+        assertEquals(ClinicalExaminationStatus.COMPLETED, result.status());
+        assertNull(result.treatmentDirections());
+    }
+
+    @Test
+    void cannotDropDirectionWhileItsAdviceHasText() {
+        service.saveDraft(command(null, null));
+        savedExamination.updateAfterVisitAdvice("Chườm lạnh", null, null, null, null, Instant.parse("2026-11-04T10:00:00Z"));
+        when(examinations.findByVisitId(visitId)).thenReturn(Optional.of(savedExamination));
+
+        assertEquals("MSG-39", assertThrows(ClinicalOperationException.class, () -> service.saveDraft(
+                command(null, null, "Knee", "LEFT", "Twist", "Pain", List.of("PHYSICAL_THERAPY")))).code());
+        assertEquals("MSG-39", assertThrows(ClinicalOperationException.class, () -> service.saveDraft(
+                command(null, null, "Knee", "LEFT", "Twist", "Pain", List.of()))).code());
+        assertArrayEquals(new String[] {"HOME_CARE"}, savedExamination.getTreatmentDirections());
+
+        service.saveDraft(command(null, null, "Knee", "LEFT", "Twist", "Pain", List.of("HOME_CARE", "PHYSICAL_THERAPY")));
+        assertArrayEquals(new String[] {"HOME_CARE", "PHYSICAL_THERAPY"}, savedExamination.getTreatmentDirections());
     }
 
     private ClinicalExaminationService.ExaminationCommand command(

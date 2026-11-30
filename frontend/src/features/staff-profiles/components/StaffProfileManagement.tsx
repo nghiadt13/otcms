@@ -80,6 +80,7 @@ export function StaffProfileManagement({
       <StaffProfileCreateDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
+        role={role}
         initialAccountId={initialAccountId || undefined}
         onCreated={list.reload}
       />

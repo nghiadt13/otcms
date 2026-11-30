@@ -4,11 +4,14 @@ import userEvent from "@testing-library/user-event";
 import { LaboratoryPreview } from "./LaboratoryPreview";
 
 const replace = vi.hoisted(() => vi.fn());
+const push = vi.hoisted(() => vi.fn());
 const logout = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 const apiRequest = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, push }) }));
 vi.mock("@/lib/auth/authSession", () => ({ signOut: logout }));
-vi.mock("@/lib/auth/currentAccountApi", () => ({ fetchCurrentAccount: () => Promise.resolve({ username: "lab" }) }));
+vi.mock("@/lib/auth/currentAccountApi", () => ({
+  fetchCurrentAccount: () => Promise.resolve({ username: "lab" }),
+}));
 vi.mock("@/lib/api/client", () => ({ apiRequest }));
 
 beforeEach(() => {
@@ -19,14 +22,18 @@ describe("LaboratoryPreview", () => {
   it("opens the account menu and confirms logout", async () => {
     const user = userEvent.setup();
     render(<LaboratoryPreview />);
-    await user.click(await screen.findByRole("button", { name: /lab.*Kỹ thuật viên xét nghiệm/i }));
+    await user.click(
+      await screen.findByRole("button", {
+        name: /lab.*Kỹ thuật viên xét nghiệm/i,
+      }),
+    );
     expect(screen.getByText("Hồ sơ tài khoản")).toBeInTheDocument();
     await user.click(screen.getByRole("menuitem", { name: /Đăng xuất/ }));
     await user.click(screen.getByRole("button", { name: "Đăng xuất" }));
     expect(logout).toHaveBeenCalled();
     expect(replace).toHaveBeenCalledWith("/staff-login");
   });
-  it("opens an assigned laboratory order and shows its patient details", async () => {
+  it("opens the detail route for an assigned laboratory order", async () => {
     apiRequest.mockResolvedValue({
       items: [
         {
@@ -43,8 +50,11 @@ describe("LaboratoryPreview", () => {
       ],
     });
     render(<LaboratoryPreview />);
-    await userEvent.click(await screen.findByRole("button", { name: /Nguyễn Minh An/ }));
-    expect(screen.getByText("Lý do lâm sàng: Kiểm tra trước điều trị")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Xác nhận lấy mẫu" })).toBeDisabled();
+    await userEvent.click(
+      await screen.findByRole("button", { name: /Nguyễn Minh An/ }),
+    );
+    expect(push).toHaveBeenCalledWith(
+      "/laboratory/orders/order-1?from=overview",
+    );
   });
 });

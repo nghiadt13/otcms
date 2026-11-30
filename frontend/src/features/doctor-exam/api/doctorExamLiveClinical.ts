@@ -1,5 +1,6 @@
 import { isApiError } from "@/lib/api/apiError";
 import { apiRequest } from "@/lib/api/client";
+import { isTreatmentDirection } from "@/lib/domain/injuryLabels";
 import { EMPTY_EXAMINATION } from "../schema/examinationRules";
 import type {
   Advice,
@@ -54,7 +55,10 @@ export function toExamination(dto: ExaminationDto): Examination {
     injurySide: text(dto.injurySide),
     injuryMechanism: text(dto.injuryMechanism),
     injuryDescription: text(dto.injuryDescription),
-    treatmentDirections: dto.treatmentDirections ?? [],
+    // Bản ghi cũ có thể còn mã đã bỏ khỏi form (dùng thuốc, thủ thuật nơi khác); bỏ đi để form khớp checkbox.
+    treatmentDirections: (dto.treatmentDirections ?? []).filter(
+      isTreatmentDirection,
+    ),
     diagnoses: dto.diagnoses ?? [],
     status: dto.status,
     version: dto.version,
