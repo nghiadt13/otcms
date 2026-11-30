@@ -6,7 +6,7 @@ import {
 } from "./doctorExamLiveRoomQueue";
 
 // Khóa hợp đồng hàng chờ phòng với BE (UC32): đường dẫn, khoảng thời gian kiểm tra ca như BE, và lệnh gọi
-// tiếp không gửi stage. Mock ở ranh giới apiRequest, không chạm mạng.
+// tiếp gửi stage của hàng được chọn. Mock ở ranh giới apiRequest, không chạm mạng.
 const request = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/client", () => ({ apiRequest: request }));
 
@@ -57,7 +57,7 @@ describe("hàng chờ phòng của bác sĩ đang trực", () => {
     );
   });
 
-  it("gọi tiếp là POST tới phòng, không gửi stage để BE tự chọn hàng", async () => {
+  it("gọi tiếp là POST tới phòng kèm stage của hàng bác sĩ chọn", async () => {
     const entry = {
       id: "e1",
       visitId: "v-1",
@@ -68,12 +68,25 @@ describe("hàng chờ phòng của bác sĩ đang trực", () => {
     };
     request.mockResolvedValueOnce({ message: "MSG-43", entry });
 
-    await expect(callNextPatient("room-7")).resolves.toEqual({
+    await expect(callNextPatient("room-7", "RESULT_REVIEW")).resolves.toEqual({
       message: "MSG-43",
       entry,
     });
     expect(request).toHaveBeenCalledWith(
-      "/api/v1/queue/rooms/room-7/call-next",
+      "/api/v1/queue/rooms/room-7/call-next?stage=RESULT_REVIEW",
+      { method: "POST" },
+    );
+  });
+
+  it("gọi tiếp hàng khám mới gửi stage EXAM", async () => {
+    request.mockResolvedValueOnce({
+      message: "MSG-43",
+      entry: { id: "e2", stage: "EXAM", status: "CALLED" },
+    });
+
+    await callNextPatient("room-7", "EXAM");
+    expect(request).toHaveBeenCalledWith(
+      "/api/v1/queue/rooms/room-7/call-next?stage=EXAM",
       { method: "POST" },
     );
   });

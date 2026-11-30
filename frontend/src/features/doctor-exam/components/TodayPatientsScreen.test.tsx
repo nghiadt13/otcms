@@ -167,32 +167,35 @@ describe("Bệnh nhân hôm nay: nhóm", () => {
   });
 });
 
-describe("Bệnh nhân hôm nay: gọi bệnh nhân tiếp theo", () => {
-  it("không trực phòng nào: ẩn nút gọi, báo ngắn và không hỏi hàng phòng", async () => {
+describe("Bệnh nhân hôm nay: gọi bệnh nhân theo hàng", () => {
+  it("không trực phòng nào: ẩn hai nút gọi, báo ngắn và không hỏi hàng phòng", async () => {
     api.getCurrentRoomId.mockResolvedValue(null);
     render(<TodayPatientsScreen />);
     expect(
       await screen.findByText(/Bạn không trực phòng khám nào/),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Gọi bệnh nhân tiếp theo" }),
+      screen.queryByRole("button", { name: /Gọi khám mới/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Gọi đọc kết quả/ }),
     ).not.toBeInTheDocument();
     expect(api.listRoomQueue).not.toHaveBeenCalled();
   });
 
-  it("gọi tiếp không gửi stage, hiện 'Đang gọi' theo khu rồi tải lại hai hàng", async () => {
+  it("gọi đọc kết quả gửi stage RESULT_REVIEW, hiện 'Đang gọi' theo khu rồi tải lại hai hàng", async () => {
     api.callNextPatient.mockImplementation(async () => {
-      // BE chọn hàng đọc kết quả trước, nên người đã có kết quả được gọi.
+      // Gọi từ hàng đọc kết quả: người đã có kết quả đứng đầu hàng được gọi.
       reviewQueue = reviewQueue.map((item) => ({ ...item, status: "CALLED" }));
       return { message: "MSG-43", entry: reviewQueue[0] };
     });
     render(<TodayPatientsScreen />);
 
     await userEvent.click(
-      await screen.findByRole("button", { name: "Gọi bệnh nhân tiếp theo" }),
+      await screen.findByRole("button", { name: "Gọi đọc kết quả (1)" }),
     );
 
-    expect(api.callNextPatient).toHaveBeenCalledWith("room-1");
+    expect(api.callNextPatient).toHaveBeenCalledWith("room-1", "RESULT_REVIEW");
     expect(
       await screen.findByText("Đang gọi: Số 2 – Đọc kết quả"),
     ).toBeInTheDocument();
@@ -206,6 +209,30 @@ describe("Bệnh nhân hôm nay: gọi bệnh nhân tiếp theo", () => {
     expect(notify.error).not.toHaveBeenCalled();
   });
 
+  it("gọi khám mới gửi stage EXAM, hiện người vừa gọi ở hàng khám", async () => {
+    api.callNextPatient.mockImplementation(async () => {
+      // Gọi từ hàng khám: người đầu hàng (Số 3) được gọi, người sau vẫn chờ.
+      examQueue = examQueue.map((item, index) =>
+        index === 0 ? { ...item, status: "CALLED" } : item,
+      );
+      return { message: "MSG-43", entry: examQueue[0] };
+    });
+    render(<TodayPatientsScreen />);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Gọi khám mới (2)" }),
+    );
+
+    expect(api.callNextPatient).toHaveBeenCalledWith("room-1", "EXAM");
+    expect(
+      await screen.findByText("Đang gọi: Số 3 – Khám"),
+    ).toBeInTheDocument();
+    expect(
+      within(rowOf("Nguyễn Văn An")).getByText("Đang gọi"),
+    ).toBeInTheDocument();
+    expect(notify.error).not.toHaveBeenCalled();
+  });
+
   it("mở màn khi đang có người được gọi thì hiện dòng Đang gọi ngay", async () => {
     examQueue = [entry("v-wait", { queueNumber: 3, status: "CALLED", sortOrder: 1 })];
     render(<TodayPatientsScreen />);
@@ -215,17 +242,15 @@ describe("Bệnh nhân hôm nay: gọi bệnh nhân tiếp theo", () => {
   });
 
   it.each([
-    ["MSG-42 khi phòng đang bận", 409, "MSG-42"],
-    ["MSG-41 khi không còn ai chờ", 404, "MSG-41"],
-  ])("%s: báo lỗi bằng toast và không đổi hàng", async (_label, status, code) => {
+    ["MSG-42 khi phòng đang bận", 409, "MSG-42", /Gọi khám mới/],
+    ["MSG-41 khi không còn ai chờ", 404, "MSG-41", /Gọi đọc kết quả/],
+  ])("%s: báo lỗi bằng toast và không đổi hàng", async (_label, status, code, button) => {
     api.callNextPatient.mockRejectedValueOnce(
       new ApiError(status, { code: code as `MSG-${string}` }),
     );
     render(<TodayPatientsScreen />);
 
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Gọi bệnh nhân tiếp theo" }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: button }));
 
     await waitFor(() =>
       expect(notify.error).toHaveBeenCalledWith(

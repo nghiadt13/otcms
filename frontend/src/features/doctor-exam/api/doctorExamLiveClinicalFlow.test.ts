@@ -165,8 +165,20 @@ describe("UC33", () => {
         status: "COMPLETED",
         primaryDiagnosis: "M54.5",
         advice: "Rest · Fever",
+        adviceSections: [
+          { label: "Chăm sóc tại nhà", text: "Rest" },
+          { label: "Dấu hiệu cần quay lại khám", text: "Fever" },
+        ],
         prescriptions: 1,
+        prescriptionItems: [],
         imaging: ["MRI: Released finding"],
+        imagingStudies: [
+          {
+            imagingType: "MRI",
+            findingsText: "Released finding",
+            studyRef: null,
+          },
+        ],
         laboratory: [],
       },
     ]);

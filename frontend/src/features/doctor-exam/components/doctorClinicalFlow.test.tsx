@@ -13,7 +13,18 @@ import {
 import { doctorDemoApi, resetDoctorDemo } from "../api/doctorExamDemoApi";
 import type { Prescription } from "../types/doctorExam";
 const request = vi.hoisted(() => vi.fn());
+// Cổng demo riêng của file: mặc định dùng API thật; chỉ test "ready demo checklist" bật demo.
+const apiMode = vi.hoisted(() => ({ demo: false }));
 vi.mock("@/lib/api/client", () => ({ apiRequest: request }));
+vi.mock("../api/doctorExamApi", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../api/doctorExamApi")>();
+  const { doctorDemoApi } = await import("../api/doctorExamDemoApi");
+  return {
+    ...actual,
+    getDoctorExamApi: () =>
+      apiMode.demo ? doctorDemoApi : actual.getDoctorExamApi(),
+  };
+});
 // Nút kết thúc lượt điều hướng về danh sách; test này không chạy trong app router.
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/messages/notify", () => ({
@@ -45,7 +56,7 @@ let historyError = false;
 let historyItems: unknown[] = [];
 let prescription: unknown = null;
 beforeEach(() => {
-  window.localStorage.removeItem("otcms.doctorDemo");
+  apiMode.demo = false;
   resetDoctorDemo();
   request.mockReset();
   historyError = false;
@@ -78,7 +89,8 @@ beforeEach(() => {
         orthopedicHistory: "",
         version: 1,
       };
-    if (path.endsWith("/past-medical-records")) {
+    // Live gửi kèm query page/size (và date nếu lọc), nên không so khớp đuôi đường dẫn.
+    if (path.includes("/past-medical-records")) {
       if (historyError) throw new ApiError(503);
       return {
         currentVisitId: "current",
@@ -283,10 +295,12 @@ it("RecordsScreen uses Visit for past records and Patient for history/appointmen
     },
   ];
   workspace(<RecordsScreen />);
-  expect(await screen.findByText("MRI: Released finding")).toBeInTheDocument();
+  // CĐHA hiển thị tên loại và kết luận ở hai phần tử riêng, nên tìm từng phần.
+  expect(await screen.findByText("MRI")).toBeInTheDocument();
+  expect(screen.getByText("Released finding")).toBeInTheDocument();
   expect(screen.getByText(/M54.5.*1 đơn thuốc/)).toBeInTheDocument();
   expect(request).toHaveBeenCalledWith(
-    "/api/v1/visits/current/past-medical-records",
+    "/api/v1/visits/current/past-medical-records?page=0&size=5",
     expect.anything(),
   );
   expect(request).toHaveBeenCalledWith(
@@ -361,7 +375,7 @@ it("live readiness uses persisted Clinical orders and cannot mutate Visit", asyn
   ).toBe(false);
 });
 it("ready demo checklist lets the doctor finish the visit; the visit stays open until then", async () => {
-  window.localStorage.setItem("otcms.doctorDemo", "1");
+  apiMode.demo = true;
   await doctorDemoApi.saveExamination(
     "demo-visit-1",
     {
