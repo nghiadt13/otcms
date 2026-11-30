@@ -7,7 +7,12 @@ public interface ClinicalImagingRequestService {
     SubmissionResult submit(ImagingRequestCommand command);
 
     record ImagingRequestCommand(UUID visitId, UUID doctorProfileId, String idempotencyKey,
-            List<ImagingOrderRequest> orders, boolean patientConsentConfirmed) { }
+            List<ImagingOrderRequest> orders, boolean patientConsentConfirmed, boolean mixedRound) {
+        public ImagingRequestCommand(UUID visitId, UUID doctorProfileId, String idempotencyKey,
+                List<ImagingOrderRequest> orders, boolean patientConsentConfirmed) {
+            this(visitId, doctorProfileId, idempotencyKey, orders, patientConsentConfirmed, false);
+        }
+    }
 
     record ImagingOrderRequest(UUID serviceId, String clinicalReason, String bodyArea, String instructions) { }
 

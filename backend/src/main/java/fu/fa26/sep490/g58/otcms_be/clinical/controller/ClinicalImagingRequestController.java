@@ -30,10 +30,24 @@ public class ClinicalImagingRequestController {
     public ResponseEntity<ImagingRoundResponse> submit(@PathVariable UUID visitId,
             @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody ImagingRequest body,
             @AuthenticationPrincipal AuthenticatedAccount account, HttpServletRequest request) {
+        return submitRound(visitId, key, body, account, request, false);
+    }
+
+    @PostMapping("/api/v1/visits/{visitId}/clinical-ordering-rounds")
+    @PreAuthorize("hasAuthority('ROLE_DOCTOR')")
+    public ResponseEntity<ImagingRoundResponse> submitMixedRound(@PathVariable UUID visitId,
+            @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody ImagingRequest body,
+            @AuthenticationPrincipal AuthenticatedAccount account, HttpServletRequest request) {
+        return submitRound(visitId, key, body, account, request, true);
+    }
+
+    private ResponseEntity<ImagingRoundResponse> submitRound(UUID visitId, String key, ImagingRequest body,
+            AuthenticatedAccount account, HttpServletRequest request, boolean mixedRound) {
         if (key.isBlank() || key.length() > 128) throw new ClinicalOperationException("MSG-39");
         var command = new ClinicalImagingRequestService.ImagingRequestCommand(visitId, doctors.requireDoctorProfile(account),
                 key, body.orders().stream().map(order -> new ClinicalImagingRequestService.ImagingOrderRequest(
-                        order.serviceId(), order.clinicalReason(), order.bodyArea(), order.instructions())).toList(), Boolean.TRUE.equals(body.patientConsentConfirmed()));
+                        order.serviceId(), order.clinicalReason(), order.bodyArea(), order.instructions())).toList(),
+                Boolean.TRUE.equals(body.patientConsentConfirmed()), mixedRound);
         var result = imagingRequests.submit(command);
         var round = result.round();
         var response = new ImagingRoundResponse(round.id(), round.visitId(), round.roundNumber(), round.orderedAt(),

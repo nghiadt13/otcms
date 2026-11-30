@@ -93,6 +93,28 @@ class ClinicalImagingRequestPostgresIntegrationTest {
         assertCounts(1);
     }
 
+    @Test void mixedRoundCreatesOneInvoiceWithBothServicesAndReplays() {
+        UUID labId = UUID.randomUUID();
+        jdbc.update("insert into clinic_services (id, name, service_type, price, duration_minutes, buffer_minutes) "
+                + "values (?, 'CBC', 'LABORATORY', 120000.00, 30, 0)", labId);
+        when(catalog.getService(labId)).thenReturn(new ClinicServiceCatalogPort.ClinicalServiceSnapshot(
+                labId, "CBC", ClinicalServiceType.LABORATORY, new BigDecimal("120000.00"), true));
+        var request = new ImagingRequestCommand(visitId, doctorId, key, List.of(
+                new ImagingOrderRequest(serviceId, "Knee pain", "RIGHT_KNEE", null),
+                new ImagingOrderRequest(labId, "Assess inflammation", null, null)), true, true);
+
+        var created = service.submit(request);
+        var replayed = service.submit(request);
+        assertTrue(replayed.replayed());
+        assertEquals(created.round(), replayed.round());
+        assertEquals(2, billing.requirePayableRound(created.round().id()).orders().size());
+        UUID invoiceId = jdbc.queryForObject("select id from invoices where clinical_ordering_round_id = ?",
+                UUID.class, created.round().id());
+        assertEquals(new BigDecimal("370000.00"), jdbc.queryForObject(
+                "select sum(quantity * unit_price_snapshot) from invoice_items where invoice_id = ?",
+                BigDecimal.class, invoiceId));
+    }
+
     @Test void labRoundReplaysAndUsesTheExistingRoundBillingAdapter() {
         when(catalog.getService(serviceId)).thenReturn(new ClinicServiceCatalogPort.ClinicalServiceSnapshot(
                 serviceId, "CBC", ClinicalServiceType.LABORATORY, new BigDecimal("120000.00"), true));

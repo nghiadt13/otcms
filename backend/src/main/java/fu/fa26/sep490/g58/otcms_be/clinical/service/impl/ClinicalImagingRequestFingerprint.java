@@ -22,18 +22,21 @@ public final class ClinicalImagingRequestFingerprint {
         if (command.doctorProfileId() == null) throw new ClinicalOperationException("MSG-40");
         for (var order : command.orders()) {
             if (order == null || order.serviceId() == null || order.clinicalReason() == null
-                    || order.clinicalReason().isBlank() || order.bodyArea() == null || order.bodyArea().isBlank()
-                    || order.bodyArea().length() > 255) throw new ClinicalOperationException("MSG-39");
+                    || order.clinicalReason().isBlank()
+                    || (!command.mixedRound() && (order.bodyArea() == null || order.bodyArea().isBlank()))
+                    || (order.bodyArea() != null && order.bodyArea().length() > 255))
+                throw new ClinicalOperationException("MSG-39");
         }
         return new ImagingRequestCommand(command.visitId(), command.doctorProfileId(),
-                command.idempotencyKey().trim(), List.copyOf(command.orders()), command.patientConsentConfirmed());
+                command.idempotencyKey().trim(), List.copyOf(command.orders()),
+                command.patientConsentConfirmed(), command.mixedRound());
     }
 
     public static String fingerprint(ImagingRequestCommand command) {
         try {
             var bytes = new ByteArrayOutputStream();
             var output = new DataOutputStream(bytes);
-            field(output, "clinical-imaging-request-v1");
+            field(output, command.mixedRound() ? "clinical-mixed-round-v1" : "clinical-imaging-request-v1");
             field(output, command.doctorProfileId().toString());
             field(output, command.visitId().toString());
             output.writeInt(command.orders().size());

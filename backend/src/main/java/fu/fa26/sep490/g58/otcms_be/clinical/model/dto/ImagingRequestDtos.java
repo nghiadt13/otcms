@@ -20,7 +20,7 @@ public final class ImagingRequestDtos {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ImagingOrderRequest(@NotNull UUID serviceId, @NotBlank @Size(max = 2000) String clinicalReason,
-            @NotBlank @Size(max = 255) String bodyArea, @Size(max = 500) String instructions) { }
+            @Size(max = 255) String bodyArea, @Size(max = 500) String instructions) { }
 
     public record ImagingOrderResponse(UUID orderId, String orderCode, UUID serviceId, String serviceName,
             ClinicalServiceType serviceType, String clinicalReason, String bodyArea, String instructions,

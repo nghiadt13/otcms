@@ -1,6 +1,7 @@
 package fu.fa26.sep490.g58.otcms_be.clinical.service.impl;
 
 import fu.fa26.sep490.g58.otcms_be.clinical.exception.ClinicalOperationException;
+import fu.fa26.sep490.g58.otcms_be.clinical.model.ClinicalServiceType;
 import fu.fa26.sep490.g58.otcms_be.clinical.repository.ClinicalOrderingRoundRepository;
 import fu.fa26.sep490.g58.otcms_be.clinical.repository.ServiceOrderRepository;
 import fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalImagingRequestService.*;
@@ -49,11 +50,16 @@ public class ClinicalImagingRequestTransactionService {
         var context = preparation.requireCurrentCare(command.visitId(), command.doctorProfileId());
         var requests = command.orders().stream().map(order -> new ClinicalOrderingService.OrderRequest(
                 order.serviceId(), order.clinicalReason(), order.bodyArea(), order.instructions())).toList();
-        var snapshots = preparation.prepare(requests, true);
+        var snapshots = preparation.prepare(requests, !command.mixedRound());
+        if (command.mixedRound() && snapshots.stream().anyMatch(snapshot ->
+                snapshot.service().type() != ClinicalServiceType.IMAGING
+                        && snapshot.service().type() != ClinicalServiceType.LABORATORY)) {
+            throw new ClinicalOperationException("MSG-39");
+        }
         // writer uses REQUIRED, joining this transaction; it cannot commit before replay insertion.
         var round = writer.createRound(command.visitId(), context.patientId(), command.doctorProfileId(), snapshots,
                 command.idempotencyKey(), fingerprint);
-        // The doctor now waits for imaging: the queue hands over to the next patient. Replays do not repeat this.
+        // The doctor now waits for the results. Replays do not release the exam room a second time.
         conclusions.markAwaitingConclusion(command.visitId(), clock.instant());
         return new SubmissionResult(sorted(round), false);
     }

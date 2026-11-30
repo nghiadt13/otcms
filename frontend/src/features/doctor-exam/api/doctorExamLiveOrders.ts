@@ -160,7 +160,8 @@ function clinicalOrder(
           : (mapped?.note ?? "Đã thanh toán, chờ lễ tân gửi KTV"),
     cancellable:
       order.orderStatus !== "CANCELLED" &&
-      (order.paymentStatus === "PENDING_PAYMENT" || request?.status === "PENDING"),
+      (order.paymentStatus === "PENDING_PAYMENT" ||
+        request?.status === "PENDING"),
     imaging: request
       ? {
           requestId: request.requestId,
@@ -238,26 +239,31 @@ export async function submitOrders(
   if (patientConsentConfirmed !== true)
     throw new ApiError(400, { code: "MSG-39" });
   const kinds = new Map(catalog.map((service) => [service.id, service.kind]));
-  const kind = kinds.get(items[0]?.serviceId);
-  if (
-    !items.length ||
-    (kind !== "IMAGING" && kind !== "LABORATORY") ||
-    items.some((item) => kinds.get(item.serviceId) !== kind)
-  )
+  const selectedKinds = new Set(items.map((item) => kinds.get(item.serviceId)));
+  if (!items.length || selectedKinds.has(undefined))
     throw new ApiError(400, { code: "MSG-39" });
+  const endpoint =
+    selectedKinds.size > 1
+      ? "clinical-ordering-rounds"
+      : selectedKinds.has("LABORATORY")
+        ? "laboratory-requests"
+        : "imaging-requests";
   const round = await apiRequest<{
     roundNumber: number;
     orders: ClinicalOrderDto[];
-  }>(
-    `/api/v1/visits/${encodeURIComponent(visitId)}/${kind === "LABORATORY" ? "laboratory" : "imaging"}-requests`,
-    {
-      method: "POST",
-      headers: { "Idempotency-Key": idempotencyKey },
-      body: JSON.stringify({ patientConsentConfirmed, orders: items }),
-    },
-  );
+  }>(`/api/v1/visits/${encodeURIComponent(visitId)}/${endpoint}`, {
+    method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify({ patientConsentConfirmed, orders: items }),
+  });
   return round.orders.map((order) =>
-    clinicalOrder({ ...order, serviceType: kind }, round.roundNumber),
+    clinicalOrder(
+      {
+        ...order,
+        serviceType: order.serviceType ?? kinds.get(order.serviceId),
+      },
+      round.roundNumber,
+    ),
   );
 }
 

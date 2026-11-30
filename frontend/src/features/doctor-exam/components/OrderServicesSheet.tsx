@@ -76,7 +76,6 @@ export function OrderServicesSheet({
   const { pending, run } = useAsyncAction();
   const services = servicesOfKind(catalog, kind, query);
   const selected = catalog.filter((service) => service.id in draft);
-  const otherKindSelected = selected.length > 0 && selected[0].kind !== kind;
   const laboratorySelectionLocked = kind === "LABORATORY" && !laboratoryEnabled;
   const alreadyOrdered = (serviceId: string) =>
     existingOrders.some(
@@ -136,8 +135,8 @@ export function OrderServicesSheet({
         <SheetHeader className="border-b">
           <SheetTitle>Chỉ định cận lâm sàng</SheetTitle>
           <SheetDescription>
-            Chọn dịch vụ rồi ghi lý do lâm sàng. Mỗi chỉ định chờ thanh toán
-            trước khi thực hiện.
+            Có thể chọn cả chẩn đoán hình ảnh và xét nghiệm trong cùng một đợt
+            để bệnh nhân thanh toán chung tại quầy.
           </SheetDescription>
         </SheetHeader>
 
@@ -171,12 +170,6 @@ export function OrderServicesSheet({
                 placeholder="Tìm dịch vụ"
                 aria-label="Tìm dịch vụ"
               />
-              {otherKindSelected && (
-                <p className="text-sm text-muted-foreground">
-                  Vui lòng gửi hoặc bỏ các dịch vụ đã chọn trước khi chọn loại
-                  dịch vụ khác.
-                </p>
-              )}
               {services.length === 0 ? (
                 <p className="py-6 text-center text-sm text-muted-foreground">
                   {kind === "LABORATORY"
@@ -197,11 +190,7 @@ export function OrderServicesSheet({
                         >
                           <Checkbox
                             checked={checked}
-                            disabled={
-                              laboratorySelectionLocked ||
-                              otherKindSelected ||
-                              pending
-                            }
+                            disabled={laboratorySelectionLocked || pending}
                             onCheckedChange={() => {
                               setConsent(false);
                               setDraft((cur) => toggleService(cur, service.id));
