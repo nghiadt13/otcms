@@ -12,6 +12,10 @@ function parts(value: Date, options: Intl.DateTimeFormatOptions) {
   return result;
 }
 
+/** Chuỗi/Date không hợp lệ (dữ liệu hỏng từ BE) hiện "—" thay vì làm vỡ màn hình. */
+const INVALID_DATE_TEXT = "—";
+const isInvalid = (date: Date) => Number.isNaN(date.getTime());
+
 function toDate(value: string | Date): Date {
   // "2026-10-20" (chỉ ngày) coi là ngày theo giờ VN, không để lệch múi.
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -26,12 +30,16 @@ const dateParts = {
 } as const;
 
 export function formatDate(value: string | Date): string {
-  const p = parts(toDate(value), dateParts);
+  const date = toDate(value);
+  if (isInvalid(date)) return INVALID_DATE_TEXT;
+  const p = parts(date, dateParts);
   return `${p.day}/${p.month}/${p.year}`;
 }
 
 export function formatTime(value: string | Date): string {
-  const p = parts(toDate(value), { hour: "2-digit", minute: "2-digit" });
+  const date = toDate(value);
+  if (isInvalid(date)) return INVALID_DATE_TEXT;
+  const p = parts(date, { hour: "2-digit", minute: "2-digit" });
   return `${p.hour === "24" ? "00" : p.hour}:${p.minute}`;
 }
 
@@ -39,7 +47,9 @@ export function formatDateTime(
   value: string | Date,
   options: { seconds?: boolean } = {},
 ): string {
-  const p = parts(toDate(value), {
+  const date = toDate(value);
+  if (isInvalid(date)) return INVALID_DATE_TEXT;
+  const p = parts(date, {
     ...dateParts,
     hour: "2-digit",
     minute: "2-digit",

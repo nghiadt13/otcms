@@ -17,6 +17,7 @@ import {
   type CurrentAccount,
 } from "@/lib/auth/currentAccountApi";
 import { messageFromError } from "@/lib/messages/appMessages";
+import { hasAvatarImageSignature } from "../schema/avatarImageRules";
 import { ActionLink } from "./ActionLink";
 import { Badge } from "./Badge";
 import { Icon } from "./Icon";
@@ -73,18 +74,22 @@ export function ProfileScreen({ edit = false }: { edit?: boolean }) {
     [],
   );
 
-  function chooseFile(selected: File | null) {
+  async function chooseFile(selected: File | null) {
     if (!selected) return;
-    if (
-      !["image/png", "image/jpeg", "image/webp"].includes(selected.type) ||
-      selected.size > 2 * 1024 * 1024
-    ) {
+    const typeAndSizeOk =
+      ["image/png", "image/jpeg", "image/webp"].includes(selected.type) &&
+      selected.size <= 2 * 1024 * 1024;
+    if (!typeAndSizeOk || !(await hasAvatarImageSignature(selected))) {
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
       previewUrlRef.current = null;
       setPreviewUrl(null);
       setFile(null);
       if (input.current) input.current.value = "";
-      setError("Chọn ảnh JPG, PNG hoặc WebP, tối đa 2 MB.");
+      setError(
+        typeAndSizeOk
+          ? "Tệp không phải ảnh JPG, PNG hoặc WebP hợp lệ."
+          : "Chọn ảnh JPG, PNG hoặc WebP, tối đa 2 MB.",
+      );
       return;
     }
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);

@@ -43,13 +43,16 @@ export function PhotoUploadField({
   function handleFile(file: File | undefined) {
     if (!file) return;
     onChange(file);
-    // File sai định dạng/dung lượng bị form từ chối; chỉ xem trước khi hợp lệ.
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+    previewRef.current = null;
+    // File sai định dạng/dung lượng bị form bỏ; xem trước khớp với ảnh sẽ gửi (không còn ảnh mới).
     if (
       !PHOTO_ACCEPTED_TYPES.includes(file.type) ||
       file.size > PHOTO_MAX_BYTES
-    )
+    ) {
+      setPreview(null);
       return;
-    if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+    }
     previewRef.current = URL.createObjectURL(file);
     setPreview(previewRef.current);
   }

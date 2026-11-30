@@ -42,8 +42,10 @@ export function RescheduleAppointmentDialog({
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  // Ngày quá khứ (gõ tay, bỏ qua thuộc tính min) không tải khung giờ và báo lỗi dưới ô.
+  const pastDate = date !== "" && date < todayIsoDate();
   useEffect(() => {
-    if (!open || !date) return;
+    if (!open || !date || date < todayIsoDate()) return;
     const controller = new AbortController();
     loadSlots(date, controller.signal)
       .then((items) => {
@@ -59,7 +61,7 @@ export function RescheduleAppointmentDialog({
     const slot = slots?.find(
       (item) => `${item.doctorId}|${item.startTime}` === selection,
     );
-    if (!slot || (requireReason && !reason.trim())) return;
+    if (!slot || pastDate || (requireReason && !reason.trim())) return;
     setPending(true);
     try {
       await onConfirm(slot, reason.trim());
@@ -102,7 +104,9 @@ export function RescheduleAppointmentDialog({
             }}
           />
         </label>
-        {error ? (
+        {pastDate ? (
+          <p role="alert">Chọn ngày từ hôm nay.</p>
+        ) : error ? (
           <p role="alert">{error}</p>
         ) : !slots ? (
           <p>Đang tải...</p>
@@ -144,7 +148,12 @@ export function RescheduleAppointmentDialog({
             Đóng
           </Button>
           <Button
-            disabled={pending || !selection || (requireReason && !reason.trim())}
+            disabled={
+              pending ||
+              pastDate ||
+              !selection ||
+              (requireReason && !reason.trim())
+            }
             onClick={() => void submit()}
           >
             Xác nhận

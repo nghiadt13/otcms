@@ -1,4 +1,6 @@
 import type { ApiFieldError } from "@/lib/api/apiError";
+import { isValidEmail } from "@/lib/domain/emailFormat";
+import { isValidHotline } from "@/lib/domain/phoneFormat";
 import { formatAppMessage } from "@/lib/messages/appMessages";
 import type {
   WebsiteContentCreatePayload,
@@ -6,6 +8,7 @@ import type {
   WebsiteContentType,
   WebsiteContentUpdatePayload,
 } from "../types/websiteContentAdmin";
+import { findInvalidMarkdownUrl } from "./markdownLinkRules";
 
 // Validator thuần + chuyển đổi form <-> payload. Khóa lỗi trùng `fieldErrors` của API:
 // title, body, body.clinicName, body.address, body.hotline, body.email,
@@ -47,8 +50,17 @@ export const emptyWebsiteContentForm = (): WebsiteContentForm => ({
   clinic: emptyClinicFields(),
 });
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const HOTLINE_PATTERN = /^[0-9 +().-]{4,20}$/;
+// Trần độ dài khớp BE (ClinicContentServiceImpl, ContentInputValidator).
+export const WEBSITE_LIMITS = {
+  title: 200,
+  body: 100000,
+  clinicName: 200,
+  address: 1000,
+  hotline: 20,
+  email: 254,
+  openingHoursLines: 30,
+  openingHoursLine: 200,
+} as const;
 
 const required = () => formatAppMessage("MSG-69");
 
@@ -58,28 +70,57 @@ const splitLines = (text: string) =>
     .map((line) => line.trim())
     .filter(Boolean);
 
+const tooLong = (max: number) => `Tối đa ${max} ký tự.`;
+
 export function validateWebsiteContentForm(
   form: WebsiteContentForm,
 ): WebsiteContentFormErrors {
   const errors: WebsiteContentFormErrors = {};
   if (!form.type) errors.type = "Chọn loại nội dung để đăng.";
   if (!form.title.trim()) errors.title = required();
+  else if (form.title.trim().length > WEBSITE_LIMITS.title)
+    errors.title = tooLong(WEBSITE_LIMITS.title);
   if (form.type === "CLINIC_INFO") {
     const { clinic } = form;
-    if (!clinic.clinicName.trim()) errors["body.clinicName"] = required();
-    if (!clinic.address.trim()) errors["body.address"] = required();
-    if (!clinic.hotline.trim()) errors["body.hotline"] = required();
-    else if (!HOTLINE_PATTERN.test(clinic.hotline.trim()))
+    const name = clinic.clinicName.trim();
+    if (!name) errors["body.clinicName"] = required();
+    else if (name.length > WEBSITE_LIMITS.clinicName)
+      errors["body.clinicName"] = tooLong(WEBSITE_LIMITS.clinicName);
+    const address = clinic.address.trim();
+    if (!address) errors["body.address"] = required();
+    else if (address.length > WEBSITE_LIMITS.address)
+      errors["body.address"] = tooLong(WEBSITE_LIMITS.address);
+    const hotline = clinic.hotline.trim();
+    if (!hotline) errors["body.hotline"] = required();
+    else if (
+      hotline.length > WEBSITE_LIMITS.hotline ||
+      !isValidHotline(hotline)
+    )
       errors["body.hotline"] =
-        "Hotline chỉ gồm chữ số, dấu cách và các ký tự + ( ) . -. Kiểm tra lại số điện thoại.";
-    if (clinic.email.trim() && !EMAIL_PATTERN.test(clinic.email.trim()))
+        "Hotline chưa đúng: nhập số di động 10 chữ số, số bàn bắt đầu bằng 02 hoặc tổng đài 1800/1900.";
+    const email = clinic.email.trim();
+    if (email && !isValidEmail(email))
       errors["body.email"] =
         "Email chưa đúng định dạng, ví dụ lienhe@phongkham.vn.";
-    if (splitLines(clinic.openingHours).length === 0)
+    const hours = splitLines(clinic.openingHours);
+    if (hours.length === 0)
       errors["body.openingHours"] =
         "Nhập ít nhất một khung giờ mở cửa, mỗi dòng một khung giờ.";
-  } else if (form.type && !form.body.trim()) {
-    errors.body = required();
+    else if (hours.length > WEBSITE_LIMITS.openingHoursLines)
+      errors["body.openingHours"] =
+        `Tối đa ${WEBSITE_LIMITS.openingHoursLines} dòng giờ mở cửa.`;
+    else if (
+      hours.some((line) => line.length > WEBSITE_LIMITS.openingHoursLine)
+    )
+      errors["body.openingHours"] =
+        `Mỗi dòng giờ mở cửa tối đa ${WEBSITE_LIMITS.openingHoursLine} ký tự.`;
+  } else if (form.type) {
+    if (!form.body.trim()) errors.body = required();
+    else if (form.body.trim().length > WEBSITE_LIMITS.body)
+      errors.body = tooLong(WEBSITE_LIMITS.body);
+    else if (findInvalidMarkdownUrl(form.body) !== null)
+      errors.body =
+        "Có liên kết hoặc ảnh chưa đúng: chỉ nhận địa chỉ http(s) đầy đủ như https://phongkham.vn hoặc đường dẫn bắt đầu bằng /, không có khoảng trắng.";
   }
   return errors;
 }

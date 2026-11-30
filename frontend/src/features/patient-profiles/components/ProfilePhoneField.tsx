@@ -1,6 +1,9 @@
 "use client";
 
-import { localPhoneFromInput } from "../schema/patientProfileFieldChecks";
+import {
+  localPhoneFromInput,
+  PHONE_INPUT_MAX_LENGTH,
+} from "../schema/patientProfileFieldChecks";
 import {
   ProfileTextField,
   type ProfileTextFieldProps,
@@ -19,7 +22,7 @@ export function ProfilePhoneField({
     <ProfileTextField
       {...rest}
       inputMode="tel"
-      maxLength={16}
+      maxLength={PHONE_INPUT_MAX_LENGTH}
       onChange={(raw) => onChange(localPhoneFromInput(raw))}
       placeholder="912 345 678"
       prefix={<span className="font-medium">+84</span>}

@@ -9,6 +9,7 @@ import { ConfirmActionDialog } from "@/components/admin/ConfirmActionDialog";
 import { RemoteDataState } from "@/components/admin/RemoteDataState";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { TablePagination } from "@/components/admin/TablePagination";
+import { SEARCH_MAX_LENGTH } from "@/components/admin/SearchField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -45,8 +46,15 @@ import {
   indicatorsToRequest,
 } from "../schema/serviceFormDraft";
 import {
+  SERVICE_BUFFER_MAX_MINUTES,
+  SERVICE_DESCRIPTION_MAX,
+  SERVICE_DURATION_MAX_MINUTES,
+  SERVICE_NAME_MAX,
+  SERVICE_PATIENT_NOTE_MAX,
   validateIndicators,
+  validateServiceBasics,
   type FieldErrorMap,
+  type ServiceBasicsErrors,
 } from "../schema/serviceFieldRules";
 import type { ServiceType, ServiceModality } from "../types/serviceCatalog";
 import { APP_MESSAGES } from "@/lib/messages/appMessages";
@@ -134,6 +142,7 @@ export function AdminServicesLive() {
               setPage(0);
             }}
             placeholder="Tìm theo tên dịch vụ"
+            maxLength={SEARCH_MAX_LENGTH}
           />
         </Field>
         <Field id="service-status" label="Trạng thái">
@@ -329,6 +338,7 @@ export function ServiceEditor({
   const [online, setOnline] = useState(service?.onlineBookable ?? false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<ServiceBasicsErrors>({});
   return (
     <Dialog
       open
@@ -353,23 +363,17 @@ export function ServiceEditor({
             event.preventDefault();
             if (pending) return;
             const normalized = name.trim().replace(/\s+/g, " ");
-            if (
-              normalized.length < 2 ||
-              !price.trim() ||
-              !duration.trim() ||
-              !buffer.trim() ||
-              !Number.isFinite(Number(price)) ||
-              Number(price) < 0 ||
-              Number(price) > 9999999999.99 ||
-              !/^\d+(\.\d{1,2})?$/.test(price) ||
-              !Number.isInteger(Number(duration)) ||
-              Number(duration) < 1 ||
-              !Number.isInteger(Number(buffer)) ||
-              Number(buffer) < 0
-            ) {
-              setError(
-                "Nhập tên từ 2 ký tự, giá không âm và tối đa 2 số thập phân; thời lượng là số phút nguyên dương, thời gian đệm không âm.",
-              );
+            const basics = validateServiceBasics({
+              name,
+              price,
+              duration,
+              buffer,
+              description,
+              patientNote,
+            });
+            setFieldErrors(basics);
+            if (Object.keys(basics).length) {
+              setError("");
               return;
             }
             const errors =
@@ -461,34 +465,55 @@ export function ServiceEditor({
                 />
               </section>
             )}
-            <Field id="live-service-patient-note" label="Lưu ý cho bệnh nhân">
+            <Field
+              id="live-service-patient-note"
+              label="Lưu ý cho bệnh nhân"
+              error={fieldErrors.patientNote}
+            >
               <Textarea
                 id="live-service-patient-note"
+                maxLength={SERVICE_PATIENT_NOTE_MAX}
                 value={patientNote}
                 onChange={(e) => setPatientNote(e.target.value)}
               />
             </Field>
-            <Field id="live-service-name" label="Tên dịch vụ *">
+            <Field
+              id="live-service-name"
+              label="Tên dịch vụ *"
+              error={fieldErrors.name}
+            >
               <Input
                 id="live-service-name"
                 required
                 minLength={2}
-                maxLength={160}
+                maxLength={SERVICE_NAME_MAX}
+                aria-invalid={Boolean(fieldErrors.name)}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
             </Field>
-            <Field id="live-service-description" label="Mô tả">
+            <Field
+              id="live-service-description"
+              label="Mô tả"
+              error={fieldErrors.description}
+            >
               <Textarea
                 id="live-service-description"
+                maxLength={SERVICE_DESCRIPTION_MAX}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
             </Field>
-            <Field id="live-service-price" label="Giá (VND) *">
+            <Field
+              id="live-service-price"
+              label="Giá (VND) *"
+              hint="Số nguyên đồng, lớn hơn 0 (ví dụ 250000)."
+              error={fieldErrors.price}
+            >
               <Input
                 id="live-service-price"
-                inputMode="decimal"
+                inputMode="numeric"
+                aria-invalid={Boolean(fieldErrors.price)}
                 required
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
@@ -501,13 +526,17 @@ export function ServiceEditor({
               </p>
             )}
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field id="live-service-duration" label="Thời lượng (phút) *">
+              <Field
+                id="live-service-duration"
+                label="Thời lượng (phút) *"
+                error={fieldErrors.duration}
+              >
                 <Input
                   id="live-service-duration"
                   disabled={!!service && type !== "EXAMINATION"}
                   type="number"
                   min="1"
-                  max="2147483647"
+                  max={SERVICE_DURATION_MAX_MINUTES}
                   step="1"
                   required
                   value={duration}
@@ -518,13 +547,14 @@ export function ServiceEditor({
                 id="live-service-buffer"
                 label="Thời gian đệm (phút) *"
                 hint="Khoảng trống sau mỗi lịch để chuẩn bị lượt tiếp theo."
+                error={fieldErrors.buffer}
               >
                 <Input
                   id="live-service-buffer"
                   disabled={!!service && type !== "EXAMINATION"}
                   type="number"
                   min="0"
-                  max="2147483647"
+                  max={SERVICE_BUFFER_MAX_MINUTES}
                   step="1"
                   required
                   value={buffer}

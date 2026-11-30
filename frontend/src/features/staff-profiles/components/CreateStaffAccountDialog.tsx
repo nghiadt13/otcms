@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { FieldError } from "@/components/admin/FieldError";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,7 +23,12 @@ import {
   type StaffRole,
 } from "@/lib/domain/clinicRoles";
 import { messageFromError } from "@/lib/messages/appMessages";
-import { isPasswordValid } from "@/lib/domain/passwordPolicy";
+import {
+  PASSWORD_HINT,
+  USERNAME_HINT,
+  validateStaffAccountPassword,
+  validateStaffAccountUsername,
+} from "../schema/staffAccountFieldRules";
 import {
   createStaffAccount,
   type IssuedStaffAccount,
@@ -40,19 +46,32 @@ export function CreateStaffAccountDialog({
   const [role, setRole] = useState<StaffRole>("RECEPTIONIST");
   const [issued, setIssued] = useState<IssuedStaffAccount | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    username?: string;
+    password?: string;
+  }>({});
   const [pending, setPending] = useState(false);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (pending) return;
-    if (!username.trim() || username.trim().length > 64 || !isPasswordValid(password)) {
-      setError("Tên đăng nhập phải có tối đa 64 ký tự hợp lệ; mật khẩu cần ít nhất 8 ký tự gồm chữ và số.");
-      return;
-    }
+    // Cùng quy tắc với form tạo tài khoản ở màn Tài khoản (cùng endpoint).
+    const local = {
+      username: validateStaffAccountUsername(username) ?? undefined,
+      password: validateStaffAccountPassword(password) ?? undefined,
+    };
+    setFieldErrors(local);
+    if (local.username || local.password) return;
     setPending(true);
     setError(null);
     try {
-      setIssued(await createStaffAccount({ username: username.trim(), initialPassword: password, role }));
+      setIssued(
+        await createStaffAccount({
+          username: username.trim(),
+          initialPassword: password,
+          role,
+        }),
+      );
     } catch (cause) {
       setError(messageFromError(cause));
     } finally {
@@ -65,6 +84,7 @@ export function CreateStaffAccountDialog({
     setUsername("");
     setPassword("");
     setError(null);
+    setFieldErrors({});
     onOpenChange(false);
   }
 
@@ -79,15 +99,13 @@ export function CreateStaffAccountDialog({
         <DialogHeader>
           <DialogTitle>Cấp tài khoản nhân viên</DialogTitle>
           <DialogDescription>
-            Nhân viên dùng tên đăng nhập và mật khẩu khởi tạo để đăng nhập. Sau đó tạo hồ sơ
-            nhân viên.
+            Nhân viên dùng tên đăng nhập và mật khẩu khởi tạo để đăng nhập. Sau
+            đó tạo hồ sơ nhân viên.
           </DialogDescription>
         </DialogHeader>
         {issued ? (
           <div className="grid gap-2 text-sm">
-            <p>
-              Đã cấp tài khoản {ROLE_LABELS[issued.role]}.
-            </p>
+            <p>Đã cấp tài khoản {ROLE_LABELS[issued.role]}.</p>
             <p>
               Tên đăng nhập: <strong>{issued.username}</strong>
             </p>
@@ -107,27 +125,52 @@ export function CreateStaffAccountDialog({
             </DialogFooter>
           </div>
         ) : (
-          <form className="grid gap-4" onSubmit={(event) => void submit(event)}>
+          <form
+            className="grid gap-4"
+            noValidate
+            onSubmit={(event) => void submit(event)}
+          >
             <div className="grid gap-1.5">
               <Label htmlFor="staff-account-name">Tên đăng nhập</Label>
               <Input
                 id="staff-account-name"
                 value={username}
-                maxLength={64}
+                maxLength={30}
                 required
-                onChange={(event) => setUsername(event.target.value)}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-invalid={fieldErrors.username ? true : undefined}
+                onChange={(event) => {
+                  setUsername(event.target.value);
+                  setFieldErrors((current) => ({
+                    ...current,
+                    username: undefined,
+                  }));
+                }}
               />
+              <p className="text-xs text-muted-foreground">{USERNAME_HINT}</p>
+              <FieldError message={fieldErrors.username} />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="staff-account-email">Mật khẩu khởi tạo</Label>
+              <Label htmlFor="staff-account-password">Mật khẩu khởi tạo</Label>
               <Input
-                id="staff-account-email"
+                id="staff-account-password"
                 type="password"
                 autoComplete="new-password"
                 value={password}
                 required
-                onChange={(event) => setPassword(event.target.value)}
+                aria-invalid={fieldErrors.password ? true : undefined}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  setFieldErrors((current) => ({
+                    ...current,
+                    password: undefined,
+                  }));
+                }}
               />
+              <p className="text-xs text-muted-foreground">{PASSWORD_HINT}</p>
+              <FieldError message={fieldErrors.password} />
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="staff-account-role">Vai trò</Label>

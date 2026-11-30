@@ -1,4 +1,5 @@
 import type { MsgCode } from "@/lib/api/apiError";
+import { addDaysIso, isRealIsoDate } from "@/lib/domain/dateRules";
 
 // Validator thuần cho dialog thêm/sửa ca. Trả mã MSG theo trường; rỗng = hợp lệ.
 // Ngày/giờ sai dùng MSG-34, trường trống dùng MSG-12 (phase-04 câu 13).
@@ -14,6 +15,13 @@ export interface ShiftFormValues {
 export type ShiftFormField = keyof ShiftFormValues;
 export type ShiftFormErrors = Partial<Record<ShiftFormField, MsgCode>>;
 
+// Quy ước ca làm (mặc định đã chọn, khớp BE StaffShiftAdminServiceImpl): giờ theo bước 15 phút,
+// ca dài 30 phút đến 12 giờ, chỉ xếp trước tối đa 365 ngày.
+export const SHIFT_STEP_MINUTES = 15;
+export const SHIFT_MIN_MINUTES = 30;
+export const SHIFT_MAX_MINUTES = 12 * 60;
+export const SHIFT_MAX_DAYS_AHEAD = 365;
+
 const REQUIRED_TEXT: Record<ShiftFormField, string> = {
   staffId: "Chọn nhân viên.",
   date: "Chọn ngày.",
@@ -24,9 +32,9 @@ const REQUIRED_TEXT: Record<ShiftFormField, string> = {
 
 const INVALID_TEXT: Record<ShiftFormField, string> = {
   staffId: "Nhân viên này không nhận được ca.",
-  date: "Chọn ngày từ hôm nay trở đi.",
-  startTime: "Giờ bắt đầu chưa hợp lệ.",
-  endTime: "Giờ kết thúc phải sau giờ bắt đầu.",
+  date: `Chọn ngày từ hôm nay đến tối đa ${SHIFT_MAX_DAYS_AHEAD} ngày tới.`,
+  startTime: `Giờ bắt đầu chưa hợp lệ, chọn theo bước ${SHIFT_STEP_MINUTES} phút.`,
+  endTime: `Giờ kết thúc phải sau giờ bắt đầu, theo bước ${SHIFT_STEP_MINUTES} phút; ca dài từ ${SHIFT_MIN_MINUTES} phút đến ${SHIFT_MAX_MINUTES / 60} giờ.`,
   roomId: "Chọn phòng đang sẵn sàng.",
 };
 
@@ -55,7 +63,12 @@ export function validateShiftForm(
   const errors: ShiftFormErrors = {};
   if (options.requireStaff && !values.staffId) errors.staffId = "MSG-12";
   if (!values.date) errors.date = "MSG-12";
-  else if (values.date < today) errors.date = "MSG-34"; // cả khi thêm và khi sửa
+  else if (
+    !isRealIsoDate(values.date) ||
+    values.date < today || // cả khi thêm và khi sửa
+    values.date > addDaysIso(today, SHIFT_MAX_DAYS_AHEAD)
+  )
+    errors.date = "MSG-34";
   if (!values.startTime) errors.startTime = "MSG-12";
   if (!values.endTime) errors.endTime = "MSG-12";
   if (!values.roomId) errors.roomId = "MSG-12";
@@ -63,10 +76,15 @@ export function validateShiftForm(
   if (!errors.startTime && !errors.endTime) {
     const start = timeToMinutes(values.startTime);
     const end = timeToMinutes(values.endTime);
-    if (Number.isNaN(start)) errors.startTime = "MSG-34";
-    if (Number.isNaN(end)) errors.endTime = "MSG-34";
-    if (!errors.startTime && !errors.endTime && end <= start)
+    if (Number.isNaN(start) || start % SHIFT_STEP_MINUTES !== 0)
+      errors.startTime = "MSG-34";
+    if (Number.isNaN(end) || end % SHIFT_STEP_MINUTES !== 0)
       errors.endTime = "MSG-34";
+    if (!errors.startTime && !errors.endTime) {
+      const length = end - start;
+      if (length < SHIFT_MIN_MINUTES || length > SHIFT_MAX_MINUTES)
+        errors.endTime = "MSG-34";
+    }
   }
   return errors;
 }

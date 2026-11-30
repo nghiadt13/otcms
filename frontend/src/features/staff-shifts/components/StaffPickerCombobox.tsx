@@ -117,6 +117,7 @@ export function StaffPickerCombobox({
             <CommandInput
               placeholder="Tìm theo tên nhân viên"
               aria-label="Tìm nhân viên"
+              maxLength={100}
             />
             <CommandList>
               <CommandEmpty>Không tìm thấy nhân viên phù hợp.</CommandEmpty>

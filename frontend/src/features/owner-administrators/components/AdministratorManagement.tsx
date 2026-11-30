@@ -101,6 +101,7 @@ export function AdministratorManagement() {
             type="search"
             aria-label="Tìm tài khoản Admin"
             placeholder="Tìm tên đăng nhập"
+            maxLength={100}
             aria-invalid={ready && !!result.invalidCriteria}
             aria-describedby={
               ready && result.invalidCriteria ? "owner-search-error" : undefined

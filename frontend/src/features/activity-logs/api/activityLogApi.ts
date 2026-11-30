@@ -12,7 +12,9 @@ export function listActivityLogs(
   signal?: AbortSignal,
 ): Promise<ActivityLogPage> {
   const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) {
+  for (const [key, raw] of Object.entries(query)) {
+    // Chuỗi chỉ có khoảng trắng coi như không lọc (BE cũng trim).
+    const value = typeof raw === "string" ? raw.trim() : raw;
     if (value !== null && value !== undefined && value !== "")
       params.set(key, String(value));
   }

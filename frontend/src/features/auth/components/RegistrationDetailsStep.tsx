@@ -50,6 +50,9 @@ export function RegistrationDetailsStep({
   ) {
     onChange({ ...value, [key]: next });
     if (errors[key]) setErrors((current) => ({ ...current, [key]: undefined }));
+    // Sửa mật khẩu thì lỗi "không khớp" cũ của ô nhập lại không còn đúng: gỡ, gợi ý khớp sẽ tính lại.
+    if (key === "password" && errors.confirmPassword)
+      setErrors((current) => ({ ...current, confirmPassword: undefined }));
   }
 
   function validateOnBlur(key: TextKey) {

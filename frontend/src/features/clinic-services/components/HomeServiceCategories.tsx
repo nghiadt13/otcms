@@ -1,4 +1,10 @@
-import { ArrowRight, Bone, ChevronRight, ScanLine, TestTube } from "lucide-react";
+import {
+  ArrowRight,
+  Bone,
+  ChevronRight,
+  ScanLine,
+  TestTube,
+} from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { publicContainerClass } from "@/components/brand/publicLayout";

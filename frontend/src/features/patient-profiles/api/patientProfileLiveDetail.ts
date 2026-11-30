@@ -2,7 +2,10 @@ import { ApiError } from "@/lib/api/apiError";
 import { apiRequest } from "@/lib/api/client";
 import type { CareRelationship } from "@/lib/domain/careRelationship";
 import { listLinkedProfiles } from "@/lib/patient-scope/linkedProfilesApi";
-import type { PatientProfileDetail } from "../types/patientProfile";
+import type {
+  IdentityDocumentType,
+  PatientProfileDetail,
+} from "../types/patientProfile";
 
 /** PatientProfileDetailResponse của BE (GET/PUT /me/patient-profile và /me/dependents/{id}). */
 export interface ProfileDetailResponse {
@@ -29,6 +32,17 @@ export function profileEndpoint(
     : `/api/v1/me/dependents/${encodeURIComponent(profileId)}`;
 }
 
+const DOCUMENT_TYPES: readonly string[] = ["CCCD", "PERSONAL_ID", "PASSPORT"];
+
+/** Loại giấy tờ BE trả về; giá trị lạ hoặc thiếu thì bỏ qua (form coi là CCCD). */
+function documentTypeOf(
+  value: string | null | undefined,
+): IdentityDocumentType | undefined {
+  return value && DOCUMENT_TYPES.includes(value)
+    ? (value as IdentityDocumentType)
+    : undefined;
+}
+
 /** Phản hồi BE → chi tiết hồ sơ của FE. BE không trả mã BN, email hay lượt khám nên để mặc định. */
 export function toLiveProfileDetail(
   response: ProfileDetailResponse,
@@ -44,6 +58,7 @@ export function toLiveProfileDetail(
     phone: response.phoneCanonical ?? "",
     address: response.address,
     citizenId: response.nationalId,
+    identityDocumentType: documentTypeOf(response.identityDocumentType),
     email: null,
     hasVisits: false,
     editableFields: [

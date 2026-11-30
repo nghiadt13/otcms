@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { publicButtonClass } from "@/components/brand/publicButtonStyles";
 import { publicContainerClass } from "@/components/brand/publicLayout";
 import { listPublishedHealthArticles } from "@/features/clinic-website/api/websiteContentApi";
+import { readPageIndex } from "@/lib/api/readPageIndex";
 import { HomeHealthArticles } from "@/features/clinic-website/components/HomeHealthArticles";
 
 export const metadata = { title: "Bài viết sức khỏe | OTCMS" };
@@ -12,8 +13,8 @@ export default async function ArticlesPage({
 }: {
   searchParams: Promise<{ page?: string | string[] }>;
 }) {
-  const page = Number((await searchParams).page ?? "1");
-  if (!Number.isSafeInteger(page) || page < 1 || page > 178956970) notFound();
+  // Cùng cách đọc `?page=` với trang Thông báo: sai định dạng thì về trang 1.
+  const page = readPageIndex((await searchParams).page) + 1;
 
   const result = await listPublishedHealthArticles(page - 1);
   if (page > Math.max(1, result.totalPages)) notFound();

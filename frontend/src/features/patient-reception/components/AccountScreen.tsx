@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { changeReceptionPassword } from "../api/receptionApi";
+import { passwordChangeError } from "../schema/receptionPasswordRules";
 import { useReception } from "./ReceptionProvider";
 import { FormModal, InfoRow, TextField } from "./ReceptionUi";
 
@@ -33,8 +34,9 @@ function PasswordDialog({ onClose }: { onClose: () => void }) {
           e.preventDefault();
           if (lock.current) return;
           setError("");
-          if (!current || next !== confirm || !confirm) {
-            setError(formatAppMessage("MSG-08"));
+          const invalid = passwordChangeError(current, next, confirm);
+          if (invalid) {
+            setError(invalid);
             return;
           }
           lock.current = true;

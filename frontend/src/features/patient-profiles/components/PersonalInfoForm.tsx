@@ -24,8 +24,10 @@ import type {
   PatientProfileDetail,
 } from "../types/patientProfile";
 import {
-  CITIZEN_ID_LENGTH,
-  digitsOnly,
+  documentNumberFromInput,
+  documentNumberMaxLength,
+  MAX_NAME_LENGTH,
+  otherDocumentLabel,
 } from "../schema/patientProfileFieldChecks";
 import { ProfilePhoneField } from "./ProfilePhoneField";
 import { ProfileSexField } from "./ProfileSexField";
@@ -168,6 +170,7 @@ export function PersonalInfoForm({
             error={errors.fullName}
             id={`${id}-fullName`}
             label="Họ và tên"
+            maxLength={MAX_NAME_LENGTH}
             onChange={(next) => update("fullName", next)}
             readOnly={locked("fullName")}
             required
@@ -202,12 +205,20 @@ export function PersonalInfoForm({
             disabled={pending}
             error={errors.citizenId}
             id={`${id}-citizenId`}
-            inputMode="numeric"
-            label="CCCD / Mã định danh"
-            maxLength={CITIZEN_ID_LENGTH}
+            inputMode={
+              values.identityDocumentType === "CCCD" ? "numeric" : "text"
+            }
+            label={
+              otherDocumentLabel(values.identityDocumentType) ??
+              "CCCD / Mã định danh"
+            }
+            maxLength={documentNumberMaxLength(values.identityDocumentType)}
             onBlur={() => checkOnBlur("citizenId")}
             onChange={(next) =>
-              update("citizenId", digitsOnly(next, CITIZEN_ID_LENGTH))
+              update(
+                "citizenId",
+                documentNumberFromInput(next, values.identityDocumentType),
+              )
             }
             readOnly={locked("citizenId")}
             required

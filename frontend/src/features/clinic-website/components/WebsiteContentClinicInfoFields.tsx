@@ -1,8 +1,9 @@
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import type {
-  ClinicFormFields,
-  WebsiteContentFormErrors,
+import {
+  WEBSITE_LIMITS,
+  type ClinicFormFields,
+  type WebsiteContentFormErrors,
 } from "../schema/websiteContentFieldRules";
 import { WebsiteContentField } from "./WebsiteContentField";
 
@@ -38,6 +39,7 @@ export function WebsiteContentClinicInfoFields({
         <Input
           id="clinic-clinicName"
           autoComplete="off"
+          maxLength={WEBSITE_LIMITS.clinicName}
           {...text("clinicName")}
         />
       </WebsiteContentField>
@@ -51,6 +53,7 @@ export function WebsiteContentClinicInfoFields({
           id="clinic-hotline"
           type="tel"
           autoComplete="off"
+          maxLength={WEBSITE_LIMITS.hotline}
           {...text("hotline")}
         />
       </WebsiteContentField>
@@ -61,7 +64,12 @@ export function WebsiteContentClinicInfoFields({
           required
           error={errors["body.address"]}
         >
-          <Input id="clinic-address" autoComplete="off" {...text("address")} />
+          <Input
+            id="clinic-address"
+            autoComplete="off"
+            maxLength={WEBSITE_LIMITS.address}
+            {...text("address")}
+          />
         </WebsiteContentField>
       </div>
       <div className="sm:col-span-2">
@@ -74,6 +82,7 @@ export function WebsiteContentClinicInfoFields({
             id="clinic-email"
             type="email"
             autoComplete="off"
+            maxLength={WEBSITE_LIMITS.email}
             {...text("email")}
           />
         </WebsiteContentField>

@@ -27,6 +27,7 @@ import {
   Status,
   TextField,
   timeText,
+  SEARCH_MAX_LENGTH,
 } from "./ReceptionUi";
 
 type CheckInTarget = { patientId?: string; appointmentId?: string };
@@ -140,6 +141,7 @@ export function IntakeScreen() {
         <TextField
           label="Tìm theo tên hoặc mã hồ sơ"
           value={search}
+          maxLength={SEARCH_MAX_LENGTH}
           onChange={setSearch}
         />
       </div>

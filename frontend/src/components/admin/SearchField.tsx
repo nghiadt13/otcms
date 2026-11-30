@@ -1,6 +1,9 @@
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 
+/** Trần độ dài chuỗi tìm kiếm của BE (MSG-54 khi dài hơn 200). */
+export const SEARCH_MAX_LENGTH = 200;
+
 type SearchFieldProps = {
   value: string;
   onChange: (value: string) => void;
@@ -27,6 +30,7 @@ export function SearchField({
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         aria-label={label}
+        maxLength={SEARCH_MAX_LENGTH}
         className="pl-8"
       />
     </div>

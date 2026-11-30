@@ -46,6 +46,54 @@ describe("validateShiftForm", () => {
     }
   });
 
+  it("giờ không theo bước 15 phút -> MSG-34 đúng ô", () => {
+    expect(
+      validateShiftForm(
+        { ...valid, startTime: "08:07", endTime: "08:23" },
+        TODAY,
+        {
+          requireStaff: true,
+        },
+      ),
+    ).toEqual({ startTime: "MSG-34", endTime: "MSG-34" });
+    expect(
+      validateShiftForm({ ...valid, endTime: "12:10" }, TODAY, {
+        requireStaff: true,
+      }),
+    ).toEqual({ endTime: "MSG-34" });
+  });
+
+  it("ca ngắn hơn 30 phút hoặc dài hơn 12 giờ bị chặn", () => {
+    for (const endTime of ["08:15", "20:15"]) {
+      expect(
+        validateShiftForm({ ...valid, endTime }, TODAY, { requireStaff: true }),
+      ).toEqual({ endTime: "MSG-34" });
+    }
+    expect(
+      validateShiftForm({ ...valid, endTime: "08:30" }, TODAY, {
+        requireStaff: true,
+      }),
+    ).toEqual({});
+    expect(
+      validateShiftForm({ ...valid, endTime: "20:00" }, TODAY, {
+        requireStaff: true,
+      }),
+    ).toEqual({});
+  });
+
+  it("ngày không tồn tại hoặc quá 365 ngày tới bị chặn", () => {
+    for (const date of ["2026-02-31", "2027-10-21"]) {
+      expect(
+        validateShiftForm({ ...valid, date }, TODAY, { requireStaff: true }),
+      ).toEqual({ date: "MSG-34" });
+    }
+    expect(
+      validateShiftForm({ ...valid, date: "2027-10-20" }, TODAY, {
+        requireStaff: true,
+      }),
+    ).toEqual({});
+  });
+
   it("ngày quá khứ bị chặn khi thêm và khi sửa; hôm nay hợp lệ", () => {
     for (const requireStaff of [true, false]) {
       expect(

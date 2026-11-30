@@ -1,10 +1,41 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY_EXAMINATION } from "../schema/examinationRules";
 import {
+  advicePayload,
   examinationPayload,
   toExamination,
   type ExaminationDto,
 } from "./doctorExamLiveClinical";
+
+describe("chuỗi nhập được bỏ khoảng trắng hai đầu khi gửi (C-10)", () => {
+  it("ghi nhận khám và lời dặn gửi giá trị đã trim", () => {
+    const exam = examinationPayload({
+      ...EMPTY_EXAMINATION,
+      reasonForVisit: "  Đau gối ",
+      symptoms: "   ",
+      examinationFindings: " Sưng ",
+    });
+    expect(exam).toMatchObject({
+      reasonForVisit: "Đau gối",
+      symptoms: "",
+      examinationFindings: "Sưng",
+    });
+    const advice = advicePayload({
+      homeCareAdvice: "  Nghỉ  ",
+      activityAdvice: "   ",
+      rehabilitationAdvice: "",
+      warningSigns: " ",
+      followUpRecommendation: " Tái khám ",
+      followUpDate: "",
+    });
+    expect(advice).toMatchObject({
+      homeCareAdvice: "Nghỉ",
+      activityAdvice: "",
+      warningSigns: "",
+      followUpRecommendation: "Tái khám",
+    });
+  });
+});
 
 describe("chấn thương và hướng điều trị trên API khám (UC37, UC42)", () => {
   it("bên và hướng điều trị chưa có thì gửi null", () => {

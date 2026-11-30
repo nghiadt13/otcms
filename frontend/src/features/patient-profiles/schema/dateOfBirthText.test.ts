@@ -43,7 +43,29 @@ describe("validateDateOfBirthText", () => {
       "Ngày sinh không được ở tương lai.",
     );
     expect(validateDateOfBirthText("01/01/1899", today)).toBe(
-      "Năm sinh chưa hợp lệ.",
+      "Ngày sinh không được quá 120 tuổi.",
+    );
+  });
+
+  it("ngày không tồn tại báo riêng, không lẫn với lỗi sai dạng", () => {
+    expect(validateDateOfBirthText("31/02/2020", today)).toBe(
+      "Ngày này không tồn tại trên lịch.",
+    );
+    expect(validateDateOfBirthText("00/00/2000", today)).toBe(
+      "Ngày này không tồn tại trên lịch.",
+    );
+    expect(validateDateOfBirthText("29/02/2023", today)).toBe(
+      "Ngày này không tồn tại trên lịch.",
+    );
+  });
+
+  it("cận dưới là hôm nay trừ 120 năm (2026-10-24 → 1906-10-24)", () => {
+    expect(validateDateOfBirthText("24/10/1906", today)).toBeUndefined();
+    expect(validateDateOfBirthText("23/10/1906", today)).toBe(
+      "Ngày sinh không được quá 120 tuổi.",
+    );
+    expect(validateDateOfBirthText("01/01/1900", today)).toBe(
+      "Ngày sinh không được quá 120 tuổi.",
     );
   });
 

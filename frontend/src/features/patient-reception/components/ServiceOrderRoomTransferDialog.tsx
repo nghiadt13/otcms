@@ -9,7 +9,13 @@ import {
   type ImagingQueueRoom,
 } from "../api/receptionLiveApi";
 import { transferServiceOrderRoom } from "../api/receptionTransferLiveApi";
-import { Field, FormActions, FormModal, SelectField } from "./ReceptionUi";
+import {
+  Field,
+  FormActions,
+  FormModal,
+  REASON_MAX_LENGTH,
+  SelectField,
+} from "./ReceptionUi";
 
 // Đổi phòng thực hiện của chỉ định cận lâm sàng đã gửi KTV (UC-31). Phòng mới lấy từ danh sách phòng
 // đủ điều kiện của chỉ định (cùng nguồn với màn gửi KTV). Lý do bắt buộc; BE quyết có đổi được hay không.
@@ -126,6 +132,7 @@ export function ServiceOrderRoomTransferDialog({
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               disabled={saving}
+              maxLength={REASON_MAX_LENGTH}
               aria-invalid={!!reasonError}
               required
             />

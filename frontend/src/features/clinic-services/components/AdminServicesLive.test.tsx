@@ -31,7 +31,7 @@ it("loads real admin services and keeps entered data when the save is rejected",
   render(<AdminServicesLive />);
   await screen.findByText("Khám chỉnh hình");
   expect(request).toHaveBeenCalledWith(
-    "/api/v1/admin/clinic-services",
+    "/api/v1/admin/clinic-services/page?page=0&size=10",
     expect.objectContaining({ signal: expect.any(AbortSignal) }),
   );
   const user = userEvent.setup();
@@ -63,8 +63,8 @@ it("refreshes after an acknowledged mutation rather than only changing memory", 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
   );
   expect(
-    request.mock.calls.filter(
-      ([path]) => path === "/api/v1/admin/clinic-services",
+    request.mock.calls.filter(([path]) =>
+      String(path).startsWith("/api/v1/admin/clinic-services/page"),
     ),
   ).toHaveLength(2);
 });
@@ -141,4 +141,43 @@ it("offers only four backend imaging modalities", async () => {
     "CT",
     "MRI",
   ]);
+});
+
+it("báo lỗi dưới từng ô khi giá 0, giá có phần lẻ, thời lượng hoặc đệm vượt trần", async () => {
+  request.mockResolvedValue({ items: [] });
+  render(<AdminServicesLive />);
+  await screen.findByText(/Không có dịch vụ phù hợp/);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Thêm dịch vụ" }));
+  fireEvent.change(screen.getByLabelText("Tên dịch vụ *"), {
+    target: { value: "Khám xương" },
+  });
+  fireEvent.change(screen.getByLabelText("Giá (VND) *"), {
+    target: { value: "0" },
+  });
+  fireEvent.change(screen.getByLabelText("Thời lượng (phút) *"), {
+    target: { value: "481" },
+  });
+  fireEvent.change(screen.getByLabelText("Thời gian đệm (phút) *"), {
+    target: { value: "121" },
+  });
+  const form = screen
+    .getByRole("button", { name: "Lưu dịch vụ" })
+    .closest("form");
+  fireEvent.submit(form as HTMLFormElement);
+  expect(await screen.findByText("Giá phải lớn hơn 0.")).toBeInTheDocument();
+  expect(
+    screen.getByText(/Thời lượng là số phút nguyên từ 1 đến 480/),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(/Thời gian đệm là số phút nguyên từ 0 đến 120/),
+  ).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Giá (VND) *"), {
+    target: { value: "100.50" },
+  });
+  fireEvent.submit(form as HTMLFormElement);
+  expect(await screen.findByText(/Giá là số nguyên đồng/)).toBeInTheDocument();
+  expect(request.mock.calls.some(([, init]) => init?.method === "POST")).toBe(
+    false,
+  );
 });

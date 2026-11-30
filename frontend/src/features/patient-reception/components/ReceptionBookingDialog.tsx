@@ -27,6 +27,9 @@ import {
 const slotValue = (slot: ReceptionAvailabilitySlot) =>
   `${slot.startTime}|${slot.doctorId}`;
 
+/** Lý do khám tối đa 1000 ký tự, như đặt lịch của bệnh nhân (BE cho 1002). */
+const PURPOSE_MAX_LENGTH = 1000;
+
 const today = () =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(
     new Date(),
@@ -68,8 +71,11 @@ export function ReceptionBookingDialog({
     };
   }, []);
 
+  // Ngày quá khứ (gõ tay, bỏ qua thuộc tính min của ô ngày) không gọi API và báo lỗi dưới ô.
+  const pastDate = date !== "" && date < today();
+
   useEffect(() => {
-    if (!serviceId || !date) return;
+    if (!serviceId || !date || date < today()) return;
     let active = true;
     getStaffAppointmentAvailability({ serviceId, from: date, to: date })
       .then((result) => {
@@ -87,6 +93,7 @@ export function ReceptionBookingDialog({
   const selectedSlot = slots.find((slot) => slotValue(slot) === slotKey);
   const canSubmit =
     !busy &&
+    !pastDate &&
     patient !== null &&
     selectedService !== undefined &&
     selectedSlot !== undefined;
@@ -166,6 +173,7 @@ export function ReceptionBookingDialog({
           type="date"
           value={date}
           min={today()}
+          error={pastDate ? "Chọn ngày từ hôm nay." : undefined}
           onChange={(value) => {
             setDate(value);
             resetSlots();
@@ -191,6 +199,8 @@ export function ReceptionBookingDialog({
         <TextField
           label="Lý do khám (không bắt buộc)"
           value={purpose}
+          maxLength={PURPOSE_MAX_LENGTH}
+          hint={`${purpose.length}/${PURPOSE_MAX_LENGTH}`}
           onChange={setPurpose}
           disabled={busy}
         />

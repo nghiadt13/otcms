@@ -5,12 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { apiRequest } from "@/lib/api/client";
 import { messageFromError } from "@/lib/messages/appMessages";
+import {
+  INTRODUCTION_MAX,
+  trimDoctorIntroduction,
+  validateDoctorIntroduction,
+  type DoctorIntroduction as Introduction,
+  type DoctorIntroductionErrors,
+} from "../schema/doctorIntroductionRules";
 
-type Introduction = {
-  specialties: string;
-  qualifications: string;
-  biography: string;
-};
 const endpoint = "/api/v1/me/doctor-introduction";
 const fields = {
   specialties: "Chuyên khoa",
@@ -24,6 +26,7 @@ export function DoctorIntroductionForm() {
   const [attempt, setAttempt] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState<DoctorIntroductionErrors>({});
   const [status, setStatus] = useState<{
     type: "saved" | "failed";
     message: string;
@@ -54,12 +57,15 @@ export function DoctorIntroductionForm() {
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!profile || saving) return;
+    const found = validateDoctorIntroduction(profile);
+    setErrors(found);
+    if (Object.keys(found).length > 0) return;
     setSaving(true);
     setStatus(null);
     try {
       const saved = await apiRequest<Introduction>(endpoint, {
         method: "PUT",
-        body: JSON.stringify(profile),
+        body: JSON.stringify(trimDoctorIntroduction(profile)),
       });
       setProfile(saved);
       setSavedProfile(saved);
@@ -114,15 +120,29 @@ export function DoctorIntroductionForm() {
                 id={`doctor-introduction-${field}`}
                 disabled={saving}
                 value={profile[field]}
+                maxLength={INTRODUCTION_MAX[field]}
                 rows={field === "biography" ? 6 : 3}
+                aria-invalid={errors[field] ? true : undefined}
                 aria-describedby={
                   field === "specialties" ? "specialties-help" : undefined
                 }
                 onChange={(event) => {
                   setProfile({ ...profile, [field]: event.target.value });
+                  setErrors((current) => ({ ...current, [field]: undefined }));
                   setStatus(null);
                 }}
               />
+              <span className="block text-right text-xs font-normal text-muted-foreground">
+                {profile[field].length}/{INTRODUCTION_MAX[field]}
+              </span>
+              {errors[field] ? (
+                <span
+                  role="alert"
+                  className="block text-xs font-normal text-destructive"
+                >
+                  {errors[field]}
+                </span>
+              ) : null}
               {field === "specialties" ? (
                 <span
                   id="specialties-help"
@@ -144,6 +164,7 @@ export function DoctorIntroductionForm() {
                 disabled={saving}
                 onClick={() => {
                   setProfile(savedProfile);
+                  setErrors({});
                   setStatus(null);
                 }}
               >

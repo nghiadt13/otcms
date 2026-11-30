@@ -14,7 +14,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { APP_MESSAGES } from "@/lib/messages/appMessages";
-import type { FieldErrorMap } from "../schema/serviceFieldRules";
+import {
+  INDICATOR_NAME_MAX,
+  INDICATOR_UNIT_MAX,
+  type FieldErrorMap,
+} from "../schema/serviceFieldRules";
 import {
   emptyIndicatorDraft,
   type IndicatorDraft,
@@ -67,6 +71,7 @@ export function IndicatorTable({
       value: string;
       onChange: (value: string) => void;
       numeric?: boolean;
+      maxLength?: number;
     },
   ) => (
     <Input
@@ -76,6 +81,7 @@ export function IndicatorTable({
       aria-invalid={errors[path] ? true : undefined}
       aria-describedby={errors[path] ? `indicator-error-${index}` : undefined}
       inputMode={props.numeric ? "decimal" : undefined}
+      maxLength={props.maxLength}
       disabled={disabled}
       className={
         props.numeric ? "min-w-20 text-right tabular-nums" : "min-w-32"
@@ -129,6 +135,7 @@ export function IndicatorTable({
                     {editable
                       ? cellInput(index, `${prefix}.name`, "Tên chỉ số", {
                           value: row.name,
+                          maxLength: INDICATOR_NAME_MAX,
                           onChange: (value) =>
                             update(index, (r) => ({ ...r, name: value })),
                         })
@@ -138,6 +145,7 @@ export function IndicatorTable({
                     {editable
                       ? cellInput(index, `${prefix}.unit`, "Đơn vị", {
                           value: row.unit,
+                          maxLength: INDICATOR_UNIT_MAX,
                           onChange: (value) =>
                             update(index, (r) => ({ ...r, unit: value })),
                         })

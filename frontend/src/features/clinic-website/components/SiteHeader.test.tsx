@@ -87,9 +87,10 @@ describe("SiteHeader", () => {
       "aria-current",
       "page",
     );
-    expect(
-      screen.getByRole("link", { name: "Đặt lịch" }),
-    ).toHaveAttribute("href", "/portal/appointments/new");
+    expect(screen.getByRole("link", { name: "Đặt lịch" })).toHaveAttribute(
+      "href",
+      "/portal/appointments/new",
+    );
     expect(
       screen
         .getAllByRole("link", { name: "Đăng nhập" })

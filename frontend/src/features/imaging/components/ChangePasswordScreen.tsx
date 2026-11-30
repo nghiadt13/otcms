@@ -7,6 +7,10 @@ import {
   changeFirstLoginPassword,
   FirstLoginPasswordError,
 } from "@/lib/auth/changePasswordApi";
+import {
+  isPasswordTooLong,
+  isPasswordValid,
+} from "@/lib/domain/passwordPolicy";
 import { ActionLink } from "./ActionLink";
 import { Icon } from "./Icon";
 import { Info } from "./Info";
@@ -27,12 +31,13 @@ export function ChangePasswordScreen() {
     const next = String(data.get("next") ?? "");
     const confirm = String(data.get("confirm") ?? "");
     setError("");
-    if (
-      next.length < 12 ||
-      next.length > 64 ||
-      new TextEncoder().encode(next).length > 72
-    )
-      return setError("Mật khẩu mới cần 12–64 ký tự và tối đa 72 byte UTF-8.");
+    // Cùng chính sách với BE (BR-04) và các màn mật khẩu khác: lib/domain/passwordPolicy.
+    if (isPasswordTooLong(next))
+      return setError("Mật khẩu mới tối đa 64 ký tự và 72 byte UTF-8.");
+    if (!isPasswordValid(next))
+      return setError(
+        "Mật khẩu mới cần 8–64 ký tự, có ít nhất một chữ cái và một chữ số.",
+      );
     if (next === current)
       return setError("Mật khẩu mới phải khác mật khẩu hiện tại.");
     if (next !== confirm) return setError("Mật khẩu xác nhận chưa khớp.");
@@ -105,7 +110,7 @@ export function ChangePasswordScreen() {
                     disabled={pending}
                     type={show ? "text" : "password"}
                     autoComplete="new-password"
-                    placeholder="Từ 12 đến 64 ký tự"
+                    placeholder="Từ 8 đến 64 ký tự, có chữ và số"
                   />
                 </label>
                 <label className="im-field">
@@ -151,8 +156,9 @@ export function ChangePasswordScreen() {
         </Panel>
         <div className="im-stack">
           <Info>
-            Mật khẩu mới phải dài 12–64 ký tự và không vượt quá 72 byte UTF-8.
-            Sau khi đổi, hệ thống yêu cầu đăng nhập lại.
+            Mật khẩu mới phải dài 8–64 ký tự, có ít nhất một chữ cái và một chữ
+            số, không vượt quá 72 byte UTF-8. Sau khi đổi, hệ thống yêu cầu đăng
+            nhập lại.
           </Info>
         </div>
       </div>

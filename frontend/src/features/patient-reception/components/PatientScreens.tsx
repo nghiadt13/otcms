@@ -4,9 +4,20 @@ import { useState, type FormEvent } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { isApiError, toFieldErrorMap } from "@/lib/api/apiError";
+import { minBirthDate } from "@/lib/domain/dateRules";
+import { todayIsoDate } from "@/lib/format/formatDate";
 import { formatAppMessage, messageFromError } from "@/lib/messages/appMessages";
 import { notifySuccess } from "@/lib/messages/notify";
-import { clinicDate, isDate } from "../schema/receptionRules";
+import {
+  fieldMessages,
+  MAX_ADDRESS_LENGTH,
+  MAX_DOCUMENT_NUMBER_LENGTH,
+  MAX_EMAIL_LENGTH,
+  MAX_PERSON_NAME_INPUT,
+  normalizeReceptionPatient,
+  validateReceptionPatient,
+  type ProfileFieldErrors,
+} from "../schema/receptionPatientProfileRules";
 import {
   createPatientProfile,
   getReceptionPatient,
@@ -25,6 +36,7 @@ import {
   InfoRow,
   PatientName,
   RouteLink,
+  SEARCH_MAX_LENGTH,
   SelectField,
   TextField,
 } from "./ReceptionUi";
@@ -73,56 +85,6 @@ function errorText(
   return messageFromError(error);
 }
 
-const fieldMessages = {
-  fullName: "Nhập họ và tên từ 2 đến 100 ký tự.",
-  dateOfBirth: "Nhập ngày sinh hợp lệ, không ở tương lai.",
-  phone:
-    "Nhập số điện thoại hợp lệ, gồm 8 đến 15 chữ số sau khi chuẩn hóa mã quốc gia.",
-  phoneOwnerType: "Chọn chủ số điện thoại.",
-  gender: "Chọn giới tính.",
-  address: "Nhập địa chỉ liên hệ.",
-  identityDocumentType: "Chọn loại giấy tờ tương ứng với số đã nhập.",
-  nationalId: "Số định danh hoặc hộ chiếu tối đa 20 ký tự.",
-  email: "Nhập địa chỉ email hợp lệ, ví dụ ten@example.com.",
-  emailOwnerType: "Chọn chủ email của địa chỉ đã nhập.",
-};
-
-type ProfileFieldErrors = Partial<typeof fieldMessages>;
-
-function validateProfile(input: ReceptionPatientInput, emailLocked: boolean) {
-  const errors: ProfileFieldErrors = {};
-  const name = input.fullName.trim().replace(/\s+/g, " ").normalize("NFC");
-  const phone = input.phone
-    .replace(/[\s().-]/g, "")
-    .replace(/^00/, "+")
-    .replace(/^0/, "+84")
-    .replace(/^\+/, "");
-  const email = input.email?.trim();
-  const documentNumber = input.nationalId?.trim();
-
-  if (name.length < 2 || name.length > 100)
-    errors.fullName = fieldMessages.fullName;
-  if (!isDate(input.dateOfBirth) || input.dateOfBirth > clinicDate())
-    errors.dateOfBirth = fieldMessages.dateOfBirth;
-  if (!/^\d{8,15}$/.test(phone)) errors.phone = fieldMessages.phone;
-  if (!input.address.trim()) errors.address = fieldMessages.address;
-  if (documentNumber && documentNumber.length > 20)
-    errors.nationalId = fieldMessages.nationalId;
-  if (documentNumber && !input.identityDocumentType)
-    errors.identityDocumentType = fieldMessages.identityDocumentType;
-  if (
-    !emailLocked &&
-    email &&
-    (email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-  )
-    errors.email = fieldMessages.email;
-  if (!emailLocked && email && !input.emailOwnerType)
-    errors.emailOwnerType = fieldMessages.emailOwnerType;
-  if (!emailLocked && !email && input.emailOwnerType)
-    errors.email = "Nhập email hoặc bỏ chọn chủ email.";
-  return errors;
-}
-
 function PatientForm({
   patient,
   onClose,
@@ -154,7 +116,7 @@ function PatientForm({
   const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState<ProfileFieldErrors>({});
   const fieldErrors = submitted
-    ? { ...serverErrors, ...validateProfile(input, emailLocked) }
+    ? { ...serverErrors, ...validateReceptionPatient(input, emailLocked) }
     : {};
   const [candidates, setCandidates] = useState<ReceptionPatient[]>([]);
   function change<K extends keyof ReceptionPatientInput>(
@@ -168,17 +130,12 @@ function PatientForm({
   }
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const trimmedEmail = input.email?.trim() || null;
-    const effectiveEmailOwner = trimmedEmail ? input.emailOwnerType : null;
     setSubmitted(true);
     setServerErrors({});
     setError("");
-    if (Object.keys(validateProfile(input, emailLocked)).length) return;
-    const payload: ReceptionPatientInput = {
-      ...input,
-      email: trimmedEmail,
-      emailOwnerType: effectiveEmailOwner,
-    };
+    if (Object.keys(validateReceptionPatient(input, emailLocked)).length)
+      return;
+    const payload = normalizeReceptionPatient(input);
     setPending(true);
     setError("");
     let mode: "match" | "create" | "update" = patient ? "update" : "match";
@@ -240,6 +197,7 @@ function PatientForm({
             label="Họ và tên *"
             error={fieldErrors.fullName}
             value={input.fullName}
+            maxLength={MAX_PERSON_NAME_INPUT}
             onChange={(v) => change("fullName", v)}
             disabled={pending}
           />
@@ -248,6 +206,8 @@ function PatientForm({
             type="date"
             error={fieldErrors.dateOfBirth}
             value={input.dateOfBirth}
+            min={minBirthDate(todayIsoDate())}
+            max={todayIsoDate()}
             onChange={(v) => change("dateOfBirth", v)}
             disabled={pending}
           />
@@ -311,6 +271,7 @@ function PatientForm({
             label="Số định danh / hộ chiếu"
             error={fieldErrors.nationalId}
             value={input.nationalId ?? ""}
+            maxLength={MAX_DOCUMENT_NUMBER_LENGTH}
             onChange={(v) => change("nationalId", v || null)}
             disabled={pending}
           />
@@ -318,6 +279,7 @@ function PatientForm({
             label="Địa chỉ *"
             error={fieldErrors.address}
             value={input.address}
+            maxLength={MAX_ADDRESS_LENGTH}
             onChange={(v) => change("address", v)}
             disabled={pending}
           />
@@ -326,6 +288,7 @@ function PatientForm({
             type="email"
             error={fieldErrors.email}
             value={input.email ?? ""}
+            maxLength={MAX_EMAIL_LENGTH}
             onChange={(v) => {
               const nextEmail = v || null;
               setInput((prev) => ({
@@ -446,6 +409,7 @@ export function PatientSearchScreen() {
         <TextField
           label="Tên, số điện thoại hoặc mã bệnh nhân"
           value={keyword}
+          maxLength={SEARCH_MAX_LENGTH}
           onChange={setKeyword}
         />
         <TextField

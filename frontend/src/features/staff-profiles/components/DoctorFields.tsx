@@ -22,7 +22,12 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { DOCTOR_SPECIALTY_OPTIONS } from "../schema/doctorSpecialtyOptions";
-import type { StaffProfileFieldErrors } from "../schema/staffProfileFieldRules";
+import {
+  BIOGRAPHY_MAX,
+  CONSULTATION_MAX,
+  QUALIFICATIONS_MAX,
+  type StaffProfileFieldErrors,
+} from "../schema/staffProfileFieldRules";
 import { FIELD_ERROR_TEXT, fieldDomId } from "../schema/staffProfileFormValues";
 import type { DoctorInfo } from "../types/staffProfile";
 
@@ -34,6 +39,15 @@ type DoctorFieldsProps = {
   /** Sheet sửa đã có Switch riêng ở chế độ xem nên ẩn Switch trong form. */
   showPublicSwitch?: boolean;
 };
+
+/** Bộ đếm ký tự dưới ô nhập có giới hạn. */
+function Counter({ length, max }: { length: number; max: number }) {
+  return (
+    <p className="mt-1 text-right text-xs text-muted-foreground">
+      {length}/{max}
+    </p>
+  );
+}
 
 /** Nhóm trường chỉ dành cho Bác sĩ chỉnh hình. */
 export function DoctorFields({
@@ -117,8 +131,13 @@ export function DoctorFields({
           id={fieldDomId("doctor.qualifications")}
           className="mt-1.5"
           value={value.qualifications}
+          maxLength={QUALIFICATIONS_MAX}
           aria-invalid={errors["doctor.qualifications"] ? true : undefined}
           onChange={(event) => onChange({ qualifications: event.target.value })}
+        />
+        <Counter
+          length={value.qualifications.length}
+          max={QUALIFICATIONS_MAX}
         />
         <FieldError message={textError("doctor.qualifications")} />
       </div>
@@ -129,9 +148,11 @@ export function DoctorFields({
           className="mt-1.5"
           rows={3}
           value={value.biography}
+          maxLength={BIOGRAPHY_MAX}
           aria-invalid={errors["doctor.biography"] ? true : undefined}
           onChange={(event) => onChange({ biography: event.target.value })}
         />
+        <Counter length={value.biography.length} max={BIOGRAPHY_MAX} />
         <FieldError message={textError("doctor.biography")} />
       </div>
       <div>
@@ -144,10 +165,15 @@ export function DoctorFields({
           rows={3}
           placeholder="Lịch tư vấn, lưu ý khi đến khám"
           value={value.consultationInfo}
+          maxLength={CONSULTATION_MAX}
           aria-invalid={errors["doctor.consultationInfo"] ? true : undefined}
           onChange={(event) =>
             onChange({ consultationInfo: event.target.value })
           }
+        />
+        <Counter
+          length={value.consultationInfo.length}
+          max={CONSULTATION_MAX}
         />
         <FieldError message={textError("doctor.consultationInfo")} />
       </div>

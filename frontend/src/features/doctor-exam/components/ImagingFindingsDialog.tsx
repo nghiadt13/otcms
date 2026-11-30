@@ -16,6 +16,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { getDoctorExamApi } from "../api/doctorExamApi";
 import { useAsyncAction } from "../hooks/useAsyncAction";
+import {
+  FINDINGS_TEXT_MAX_LENGTH,
+  findingsTextProblem,
+  reportFileProblem,
+} from "../schema/imagingFindingsRules";
+import { CharacterLimitHint } from "./CharacterLimitHint";
 import { DoctorImagingViewer } from "./DoctorImagingViewer";
 import type { ImagingResult, ParaclinicalOrder } from "../types/doctorExam";
 
@@ -60,12 +66,15 @@ function FindingsBody({
   const api = getDoctorExamApi();
   const [content, setContent] = useState(imaging?.findingsText ?? "");
   const [report, setReport] = useState<File | null>(null);
+  const [fileError, setFileError] = useState<string>();
   const [error, setError] = useState<string>();
   const { pending, run } = useAsyncAction();
   const done = imaging?.findingsCompleted ?? false;
   const needsPdf = api.capabilities.findingsReportPdfRequired;
 
   async function save(complete: boolean) {
+    const lengthProblem = findingsTextProblem(content);
+    if (lengthProblem) return setError(lengthProblem);
     if (complete && !content.trim()) return setError("Nhập kết luận hình ảnh.");
     if (complete && needsPdf && !report)
       return setError("Đính kèm tệp PDF báo cáo kết luận.");
@@ -106,11 +115,13 @@ function FindingsBody({
           <Textarea
             id="findings-text"
             rows={6}
+            maxLength={FINDINGS_TEXT_MAX_LENGTH}
             value={content}
             disabled={pending || done}
             aria-invalid={!!error}
             onChange={(e) => setContent(e.target.value)}
           />
+          <CharacterLimitHint value={content} max={FINDINGS_TEXT_MAX_LENGTH} />
         </div>
         {!done ? (
           <div className="space-y-1.5">
@@ -122,8 +133,17 @@ function FindingsBody({
               type="file"
               accept="application/pdf"
               disabled={pending}
-              onChange={(e) => setReport(e.target.files?.[0] ?? null)}
+              aria-invalid={!!fileError}
+              onChange={(e) => {
+                // Kiểm loại và dung lượng trước khi gửi; tệp sai thì bỏ chọn để chọn lại.
+                const file = e.target.files?.[0] ?? null;
+                const problem = file ? reportFileProblem(file) : undefined;
+                setFileError(problem);
+                setReport(problem ? null : file);
+                if (problem) e.target.value = "";
+              }}
             />
+            <FieldError message={fileError} />
             <p className="text-xs text-muted-foreground">
               {needsPdf
                 ? "Cần đính kèm PDF khi hoàn tất kết luận."

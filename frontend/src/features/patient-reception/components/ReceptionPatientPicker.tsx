@@ -6,7 +6,7 @@ import {
   searchReceptionPatients,
   type ReceptionPatient,
 } from "../api/receptionLiveApi";
-import { dateText, TextField } from "./ReceptionUi";
+import { dateText, TextField, SEARCH_MAX_LENGTH } from "./ReceptionUi";
 
 /** Tìm hồ sơ theo tên hoặc số điện thoại (từ 2 ký tự, chờ 250 ms) rồi chọn một hồ sơ. */
 export function ReceptionPatientPicker({
@@ -46,6 +46,7 @@ export function ReceptionPatientPicker({
       <TextField
         label="Tên hoặc số điện thoại"
         value={query}
+        maxLength={SEARCH_MAX_LENGTH}
         onChange={(value) => {
           setQuery(value);
           onTyping();

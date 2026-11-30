@@ -27,6 +27,7 @@ import {
   type WebsiteContentType,
 } from "../types/websiteContentAdmin";
 import { healthArticleSamples } from "../schema/healthArticleSamples";
+import { WEBSITE_LIMITS } from "../schema/websiteContentFieldRules";
 import { WebsiteContentArticleFields } from "./WebsiteContentArticleFields";
 import { WebsiteContentClinicInfoFields } from "./WebsiteContentClinicInfoFields";
 import { WebsiteContentField } from "./WebsiteContentField";
@@ -157,6 +158,7 @@ export function WebsiteContentEditSheet({
                   <Input
                     id="content-title"
                     autoComplete="off"
+                    maxLength={WEBSITE_LIMITS.title}
                     value={form.title}
                     aria-invalid={Boolean(errors.title)}
                     onChange={(event) =>

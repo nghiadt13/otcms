@@ -1,9 +1,10 @@
 import { dateOfBirthTextToIso, isoToDateOfBirthText } from "./dateOfBirthText";
-import { normalizePhone } from "./patientProfileFieldChecks";
+import { normalizeFullName, normalizePhone } from "./patientProfileFieldChecks";
 import type { ProfileFieldValues } from "./patientProfileFieldRules";
 import type {
   CreateProfileRequest,
   EditableProfileField,
+  IdentityDocumentType,
   PatientProfileDetail,
   ProfileRequestInput,
   UpdateProfileRequest,
@@ -28,12 +29,14 @@ export function createRequestFromValues(
     throw new Error("Thiếu quan hệ hoặc giới tính khi gửi form tạo hồ sơ.");
   return {
     relationship,
-    fullName: values.fullName.trim(),
+    fullName: normalizeFullName(values.fullName),
     dateOfBirth: requireIsoDate(values.dateOfBirth),
     sex,
     citizenId: values.citizenId.trim() || undefined,
-    // Form chỉ có một ô số định danh nên mặc định loại CCCD (BE bắt buộc loại khi có số).
-    identityDocumentType: values.citizenId.trim() ? "CCCD" : undefined,
+    // Loại giấy tờ đi kèm số (BE bắt buộc loại khi có số); hồ sơ mới trên web mặc định CCCD.
+    identityDocumentType: values.citizenId.trim()
+      ? values.identityDocumentType
+      : undefined,
   };
 }
 
@@ -46,7 +49,7 @@ export function updateRequestFromValues(
   for (const field of fields) {
     switch (field) {
       case "fullName":
-        request.fullName = values.fullName.trim();
+        request.fullName = normalizeFullName(values.fullName);
         break;
       case "dateOfBirth":
         request.dateOfBirth = requireIsoDate(values.dateOfBirth);
@@ -83,6 +86,7 @@ export function valuesFromDetail(
     phone: normalizePhone(detail.phone).replace(/^\+84(?=\d{9}$)/, "0"),
     address: detail.address ?? "",
     citizenId: detail.citizenId ?? "",
+    identityDocumentType: detail.identityDocumentType ?? "CCCD",
     email: detail.email ?? "",
   };
 }
@@ -101,6 +105,7 @@ export function valuesFromRequest(
     phone: input.phone ?? "",
     address: input.address ?? "",
     citizenId: input.citizenId ?? "",
+    identityDocumentType: "CCCD",
     email: input.email ?? "",
   };
 }
@@ -115,6 +120,7 @@ export function emptyOwnProfileValues(fullName: string): ProfileFieldValues {
     phone: "",
     address: "",
     citizenId: "",
+    identityDocumentType: "CCCD",
     email: "",
   };
 }
@@ -127,7 +133,7 @@ export interface CreateOwnProfileBody {
   gender: "MALE" | "FEMALE";
   address: string;
   nationalId?: string;
-  identityDocumentType?: "CCCD";
+  identityDocumentType?: IdentityDocumentType;
 }
 
 export function createOwnRequestFromValues(
@@ -136,14 +142,17 @@ export function createOwnRequestFromValues(
   if (!values.sex) throw new Error("Thiếu giới tính khi gửi form hồ sơ.");
   const citizenId = values.citizenId.trim();
   return {
-    fullName: values.fullName.trim(),
+    fullName: normalizeFullName(values.fullName),
     phone: normalizePhone(values.phone),
     dateOfBirth: requireIsoDate(values.dateOfBirth),
     gender: values.sex,
     address: values.address.trim(),
-    // Form chỉ có một ô số định danh nên mặc định loại CCCD (BE bắt buộc loại khi có số).
+    // Loại giấy tờ đi kèm số (BE bắt buộc loại khi có số); hồ sơ mới trên web mặc định CCCD.
     ...(citizenId
-      ? { nationalId: citizenId, identityDocumentType: "CCCD" as const }
+      ? {
+          nationalId: citizenId,
+          identityDocumentType: values.identityDocumentType,
+        }
       : {}),
   };
 }

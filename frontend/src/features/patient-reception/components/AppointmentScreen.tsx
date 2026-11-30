@@ -22,6 +22,7 @@ import {
   Status,
   TextField,
   timeText,
+  SEARCH_MAX_LENGTH,
 } from "./ReceptionUi";
 import { ReceptionBookingDialog } from "./ReceptionBookingDialog";
 
@@ -193,6 +194,7 @@ export function AppointmentScreen({
         <TextField
           label="Tên bệnh nhân / mã lịch"
           value={search}
+          maxLength={SEARCH_MAX_LENGTH}
           onChange={setSearch}
         />
         <SelectField

@@ -26,6 +26,10 @@ describe("validateInitialPassword", () => {
   it.each(["Ab1", "abcdefgh", "12345678"])("từ chối %s", (value) =>
     expect(validateInitialPassword(value)).not.toBeNull(),
   );
+
+  it("báo đúng nguyên nhân khi mật khẩu quá 64 ký tự", () => {
+    expect(validateInitialPassword("a1".repeat(35))).toContain("64");
+  });
 });
 
 describe("generateInitialPassword", () => {

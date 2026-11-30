@@ -21,8 +21,12 @@ import {
   type Administrator,
   type IssuedAdministratorPassword,
 } from "../api/administratorApi";
-import { isPasswordValid } from "@/lib/domain/passwordPolicy";
-import { validateAdministratorUsername } from "../schema/administratorRules";
+import {
+  PASSWORD_HINT,
+  USERNAME_HINT,
+  validateAdministratorPassword,
+  validateAdministratorUsername,
+} from "../schema/administratorRules";
 
 export function AdministratorCredentialDialog({
   account,
@@ -35,7 +39,7 @@ export function AdministratorCredentialDialog({
 }) {
   const [username, setUsername] = useState(account?.username ?? "");
   const [initialPassword, setInitialPassword] = useState("");
-  const [passwordError, setPasswordError] = useState(false);
+  const [passwordError, setPasswordError] = useState<string>();
   const [issued, setIssued] = useState<IssuedAdministratorPassword | null>(
     null,
   );
@@ -51,7 +55,9 @@ export function AdministratorCredentialDialog({
       ? undefined
       : validateAdministratorUsername(username);
     setFieldError(invalid);
-    const invalidPassword = !account && !isPasswordValid(initialPassword);
+    const invalidPassword = account
+      ? undefined
+      : validateAdministratorPassword(initialPassword);
     setPasswordError(invalidPassword);
     if (invalid || invalidPassword) return;
     setPending(true);
@@ -60,11 +66,11 @@ export function AdministratorCredentialDialog({
       setIssued(
         account
           ? await reissueAdministratorPassword(account.accountId)
-          : await createAdministrator(username, initialPassword),
+          : await createAdministrator(username.trim(), initialPassword),
       );
       if (!account)
         toast.success(
-          `Đã tạo tài khoản Administrator với tên đăng nhập ${username}. Mật khẩu khởi tạo chỉ hiển thị một lần.`,
+          `Đã tạo tài khoản Administrator với tên đăng nhập ${username.trim()}. Mật khẩu khởi tạo chỉ hiển thị một lần.`,
         );
       onSaved();
     } catch (error) {
@@ -120,7 +126,9 @@ export function AdministratorCredentialDialog({
             <dl className="grid gap-3 text-sm">
               <div>
                 <dt className="text-xs text-muted-foreground">Tên đăng nhập</dt>
-                <dd className="mt-0.5 break-all font-medium">{username}</dd>
+                <dd className="mt-0.5 break-all font-medium">
+                  {username.trim()}
+                </dd>
               </div>
               <div>
                 <dt className="text-xs text-muted-foreground">
@@ -182,7 +190,9 @@ export function AdministratorCredentialDialog({
                   autoFocus
                   id="administrator-username"
                   autoComplete="off"
-                  maxLength={64}
+                  maxLength={30}
+                  autoCapitalize="none"
+                  spellCheck={false}
                   value={username}
                   disabled={pending}
                   onChange={(event) => {
@@ -199,7 +209,7 @@ export function AdministratorCredentialDialog({
                   }
                 >
                   {fieldError ??
-                    "Tối đa 64 ký tự. Tên đăng nhập phải duy nhất."}
+                    `${USERNAME_HINT} Tên đăng nhập phải duy nhất.`}
                 </p>
               </div>
             )}
@@ -216,16 +226,16 @@ export function AdministratorCredentialDialog({
                   disabled={pending}
                   onChange={(event) => {
                     setInitialPassword(event.target.value);
-                    setPasswordError(false);
+                    setPasswordError(undefined);
                   }}
-                  aria-invalid={passwordError}
+                  aria-invalid={!!passwordError}
                 />
                 <p
                   className={
                     passwordError ? "text-destructive" : "text-muted-foreground"
                   }
                 >
-                  Tối thiểu 8 ký tự, gồm chữ và số.
+                  {passwordError ?? PASSWORD_HINT}
                 </p>
               </div>
             )}

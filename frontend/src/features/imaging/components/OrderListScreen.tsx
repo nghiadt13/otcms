@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/table";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { todayIsoDate } from "@/lib/format/formatDate";
 import { messageFromError } from "@/lib/messages/appMessages";
 import {
   listAssignedImagingUploadWork,
@@ -38,8 +39,9 @@ const statusTones: Record<AssignedImagingUploadWork["status"], string> = {
   RESULT_AVAILABLE: "green",
 };
 
+/** Ngày theo giờ Việt Nam. BE trả createdAt dạng UTC (…Z), cắt chuỗi sẽ lệch sang ngày trước lúc 00:00–07:00. */
 function dayOf(value: string) {
-  return value.slice(0, 10);
+  return todayIsoDate(new Date(value));
 }
 
 export function OrderListScreen({
@@ -78,18 +80,19 @@ export function OrderListScreen({
     return () => controller.abort();
   }, []);
 
+  const query = search.trim().toLocaleLowerCase("vi");
   const matches = useMemo(
     () =>
       items.filter(
         (item) =>
           `${item.requestId} ${item.patient.fullName} ${item.serviceName ?? ""}`
-            .toLowerCase()
-            .includes(search.toLowerCase()) &&
+            .toLocaleLowerCase("vi")
+            .includes(query) &&
           (status === "all" || item.status === status) &&
           (room === "all" || item.roomId === room) &&
           (!day || dayOf(item.createdAt) === day),
       ),
-    [items, search, status, room, day],
+    [items, query, status, room, day],
   );
   const rooms = [...new Set(items.map((item) => item.roomId))];
 
@@ -110,6 +113,7 @@ export function OrderListScreen({
             <Icon name="search" />
             <Input
               aria-label="Tìm chỉ định"
+              maxLength={100}
               placeholder="Mã chỉ định, tên bệnh nhân hoặc dịch vụ…"
               value={search}
               onChange={(event) => setSearch(event.target.value)}

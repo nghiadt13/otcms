@@ -45,7 +45,13 @@ export function ReviewForm({ visit }: { visit: ReviewableVisit }) {
   const textErrorId = `${formId}-text-error`;
   const characterCount = reviewTextLength(text);
   const overLimit = characterCount > REVIEW_TEXT_MAX_LENGTH;
-  const selectedRating = RATING_OPTIONS.find((option) => option.value === rating);
+  // Nút Gửi khóa thì nói rõ vì sao: nội dung đã nhập nhưng ngoài 10–1000 ký tự, hoặc chưa chọn sao.
+  const textOutOfRange =
+    characterCount > 0 && validateReviewText(text) !== null;
+  const blockedHintId = `${formId}-blocked`;
+  const selectedRating = RATING_OPTIONS.find(
+    (option) => option.value === rating,
+  );
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -115,7 +121,9 @@ export function ReviewForm({ visit }: { visit: ReviewableVisit }) {
                     aria-hidden
                     className={cn(
                       "size-5",
-                      filled ? "fill-rating text-rating" : "text-muted-foreground",
+                      filled
+                        ? "fill-rating text-rating"
+                        : "text-muted-foreground",
                     )}
                   />
                   <span aria-hidden>{option.value}</span>
@@ -154,7 +162,10 @@ export function ReviewForm({ visit }: { visit: ReviewableVisit }) {
           value={text}
         />
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2 text-sm text-muted-foreground">
-          <span id={hintId}>
+          <span
+            className={cn(textOutOfRange && "text-destructive")}
+            id={hintId}
+          >
             Viết từ {REVIEW_TEXT_MIN_LENGTH} đến {REVIEW_TEXT_MAX_LENGTH} ký tự.
           </span>
           <span className={cn("tabular-nums", overLimit && "text-destructive")}>
@@ -176,8 +187,15 @@ export function ReviewForm({ visit }: { visit: ReviewableVisit }) {
         Đánh giá sẽ hiển thị công khai sau khi phòng khám duyệt.
       </p>
 
+      {rating === null ? (
+        <p className="text-sm text-muted-foreground" id={blockedHintId}>
+          Chọn số sao trước khi gửi đánh giá.
+        </p>
+      ) : null}
+
       <div className="grid gap-2 sm:flex sm:gap-3">
         <button
+          aria-describedby={rating === null ? blockedHintId : undefined}
           className={publicButtonClass("primary")}
           disabled={!canSubmit}
           type="submit"

@@ -13,5 +13,7 @@ describe("readPageIndex", () => {
     expect(readPageIndex("-2")).toBe(0);
     expect(readPageIndex("abc")).toBe(0);
     expect(readPageIndex(["2", "3"])).toBe(0);
+    for (const bad of ["2abc", "1e2", "0x1", "1.5", " 2", "99999999999"])
+      expect(readPageIndex(bad)).toBe(0);
   });
 });

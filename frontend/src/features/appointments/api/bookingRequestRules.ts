@@ -1,5 +1,6 @@
 import type { ApiFieldError } from "@/lib/api/apiError";
 import { mockFail } from "@/lib/api/mockServer";
+import { isRealIsoDate } from "@/lib/domain/dateRules";
 import { peekCurrentAccount } from "@/lib/auth/currentAccountApi";
 import { getLinkedProfileRecords } from "@/lib/patient-scope/linkedProfilesMockStore";
 import type {
@@ -25,7 +26,6 @@ import { isDoctorBusyAt } from "./bookingMockStore";
 // Luật kiểm yêu cầu và chọn bác sĩ của lớp API giả. Mỗi hàm ném đúng hình lỗi BE (ProblemDetail
 // + mã MSG). Tách khỏi bookingApi.ts để file endpoint gọn; chỉ bookingApi.ts gọi các hàm này.
 
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 /** ISO giờ VN đúng bước phút, ví dụ "2026-10-27T10:00:00+07:00". Nhóm 1 = ngày, nhóm 2 = HH:mm. */
 export const START_PATTERN = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}):00\+07:00$/;
 const DAY_MS = 86_400_000;
@@ -52,8 +52,9 @@ export function validateOpenTimesRange(
   today: string,
 ): void {
   const fields: string[] = [];
-  if (!DATE_PATTERN.test(from)) fields.push("from");
-  if (!DATE_PATTERN.test(to)) fields.push("to");
+  // Ngày phải tồn tại thật trên lịch (2026-02-31 bị từ chối).
+  if (!isRealIsoDate(from)) fields.push("from");
+  if (!isRealIsoDate(to)) fields.push("to");
   if (fields.length > 0) invalidBooking(fields);
   if (from < today) invalidBooking(["from"]);
   if (to < from || daysBetween(from, to) > HORIZON_DAYS - 1)

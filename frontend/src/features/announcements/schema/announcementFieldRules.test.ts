@@ -20,6 +20,22 @@ describe("validateAnnouncementDraft", () => {
     ).toHaveProperty("body");
   });
 
+  it("tiêu đề quá 200 ký tự và nội dung quá 20000 ký tự là lỗi", () => {
+    expect(
+      validateAnnouncementDraft({ ...valid, title: "a".repeat(201) }),
+    ).toHaveProperty("title");
+    expect(
+      validateAnnouncementDraft({ ...valid, body: "a".repeat(20001) }),
+    ).toHaveProperty("body");
+    expect(
+      validateAnnouncementDraft({
+        ...valid,
+        title: "a".repeat(200),
+        body: "a".repeat(20000),
+      }),
+    ).toEqual({});
+  });
+
   it("tiêu đề trống là lỗi", () => {
     expect(validateAnnouncementDraft({ ...valid, title: "  " })).toHaveProperty(
       "title",

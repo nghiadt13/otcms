@@ -22,6 +22,9 @@ import { cn } from "@/lib/utils";
 import { getDoctorExamApi } from "../api/doctorExamApi";
 import { useAsyncAction } from "../hooks/useAsyncAction";
 import {
+  BODY_AREA_MAX_LENGTH,
+  CLINICAL_REASON_MAX_LENGTH,
+  INSTRUCTIONS_MAX_LENGTH,
   draftItems,
   draftTotal,
   servicesOfKind,
@@ -36,6 +39,7 @@ import type {
   ServiceKind,
 } from "../types/doctorExam";
 import { BackendGapNotice } from "./BackendGapNotice";
+import { CharacterLimitHint } from "./CharacterLimitHint";
 
 // Phiếu chỉ định cận lâm sàng của một lượt khám (UC45): chọn dịch vụ trong danh mục, ghi lý do
 // lâm sàng (và vùng chụp với chẩn đoán hình ảnh), gửi thành một đợt chỉ định (BR-42).
@@ -76,8 +80,7 @@ export function OrderServicesSheet({
   const laboratorySelectionLocked = kind === "LABORATORY" && !laboratoryEnabled;
   const alreadyOrdered = (serviceId: string) =>
     existingOrders.some(
-      (order) =>
-        order.serviceId === serviceId && order.status !== "CANCELLED",
+      (order) => order.serviceId === serviceId && order.status !== "CANCELLED",
     );
 
   const patch = (
@@ -162,6 +165,7 @@ export function OrderServicesSheet({
               </div>
               <Input
                 type="search"
+                maxLength={100}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Tìm dịch vụ"
@@ -257,11 +261,17 @@ export function OrderServicesSheet({
                         <Textarea
                           id={`reason-${service.id}`}
                           rows={2}
+                          maxLength={CLINICAL_REASON_MAX_LENGTH}
+                          aria-required="true"
                           value={item.clinicalReason}
                           aria-invalid={!!problem?.clinicalReason}
                           onChange={(e) =>
                             patch(service.id, "clinicalReason", e.target.value)
                           }
+                        />
+                        <CharacterLimitHint
+                          value={item.clinicalReason}
+                          max={CLINICAL_REASON_MAX_LENGTH}
                         />
                         <FieldError message={problem?.clinicalReason} />
                       </div>
@@ -273,6 +283,7 @@ export function OrderServicesSheet({
                             </Label>
                             <Input
                               id={`area-${service.id}`}
+                              maxLength={BODY_AREA_MAX_LENGTH}
                               value={item.bodyArea}
                               aria-invalid={!!problem?.bodyArea}
                               onChange={(e) =>
@@ -287,6 +298,7 @@ export function OrderServicesSheet({
                             </Label>
                             <Input
                               id={`note-${service.id}`}
+                              maxLength={INSTRUCTIONS_MAX_LENGTH}
                               value={item.instructions}
                               onChange={(e) =>
                                 patch(
@@ -295,6 +307,10 @@ export function OrderServicesSheet({
                                   e.target.value,
                                 )
                               }
+                            />
+                            <CharacterLimitHint
+                              value={item.instructions}
+                              max={INSTRUCTIONS_MAX_LENGTH}
                             />
                           </div>
                         </>
@@ -334,9 +350,7 @@ export function OrderServicesSheet({
             </Button>
             <Button
               type="button"
-              disabled={
-                pending || selected.length === 0 || !consent
-              }
+              disabled={pending || selected.length === 0 || !consent}
               onClick={() => void submit()}
             >
               {pending ? "Đang gửi..." : "Gửi chỉ định"}

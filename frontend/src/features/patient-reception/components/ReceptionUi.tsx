@@ -109,6 +109,12 @@ export function Field({
     </div>
   );
 }
+/** Lý do đổi bác sĩ, đổi phòng, trả hàng chờ: BE giới hạn 500 ký tự. */
+export const REASON_MAX_LENGTH = 500;
+
+/** Giới hạn độ dài ô tìm kiếm (tên, SĐT, mã hồ sơ): chuỗi dài hơn không có nghĩa khi tìm. */
+export const SEARCH_MAX_LENGTH = 100;
+
 export function TextField({
   label,
   value,
@@ -119,6 +125,7 @@ export function TextField({
   required,
   max,
   min,
+  maxLength,
   hint,
   autoComplete,
 }: {
@@ -131,6 +138,7 @@ export function TextField({
   required?: boolean;
   min?: string;
   max?: string;
+  maxLength?: number;
   hint?: string;
   autoComplete?: string;
 }) {
@@ -148,6 +156,7 @@ export function TextField({
           aria-describedby={error ? `${id}-error` : undefined}
           min={min}
           max={max}
+          maxLength={maxLength}
           autoComplete={autoComplete}
           className="w-full"
         />

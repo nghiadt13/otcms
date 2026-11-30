@@ -39,6 +39,7 @@ export function PublicServiceSearchForm({
           className="h-12 text-base md:text-base"
           defaultValue={input.q}
           id="service-search-q"
+          maxLength={100}
           name="q"
           placeholder="Ví dụ: X-quang, khớp gối"
         />

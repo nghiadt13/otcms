@@ -59,6 +59,32 @@ describe("ReviewForm", () => {
     expect(submitButton()).toBeEnabled();
   });
 
+  it("nút Gửi bị khóa thì nói lý do: chưa chọn sao, nội dung ngoài 10–1000 ký tự", async () => {
+    render(<ReviewForm visit={VISIT} />);
+    expect(
+      screen.getByText("Chọn số sao trước khi gửi đánh giá."),
+    ).toBeInTheDocument();
+    expect(submitButton()).toHaveAccessibleDescription(
+      "Chọn số sao trước khi gửi đánh giá.",
+    );
+
+    await userEvent.click(
+      screen.getByRole("radio", { name: "5 sao · Rất hài lòng" }),
+    );
+    expect(
+      screen.queryByText("Chọn số sao trước khi gửi đánh giá."),
+    ).not.toBeInTheDocument();
+
+    // Chưa gõ gì: gợi ý mặc định; đã gõ nhưng ngắn: gợi ý chuyển đỏ.
+    expect(screen.getByText(/Viết từ 10 đến 1000 ký tự/)).not.toHaveClass(
+      "text-destructive",
+    );
+    await userEvent.type(textbox(), "Ngắn");
+    expect(screen.getByText(/Viết từ 10 đến 1000 ký tự/)).toHaveClass(
+      "text-destructive",
+    );
+  });
+
   it("chọn điểm bằng bàn phím: nhóm radio có tên, mũi tên chuyển mức", async () => {
     render(<ReviewForm visit={VISIT} />);
     expect(

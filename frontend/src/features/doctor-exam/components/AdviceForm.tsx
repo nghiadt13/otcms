@@ -2,12 +2,20 @@
 
 import { useState } from "react";
 import { AdminFormField } from "@/components/admin/AdminFormField";
+import { FieldError } from "@/components/admin/FieldError";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { todayIsoDate } from "@/lib/format/formatDate";
 import { getDoctorExamApi } from "../api/doctorExamApi";
 import { useAsyncAction } from "../hooks/useAsyncAction";
+import { CLINICAL_TEXT_MAX_LENGTH } from "../schema/examinationRules";
+import {
+  followUpOffsetDate,
+  isChangedPastFollowUpDate,
+} from "../schema/followUpDateRules";
 import type { Advice, AdviceInput } from "../types/doctorExam";
+import { CharacterLimitHint } from "./CharacterLimitHint";
 import { FormSection } from "./FormSection";
 
 // Lời dặn sau khám (UC42 / BR-63): chăm sóc tại nhà, vận động, phục hồi, dấu hiệu cần quay lại,
@@ -28,22 +36,13 @@ const FIELDS: Array<{ key: TextAdviceKey; label: string; rows: number }> = [
   { key: "followUpRecommendation", label: "Đề xuất tái khám", rows: 2 },
 ];
 
-const QUICK_OFFSETS: Array<{ label: string; days?: number; months?: number }> = [
-  { label: "+2 tuần", days: 14 },
-  { label: "+1 tháng", months: 1 },
-  { label: "+3 tháng", months: 3 },
-  { label: "+4 tháng", months: 4 },
-];
-
-function computeOffsetDate(offset: { days?: number; months?: number }): string {
-  const now = new Date();
-  if (offset.days) now.setDate(now.getDate() + offset.days);
-  if (offset.months) now.setMonth(now.getMonth() + offset.months);
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
+const QUICK_OFFSETS: Array<{ label: string; days?: number; months?: number }> =
+  [
+    { label: "+2 tuần", days: 14 },
+    { label: "+1 tháng", months: 1 },
+    { label: "+3 tháng", months: 3 },
+    { label: "+4 tháng", months: 4 },
+  ];
 
 const EMPTY: AdviceInput = {
   homeCareAdvice: "",
@@ -80,12 +79,25 @@ export function AdviceForm({
         }
       : {}),
   }));
+  const [dateError, setDateError] = useState<string>();
   const { pending, run } = useAsyncAction();
   const empty =
     FIELDS.every(({ key }) => !value[key].trim()) &&
     !(value.followUpDate ?? "").trim();
 
   async function save() {
+    // Chỉ chặn khi người dùng đổi sang một ngày đã qua; ngày cũ đã lưu thì giữ nguyên được.
+    if (
+      isChangedPastFollowUpDate(
+        value.followUpDate ?? "",
+        initial?.followUpDate ?? "",
+        todayIsoDate(),
+      )
+    ) {
+      setDateError("Ngày tái khám không được ở quá khứ.");
+      return;
+    }
+    setDateError(undefined);
     const saved = await run(
       () => getDoctorExamApi().saveAdvice(visitId, value),
       "MSG-44",
@@ -105,10 +117,15 @@ export function AdviceForm({
             <Textarea
               id={`advice-${key}`}
               rows={rows}
+              maxLength={CLINICAL_TEXT_MAX_LENGTH}
               value={value[key]}
               onChange={(e) =>
                 setValue((current) => ({ ...current, [key]: e.target.value }))
               }
+            />
+            <CharacterLimitHint
+              value={value[key]}
+              max={CLINICAL_TEXT_MAX_LENGTH}
             />
           </AdminFormField>
         ))}
@@ -121,14 +138,18 @@ export function AdviceForm({
             <Input
               id="advice-followUpDate"
               type="date"
+              min={todayIsoDate()}
+              aria-invalid={!!dateError}
               value={value.followUpDate ?? ""}
-              onChange={(e) =>
+              onChange={(e) => {
+                setDateError(undefined);
                 setValue((current) => ({
                   ...current,
                   followUpDate: e.target.value,
-                }))
-              }
+                }));
+              }}
             />
+            <FieldError message={dateError} />
             <div className="flex flex-wrap gap-1.5">
               {QUICK_OFFSETS.map((offset) => (
                 <Button
@@ -140,7 +161,7 @@ export function AdviceForm({
                   onClick={() =>
                     setValue((current) => ({
                       ...current,
-                      followUpDate: computeOffsetDate(offset),
+                      followUpDate: followUpOffsetDate(todayIsoDate(), offset),
                     }))
                   }
                 >

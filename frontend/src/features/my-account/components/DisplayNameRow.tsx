@@ -5,6 +5,7 @@ import { FieldError } from "@/components/admin/FieldError";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { isValidPersonName } from "@/lib/domain/personNameFormat";
 import { notifySuccess } from "@/lib/messages/notify";
 import { messageFromError } from "@/lib/messages/appMessages";
 import { updateMyDisplayName } from "../api/myAccountProfileApi";
@@ -35,13 +36,20 @@ export function DisplayNameRow({ displayName }: { displayName: string }) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const name = draft.trim();
+    const name = draft.trim().replace(/\s+/g, " ");
     if (name.length < NAME_MIN) {
       setError(`Tên hiển thị cần ít nhất ${NAME_MIN} ký tự.`);
       return;
     }
     if (name.length > NAME_MAX) {
       setError(`Tên hiển thị tối đa ${NAME_MAX} ký tự.`);
+      return;
+    }
+    // Cùng quy tắc họ tên với đăng ký: chữ cái, khoảng trắng, . ' - (không số, không ký hiệu).
+    if (!isValidPersonName(name)) {
+      setError(
+        "Tên hiển thị chỉ gồm chữ cái, khoảng trắng, dấu chấm, nháy đơn và gạch nối.",
+      );
       return;
     }
 

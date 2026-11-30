@@ -6,13 +6,16 @@ beforeEach(() => {
   resetDoctorDemo();
 });
 
+// Bản ghi khám đủ trường để hoàn thành (cùng luật validateForCompletion với form và live).
 const exam = {
   reasonForVisit: "Đau",
   symptoms: "Tê",
   examinationFindings: "Lasegue (+)",
-  injuryBodySite: "",
-  injurySide: "",
-  injuryMechanism: "",
+  injuryBodySite: "Thắt lưng",
+  injurySide: "LEFT" as const,
+  injuryMechanism: "Ngã",
+  injuryDescription: "Đau lan xuống chân",
+  treatmentDirections: ["PHYSICAL_THERAPY" as const],
   diagnoses: [{ code: "M51.2", type: "PRIMARY" as const }],
 };
 

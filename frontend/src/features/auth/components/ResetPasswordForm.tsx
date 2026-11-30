@@ -109,10 +109,12 @@ export function ResetPasswordForm({
       <AuthTextField
         label="Mã OTP"
         value={otp}
-        onChange={(event) => setOtp(event.target.value)}
+        onChange={(event) => setOtp(event.target.value.trim())}
         error={errors.otp}
         required
         inputMode="numeric"
+        maxLength={6}
+        autoComplete="one-time-code"
       />
       <div>
         <PasswordField

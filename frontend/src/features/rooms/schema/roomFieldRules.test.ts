@@ -32,6 +32,28 @@ describe("validateRoomForm", () => {
     ).toEqual({ name: "MSG-62" });
   });
 
+  it("tên sai định dạng mã phòng của BE báo NAME_FORMAT, tên hợp lệ qua", () => {
+    const base = { ...empty, type: "IMAGING" as const, serviceIds: ["b"] };
+    for (const name of [
+      "P.101",
+      "Phòng 1/2",
+      "Phòng (A)",
+      "#3",
+      "-P1",
+      "a".repeat(65),
+    ])
+      expect(validateRoomForm({ ...base, name }, "create")).toEqual({
+        name: "NAME_FORMAT",
+      });
+    for (const name of [
+      "Phòng X-quang 1",
+      "P101",
+      "Phòng  khám_2",
+      "a".repeat(64),
+    ])
+      expect(validateRoomForm({ ...base, name }, "create")).toEqual({});
+  });
+
   it("sửa: bỏ qua tên và loại, vẫn đòi ít nhất 1 dịch vụ", () => {
     expect(validateRoomForm(empty, "edit")).toEqual({ serviceIds: "MSG-62" });
     expect(validateRoomForm({ ...empty, serviceIds: ["a"] }, "edit")).toEqual(

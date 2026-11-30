@@ -111,3 +111,68 @@ describe("helpers", () => {
     );
   });
 });
+
+describe("hotline, giới hạn độ dài và liên kết Markdown", () => {
+  it("hotline rác bị chặn, số thật được nhận", () => {
+    for (const hotline of [
+      "----",
+      "....",
+      "((((",
+      "1234",
+      "1.2.3.4",
+      "+ + ( )",
+    ])
+      expect(
+        validateWebsiteContentForm(clinicForm({ hotline })),
+      ).toHaveProperty("body.hotline");
+    for (const hotline of ["0900 000 000", "+84 900 000 000", "1900 1234"])
+      expect(validateWebsiteContentForm(clinicForm({ hotline }))).toEqual({});
+  });
+
+  it("tiêu đề, tên, địa chỉ, giờ mở cửa vượt trần bị chặn", () => {
+    expect(
+      validateWebsiteContentForm({ ...clinicForm(), title: "a".repeat(201) }),
+    ).toHaveProperty("title");
+    expect(
+      validateWebsiteContentForm(clinicForm({ clinicName: "a".repeat(201) })),
+    ).toHaveProperty("body.clinicName");
+    expect(
+      validateWebsiteContentForm(clinicForm({ address: "a".repeat(1001) })),
+    ).toHaveProperty("body.address");
+    expect(
+      validateWebsiteContentForm(
+        clinicForm({ openingHours: Array(31).fill("8-17").join("\n") }),
+      ),
+    ).toHaveProperty("body.openingHours");
+    expect(
+      validateWebsiteContentForm(clinicForm({ openingHours: "a".repeat(201) })),
+    ).toHaveProperty("body.openingHours");
+  });
+
+  it("nội dung Markdown: quá dài và liên kết rỗng/sai đều báo lỗi ở ô nội dung", () => {
+    const article = (body: string): WebsiteContentForm => ({
+      ...emptyWebsiteContentForm(),
+      type: "HEALTH_ARTICLE",
+      title: "Bài",
+      body,
+    });
+    expect(
+      validateWebsiteContentForm(article("a".repeat(100001))),
+    ).toHaveProperty("body");
+    for (const body of [
+      "[Đặt lịch](https://)",
+      "[x](https:// abc)",
+      "[x](javascript:alert(1))",
+      "[x](//evil.com)",
+      "[x]()",
+    ])
+      expect(validateWebsiteContentForm(article(body))).toHaveProperty("body");
+    expect(
+      validateWebsiteContentForm(
+        article(
+          "[Đặt lịch](https://phongkham.vn/dat-lich) ![ảnh](/api/v1/public/website-images/abc)",
+        ),
+      ),
+    ).toEqual({});
+  });
+});

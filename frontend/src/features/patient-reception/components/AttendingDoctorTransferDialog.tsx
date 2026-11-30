@@ -9,7 +9,13 @@ import {
   type WalkInSuggestion,
 } from "../api/receptionWalkInLiveApi";
 import { transferVisitAttendingDoctor } from "../api/receptionTransferLiveApi";
-import { Field, FormActions, FormModal, SelectField } from "./ReceptionUi";
+import {
+  Field,
+  FormActions,
+  FormModal,
+  REASON_MAX_LENGTH,
+  SelectField,
+} from "./ReceptionUi";
 
 // Đổi bác sĩ phụ trách của lượt đang chờ (UC-30). Danh sách bác sĩ lấy từ gợi ý walk-in: đó là bác sĩ
 // đang trong ca và có phòng. Lý do bắt buộc. BE quyết lượt có được đổi hay không (MSG-41, MSG-42).
@@ -138,6 +144,7 @@ export function AttendingDoctorTransferDialog({
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               disabled={saving}
+              maxLength={REASON_MAX_LENGTH}
               aria-invalid={!!reasonError}
               required
             />

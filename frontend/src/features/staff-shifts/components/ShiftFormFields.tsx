@@ -7,7 +7,10 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ROOM_TYPE_LABELS, type RoomType } from "@/lib/domain/clinicCategories";
 import { ROLE_LABELS } from "@/lib/domain/clinicRoles";
+import { addDaysIso } from "@/lib/domain/dateRules";
 import {
+  SHIFT_MAX_DAYS_AHEAD,
+  SHIFT_STEP_MINUTES,
   describeShiftFieldError,
   type ShiftFormErrors,
   type ShiftFormValues,
@@ -94,6 +97,7 @@ export function ShiftFormFields({
           id="shift-date"
           type="date"
           min={today}
+          max={addDaysIso(today, SHIFT_MAX_DAYS_AHEAD)}
           value={values.date}
           disabled={disabled}
           aria-invalid={Boolean(errors.date)}
@@ -108,7 +112,7 @@ export function ShiftFormFields({
           <Input
             id="shift-start"
             type="time"
-            step={900}
+            step={SHIFT_STEP_MINUTES * 60}
             value={values.startTime}
             disabled={disabled}
             aria-invalid={Boolean(errors.startTime)}
@@ -122,7 +126,7 @@ export function ShiftFormFields({
           <Input
             id="shift-end"
             type="time"
-            step={900}
+            step={SHIFT_STEP_MINUTES * 60}
             value={values.endTime}
             disabled={disabled}
             aria-invalid={Boolean(errors.endTime)}

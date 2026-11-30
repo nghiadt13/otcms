@@ -8,7 +8,13 @@ import { apiRequest } from "@/lib/api/client";
 import { formatVisitDisplayId } from "@/lib/format/visitDisplayId";
 import { messageFromError } from "@/lib/messages/appMessages";
 import { normalizeText } from "../schema/receptionRules";
-import { DataTable, PatientName, TextField, timeText } from "./ReceptionUi";
+import {
+  DataTable,
+  PatientName,
+  TextField,
+  timeText,
+  SEARCH_MAX_LENGTH,
+} from "./ReceptionUi";
 import { VisitResultSheets } from "./VisitResultSheets";
 
 type ReceptionResultVisit = {
@@ -54,6 +60,7 @@ export function LiveResultScreen() {
         <TextField
           label="Tên bệnh nhân / mã hồ sơ / lượt khám"
           value={search}
+          maxLength={SEARCH_MAX_LENGTH}
           onChange={setSearch}
         />
       </div>

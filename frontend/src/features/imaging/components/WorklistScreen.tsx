@@ -401,6 +401,8 @@ export function WorklistScreen() {
                     ? "Lý do không thực hiện được"
                     : "Lý do đưa trở lại hàng"
                 }
+                // Không thực hiện được khớp BE (@Size 2000); đưa trở lại hàng: 500 (BE chưa giới hạn).
+                maxLength={returning.mode === "unable" ? 2000 : 500}
                 placeholder="Nhập lý do"
                 value={returning.reason}
                 onChange={(event) =>

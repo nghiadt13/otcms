@@ -49,11 +49,11 @@ export function saveMedicalHistory(
     {
       method: "PUT",
       body: JSON.stringify({
-        conditions: value.conditions,
-        allergies: value.allergies,
-        procedures: value.procedures,
-        injuries: value.injuries,
-        orthopedicHistory: value.orthopedicHistory,
+        conditions: value.conditions.trim(),
+        allergies: value.allergies.trim(),
+        procedures: value.procedures.trim(),
+        injuries: value.injuries.trim(),
+        orthopedicHistory: value.orthopedicHistory.trim(),
         version: value.version,
       }),
     },

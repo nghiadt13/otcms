@@ -18,6 +18,7 @@ import {
   type ImagingOperationResponse,
   type ImagingUploadSubmission,
 } from "../api/imagingIngestApi";
+import { hasDicomPreamble } from "../api/dicomFileReader";
 import { PageHeading } from "./PageHeading";
 import { Panel } from "./Panel";
 import { ImagingViewerLauncher } from "./ImagingViewerLauncher";
@@ -52,13 +53,19 @@ function operationErrorMessage(operation: ImagingOperationResponse) {
 }
 
 function uploadValidationMessage(error: unknown) {
-  if (
-    isApiError(error) &&
-    error.errorCode === "IMAGING_UNSUPPORTED_ZIP_ENTRY_TYPE"
-  ) {
-    return "ZIP chứa loại tệp không được hỗ trợ. Chỉ tải lên các tệp DICOM có đuôi .dcm.";
+  if (!isApiError(error)) return null;
+  switch (error.errorCode) {
+    case "IMAGING_UNSUPPORTED_ZIP_ENTRY_TYPE":
+      return "ZIP chứa loại tệp không được hỗ trợ. Chỉ tải lên các tệp DICOM có đuôi .dcm.";
+    case "IMAGING_UPLOAD_TOO_LARGE":
+      return "Study vượt dung lượng tối đa cho một lần gửi. Hãy chọn ít dữ liệu hơn.";
+    case "IMAGING_FILE_COUNT_LIMIT_EXCEEDED":
+      return "Số file vượt giới hạn tối đa cho một lần gửi. Hãy chọn bớt file.";
+    case "IMAGING_EMPTY_DICOM_FILE":
+      return "Có file DICOM rỗng (0 byte) không đọc được dữ liệu. Hãy kiểm tra lại các file đã chọn.";
+    default:
+      return null;
   }
-  return null;
 }
 
 function quarantinedIdentityToastMessage(operation: ImagingOperationResponse) {
@@ -152,6 +159,27 @@ async function filesFromDrop(dataTransfer: DataTransfer): Promise<File[]> {
   if (entries.length === 0) return Array.from(dataTransfer.files);
   const nestedFiles = await Promise.all(entries.map(readDirectoryEntryFiles));
   return nestedFiles.flat();
+}
+
+function isZipFile(file: File) {
+  return file.name.toLowerCase().endsWith(".zip");
+}
+
+/** ZIP được BE kiểm nội dung khi gửi; file lẻ phải có "DICM" ở byte 128, không xét đuôi (BE đọc nội dung). */
+async function isUploadableFile(file: File) {
+  if (isZipFile(file)) return true;
+  return hasDicomPreamble(file).catch(() => false);
+}
+
+function fileLabel(file: File) {
+  return file.webkitRelativePath || file.name;
+}
+
+/** Liệt kê tối đa 5 file bị bỏ để người dùng biết file nào không gửi. Không đổi tên file. */
+function rejectedFilesMessage(names: string[]) {
+  const shown = names.slice(0, 5).join(", ");
+  const more = names.length > 5 ? ` và ${names.length - 5} file khác` : "";
+  return `Đã bỏ ${names.length} file không phải DICOM: ${shown}${more}. Chỉ gửi file DICOM hoặc một file ZIP.`;
 }
 
 export function TechnicianImagingUploadScreen({
@@ -378,22 +406,37 @@ export function TechnicianImagingUploadScreen({
   const uploadComplete = operation && FINAL_STATES.has(operation.state);
   const hasPersistedStudy =
     work?.status === "RESULT_AVAILABLE" && Boolean(work.currentStudyRef);
+  // ZIP chỉ được gửi một mình; trộn với file DICOM sẽ bị từ chối khi gửi.
+  const mixedZipSelection = files.length > 1 && files.some(isZipFile);
 
-  function addFiles(nextFiles: File[]) {
-    const readableFiles = nextFiles.filter((file) => file.size > 0);
+  async function addFiles(nextFiles: File[]) {
+    const nonEmptyFiles = nextFiles.filter((file) => file.size > 0);
+    const uploadable = await Promise.all(nonEmptyFiles.map(isUploadableFile));
+    const readableFiles = nonEmptyFiles.filter((_, index) => uploadable[index]);
+    const rejectedNames = nonEmptyFiles
+      .filter((_, index) => !uploadable[index])
+      .map(fileLabel);
+    const problems: string[] = [];
     if (nextFiles.length === 0) {
-      setError(
+      problems.push(
         "Không tìm thấy file bên trong thư mục. Hãy chọn thư mục chứa các file DICOM hoặc chọn trực tiếp các file đó.",
       );
-    } else if (readableFiles.length !== nextFiles.length) {
-      setError(
-        readableFiles.length === 0
+    } else if (nonEmptyFiles.length !== nextFiles.length) {
+      problems.push(
+        nonEmptyFiles.length === 0
           ? "Trình duyệt chỉ gửi thư mục rỗng (0 byte), chưa lấy được các file bên trong. Hãy dùng “Chọn thư mục” hoặc kéo thả trực tiếp thư mục vào vùng tải lên."
           : "Một số mục được chọn không có dữ liệu và đã bị bỏ qua.",
       );
-    } else {
-      setError(null);
     }
+    if (rejectedNames.length > 0) {
+      problems.push(rejectedFilesMessage(rejectedNames));
+    }
+    if (readableFiles.length > 1 && readableFiles.some(isZipFile)) {
+      problems.push(
+        "Không trộn file ZIP với file DICOM. Hãy chọn một file ZIP hoặc chỉ các file DICOM.",
+      );
+    }
+    setError(problems.length > 0 ? problems.join(" ") : null);
     setFiles(readableFiles);
     setSubmission(null);
     setOperation(null);
@@ -605,6 +648,7 @@ export function TechnicianImagingUploadScreen({
                   loading ||
                   !work.attemptId ||
                   files.length === 0 ||
+                  mixedZipSelection ||
                   work.status === "RESULT_AVAILABLE"
                 }
               >

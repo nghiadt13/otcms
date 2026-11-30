@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { FieldError } from "@/components/admin/FieldError";
 import { notifyWarning } from "@/lib/messages/notify";
 import {
+  PRESCRIPTION_MAX_LENGTHS,
   prescriptionItems,
   prescriptionLengthWarning,
 } from "../schema/prescription";
@@ -140,6 +141,7 @@ export function PrescriptionForm({
                 </label>
                 <Input
                   id={`rx-${index}-${key}`}
+                  maxLength={PRESCRIPTION_MAX_LENGTHS[key]}
                   value={line[key]}
                   onChange={(e) => patch(index, key, e.target.value)}
                 />

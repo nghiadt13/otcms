@@ -17,6 +17,7 @@ import type {
   RoomStatus,
   RoomUpdateInput,
 } from "../types/room";
+import { roomCodeFromLabel } from "../schema/roomFieldRules";
 import {
   MOCK_IN_USE_ROOM_NAME,
   MOCK_SERVICES,
@@ -40,9 +41,6 @@ const isServiceCategory = (v: string): v is ServiceCategory =>
 const isStatus = (v: string): v is RoomStatus =>
   v === "AVAILABLE" || v === "UNAVAILABLE";
 const norm = (v: string) => v.trim().toLocaleLowerCase("vi");
-// The backend roomCode is an identifier and cannot contain spaces. Keep the
-// human-readable text in displayLabel while converting spaces in the code.
-const roomCodeFromLabel = (label: string) => label.trim().replace(/\s+/g, "-");
 const USE_MOCK = process.env.NODE_ENV === "test";
 
 async function liveRequest<T>(request: Promise<T>): Promise<T> {

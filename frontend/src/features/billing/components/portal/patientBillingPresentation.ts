@@ -1,5 +1,6 @@
 import { isApiError } from "@/lib/api/apiError";
 import { toQueryString } from "@/lib/api/pagination";
+import { isRealIsoDate } from "@/lib/domain/dateRules";
 import { PATIENT_ROUTES } from "@/lib/routes/patientRoutes";
 
 // Chữ, đường dẫn và lớp giao diện dùng chung của màn thanh toán khu bệnh nhân. Không có luật nghiệp
@@ -12,12 +13,15 @@ export function readStringParam(
   return typeof value === "string" && value !== "" ? value : undefined;
 }
 
-/** Ngày `yyyy-MM-dd` từ URL; sai dạng thì bỏ qua (coi như không lọc theo ngày đó). */
+/**
+ * Ngày `yyyy-MM-dd` từ URL; sai dạng hoặc không tồn tại trên lịch (ví dụ 2026-02-31) thì bỏ qua
+ * (coi như không lọc theo ngày đó).
+ */
 export function readDateParam(
   value: string | string[] | undefined,
 ): string | undefined {
   const text = readStringParam(value);
-  return text && /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : undefined;
+  return text && isRealIsoDate(text) ? text : undefined;
 }
 
 /** Đổi người khám trên URL: bỏ tham số rỗng. */

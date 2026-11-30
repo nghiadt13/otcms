@@ -29,6 +29,42 @@ describe("validateStaffProfileInput", () => {
     expect(isValidWorkContact("không phải liên hệ")).toBe(false);
   });
 
+  it.each(["A", "123", "!!!", "12345678", "BS 01"])(
+    "từ chối họ tên hiển thị %s",
+    (displayName) => {
+      expect(
+        validateStaffProfileInput(
+          { displayName, workContact: "0901 234 567" },
+          "RECEPTIONIST",
+        ),
+      ).toEqual({ displayName: "MSG-12" });
+    },
+  );
+
+  it.each(["--------", "++++++++", "()()()()", "........", "12345678", "abc"])(
+    "từ chối liên hệ công việc %s",
+    (workContact) => {
+      expect(isValidWorkContact(workContact)).toBe(false);
+    },
+  );
+
+  it("nhận di động VN (kể cả +84) và email chuẩn, từ chối đuôi email 1 ký tự", () => {
+    for (const value of ["0901234567", "+84 901 234 567", "tan@example.com"])
+      expect(isValidWorkContact(value)).toBe(true);
+    expect(isValidWorkContact("a@b.c")).toBe(false);
+    expect(isValidWorkContact("a!b@x.com")).toBe(false);
+  });
+
+  it("liên hệ cũ giữ nguyên thì không bắt sửa định dạng", () => {
+    const values = { displayName: "Lê Tân", workContact: "bs.quan@localhost" };
+    expect(validateStaffProfileInput(values, "RECEPTIONIST")).toEqual({
+      workContact: "MSG-12",
+    });
+    expect(
+      validateStaffProfileInput(values, "RECEPTIONIST", "bs.quan@localhost"),
+    ).toEqual({});
+  });
+
   it("nhóm bác sĩ không bắt buộc nhưng giới hạn độ dài", () => {
     const base = { displayName: "BS. A", workContact: "0901 234 567" };
     expect(

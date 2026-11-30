@@ -111,6 +111,7 @@ export function TodayPatientsScreen() {
           />
           <Input
             type="search"
+            maxLength={100}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Tìm theo tên hoặc mã bệnh nhân"

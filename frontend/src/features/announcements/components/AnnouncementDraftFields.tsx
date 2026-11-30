@@ -10,7 +10,10 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import type { AnnouncementDraftErrors } from "../schema/announcementFieldRules";
+import {
+  ANNOUNCEMENT_TITLE_MAX,
+  type AnnouncementDraftErrors,
+} from "../schema/announcementFieldRules";
 import type {
   AnnouncementChannel,
   AnnouncementDraft,
@@ -49,6 +52,7 @@ export function AnnouncementDraftFields({
         <Label htmlFor={`${id}-title`}>Tiêu đề</Label>
         <Input
           id={`${id}-title`}
+          maxLength={ANNOUNCEMENT_TITLE_MAX}
           value={draft.title}
           aria-invalid={errors.title ? true : undefined}
           aria-describedby={errors.title ? `${id}-title-err` : undefined}

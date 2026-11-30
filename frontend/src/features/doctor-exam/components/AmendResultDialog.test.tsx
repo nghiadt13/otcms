@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AmendResultDialog } from "./AmendResultDialog";
 
@@ -88,6 +88,37 @@ it("không gọi BE khi thiếu lý do và báo MSG-39", async () => {
   expect(mocks.notifyError).toHaveBeenCalledTimes(1);
   expect(
     await screen.findByText("Nhập lý do sửa kết quả."),
+  ).toBeInTheDocument();
+});
+
+it("Enter trong ô lý do không gửi sửa đổi; chỉ nút Lưu sửa đổi mới gửi (C-01)", async () => {
+  mocks.amend.mockResolvedValue([]);
+  const { onAmended } = setup();
+  const advice = await screen.findByRole("textbox", {
+    name: "Chăm sóc tại nhà",
+  });
+  await userEvent.clear(advice);
+  await userEvent.type(advice, "Chườm lạnh");
+  await userEvent.type(
+    screen.getByLabelText("Lý do sửa (bắt buộc)"),
+    "Nhầm liều{Enter}",
+  );
+  expect(mocks.amend).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Lưu sửa đổi" }));
+  await waitFor(() => expect(mocks.amend).toHaveBeenCalledTimes(1));
+  expect(onAmended).toHaveBeenCalledTimes(1);
+});
+
+it("chặn ngày tái khám đổi sang ngày đã qua (C-03)", async () => {
+  setup();
+  fireEvent.change(await screen.findByLabelText("Ngày tái khám dự kiến"), {
+    target: { value: "2020-01-01" },
+  });
+  await userEvent.type(screen.getByLabelText("Lý do sửa (bắt buộc)"), "Lý do");
+  await userEvent.click(screen.getByRole("button", { name: "Lưu sửa đổi" }));
+  expect(mocks.amend).not.toHaveBeenCalled();
+  expect(
+    await screen.findByText("Ngày tái khám không được ở quá khứ."),
   ).toBeInTheDocument();
 });
 

@@ -1,5 +1,9 @@
 import type { CareRelationship } from "@/lib/domain/careRelationship";
-import type { EditableProfileField, PatientSex } from "../types/patientProfile";
+import type {
+  EditableProfileField,
+  IdentityDocumentType,
+  PatientSex,
+} from "../types/patientProfile";
 import { validateDateOfBirthText } from "./dateOfBirthText";
 import {
   checkAddress,
@@ -28,6 +32,8 @@ export interface ProfileFieldValues {
   phone: string;
   address: string;
   citizenId: string;
+  /** Loại giấy tờ của ô `citizenId`: lấy từ hồ sơ đang sửa, hồ sơ mới mặc định CCCD. */
+  identityDocumentType: IdentityDocumentType;
   email: string;
 }
 
@@ -92,7 +98,7 @@ function checkField(
     case "address":
       return checkAddress(values.address);
     case "citizenId":
-      return checkCitizenId(values.citizenId);
+      return checkCitizenId(values.citizenId, values.identityDocumentType);
     case "email":
       return checkEmail(values.email);
   }
@@ -103,7 +109,10 @@ export function withRequiredCitizenId(
   errors: ProfileFieldErrors,
   values: ProfileFieldValues,
 ): ProfileFieldErrors {
-  const message = checkRequiredCitizenId(values.citizenId);
+  const message = checkRequiredCitizenId(
+    values.citizenId,
+    values.identityDocumentType,
+  );
   return message ? { ...errors, citizenId: message } : errors;
 }
 

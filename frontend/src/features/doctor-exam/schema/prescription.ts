@@ -1,12 +1,14 @@
 import { ApiError } from "@/lib/api/apiError";
 import type { PrescriptionLine } from "../types/doctorExam";
 
-const MAX_LENGTHS: Record<keyof PrescriptionLine, number> = {
-  medicine: 255,
-  dose: 255,
-  frequency: 255,
-  usage: 2000,
-};
+/** Giới hạn từng cột thuốc, dùng cho maxLength ở ô nhập và kiểm trước khi gửi. */
+export const PRESCRIPTION_MAX_LENGTHS: Record<keyof PrescriptionLine, number> =
+  {
+    medicine: 255,
+    dose: 255,
+    frequency: 255,
+    usage: 2000,
+  };
 
 const FIELD_LABELS: Record<keyof PrescriptionLine, string> = {
   medicine: "Tên thuốc",
@@ -20,8 +22,10 @@ export function prescriptionLengthWarning(
   lines: PrescriptionLine[],
 ): string | undefined {
   for (const [index, line] of lines.entries()) {
-    for (const key of Object.keys(MAX_LENGTHS) as Array<keyof PrescriptionLine>) {
-      const maximum = MAX_LENGTHS[key];
+    for (const key of Object.keys(PRESCRIPTION_MAX_LENGTHS) as Array<
+      keyof PrescriptionLine
+    >) {
+      const maximum = PRESCRIPTION_MAX_LENGTHS[key];
       if (line[key].length > maximum) {
         return `Dòng thuốc ${index + 1}: ${FIELD_LABELS[key]} không được vượt quá ${maximum} ký tự.`;
       }

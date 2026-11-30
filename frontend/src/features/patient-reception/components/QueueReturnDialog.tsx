@@ -5,7 +5,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatAppMessage, messageFromError } from "@/lib/messages/appMessages";
 import { notifySuccess } from "@/lib/messages/notify";
 import { returnQueueEntry, type RoomQueueEntry } from "../api/receptionLiveApi";
-import { Field, FormActions, FormModal, SelectField } from "./ReceptionUi";
+import {
+  Field,
+  FormActions,
+  FormModal,
+  REASON_MAX_LENGTH,
+  SelectField,
+} from "./ReceptionUi";
 
 // Đưa người vắng quay lại hàng (UC-33). Lễ tân chọn người đang chờ đứng sau để chèn trước, hoặc cuối
 // hàng; lý do bắt buộc. Người đang được gọi hoặc đang khám không hiện trong lựa chọn.
@@ -89,6 +95,7 @@ export function QueueReturnDialog({
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               disabled={saving}
+              maxLength={REASON_MAX_LENGTH}
               aria-invalid={!!reasonError}
               required
             />

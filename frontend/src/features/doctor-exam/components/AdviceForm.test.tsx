@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as doctorExamApi from "../api/doctorExamApi";
@@ -48,7 +48,9 @@ describe("AdviceForm — mốc ngày tái khám dự kiến (UC42 / BR-63)", () 
     expect(saveBtn).toBeDisabled();
 
     await user.click(screen.getByRole("button", { name: "+4 tháng" }));
-    const dateInput = screen.getByLabelText("Ngày tái khám dự kiến") as HTMLInputElement;
+    const dateInput = screen.getByLabelText(
+      "Ngày tái khám dự kiến",
+    ) as HTMLInputElement;
     expect(dateInput.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(saveBtn).toBeEnabled();
 
@@ -62,5 +64,32 @@ describe("AdviceForm — mốc ngày tái khám dự kiến (UC42 / BR-63)", () 
     await user.click(screen.getByRole("button", { name: "Xóa ngày" }));
     expect(dateInput.value).toBe("");
     expect(saveBtn).toBeDisabled();
+  });
+
+  it("không lưu khi đổi ngày tái khám sang ngày đã qua", async () => {
+    const user = userEvent.setup();
+    const saveAdvice = vi.fn();
+    vi.spyOn(doctorExamApi, "getDoctorExamApi").mockReturnValue({
+      ...doctorDemoApi,
+      saveAdvice,
+    });
+
+    render(
+      <AdviceForm
+        visitId="visit-1"
+        initial={null}
+        disabled={false}
+        onSaved={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText("Ngày tái khám dự kiến"), {
+      target: { value: "2020-01-01" },
+    });
+    await user.click(screen.getByRole("button", { name: "Lưu lời dặn" }));
+    expect(saveAdvice).not.toHaveBeenCalled();
+    expect(
+      screen.getByText("Ngày tái khám không được ở quá khứ."),
+    ).toBeInTheDocument();
   });
 });

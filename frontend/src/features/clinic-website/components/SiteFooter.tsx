@@ -142,10 +142,7 @@ function FooterNav({
 }) {
   const headingId = homeTitle ? "footer-discover-title" : undefined;
   return (
-    <nav
-      aria-label={homeTitle ? undefined : title}
-      aria-labelledby={headingId}
-    >
+    <nav aria-label={homeTitle ? undefined : title} aria-labelledby={headingId}>
       <h2 className="text-base font-semibold" id={headingId}>
         {homeTitle ? (
           <>

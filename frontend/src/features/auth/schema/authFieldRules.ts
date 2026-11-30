@@ -1,3 +1,5 @@
+import { isValidEmail } from "@/lib/domain/emailFormat";
+import { isValidPersonName } from "@/lib/domain/personNameFormat";
 import { isPasswordTooLong, passwordPolicy } from "@/lib/domain/passwordPolicy";
 import type { PatientRegistrationInput } from "../types/auth";
 
@@ -9,17 +11,9 @@ import type { PatientRegistrationInput } from "../types/auth";
 // các import cũ trong auth vẫn chạy.
 export { passwordPolicy };
 
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
 export function validateEmail(value: string): string | undefined {
   if (!value.trim()) return "Nhập email.";
-  if (!emailPattern.test(value.trim())) return "Email chưa đúng định dạng.";
-}
-
-// Tài khoản nội bộ dùng thử có thể dùng email dạng `ten@localhost` (không có phần đuôi miền).
-export function validateStaffEmail(value: string): string | undefined {
-  if (/^[^\s@]+@localhost$/i.test(value.trim())) return undefined;
-  return validateEmail(value);
+  if (!isValidEmail(value.trim())) return "Email chưa đúng định dạng.";
 }
 
 export function validateStaffUsername(value: string): string | undefined {
@@ -58,6 +52,8 @@ export function validateRegistration(
   const name = input.fullName.trim();
   if (!name) errors.fullName = "Nhập họ và tên.";
   else if (name.length < 2) errors.fullName = "Họ và tên quá ngắn.";
+  else if (!isValidPersonName(name))
+    errors.fullName = "Họ và tên chỉ gồm chữ cái, không có số hoặc ký hiệu lạ.";
 
   errors.email = validateEmail(input.email);
   errors.password = validatePassword(input.password);

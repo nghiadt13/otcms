@@ -143,7 +143,7 @@ describe("PersonalInfoScreen", () => {
     await user.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Số điện thoại gồm 9 chữ số sau +84.",
+      "Nhập số di động Việt Nam: 9 chữ số sau +84, bắt đầu bằng 3, 5, 7, 8 hoặc 9.",
     );
     expect(phone).toHaveFocus();
     expect(toast.success).not.toHaveBeenCalled();
@@ -173,7 +173,7 @@ describe("PersonalInfoScreen", () => {
     await user.type(phone, "12345");
     await user.tab();
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Số điện thoại gồm 9 chữ số sau +84.",
+      "Nhập số di động Việt Nam: 9 chữ số sau +84, bắt đầu bằng 3, 5, 7, 8 hoặc 9.",
     );
 
     const citizenId = screen.getByLabelText(/CCCD/);

@@ -15,6 +15,7 @@ import {
   SelectField,
   TextField,
   timeText,
+  SEARCH_MAX_LENGTH,
 } from "./ReceptionUi";
 import {
   searchReceptionPatients,
@@ -206,6 +207,7 @@ export function VisitScreen() {
         <TextField
           label="Tên, số điện thoại hoặc mã bệnh nhân"
           value={keyword}
+          maxLength={SEARCH_MAX_LENGTH}
           onChange={setKeyword}
         />
         <Button type="submit" disabled={searching}>

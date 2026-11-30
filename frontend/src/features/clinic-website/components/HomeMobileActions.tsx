@@ -1,4 +1,10 @@
-import { BookOpen, CalendarDays, FileSearch, Phone, Stethoscope } from "lucide-react";
+import {
+  BookOpen,
+  CalendarDays,
+  FileSearch,
+  Phone,
+  Stethoscope,
+} from "lucide-react";
 import Link from "next/link";
 import { PublicBookAppointmentLink } from "@/components/brand/PublicBookAppointmentLink";
 import { publicButtonClass } from "@/components/brand/publicButtonStyles";
@@ -8,7 +14,11 @@ import { cn } from "@/lib/utils";
 import { clinicContact, hotlineTelHref } from "../siteNavigation";
 
 const shortcuts = [
-  { icon: CalendarDays, label: "Đặt lịch", href: PATIENT_ROUTES.newAppointment },
+  {
+    icon: CalendarDays,
+    label: "Đặt lịch",
+    href: PATIENT_ROUTES.newAppointment,
+  },
   { icon: FileSearch, label: "Kết quả khám", href: PATIENT_ROUTES.results },
   { icon: Stethoscope, label: "Bác sĩ", href: "/doctors" },
   { icon: BookOpen, label: "Hướng dẫn", href: "#quy-trinh-kham" },

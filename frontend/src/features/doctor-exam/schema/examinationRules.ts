@@ -20,6 +20,9 @@ export type ExaminationField =
   | "injuryDescription"
   | "treatmentDirections";
 
+/** Khớp @Size(max = 2000) của ExaminationRequest và AdviceRequest (BE): lý do, triệu chứng, phát hiện, lời dặn. */
+export const CLINICAL_TEXT_MAX_LENGTH = 2000;
+
 export const EMPTY_EXAMINATION: ExaminationInput = {
   reasonForVisit: "",
   symptoms: "",

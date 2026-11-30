@@ -30,6 +30,9 @@ import { createRoom, updateRoom } from "../api/roomApi";
 import { useRoomServiceOptions } from "../hooks/useRoomServiceOptions";
 import { ROOM_SAVED_TEXT, notifyRoomError } from "../roomMessages";
 import {
+  ROOM_DESCRIPTION_MAX_LENGTH,
+  ROOM_NAME_FORMAT_TEXT,
+  ROOM_NAME_MAX_LENGTH,
   type RoomFormErrors,
   keepServiceIdsOfCategory,
   validateRoomForm,
@@ -159,7 +162,15 @@ function RoomForm({
   }
 
   const fieldMessage = (key: keyof RoomFormErrors) =>
-    errors[key] ? <FieldError message={formatAppMessage(errors[key])} /> : null;
+    errors[key] ? (
+      <FieldError
+        message={
+          errors[key] === "NAME_FORMAT"
+            ? ROOM_NAME_FORMAT_TEXT
+            : formatAppMessage(errors[key])
+        }
+      />
+    ) : null;
 
   return (
     <form
@@ -181,6 +192,7 @@ function RoomForm({
           id="room-name"
           value={room ? room.name : name}
           onChange={(e) => setName(e.target.value)}
+          maxLength={ROOM_NAME_MAX_LENGTH}
           disabled={Boolean(room) || saving}
           aria-invalid={Boolean(errors.name)}
           required={!room}
@@ -220,6 +232,7 @@ function RoomForm({
           id="room-description"
           rows={3}
           value={description}
+          maxLength={ROOM_DESCRIPTION_MAX_LENGTH}
           disabled={saving}
           onChange={(e) => setDescription(e.target.value)}
         />

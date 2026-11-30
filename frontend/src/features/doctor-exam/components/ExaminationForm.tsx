@@ -11,11 +11,13 @@ import { notifyError } from "@/lib/messages/notify";
 import { getDoctorExamApi } from "../api/doctorExamApi";
 import { useAsyncAction } from "../hooks/useAsyncAction";
 import {
+  CLINICAL_TEXT_MAX_LENGTH,
   toExaminationInput,
   validateForCompletion,
   type ExaminationField,
 } from "../schema/examinationRules";
 import type { Examination, ExaminationInput } from "../types/doctorExam";
+import { CharacterLimitHint } from "./CharacterLimitHint";
 import { FormSection } from "./FormSection";
 import { IcdDiagnosisPicker } from "./IcdDiagnosisPicker";
 import { InjuryFields } from "./InjuryFields";
@@ -92,9 +94,15 @@ export function ExaminationForm({
               <Textarea
                 id="reason"
                 rows={2}
+                maxLength={CLINICAL_TEXT_MAX_LENGTH}
+                aria-required="true"
                 value={input.reasonForVisit}
                 aria-invalid={!!errors.reasonForVisit}
                 onChange={(e) => set("reasonForVisit", e.target.value)}
+              />
+              <CharacterLimitHint
+                value={input.reasonForVisit}
+                max={CLINICAL_TEXT_MAX_LENGTH}
               />
               <FieldError message={errors.reasonForVisit} />
             </AdminFormField>
@@ -102,9 +110,15 @@ export function ExaminationForm({
               <Textarea
                 id="symptoms"
                 rows={3}
+                maxLength={CLINICAL_TEXT_MAX_LENGTH}
+                aria-required="true"
                 value={input.symptoms}
                 aria-invalid={!!errors.symptoms}
                 onChange={(e) => set("symptoms", e.target.value)}
+              />
+              <CharacterLimitHint
+                value={input.symptoms}
+                max={CLINICAL_TEXT_MAX_LENGTH}
               />
               <FieldError message={errors.symptoms} />
             </AdminFormField>
@@ -115,9 +129,15 @@ export function ExaminationForm({
               <Textarea
                 id="findings"
                 rows={4}
+                maxLength={CLINICAL_TEXT_MAX_LENGTH}
+                aria-required="true"
                 value={input.examinationFindings}
                 aria-invalid={!!errors.examinationFindings}
                 onChange={(e) => set("examinationFindings", e.target.value)}
+              />
+              <CharacterLimitHint
+                value={input.examinationFindings}
+                max={CLINICAL_TEXT_MAX_LENGTH}
               />
               <FieldError message={errors.examinationFindings} />
             </AdminFormField>

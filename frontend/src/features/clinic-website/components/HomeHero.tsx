@@ -26,7 +26,8 @@ export function HomeHero() {
               Đặt lịch khám và theo dõi kết quả thuận tiện.
             </span>
             <span className="hidden md:inline">
-              Đặt lịch khám chấn thương chỉnh hình và theo dõi kết quả thuận tiện.
+              Đặt lịch khám chấn thương chỉnh hình và theo dõi kết quả thuận
+              tiện.
             </span>
           </p>
           <div className="mt-4 grid gap-2 md:mt-6 md:flex md:flex-wrap md:gap-3">

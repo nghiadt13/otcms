@@ -53,7 +53,11 @@ export function FirstLoginPasswordForm() {
     event.preventDefault();
     const errors = {
       current: current ? undefined : "Nhập mật khẩu khởi tạo.",
-      next: validateRecoveryPassword(next),
+      // Báo sớm khi trùng mật khẩu khởi tạo (BE vẫn kiểm lại, lỗi "reused").
+      next:
+        next && next === current
+          ? "Mật khẩu mới phải khác mật khẩu hiện tại."
+          : validateRecoveryPassword(next),
       confirm: validatePasswordConfirmation(next, confirm),
     };
     setFieldError(errors);

@@ -87,6 +87,13 @@ export async function getExamination(
 export function examinationPayload(input: ExaminationInput) {
   return {
     ...input,
+    // Bỏ khoảng trắng hai đầu như kiểm tra khi hoàn thành; bản nháp chỉ toàn khoảng trắng gửi "".
+    reasonForVisit: input.reasonForVisit.trim(),
+    symptoms: input.symptoms.trim(),
+    examinationFindings: input.examinationFindings.trim(),
+    injuryBodySite: input.injuryBodySite.trim(),
+    injuryMechanism: input.injuryMechanism.trim(),
+    injuryDescription: input.injuryDescription?.trim(),
     injurySide: input.injurySide || null,
     treatmentDirections: input.treatmentDirections?.length
       ? input.treatmentDirections
@@ -132,11 +139,11 @@ export function advicePayload(input: AdviceInput) {
   const hasFollowUp =
     followUpDate !== null || input.followUpRecommendation.trim().length > 0;
   return {
-    homeCareAdvice: input.homeCareAdvice,
-    activityAdvice: input.activityAdvice,
-    rehabilitationAdvice: input.rehabilitationAdvice,
-    warningSigns: input.warningSigns,
-    followUpRecommendation: input.followUpRecommendation,
+    homeCareAdvice: input.homeCareAdvice.trim(),
+    activityAdvice: input.activityAdvice.trim(),
+    rehabilitationAdvice: input.rehabilitationAdvice.trim(),
+    warningSigns: input.warningSigns.trim(),
+    followUpRecommendation: input.followUpRecommendation.trim(),
     followUpDate,
     followUpIndicated: input.followUpIndicated ?? hasFollowUp,
   };

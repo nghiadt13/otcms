@@ -28,6 +28,8 @@ export interface PatientProfileDetail {
   phone: string;
   address: string | null;
   citizenId: string | null;
+  /** Loại giấy tờ của `citizenId` (BE identityDocumentType); thiếu thì coi là CCCD. */
+  identityDocumentType?: IdentityDocumentType | null;
   email: string | null;
   hasVisits: boolean;
   editableFields: EditableProfileField[];

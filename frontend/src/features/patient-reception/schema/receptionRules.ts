@@ -1,9 +1,4 @@
-import type {
-  PatientInput,
-  Patient,
-  PatientSearchQuery,
-  ReceptionState,
-} from "../types";
+import type { Patient, PatientSearchQuery, ReceptionState } from "../types";
 
 export const clinicDate = (date = new Date()) =>
   new Intl.DateTimeFormat("en-CA", {
@@ -70,26 +65,6 @@ export function matchesPatientSearch(
     (/^\d+$/.test(phone) && normalizePhone(patient.phone).includes(phone)) ||
     normalizeText(patient.id).replace(/[\s-]/g, "").includes(code)
   );
-}
-export function validatePatient(input: PatientInput, today: string) {
-  const errors: Partial<Record<keyof PatientInput, string>> = {};
-  if (input.name.trim().length < 2 || input.name.trim().length > 120)
-    errors.name = "Nhập họ tên từ 2 đến 120 ký tự.";
-  if (!isDate(input.dob) || input.dob > today || input.dob < "1900-01-01")
-    errors.dob = "Ngày sinh phải hợp lệ và không ở tương lai.";
-  if (!/^0\d{9}$/.test(normalizePhone(input.phone)))
-    errors.phone = "Nhập số điện thoại Việt Nam gồm 10 chữ số.";
-  if (!input.address.trim()) errors.address = "Nhập địa chỉ liên hệ.";
-  if (!["Nam", "Nữ", "Khác"].includes(input.sex))
-    errors.sex = "Chọn giới tính.";
-  if (
-    input.nationalId &&
-    !/^(\d{12}|[A-Za-z]\d{7,8})$/.test(input.nationalId.trim())
-  )
-    errors.nationalId = "Nhập 12 số định danh hoặc số hộ chiếu hợp lệ.";
-  if (input.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email))
-    errors.email = "Email chưa hợp lệ.";
-  return errors;
 }
 export function withinReturnWindow(first: string, today: string) {
   return today >= first && today <= addDays(first, 6);

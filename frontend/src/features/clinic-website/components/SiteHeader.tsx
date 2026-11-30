@@ -120,10 +120,7 @@ export function SiteHeader({
             </PublicBookAppointmentLink>
           </div>
         </div>
-        <nav
-          aria-label="Điều hướng mobile"
-          className="border-t xl:hidden"
-        >
+        <nav aria-label="Điều hướng mobile" className="border-t xl:hidden">
           <ul className={cn(publicContainerClass, "grid grid-cols-4")}>
             {mobileItems.map((item) => (
               <li className="min-w-0" key={item.href}>

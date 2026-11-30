@@ -39,9 +39,31 @@ import {
   saveDoctorProfile,
   type DoctorProfileInput,
 } from "../api/adminDoctorApi";
+import {
+  validateAdminDoctorDraft,
+  type AdminDoctorFieldErrors,
+} from "../schema/adminDoctorFieldRules";
+import {
+  BIOGRAPHY_MAX,
+  CONSULTATION_MAX,
+  CONTACT_MAX,
+  NAME_MAX,
+  QUALIFICATIONS_MAX,
+  SPECIALTIES_MAX,
+} from "../schema/staffProfileFieldRules";
 
 const loadAccounts = (signal: AbortSignal) => listDoctorAccounts(signal);
 const PAGE_SIZE = 10;
+// Giới hạn từng ô, dùng chung với form nhân viên và BE.
+const FIELD_MAX: Record<keyof DoctorProfileInput, number> = {
+  fullName: NAME_MAX,
+  photoUrl: 2048,
+  workContact: CONTACT_MAX,
+  specialties: SPECIALTIES_MAX,
+  qualifications: QUALIFICATIONS_MAX,
+  biography: BIOGRAPHY_MAX,
+  consultationInformation: CONSULTATION_MAX,
+};
 const empty: DoctorProfileInput = {
   fullName: "",
   photoUrl: "",
@@ -115,6 +137,7 @@ export function AdminDoctorsLive() {
           <Input
             id="doctor-search"
             placeholder="Tên, chuyên khoa hoặc liên hệ"
+            maxLength={100}
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -263,7 +286,12 @@ function DoctorEditor({
   });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<AdminDoctorFieldErrors>({});
   const [profileSaved, setProfileSaved] = useState(false);
+  const change = (key: keyof DoctorProfileInput, value: string) => {
+    setDraft({ ...draft, [key]: value });
+    setFieldErrors((current) => ({ ...current, [key]: undefined }));
+  };
   const input = (
     key: keyof DoctorProfileInput,
     label: string,
@@ -274,22 +302,24 @@ function DoctorEditor({
       id={`doctor-${key}`}
       label={`${label}${required ? " *" : ""}`}
       key={key}
+      error={fieldErrors[key]}
     >
       {multiline ? (
         <Textarea
           id={`doctor-${key}`}
+          maxLength={FIELD_MAX[key]}
           value={draft[key] ?? ""}
-          onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+          aria-invalid={fieldErrors[key] ? true : undefined}
+          onChange={(e) => change(key, e.target.value)}
         />
       ) : (
         <Input
           id={`doctor-${key}`}
           required={required}
-          maxLength={
-            key === "fullName" ? 160 : key === "workContact" ? 254 : 2048
-          }
+          maxLength={FIELD_MAX[key]}
           value={draft[key] ?? ""}
-          onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+          aria-invalid={fieldErrors[key] ? true : undefined}
+          onChange={(e) => change(key, e.target.value)}
         />
       )}
     </Field>
@@ -320,14 +350,15 @@ function DoctorEditor({
           onSubmit={async (e) => {
             e.preventDefault();
             if (pending) return;
-            if (!draft.fullName.trim() || (!doctor && !accountId)) {
-              setError("Chọn tài khoản và nhập họ tên bác sĩ.");
+            if (!doctor && !accountId) {
+              setError("Chọn tài khoản bác sĩ.");
               return;
             }
-            if (draft.photoUrl && !/^https?:\/\//i.test(draft.photoUrl)) {
-              setError(
-                "Đường dẫn ảnh phải bắt đầu bằng https:// hoặc http://.",
-              );
+            // Giá trị giữ nguyên so với hồ sơ đang lưu thì không bắt sửa (ảnh tải lên, liên hệ cũ).
+            const found = validateAdminDoctorDraft(draft, doctor);
+            setFieldErrors(found);
+            if (Object.keys(found).length > 0) {
+              setError("Kiểm tra lại các ô được đánh dấu lỗi.");
               return;
             }
             setPending(true);

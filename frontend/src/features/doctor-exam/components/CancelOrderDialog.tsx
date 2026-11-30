@@ -43,6 +43,13 @@ export function CancelOrderDialog({
   const empty = !reason.trim();
   const unpaid = order?.status === "PENDING_PAYMENT";
 
+  // Đóng dialog thì đặt lại nguyên nhân và lý do, để chỉ định sau không mang giá trị của lần trước.
+  function close() {
+    setCause("CLINIC_UNABLE");
+    setReason("");
+    onClose();
+  }
+
   async function confirm() {
     if (!order || empty) return;
     const done = await run(async () => {
@@ -50,13 +57,12 @@ export function CancelOrderDialog({
       return true;
     }, "MSG-46");
     if (!done) return;
-    setReason("");
     onCancelled();
-    onClose();
+    close();
   }
 
   return (
-    <Dialog open={order !== null} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={order !== null} onOpenChange={(open) => !open && close()}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Hủy chỉ định</DialogTitle>
@@ -90,13 +96,14 @@ export function CancelOrderDialog({
               id="cancel-reason"
               rows={3}
               maxLength={500}
+              aria-required="true"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
           </div>
         </div>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={close}>
             Giữ chỉ định
           </Button>
           <Button

@@ -14,6 +14,9 @@ export type DraftErrors = Record<
 >;
 
 export const BODY_AREA_MAX_LENGTH = 255;
+/** Khớp @Size của ImagingOrderRequest (BE). */
+export const CLINICAL_REASON_MAX_LENGTH = 2000;
+export const INSTRUCTIONS_MAX_LENGTH = 500;
 
 export function emptyItem(serviceId: string): OrderDraftItem {
   return { serviceId, clinicalReason: "", bodyArea: "", instructions: "" };

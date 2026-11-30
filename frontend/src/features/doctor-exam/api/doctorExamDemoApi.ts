@@ -1,3 +1,5 @@
+import { validateForCompletion } from "../schema/examinationRules";
+import { validateDraft } from "../schema/orderDraft";
 import { prescriptionItems } from "../schema/prescription";
 import { activeOrders, orderIsResolved } from "../schema/visitProgress";
 import { mockDelay, mockFail, clone } from "@/lib/api/mockServer";
@@ -201,10 +203,8 @@ export const doctorDemoApi: DoctorExamApi = {
   async saveExamination(visitId, input: ExaminationInput, mode) {
     await wait();
     const visit = visitOf(visitId);
-    if (
-      mode === "complete" &&
-      input.diagnoses.filter((d) => d.type === "PRIMARY").length !== 1
-    )
+    // Cùng luật với form và live: đủ trường, đúng một chẩn đoán chính, ICD hợp lệ.
+    if (mode === "complete" && Object.keys(validateForCompletion(input)).length)
       mockFail(400, "MSG-39");
     const next: Examination = {
       ...input,
@@ -251,6 +251,12 @@ export const doctorDemoApi: DoctorExamApi = {
     patientConsentConfirmed,
   ) {
     if (patientConsentConfirmed !== true) mockFail(400, "MSG-39");
+    // Cùng luật với form và live: lý do lâm sàng bắt buộc, vùng chụp với chẩn đoán hình ảnh.
+    const draft = Object.fromEntries(
+      items.map((item) => [item.serviceId, item]),
+    );
+    if (Object.keys(validateDraft(draft, catalog)).length)
+      mockFail(400, "MSG-39");
     await wait();
     const visit = visitOf(visitId);
     const activeServiceIds = new Set(
@@ -399,9 +405,10 @@ export const doctorDemoApi: DoctorExamApi = {
         status: "CONFIRMED",
       },
     ];
-    const filtered = all.filter((appointment) =>
-      (!query.status || appointment.status === query.status) &&
-      (!query.date || appointment.startTime.slice(0, 10) === query.date),
+    const filtered = all.filter(
+      (appointment) =>
+        (!query.status || appointment.status === query.status) &&
+        (!query.date || appointment.startTime.slice(0, 10) === query.date),
     );
     const start = query.page * query.size;
     return {

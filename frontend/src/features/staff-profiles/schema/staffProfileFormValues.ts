@@ -51,8 +51,10 @@ export function toStaffProfileInput(
 
 /** Câu lỗi cho từng ô: nói rõ lỗi gì và cách sửa. */
 export const FIELD_ERROR_TEXT: Record<StaffProfileFieldKey, string> = {
-  displayName: "Nhập họ tên hiển thị, tối đa 100 ký tự.",
-  workContact: "Nhập số điện thoại hoặc email công việc hợp lệ.",
+  displayName:
+    "Nhập họ tên gồm chữ cái, 2–100 ký tự (không có số hoặc ký hiệu lạ).",
+  workContact:
+    "Nhập số di động 10 số (có thể bắt đầu bằng +84) hoặc email công việc hợp lệ.",
   photo: "Chọn ảnh JPG, PNG hoặc WebP, dung lượng tối đa 2 MB.",
   "doctor.qualifications": "Trình độ tối đa 200 ký tự.",
   "doctor.biography": "Tiểu sử tối đa 2.000 ký tự.",

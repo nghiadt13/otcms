@@ -16,25 +16,35 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError } from "@/lib/api/apiError";
 import { useAdminRemoteData } from "@/hooks/useAdminRemoteData";
+import { todayIsoDate } from "@/lib/format/formatDate";
 import { notifyError } from "@/lib/messages/notify";
 import { getDoctorExamApi } from "../api/doctorExamApi";
 import { getAmendableResult } from "../api/doctorExamLiveResultSheets";
-import { prescriptionItems } from "../schema/prescription";
+import {
+  PRESCRIPTION_MAX_LENGTHS,
+  prescriptionItems,
+  prescriptionLengthWarning,
+} from "../schema/prescription";
 import { useAsyncAction } from "../hooks/useAsyncAction";
 import {
+  CLINICAL_TEXT_MAX_LENGTH,
   toExaminationInput,
   validateForCompletion,
   type ExaminationField,
 } from "../schema/examinationRules";
+import { isChangedPastFollowUpDate } from "../schema/followUpDateRules";
 import type {
   AdviceInput,
   AmendChanges,
   ExaminationInput,
   PrescriptionLine,
 } from "../types/doctorExam";
+import { CharacterLimitHint } from "./CharacterLimitHint";
 import { DoctorLoadState } from "./DoctorLoadState";
 import { IcdDiagnosisPicker } from "./IcdDiagnosisPicker";
 import { InjuryFields } from "./InjuryFields";
+
+type AmendErrorKey = ExaminationField | "reason" | "followUpDate";
 
 // UC38: bác sĩ phụ trách sửa chẩn đoán, phát hiện khám hoặc lời dặn của lượt đã hoàn tất. Lý do bắt buộc
 // (BR-47, MSG-39); BE giữ giá trị cũ trong nhật ký và sinh phiên bản phiếu mới (MSG-76).
@@ -148,9 +158,9 @@ function AmendFields({
   const [prescription, setPrescription] = useState(initialPrescription);
   const [prescriptionError, setPrescriptionError] = useState("");
   const [reason, setReason] = useState("");
-  const [errors, setErrors] = useState<
-    Partial<Record<ExaminationField | "reason", string>>
-  >({});
+  const [errors, setErrors] = useState<Partial<Record<AmendErrorKey, string>>>(
+    {},
+  );
   const { pending, run } = useAsyncAction();
 
   const setExam = <K extends keyof ExaminationInput>(
@@ -163,22 +173,39 @@ function AmendFields({
       JSON.stringify(examination) !== JSON.stringify(initialExamination);
     const prescriptionChanged =
       JSON.stringify(prescription) !== JSON.stringify(initialPrescription);
-    const found: Partial<Record<ExaminationField | "reason", string>> =
-      examChanged ? validateForCompletion(examination) : {};
+    const found: Partial<Record<AmendErrorKey, string>> = examChanged
+      ? validateForCompletion(examination)
+      : {};
     let items: PrescriptionLine[] | undefined;
     let invalidPrescription = false;
     setPrescriptionError("");
     if (prescriptionChanged) {
-      try {
-        items = prescriptionItems(prescription);
-      } catch {
-        setPrescriptionError(
-          "Nhập đủ tên thuốc, liều dùng, tần suất và cách dùng cho mỗi dòng thuốc.",
-        );
+      // Báo đúng lỗi độ dài thay vì thông báo "nhập đủ" chung (giống PrescriptionForm).
+      const lengthWarning = prescriptionLengthWarning(prescription);
+      if (lengthWarning) {
+        setPrescriptionError(lengthWarning);
         invalidPrescription = true;
+      } else {
+        try {
+          items = prescriptionItems(prescription);
+        } catch {
+          setPrescriptionError(
+            "Nhập đủ tên thuốc, liều dùng, tần suất và cách dùng cho mỗi dòng thuốc.",
+          );
+          invalidPrescription = true;
+        }
       }
     }
     if (!reason.trim()) found.reason = "Nhập lý do sửa kết quả.";
+    // Ngày tái khám đổi sang ngày đã qua thì chặn; ngày cũ giữ nguyên thì không chặn.
+    if (
+      isChangedPastFollowUpDate(
+        advice.followUpDate ?? "",
+        initialAdvice.followUpDate ?? "",
+        todayIsoDate(),
+      )
+    )
+      found.followUpDate = "Ngày tái khám không được ở quá khứ.";
     setErrors(found);
     if (Object.keys(found).length || invalidPrescription) {
       notifyError(new ApiError(400, { code: "MSG-39" }));
@@ -188,12 +215,17 @@ function AmendFields({
     if (examChanged) changes.examination = examination;
     if (JSON.stringify(advice) !== JSON.stringify(initialAdvice))
       changes.advice = advice;
-    if (
-      items &&
-      JSON.stringify(items) !==
-        JSON.stringify(prescriptionItems(initialPrescription))
-    )
-      changes.prescription = { items };
+    if (items) {
+      // Đơn gốc có dòng lỗi thì không so được; coi như đã đổi và gửi dòng đã sửa.
+      let baseline: PrescriptionLine[] | null = null;
+      try {
+        baseline = prescriptionItems(initialPrescription);
+      } catch {
+        baseline = null;
+      }
+      if (JSON.stringify(items) !== JSON.stringify(baseline))
+        changes.prescription = { items };
+    }
     if (!changes.examination && !changes.advice && !changes.prescription) {
       notifyError(new ApiError(400, { code: "MSG-39" }));
       return;
@@ -210,6 +242,12 @@ function AmendFields({
   return (
     <form
       className="space-y-4"
+      noValidate
+      // Enter trong ô một dòng không được gửi sửa đổi ngay; chỉ nút "Lưu sửa đổi" mới gửi (C-01).
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && event.target instanceof HTMLInputElement)
+          event.preventDefault();
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
@@ -220,9 +258,14 @@ function AmendFields({
           <Textarea
             id="amend-findings"
             rows={3}
+            maxLength={CLINICAL_TEXT_MAX_LENGTH}
             value={examination.examinationFindings}
             aria-invalid={!!errors.examinationFindings}
             onChange={(e) => setExam("examinationFindings", e.target.value)}
+          />
+          <CharacterLimitHint
+            value={examination.examinationFindings}
+            max={CLINICAL_TEXT_MAX_LENGTH}
           />
           <FieldError message={errors.examinationFindings} />
         </AdminFormField>
@@ -233,9 +276,14 @@ function AmendFields({
           <Textarea
             id="amend-reason-visit"
             rows={2}
+            maxLength={CLINICAL_TEXT_MAX_LENGTH}
             value={examination.reasonForVisit}
             aria-invalid={!!errors.reasonForVisit}
             onChange={(e) => setExam("reasonForVisit", e.target.value)}
+          />
+          <CharacterLimitHint
+            value={examination.reasonForVisit}
+            max={CLINICAL_TEXT_MAX_LENGTH}
           />
           <FieldError message={errors.reasonForVisit} />
         </AdminFormField>
@@ -243,9 +291,14 @@ function AmendFields({
           <Textarea
             id="amend-symptoms"
             rows={2}
+            maxLength={CLINICAL_TEXT_MAX_LENGTH}
             value={examination.symptoms}
             aria-invalid={!!errors.symptoms}
             onChange={(e) => setExam("symptoms", e.target.value)}
+          />
+          <CharacterLimitHint
+            value={examination.symptoms}
+            max={CLINICAL_TEXT_MAX_LENGTH}
           />
           <FieldError message={errors.symptoms} />
         </AdminFormField>
@@ -266,6 +319,7 @@ function AmendFields({
             <Textarea
               id={`amend-${key}`}
               rows={2}
+              maxLength={CLINICAL_TEXT_MAX_LENGTH}
               value={advice[key]}
               onChange={(e) =>
                 setAdvice((existing) => ({
@@ -274,15 +328,18 @@ function AmendFields({
                 }))
               }
             />
+            <CharacterLimitHint
+              value={advice[key]}
+              max={CLINICAL_TEXT_MAX_LENGTH}
+            />
           </AdminFormField>
         ))}
-        <AdminFormField
-          id="amend-followUpDate"
-          label="Ngày tái khám dự kiến"
-        >
+        <AdminFormField id="amend-followUpDate" label="Ngày tái khám dự kiến">
           <Input
             id="amend-followUpDate"
             type="date"
+            min={todayIsoDate()}
+            aria-invalid={!!errors.followUpDate}
             value={advice.followUpDate ?? ""}
             onChange={(e) =>
               setAdvice((existing) => ({
@@ -291,6 +348,7 @@ function AmendFields({
               }))
             }
           />
+          <FieldError message={errors.followUpDate} />
         </AdminFormField>
         {initialPrescription.length > 0 ? (
           <section className="space-y-3" aria-label="Đơn thuốc">
@@ -315,6 +373,7 @@ function AmendFields({
                   >
                     <Input
                       id={`amend-rx-${index}-${key}`}
+                      maxLength={PRESCRIPTION_MAX_LENGTHS[key]}
                       value={line[key]}
                       onChange={(e) =>
                         setPrescription((rows) =>
@@ -365,6 +424,7 @@ function AmendFields({
           <Input
             id="amend-reason"
             maxLength={2000}
+            aria-required="true"
             value={reason}
             aria-invalid={!!errors.reason}
             onChange={(e) => setReason(e.target.value)}

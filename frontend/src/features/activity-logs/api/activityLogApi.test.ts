@@ -45,3 +45,21 @@ it("encodes detail IDs and preserves server errors without fixture fallback", as
     "/api/v1/admin/activity-logs/room%3Aunknown",
   );
 });
+it("bỏ chuỗi chỉ có khoảng trắng và cắt khoảng trắng đầu cuối của bộ lọc", async () => {
+  request.mockResolvedValue({ items: [] });
+  await listActivityLogs({
+    from: "",
+    to: "",
+    action: null,
+    record: "   ",
+    actor: "  admin  ",
+    page: 0,
+    size: 20,
+  });
+  const params = new URL(request.mock.calls[0][0], "http://local").searchParams;
+  expect(Object.fromEntries(params)).toEqual({
+    actor: "admin",
+    page: "0",
+    size: "20",
+  });
+});

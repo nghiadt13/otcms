@@ -48,10 +48,11 @@ export function useStaffProfileForm(initial: StaffProfileFormValues) {
     }
   }, []);
 
-  /** Chọn ảnh: kiểm sơ bộ định dạng và dung lượng, sai thì không nhận file. */
+  /** Chọn ảnh: kiểm sơ bộ định dạng và dung lượng; sai thì bỏ file đang chọn và giữ lỗi (chặn lưu). */
   const setPhoto = useCallback((file: File | null) => {
     const code = file ? validatePhotoFile(file) : null;
     if (code) {
+      setPhotoState(null);
       setErrors((current) => ({ ...current, photo: code }));
       return;
     }
@@ -61,7 +62,9 @@ export function useStaffProfileForm(initial: StaffProfileFormValues) {
 
   /** Kiểm tra trước khi gửi; có lỗi thì hiện dưới ô và focus ô đầu tiên. */
   const validate = (role: StaffRole): boolean => {
-    const found = validateStaffProfileInput(values, role);
+    // Liên hệ cũ giữ nguyên thì không bắt sửa; lỗi ảnh còn thì vẫn chặn lưu (không bị ghi đè).
+    const found = validateStaffProfileInput(values, role, initial.workContact);
+    if (errors.photo) found.photo = errors.photo;
     setErrors(found);
     if (Object.keys(found).length > 0) {
       focusFirstError(found);

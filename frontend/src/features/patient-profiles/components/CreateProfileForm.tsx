@@ -47,6 +47,7 @@ const EMPTY_VALUES: ProfileFieldValues = {
   phone: "",
   address: "",
   citizenId: "",
+  identityDocumentType: "CCCD",
   email: "",
 };
 

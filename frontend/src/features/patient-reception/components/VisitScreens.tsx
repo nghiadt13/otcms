@@ -17,6 +17,7 @@ import {
   Status,
   TextField,
   timeText,
+  SEARCH_MAX_LENGTH,
 } from "./ReceptionUi";
 
 export { VisitDetail, VisitScreen } from "./LiveVisitScreens";
@@ -49,6 +50,7 @@ export function OrderScreen() {
         <TextField
           label="Bệnh nhân / mã chỉ định / lượt khám"
           value={search}
+          maxLength={SEARCH_MAX_LENGTH}
           onChange={setSearch}
         />
         <SelectField
@@ -213,6 +215,7 @@ export function ResultScreen() {
         <TextField
           label="Tên bệnh nhân / mã phiếu / lượt khám"
           value={search}
+          maxLength={SEARCH_MAX_LENGTH}
           onChange={setSearch}
         />
       </div>

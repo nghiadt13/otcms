@@ -8,8 +8,11 @@ import type {
 } from "../schema/patientProfileFieldRules";
 import type { EditableProfileField } from "../types/patientProfile";
 import {
-  CITIZEN_ID_LENGTH,
-  digitsOnly,
+  documentNumberFromInput,
+  documentNumberMaxLength,
+  MAX_EMAIL_LENGTH,
+  MAX_NAME_LENGTH,
+  otherDocumentLabel,
 } from "../schema/patientProfileFieldChecks";
 import { ProfilePhoneField } from "./ProfilePhoneField";
 import { ProfileSexField } from "./ProfileSexField";
@@ -54,6 +57,7 @@ export function ProfileFieldInputs({
           hint={lockedHint("fullName")}
           id={`${id}-fullName`}
           label="Họ và tên"
+          maxLength={MAX_NAME_LENGTH}
           onChange={(next) => onChange("fullName", next)}
           value={values.fullName}
         />
@@ -108,11 +112,16 @@ export function ProfileFieldInputs({
           disabled={!isEditable("citizenId")}
           error={errors.citizenId}
           id={`${id}-citizenId`}
-          inputMode="numeric"
-          label="CCCD/Mã định danh (không bắt buộc)"
-          maxLength={CITIZEN_ID_LENGTH}
+          inputMode={
+            values.identityDocumentType === "CCCD" ? "numeric" : "text"
+          }
+          label={`${otherDocumentLabel(values.identityDocumentType) ?? "CCCD/Mã định danh"} (không bắt buộc)`}
+          maxLength={documentNumberMaxLength(values.identityDocumentType)}
           onChange={(next) =>
-            onChange("citizenId", digitsOnly(next, CITIZEN_ID_LENGTH))
+            onChange(
+              "citizenId",
+              documentNumberFromInput(next, values.identityDocumentType),
+            )
           }
           value={values.citizenId}
         />
@@ -125,6 +134,7 @@ export function ProfileFieldInputs({
           id={`${id}-email`}
           inputMode="email"
           label="Email (không bắt buộc)"
+          maxLength={MAX_EMAIL_LENGTH}
           onChange={(next) => onChange("email", next)}
           type="email"
           value={values.email}

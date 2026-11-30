@@ -14,6 +14,7 @@ import {
   FormModal,
   InfoRow,
   TextField,
+  SEARCH_MAX_LENGTH,
 } from "./ReceptionUi";
 
 type CounterRequest = {
@@ -115,6 +116,7 @@ export function CounterCareLinksScreen() {
           <TextField
             label="Tên hoặc số giấy tờ của người được thêm"
             value={query}
+            maxLength={SEARCH_MAX_LENGTH}
             onChange={setQuery}
             disabled={searching}
           />

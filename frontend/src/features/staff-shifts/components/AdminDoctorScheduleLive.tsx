@@ -31,6 +31,7 @@ import {
 import { useAdminRemoteData } from "@/hooks/useAdminRemoteData";
 import { adminApiMessage } from "@/lib/api/adminApiMessage";
 import type { DoctorInterval, MutationImpact } from "@/lib/domain/adminDoctor";
+import { addDaysIso, isRealIsoDate } from "@/lib/domain/dateRules";
 import {
   addDays,
   formatDateTime,
@@ -47,6 +48,11 @@ import {
   vietnamDateTime,
   type ScheduleKind,
 } from "../api/doctorScheduleApi";
+import { validateDoctorInterval } from "../schema/doctorIntervalRules";
+import { SHIFT_STEP_MINUTES } from "../schema/shiftFieldRules";
+
+// Khớp BE DoctorScheduleServiceImpl: khoảng xem lịch tối đa 90 ngày.
+const MAX_RANGE_DAYS = 90;
 
 const loadDoctors = (signal: AbortSignal) => listScheduleDoctors(signal);
 function impactMessage(impact: MutationImpact) {
@@ -75,7 +81,11 @@ export function AdminDoctorScheduleLive() {
   const [editing, setEditing] = useState<DoctorInterval | "new" | null>(null);
   const [confirm, setConfirm] = useState<DoctorInterval | null>(null);
   const [error, setError] = useState("");
-  const validRange = !!from && !!to && from <= to;
+  const validRange =
+    isRealIsoDate(from) &&
+    isRealIsoDate(to) &&
+    from <= to &&
+    to <= addDaysIso(from, MAX_RANGE_DAYS - 1);
   const load = useCallback(
     (signal: AbortSignal) =>
       doctorId && validRange
@@ -152,6 +162,11 @@ export function AdminDoctorScheduleLive() {
                 id="schedule-to"
                 type="date"
                 min={from}
+                max={
+                  isRealIsoDate(from)
+                    ? addDaysIso(from, MAX_RANGE_DAYS - 1)
+                    : undefined
+                }
                 value={to}
                 onChange={(e) => {
                   setTo(e.target.value);
@@ -163,7 +178,7 @@ export function AdminDoctorScheduleLive() {
           {!validRange ? (
             <p role="alert" className="text-sm text-destructive">
               Chọn đủ ngày bắt đầu và ngày kết thúc; ngày kết thúc không được
-              trước ngày bắt đầu.
+              trước ngày bắt đầu và khoảng xem tối đa {MAX_RANGE_DAYS} ngày.
             </p>
           ) : (
             <>
@@ -390,13 +405,15 @@ function IntervalEditor({
               startsAt: vietnamDateTime(start),
               endsAt: vietnamDateTime(end),
             };
-            if (
-              input.startsAt >= input.endsAt ||
-              new Date(input.startsAt).getTime() <= Date.now()
-            ) {
-              setError(
-                "Giờ bắt đầu phải ở tương lai; giờ kết thúc phải sau giờ bắt đầu.",
-              );
+            const invalid = validateDoctorInterval(
+              start,
+              end,
+              input.startsAt,
+              input.endsAt,
+              Date.now(),
+            );
+            if (invalid) {
+              setError(invalid);
               return;
             }
             setPending(true);
@@ -454,6 +471,7 @@ function IntervalEditor({
                 type="datetime-local"
                 required
                 value={start}
+                step={SHIFT_STEP_MINUTES * 60}
                 min={`${todayIsoDate()}T00:00`}
                 onChange={(e) => setStart(e.target.value)}
               />
@@ -464,6 +482,7 @@ function IntervalEditor({
                 type="datetime-local"
                 required
                 value={end}
+                step={SHIFT_STEP_MINUTES * 60}
                 min={start}
                 onChange={(e) => setEnd(e.target.value)}
               />

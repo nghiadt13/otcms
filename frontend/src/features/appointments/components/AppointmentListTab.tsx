@@ -51,6 +51,9 @@ const ADMIN_REASSIGN_API: ReassignDoctorApi<Appointment> =
         reassign: reassignAdminAppointment,
       };
 
+/** Ô tìm bệnh nhân chỉ nhận tối đa 100 ký tự (tên, SĐT); chuỗi dài hơn không có nghĩa khi tìm. */
+const SEARCH_MAX_LENGTH = 100;
+
 /** Tab 1: lọc, bảng, Sheet chi tiết, chuyển bác sĩ và báo bệnh nhân (AF1). */
 export function AppointmentListTab({ url, lookup }: AppointmentListTabProps) {
   const { state, update } = url;
@@ -103,7 +106,7 @@ export function AppointmentListTab({ url, lookup }: AppointmentListTabProps) {
         }
         onDoctorChange={(doctorId) => update({ doctorId })}
         onStatusChange={(status) => update({ status })}
-        onQueryChange={setQ}
+        onQueryChange={(value) => setQ(value.slice(0, SEARCH_MAX_LENGTH))}
       />
       <AppointmentTable
         items={list.data?.items ?? []}

@@ -25,6 +25,7 @@ const VALID: ProfileFieldValues = {
   phone: "0933 445 566",
   address: "45 Nguyễn Huệ, Quận 1",
   citizenId: "",
+  identityDocumentType: "CCCD",
   email: "",
 };
 
@@ -53,7 +54,8 @@ describe("validateProfileFields", () => {
       relationship: "Chọn quan hệ với bạn.",
       fullName: "Họ và tên gồm ít nhất hai chữ, không có số.",
       sex: "Chọn giới tính.",
-      phone: "Số điện thoại gồm 9 chữ số sau +84.",
+      phone:
+        "Nhập số di động Việt Nam: 9 chữ số sau +84, bắt đầu bằng 3, 5, 7, 8 hoặc 9.",
       citizenId: "CCCD gồm đúng 12 chữ số.",
       email: "Email chưa đúng định dạng, ví dụ ten@example.com.",
     });
@@ -200,6 +202,7 @@ describe("valuesFromDetail và valuesFromRequest", () => {
       phone: "",
       address: "",
       citizenId: "",
+      identityDocumentType: "CCCD",
       email: "",
     });
   });
@@ -212,5 +215,73 @@ describe("valuesFromDetail và valuesFromRequest", () => {
       "citizenId",
       "email",
     ]);
+  });
+});
+
+describe("hồ sơ có hộ chiếu hoặc mã định danh (không phải 12 số)", () => {
+  const passportDetail: PatientProfileDetail = {
+    id: "5c1e7a20-1f3b-4c8d-9e2a-0b7d6c5a4f09",
+    patientCode: "",
+    relationship: "SELF",
+    fullName: "Trần Văn Bình",
+    dateOfBirth: "1990-05-20",
+    sex: "MALE",
+    phone: "+84912345678",
+    address: "Hà Nội",
+    citizenId: "C1234567",
+    identityDocumentType: "PASSPORT",
+    email: null,
+    hasVisits: false,
+    editableFields: [...EDITABLE_FIELDS_AFTER_VISIT],
+    allowedActions: ["update", "editHistory"],
+  };
+
+  it("form sửa nạp đúng loại giấy tờ và không báo lỗi 12 số", () => {
+    const values = valuesFromDetail(passportDetail);
+    expect(values.identityDocumentType).toBe("PASSPORT");
+    expect(values.citizenId).toBe("C1234567");
+    expect(
+      validateProfileFields(values, EDITABLE_FIELDS_AFTER_VISIT, TODAY),
+    ).toEqual({});
+    expect(updateRequestFromValues(values, ["citizenId"])).toEqual({
+      citizenId: "C1234567",
+    });
+  });
+
+  it("số hộ chiếu quá ngắn vẫn bị báo theo luật của loại hộ chiếu", () => {
+    const values = {
+      ...valuesFromDetail(passportDetail),
+      citizenId: "C12",
+    };
+    expect(validateProfileFields(values, ["citizenId"], TODAY)).toEqual({
+      citizenId: "Số hộ chiếu gồm 6–20 chữ hoặc số, không có khoảng trắng.",
+    });
+  });
+
+  it("thiếu loại giấy tờ trong hồ sơ thì coi là CCCD", () => {
+    const values = valuesFromDetail({
+      ...passportDetail,
+      identityDocumentType: null,
+    });
+    expect(values.identityDocumentType).toBe("CCCD");
+  });
+
+  it("form thêm người thân gửi kèm loại giấy tờ đi với số", () => {
+    expect(
+      createRequestFromValues({
+        ...VALID,
+        citizenId: "079098001234",
+      }),
+    ).toMatchObject({
+      citizenId: "079098001234",
+      identityDocumentType: "CCCD",
+    });
+  });
+
+  it("họ tên gửi đi đã gộp khoảng trắng", () => {
+    expect(
+      createRequestFromValues({ ...VALID, fullName: " Nguyễn   Gia  Bảo " })
+        .fullName,
+    ).toBe("Nguyễn Gia Bảo");
   });
 });

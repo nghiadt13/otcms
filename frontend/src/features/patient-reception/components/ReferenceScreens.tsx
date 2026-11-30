@@ -8,7 +8,13 @@ import { useAdminRemoteData } from "@/hooks/useAdminRemoteData";
 import { messageFromError } from "@/lib/messages/appMessages";
 import { listReceptionClinicServices } from "../api/receptionLiveApi";
 import { normalizeText } from "../schema/receptionRules";
-import { DataTable, money, SelectField, TextField } from "./ReceptionUi";
+import {
+  DataTable,
+  money,
+  SelectField,
+  TextField,
+  SEARCH_MAX_LENGTH,
+} from "./ReceptionUi";
 
 const categoryLabels: Record<string, string> = {
   EXAMINATION: "Khám chuyên khoa",
@@ -42,6 +48,7 @@ export function ReferenceScreen() {
         <TextField
           label="Tên dịch vụ"
           value={search}
+          maxLength={SEARCH_MAX_LENGTH}
           onChange={setSearch}
         />
         <SelectField
