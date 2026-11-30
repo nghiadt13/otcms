@@ -22,7 +22,7 @@ public class CreateAppointmentRequest extends StrictRequestBody {
     public UUID getDoctorId() { return doctorId; }
     public void setDoctorId(JsonNode doctorId) { this.doctorId = strictUuid(doctorId); }
     public OffsetDateTime getStartTime() { return startTime; }
-    public void setStartTime(JsonNode startTime) { this.startTime = strictOffsetDateTime(startTime); }
+    public void setStartTime(JsonNode startTime) { this.startTime = AppointmentRequestBounds.parse(() -> strictOffsetDateTime(startTime)); }
     public String getPurpose() { return purpose; }
     public void setPurpose(JsonNode purpose) { this.purpose = strictText(purpose); }
 }

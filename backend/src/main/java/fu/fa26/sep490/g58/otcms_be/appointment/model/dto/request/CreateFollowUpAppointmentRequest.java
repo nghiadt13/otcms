@@ -52,7 +52,7 @@ public class CreateFollowUpAppointmentRequest extends StrictRequestBody {
     }
 
     public void setStartTime(JsonNode value) {
-        startTime = strictOffsetDateTime(value);
+        startTime = AppointmentRequestBounds.parse(() -> strictOffsetDateTime(value));
     }
 
     public String getPurpose() {

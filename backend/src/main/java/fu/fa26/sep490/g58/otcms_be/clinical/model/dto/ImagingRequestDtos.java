@@ -16,11 +16,11 @@ public final class ImagingRequestDtos {
     private ImagingRequestDtos() { }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record ImagingRequest(@NotNull @jakarta.validation.constraints.AssertTrue Boolean patientConsentConfirmed, @NotEmpty List<@NotNull @Valid ImagingOrderRequest> orders) { }
+    public record ImagingRequest(@NotNull @jakarta.validation.constraints.AssertTrue Boolean patientConsentConfirmed, @NotEmpty @Size(max = 50) List<@NotNull @Valid ImagingOrderRequest> orders) { }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record ImagingOrderRequest(@NotNull UUID serviceId, @NotBlank String clinicalReason,
-            @NotBlank @Size(max = 255) String bodyArea, String instructions) { }
+    public record ImagingOrderRequest(@NotNull UUID serviceId, @NotBlank @Size(max = 2000) String clinicalReason,
+            @NotBlank @Size(max = 255) String bodyArea, @Size(max = 500) String instructions) { }
 
     public record ImagingOrderResponse(UUID orderId, String orderCode, UUID serviceId, String serviceName,
             ClinicalServiceType serviceType, String clinicalReason, String bodyArea, String instructions,

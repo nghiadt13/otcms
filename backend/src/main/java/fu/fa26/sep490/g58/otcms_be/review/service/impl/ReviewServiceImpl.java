@@ -25,6 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service @Transactional(readOnly = true)
 public class ReviewServiceImpl implements ReviewService {
     private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    /** Trang tối đa khi size <= 100: giữ offset trong int của JPA, trang vượt quá vẫn được kéo về trang cuối. */
+    static final int MAX_PAGE = 100_000;
     private final PatientReviewRepository reviews;
     private final AuditLogWriter audit;
     private final OwnPatientProfileService ownProfiles;
@@ -174,7 +176,8 @@ public class ReviewServiceImpl implements ReviewService {
         try { if (status != null && !status.isBlank()) state = ReviewStatus.valueOf(status); }
         catch (IllegalArgumentException invalid) { throw new ReviewOperationException(400, "MSG-54"); }
         if ((rating != null && (rating < 1 || rating > 5)) || (from != null && to != null && from.isAfter(to))
-                || LocalDate.MAX.equals(to)) throw new ReviewOperationException(400, "MSG-54");
+                || LocalDate.MAX.equals(to) || yearOutOfRange(from) || yearOutOfRange(to))
+            throw new ReviewOperationException(400, "MSG-54");
         var filterState = state;
         Specification<PatientReviewJpaEntity> spec = (r, q, b) -> {
             var filters = new ArrayList<Predicate>();
@@ -236,7 +239,7 @@ public class ReviewServiceImpl implements ReviewService {
                 || !Set.of("asc", "desc").contains(parts[1])) throw new ReviewOperationException(400, "MSG-54");
         int normalizedSize = Math.min(100, Math.max(1, size));
         var ordering = Sort.by(Sort.Direction.fromString(parts[1]), parts[0]).and(Sort.by(Sort.Direction.DESC, "id"));
-        var result = reviews.findAll(spec, PageRequest.of(Math.max(0, page), normalizedSize, ordering));
+        var result = reviews.findAll(spec, PageRequest.of(Math.min(MAX_PAGE, Math.max(0, page)), normalizedSize, ordering));
         if (result.getTotalPages() > 0 && result.getNumber() >= result.getTotalPages())
             return reviews.findAll(spec, PageRequest.of(result.getTotalPages() - 1, normalizedSize, ordering));
         if (result.getTotalElements() == 0 && result.getNumber() != 0)
@@ -273,6 +276,10 @@ public class ReviewServiceImpl implements ReviewService {
             case PUBLISHED -> List.of("hide", reply);
             case HIDDEN -> List.of("unhide", reply);
         };
+    }
+    /** Năm ảo (vd +999999999) vượt miền timestamp của DB; bộ lọc ngày chỉ nhận năm 1900-2200. */
+    private static boolean yearOutOfRange(LocalDate date) {
+        return date != null && (date.getYear() < 1900 || date.getYear() > 2200);
     }
     private static boolean validText(String text, int minimum) {
         if (text == null) return false;

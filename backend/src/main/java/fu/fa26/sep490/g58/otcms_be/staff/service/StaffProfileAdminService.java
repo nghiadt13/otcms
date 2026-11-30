@@ -1,8 +1,12 @@
 package fu.fa26.sep490.g58.otcms_be.staff.service;
 
 import fu.fa26.sep490.g58.otcms_be.auth.service.StaffAccountDirectory;
+import fu.fa26.sep490.g58.otcms_be.auth.validation.TextSafety;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.AppointmentMutationImpactService;
 import fu.fa26.sep490.g58.otcms_be.common.storage.ObjectStoragePort;
+import fu.fa26.sep490.g58.otcms_be.common.validation.EmailFormat;
+import fu.fa26.sep490.g58.otcms_be.common.validation.PersonNameFormat;
+import fu.fa26.sep490.g58.otcms_be.common.validation.PhoneFormat;
 import fu.fa26.sep490.g58.otcms_be.staff.exception.StaffProfileException;
 import fu.fa26.sep490.g58.otcms_be.staff.model.dto.request.StaffProfileInput;
 import fu.fa26.sep490.g58.otcms_be.staff.model.dto.response.StaffProfileResponse;
@@ -97,10 +101,10 @@ public class StaffProfileAdminService {
         var account = accounts.activeStaff(input.accountId()).orElseThrow(() ->
                 new StaffProfileException("STAFF_ACCOUNT_UNAVAILABLE"));
         if (profiles.existsByAccountId(account.id())) throw new StaffProfileException("STAFF_PROFILE_CONFLICT");
-        validate(input, account.role().name());
+        validate(input, account.role().name(), null);
         UUID id = UUID.randomUUID();
         StaffProfileJpaEntity profile = new StaffProfileJpaEntity(id, account.id(),
-                input.displayName().trim(), input.workContact().trim());
+                input.displayName().trim().replaceAll("\\s+", " "), input.workContact().trim());
         validatePhoto(photo, photoType);
         // Object first; the row points at it in the same transaction and the object goes away if that fails.
         String newKey = photo == null ? null : uploadPhoto(id, photo, photoType);
@@ -125,8 +129,8 @@ public class StaffProfileAdminService {
         StaffProfileJpaEntity profile = findActive(id);
         var account = accounts.staff(profile.accountId()).orElseThrow(() ->
                 new StaffProfileException("STAFF_ACCOUNT_UNAVAILABLE"));
-        validate(input, account.role().name());
-        profile.update(input.displayName().trim(), input.workContact().trim());
+        validate(input, account.role().name(), profile.workContact());
+        profile.update(input.displayName().trim().replaceAll("\\s+", " "), input.workContact().trim());
         validatePhoto(photo, photoType);
         String previousKey = profile.photoStorageKey();
         String newKey = photo == null ? null : uploadPhoto(id, photo, photoType);
@@ -282,22 +286,35 @@ public class StaffProfileAdminService {
         if (!"ACTIVE".equals(profile.status())) throw new StaffProfileException("STAFF_PROFILE_CONFLICT");
         return profile;
     }
-    private void validate(StaffProfileInput input, String role) {
-        if (input == null || input.displayName() == null || input.displayName().isBlank()
-                || input.displayName().trim().length() > 100 || input.workContact() == null
+    /** {@code storedContact}: contact already on the profile (edit); an unchanged value is not re-checked. */
+    private void validate(StaffProfileInput input, String role, String storedContact) {
+        if (input == null || input.displayName() == null
+                || !PersonNameFormat.isValid(input.displayName().trim().replaceAll("\\s+", " "))
+                || input.workContact() == null
                 || input.workContact().isBlank() || input.workContact().trim().length() > 100
-                || !(input.workContact().trim().matches("[0-9+()\\s.\\-]{8,20}")
-                    || input.workContact().trim().matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))
+                || !validContact(input.workContact().trim(), storedContact)
                 || (role.equals("DOCTOR") && input.doctor() == null)
                 || (!role.equals("DOCTOR") && input.doctor() != null)) throw invalid();
         if (role.equals("DOCTOR")) {
             DoctorInfo doctor = input.doctor();
-            if (doctor.specialties() == null || doctor.specialties().stream().anyMatch(s -> s == null || s.contains(","))
+            // The list is joined into one text of at most 500 characters (same limit as the doctor-profile form).
+            if (doctor.specialties() == null || doctor.specialties().size() > 50
+                    || doctor.specialties().stream().anyMatch(s -> s == null || s.contains(",") || s.length() > 100)
+                    || String.join(",", doctor.specialties()).length() > 500
                     || doctor.qualifications() == null || doctor.qualifications().length() > 200
                     || doctor.biography() == null || doctor.biography().length() > 2000
-                    || doctor.consultationInfo() == null || doctor.consultationInfo().length() > 1000)
+                    || doctor.consultationInfo() == null || doctor.consultationInfo().length() > 1000
+                    // U+0000 cannot be stored in a PostgreSQL text column.
+                    || TextSafety.hasNul(doctor.qualifications()) || TextSafety.hasNul(doctor.biography())
+                    || TextSafety.hasNul(doctor.consultationInfo())
+                    || doctor.specialties().stream().anyMatch(TextSafety::hasNul))
                 throw invalid();
         }
+    }
+    /** Vietnamese mobile number or email (shared formats); the value already stored is accepted as is. */
+    private static boolean validContact(String contact, String stored) {
+        if (stored != null && contact.equals(stored.trim())) return true;
+        return PhoneFormat.isValidMobile(contact) || EmailFormat.isValid(contact);
     }
     private StaffProfileException invalid() { return new StaffProfileException("VALIDATION_FAILED"); }
     private String photoPath(UUID id) { return "/api/v1/staff-profiles/" + id + "/photo"; }

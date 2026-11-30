@@ -12,12 +12,13 @@ import tools.jackson.databind.deser.std.StdDeserializer;
 public final class MedicalHistoryDtos {
     private MedicalHistoryDtos() { }
 
+    // @Size = trần chống payload khổng lồ; giới hạn nghiệp vụ 2000 (sau trim) vẫn do service kiểm, cùng mã MSG-20.
     public record UpdateMedicalHistoryRequest(
-            @NotNull @JsonDeserialize(using = StrictText.class) String conditions,
-            @NotNull @JsonDeserialize(using = StrictText.class) String allergies,
-            @NotNull @JsonDeserialize(using = StrictText.class) String procedures,
-            @NotNull @JsonDeserialize(using = StrictText.class) String injuries,
-            @NotNull @JsonDeserialize(using = StrictText.class) String orthopedicHistory,
+            @NotNull @Size(max = 20000) @JsonDeserialize(using = StrictText.class) String conditions,
+            @NotNull @Size(max = 20000) @JsonDeserialize(using = StrictText.class) String allergies,
+            @NotNull @Size(max = 20000) @JsonDeserialize(using = StrictText.class) String procedures,
+            @NotNull @Size(max = 20000) @JsonDeserialize(using = StrictText.class) String injuries,
+            @NotNull @Size(max = 20000) @JsonDeserialize(using = StrictText.class) String orthopedicHistory,
             @NotNull @Min(0) @JsonDeserialize(using = StrictVersion.class) Long version) {
         @Override public String toString() { return "UpdateMedicalHistoryRequest[redacted]"; }
     }

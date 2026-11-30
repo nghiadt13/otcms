@@ -12,7 +12,9 @@ public class CreateAdministratorAccountRequest extends StrictRequestBody {
     @Size(max = AdministratorUsernamePolicy.MAX_LENGTH)
     private String username;
 
+    // Anti-abuse ceiling; BR-04 is enforced by PasswordPolicy in the service.
     @NotBlank
+    @Size(max = 1000)
     private String initialPassword;
 
     public String getInitialPassword() { return initialPassword; }

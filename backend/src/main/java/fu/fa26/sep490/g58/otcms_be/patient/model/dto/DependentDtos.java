@@ -9,11 +9,13 @@ import java.util.*;
 /** Explicit administrative API projections; no account entity or clinical fields. */
 public final class DependentDtos {
     private DependentDtos() { }
-    public record AddDependentRequest(@NotBlank String fullName, @NotNull LocalDate dateOfBirth,
-            @NotBlank String gender, String nationalId, String identityDocumentType,
-            @NotNull Relationship relationship) { }
-    public record UpdateDependentRequest(@NotBlank String fullName, @NotNull LocalDate dateOfBirth,
-            @NotBlank String gender, String phone, String address, String nationalId, String identityDocumentType) { }
+    // @Size = trần chống payload khổng lồ; giới hạn nghiệp vụ vẫn do service kiểm (cùng mã MSG-17).
+    public record AddDependentRequest(@NotBlank @Size(max = 1000) String fullName, @NotNull LocalDate dateOfBirth,
+            @NotBlank @Size(max = 50) String gender, @Size(max = 100) String nationalId,
+            @Size(max = 50) String identityDocumentType, @NotNull Relationship relationship) { }
+    public record UpdateDependentRequest(@NotBlank @Size(max = 1000) String fullName, @NotNull LocalDate dateOfBirth,
+            @NotBlank @Size(max = 50) String gender, @Size(max = 100) String phone, @Size(max = 2000) String address,
+            @Size(max = 100) String nationalId, @Size(max = 50) String identityDocumentType) { }
     /** Result of requesting the add-dependent OTP: the request to verify and the masked recipient email. */
     public record AddOtpResult(UUID requestId, String maskedEmail) { }
     public record VerifyOtpRequest(@NotBlank @Pattern(regexp = "[0-9]{6}") String code) { }

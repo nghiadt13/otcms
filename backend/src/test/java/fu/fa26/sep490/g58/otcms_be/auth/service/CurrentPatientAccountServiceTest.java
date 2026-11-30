@@ -110,16 +110,17 @@ class CurrentPatientAccountServiceTest {
         assertEquals("An", minResult.displayName());
         assertEquals("An", account.getDisplayName());
 
-        String hundredEmoji = "\uD83D\uDE00".repeat(100);
-        assertEquals(200, hundredEmoji.length());
-        var maxResult = service.updateDisplayName(patientActor, hundredEmoji);
-        assertEquals(hundredEmoji, maxResult.displayName());
+        String hundredLetters = "\uD835\uDC00".repeat(100);
+        assertEquals(200, hundredLetters.length());
+        var maxResult = service.updateDisplayName(patientActor, hundredLetters);
+        assertEquals(hundredLetters, maxResult.displayName());
         verify(accounts, org.mockito.Mockito.times(2)).save(account);
     }
 
     @Test
     void updateDisplayNameRejectsNullBlankShortOrOverlongInputBeforeLookup() {
-        for (String bad : new String[]{null, "   ", "A", "a".repeat(101), "\uD83D\uDE00".repeat(101)}) {
+        for (String bad : new String[]{null, "   ", "A", "a".repeat(101), "\uD835\uDC00".repeat(101),
+                "12345", "@@@@", "Nguyen_01", "\uD83D\uDE00\uD83D\uDE00"}) {
             assertEquals("VALIDATION_FAILED", assertThrows(CurrentPatientAccountException.class,
                     () -> service.updateDisplayName(patientActor, bad)).getMessage());
         }

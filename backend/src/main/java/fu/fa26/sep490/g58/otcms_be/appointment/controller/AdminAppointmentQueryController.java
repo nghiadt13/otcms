@@ -46,7 +46,8 @@ public class AdminAppointmentQueryController {
             @RequestParam(required = false) String doctorId,
             HttpServletRequest request) {
         int p = integer(page, 0), s = integer(size, 20);
-        if (p < 0 || s < 1 || s > 100) throw invalid();
+        // p > 100000: offset phải nằm trong int của JPA (size <= 100), tránh 500 khi page cực lớn.
+        if (p < 0 || p > 100000 || s < 1 || s > 100) throw invalid();
         LocalDate f = date(from), t = date(to);
         if (f != null && t != null && f.isAfter(t)) throw invalid();
         Instant lower = f == null ? null : f.atStartOfDay(properties.clinicTimeZone()).toInstant();
@@ -83,8 +84,12 @@ public class AdminAppointmentQueryController {
 
     private static LocalDate date(String raw) {
         if (raw == null) return null;
-        try { return LocalDate.parse(raw); }
+        LocalDate parsed;
+        try { parsed = LocalDate.parse(raw); }
         catch (DateTimeException exception) { throw invalid(); }
+        // Năm ảo (vd +999999999) vượt miền timestamp của DB, nên từ chối ở đây thay vì 500.
+        if (parsed.getYear() < 1900 || parsed.getYear() > 2200) throw invalid();
+        return parsed;
     }
 
     private static UUID uuid(String raw) {

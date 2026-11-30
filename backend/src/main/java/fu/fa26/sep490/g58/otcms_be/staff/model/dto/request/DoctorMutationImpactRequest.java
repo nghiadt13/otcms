@@ -2,11 +2,12 @@ package fu.fa26.sep490.g58.otcms_be.staff.model.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.UUID;
 
 public class DoctorMutationImpactRequest {
-    @NotBlank private String resourceType;
+    @NotBlank @Size(max = 64) private String resourceType;
     private UUID resourceId;
     @NotNull private Instant startsAt;
     @NotNull private Instant endsAt;

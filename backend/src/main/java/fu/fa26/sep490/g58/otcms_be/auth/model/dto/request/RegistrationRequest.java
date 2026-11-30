@@ -1,19 +1,20 @@
 package fu.fa26.sep490.g58.otcms_be.auth.model.dto.request;
 
+import fu.fa26.sep490.g58.otcms_be.common.validation.EmailFormat;
 import jakarta.validation.constraints.AssertTrue;
-import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 public class RegistrationRequest {
     @NotBlank @Size(min = 2, max = 100)
     private String fullName;
-    @NotBlank @Email @Size(max = 254)
+    @NotBlank @Pattern(regexp = EmailFormat.REGEX) @Size(max = 254)
     private String email;
     // BR-04 character and byte limits are enforced by the shared service policy, not UTF-16 @Size.
-    @NotBlank
+    @NotBlank @Size(max = 1000)
     private String password;
-    @NotBlank
+    @NotBlank @Size(max = 1000)
     private String confirmPassword;
     @AssertTrue
     private boolean patientConsent;

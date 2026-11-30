@@ -111,6 +111,12 @@ public class ClinicalApiExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> unexpected(Exception error, HttpServletRequest request) {
+        // Spring MVC request errors (missing @RequestParam, unsupported Accept, method-parameter validation...)
+        // carry their own 4xx status; they are client mistakes, never a server failure.
+        if (error instanceof org.springframework.web.ErrorResponse mvcError && mvcError.getStatusCode().is4xxClientError()) {
+            int status = mvcError.getStatusCode().value();
+            return problem(status, status == 404 ? "MSG-41" : "VALIDATION_FAILED", List.of(), request);
+        }
         return problem(500, "MSG-04", List.of(), request);
     }
 

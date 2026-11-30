@@ -64,6 +64,10 @@ public class ClinicServiceController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         if (page < 0 || size < 1 || size > 100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        // Same 200-character search cap as the web search box and the other admin lists.
+        if (q != null && q.trim().length() > 200) {
+            throw new fu.fa26.sep490.g58.otcms_be.servicecatalog.exception.ClinicServiceException("VALIDATION_FAILED");
+        }
         var result = catalog.adminCatalogPage(q, active,
                 PageRequest.of(page, size, Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id"))));
         return new ServicePageResponse(result.getContent().stream().map(mapper::toResponse).toList(),

@@ -1,6 +1,7 @@
 package fu.fa26.sep490.g58.otcms_be.staff.service.impl;
 
 import fu.fa26.sep490.g58.otcms_be.auth.service.StaffAccountDirectory;
+import fu.fa26.sep490.g58.otcms_be.auth.validation.TextSafety;
 import fu.fa26.sep490.g58.otcms_be.common.service.CoordinationGuardService;
 import fu.fa26.sep490.g58.otcms_be.staff.exception.StaffProfileException;
 import fu.fa26.sep490.g58.otcms_be.staff.model.dto.request.StaffShiftRequest;
@@ -23,6 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class StaffShiftAdminServiceImpl implements StaffShiftAdminService {
     private static final ZoneId CLINIC_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    // Shift rules (same as frontend shiftFieldRules.ts): 15-minute steps, 30 minutes to 12 hours, at most 365 days ahead.
+    private static final long MAX_DAYS_AHEAD = 365;
+    private static final long MIN_SHIFT_MINUTES = 30;
+    private static final long MAX_SHIFT_MINUTES = 12 * 60;
     private final StaffShiftAdminRepository shifts;
     private final StaffAccountDirectory accounts;
     private final ManageVisitRoomService rooms;
@@ -38,6 +43,8 @@ public class StaffShiftAdminServiceImpl implements StaffShiftAdminService {
     @Override
     public List<StaffShiftResponse> list(LocalDate from, LocalDate to, UUID staffId, String role, UUID roomId) {
         validateRange(from, to);
+        // The role filter goes to a native query parameter: refuse over-long text and U+0000 (PostgreSQL cannot compare it).
+        if (role != null && (role.length() > 64 || TextSafety.hasNul(role))) throw invalid();
         Instant start = from.atStartOfDay(CLINIC_ZONE).toInstant();
         Instant end = to.plusDays(1).atStartOfDay(CLINIC_ZONE).toInstant();
         return shifts.findShifts(start, end, staffId, role, roomId).stream().map(this::response).toList();
@@ -108,7 +115,11 @@ public class StaffShiftAdminServiceImpl implements StaffShiftAdminService {
     private void validate(StaffShiftRequest r, boolean needsStaff) {
         if (r == null || (needsStaff && r.staffId() == null) || r.roomId() == null || r.date() == null
                 || r.startTime() == null || r.endTime() == null || !r.startTime().isBefore(r.endTime())
-                || r.date().isBefore(LocalDate.now(CLINIC_ZONE))) throw invalid();
+                || r.date().isBefore(LocalDate.now(CLINIC_ZONE))
+                || r.date().isAfter(LocalDate.now(CLINIC_ZONE).plusDays(MAX_DAYS_AHEAD))
+                || !onQuarterHour(r.startTime()) || !onQuarterHour(r.endTime())) throw invalid();
+        long minutes = java.time.Duration.between(r.startTime(), r.endTime()).toMinutes();
+        if (minutes < MIN_SHIFT_MINUTES || minutes > MAX_SHIFT_MINUTES) throw invalid();
         if (r.staffId() != null) {
             UUID accountId = shifts.findActiveStaffAccount(r.staffId()).map(
                     StaffShiftAdminRepository.StaffAccountRow::getAccountId).orElseThrow(this::missing);
@@ -155,9 +166,14 @@ public class StaffShiftAdminServiceImpl implements StaffShiftAdminService {
                 row.getRoomId().toString(), row.getDisplayLabel(), row.getRoomType(), actions);
     }
 
+    private static boolean onQuarterHour(LocalTime time) {
+        return time.getMinute() % 15 == 0 && time.getSecond() == 0 && time.getNano() == 0;
+    }
     private Instant at(LocalDate date, LocalTime time) { return date.atTime(time).atZone(CLINIC_ZONE).toInstant(); }
     private void validateRange(LocalDate from, LocalDate to) {
-        if (from == null || to == null || from.isAfter(to) || to.isAfter(from.plusDays(89))) throw invalid();
+        // Years outside 2000..2200 are rejected first: they would overflow plusDays or the timestamp query parameters.
+        if (from == null || to == null || from.getYear() < 2000 || to.getYear() > 2200
+                || from.isAfter(to) || to.isAfter(from.plusDays(89))) throw invalid();
     }
     private StaffProfileException invalid() { return new StaffProfileException("STAFF_SHIFT_REQUEST_INVALID"); }
     private StaffProfileException missing() { return new StaffProfileException("STAFF_PROFILE_NOT_FOUND"); }

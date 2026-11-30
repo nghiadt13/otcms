@@ -47,6 +47,11 @@ public class CareRelationshipExceptionHandler {
     public ResponseEntity<ErrorResponse> transport(Exception error, HttpServletRequest request) {
         return problem(400, "MSG-17", request, List.of());
     }
+    /** Sai Content-Type (không phải JSON) là lỗi của client: 415, không rơi xuống 500. */
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> unsupportedMediaType(Exception error, HttpServletRequest request) {
+        return problem(415, "MSG-17", request, List.of());
+    }
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> denied(Exception error, HttpServletRequest request) {
         return problem(403, "MSG-14", request, List.of());

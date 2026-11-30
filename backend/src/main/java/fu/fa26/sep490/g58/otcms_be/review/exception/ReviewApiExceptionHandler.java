@@ -61,6 +61,9 @@ public class ReviewApiExceptionHandler {
     }
     @ExceptionHandler({MethodArgumentTypeMismatchException.class, MissingServletRequestParameterException.class})
     public ResponseEntity<ErrorResponse> query(Exception error) { return problem(400, "MSG-54", List.of()); }
+    /** Sai Content-Type (không phải JSON) là lỗi của client: 415 cùng MSG-57, không rơi xuống 500. */
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> unsupportedMediaType(Exception error) { return problem(415, "MSG-57", List.of()); }
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> denied(Exception error) { return problem(403, "MSG-50", List.of()); }
     @ExceptionHandler(Exception.class)

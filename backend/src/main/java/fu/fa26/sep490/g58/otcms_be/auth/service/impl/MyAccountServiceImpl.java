@@ -11,6 +11,7 @@ import fu.fa26.sep490.g58.otcms_be.auth.service.*;
 import fu.fa26.sep490.g58.otcms_be.common.security.AccountRole;
 import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
 import fu.fa26.sep490.g58.otcms_be.common.storage.ObjectStoragePort;
+import fu.fa26.sep490.g58.otcms_be.common.validation.PersonNameFormat;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -46,9 +47,9 @@ public class MyAccountServiceImpl implements MyAccountService {
         var account = require(actor, true, true);
         if (account.getAccountType() == AccountType.DOCTOR)
             throw new MyAccountOperationException(ACCESS_DENIED);
-        String name = requested == null ? "" : requested.trim();
-        int length = name.codePointCount(0, name.length());
-        if (length < 2 || length > 100) throw new MyAccountOperationException(INVALID_INPUT);
+        // Same name rule as registration: letters, spaces and . ' - only (no digits or symbols).
+        String name = requested == null ? "" : requested.trim().replaceAll("\\s+", " ");
+        if (!PersonNameFormat.isValid(name)) throw new MyAccountOperationException(INVALID_INPUT);
         account.setDisplayName(name);
         account.setUpdatedAt(Instant.now());
         accounts.flush();

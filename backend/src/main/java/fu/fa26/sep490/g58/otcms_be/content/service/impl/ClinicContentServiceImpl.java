@@ -168,6 +168,11 @@ public class ClinicContentServiceImpl implements ClinicContentService {
             if (start != null && end != null && start.isAfter(end)) {
                 throw new ContentOperationException(ContentOperationException.Reason.INVALID_CRITERIA);
             }
+            // Years like +999999999 parse as dates but cannot be queried; treat them as bad criteria (MSG-54).
+            if ((start != null && (start.getYear() < 1900 || start.getYear() >= 9999))
+                || (end != null && (end.getYear() < 1900 || end.getYear() >= 9999))) {
+                throw new ContentOperationException(ContentOperationException.Reason.INVALID_CRITERIA);
+            }
             return store.announcements(new ClinicContentRepository.Filters("", text(q, 200, "MSG-54", false), clean(audience),
                 start == null ? null : start.atStartOfDay(ZONE).toInstant(),
                 end == null ? null : end.plusDays(1).atStartOfDay(ZONE).toInstant(), page, size), publicOnly);

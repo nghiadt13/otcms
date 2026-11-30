@@ -37,6 +37,11 @@ public class MedicalHistoryExceptionHandler {
     public ResponseEntity<ErrorResponse> transport(Exception error, HttpServletRequest request) {
         return problem(400, "MSG-20", List.of(), request);
     }
+    /** Sai Content-Type (không phải JSON) là lỗi của client: 415, không rơi xuống 500. */
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> unsupportedMediaType(Exception error, HttpServletRequest request) {
+        return problem(415, "MSG-20", List.of(), request);
+    }
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> denied(Exception error, HttpServletRequest request) {
         return problem(403, "MSG-19", List.of(), request);

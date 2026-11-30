@@ -125,9 +125,9 @@ class MyAccountServiceImplTest {
         assertSame(updatedView, service.updateDisplayName(patientActor, "  An  "));
         assertEquals("An", entity.getDisplayName());
 
-        String hundredEmoji = "\uD83D\uDE00".repeat(100);
-        service.updateDisplayName(patientActor, hundredEmoji);
-        assertEquals(hundredEmoji, entity.getDisplayName());
+        String hundredLetters = "\uD835\uDC00".repeat(100);
+        service.updateDisplayName(patientActor, hundredLetters);
+        assertEquals(hundredLetters, entity.getDisplayName());
         verify(accounts, org.mockito.Mockito.times(2)).flush();
     }
 
@@ -136,7 +136,8 @@ class MyAccountServiceImplTest {
         AccountJpaEntity active = account(AccountType.PATIENT, AccountStatus.ACTIVE, false);
         when(accounts.findByIdForUpdate(accountId)).thenReturn(Optional.of(active));
 
-        for (String bad : new String[]{null, "   ", "X", "x".repeat(101), "\uD83D\uDE00".repeat(101)}) {
+        for (String bad : new String[]{null, "   ", "X", "x".repeat(101), "\uD835\uDC00".repeat(101),
+                "12345", "@@@@", "Nguyen_01", "\uD83D\uDE00\uD83D\uDE00"}) {
             assertEquals(Reason.INVALID_INPUT, assertThrows(MyAccountOperationException.class,
                     () -> service.updateDisplayName(patientActor, bad)).reason());
         }

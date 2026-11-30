@@ -79,6 +79,29 @@ class ClinicContentServiceImplTest {
         assertThrows(ContentOperationException.class,() -> handler.upload("<html>not an image</html>".getBytes(),"image/png"));
         verifyNoInteractions(store);
     }
+    @Test void rejectsJunkHotlineAndInvalidMarkdownLinksButAcceptsRealOnes() {
+        for (String hotline : List.of("1234", "----", "((((", "1.2.3.4", "+ + ( )", "0123456789")) {
+            assertThrows(ContentOperationException.class, () -> handler.create(new WebsiteContentInput("CLINIC_INFO", "Clinic",
+                new ClinicContact("Name", "Address", hotline, "", List.of("8-17")), null), actor), hotline);
+        }
+        when(store.insert(any(WebsiteContent.class))).thenAnswer(c -> c.getArgument(0));
+        for (String hotline : List.of("0900 000 000", "+84 900 000 000", "1900 1234", "028 3822 1234")) {
+            assertNotNull(handler.create(new WebsiteContentInput("CLINIC_INFO", "Clinic",
+                new ClinicContact("Name", "Address", hotline, "", List.of("8-17")), null), actor), hotline);
+        }
+        for (String body : List.of("[Đặt lịch](https://)", "[x](https:// abc)", "[x](javascript:alert(1))", "[x](//evil.com)", "[x]()")) {
+            assertThrows(ContentOperationException.class, () -> handler.create(new WebsiteContentInput("ABOUT_PAGE", "Giới thiệu",
+                new MarkdownBody(body), null), actor), body);
+        }
+        assertNotNull(handler.create(new WebsiteContentInput("ABOUT_PAGE", "Giới thiệu",
+            new MarkdownBody("[Đặt lịch](https://phongkham.vn/dat-lich) ![ảnh](/api/v1/public/website-images/abc)"), null), actor));
+    }
+    @Test void rejectsTitleAndMarkdownBodyOverLimit() {
+        assertThrows(ContentOperationException.class, () -> handler.create(new WebsiteContentInput("ABOUT_PAGE", "a".repeat(201),
+            new MarkdownBody("Body"), null), actor));
+        assertThrows(ContentOperationException.class, () -> handler.create(new WebsiteContentInput("ABOUT_PAGE", "Title",
+            new MarkdownBody("a".repeat(100001)), null), actor));
+    }
     @Test void uploadKeepsBytesInObjectStorageAndOnlyTheKeyInTheRow() {
         byte[] png={
             (byte)137,80,78,71,13,10,26,10,0,0,0,0

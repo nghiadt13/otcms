@@ -38,7 +38,7 @@ class ClinicServiceHandlerTest {
     @Test
     void createNormalizesNameAndPreservesSchedulingValues() {
         when(repository.save(any(ClinicServiceJpaEntity.class))).thenAnswer(call -> call.getArgument(0));
-        ClinicService service = new CreateClinicServiceServiceImpl(repository, guard).create("  MRI   Scan ", " description ", 45, 10, true);
+        ClinicService service = new CreateClinicServiceServiceImpl(repository, guard).create("  MRI   Scan ", " description ", java.math.BigDecimal.TEN, 45, 10, true);
         assertEquals("MRI Scan", service.name());
         assertEquals("description", service.description());
         assertEquals(Duration.ofMinutes(45), service.consultationDuration());
@@ -52,8 +52,8 @@ class ClinicServiceHandlerTest {
     @Test
     void rejectsInvalidDurationOrBuffer() {
         var handler = new CreateClinicServiceServiceImpl(repository, guard);
-        assertThrows(ClinicServiceException.class, () -> handler.create("Valid name", null, 0, 0, false));
-        assertThrows(ClinicServiceException.class, () -> handler.create("Valid name", null, 10, -1, false));
+        assertThrows(ClinicServiceException.class, () -> handler.create("Valid name", null, java.math.BigDecimal.TEN, 0, 0, false));
+        assertThrows(ClinicServiceException.class, () -> handler.create("Valid name", null, java.math.BigDecimal.TEN, 10, -1, false));
         verifyNoInteractions(repository);
     }
 
@@ -82,7 +82,7 @@ class ClinicServiceHandlerTest {
         when(repository.findById(id)).thenReturn(Optional.of(entity(existing)));
         when(repository.save(any(ClinicServiceJpaEntity.class))).thenAnswer(call -> call.getArgument(0));
 
-        new UpdateClinicServiceServiceImpl(repository, guard).update(id, "MRI Plus", null, 50, 5, true);
+        new UpdateClinicServiceServiceImpl(repository, guard).update(id, "MRI Plus", null, java.math.BigDecimal.TEN, 50, 5, true);
         var updateOrder = inOrder(guard, repository);
         updateOrder.verify(guard).acquire();
         updateOrder.verify(repository).findById(id);
@@ -100,11 +100,14 @@ class ClinicServiceHandlerTest {
         var row = new fu.fa26.sep490.g58.otcms_be.servicecatalog.model.LabIndicator("Hb", "g/dL",
                 new fu.fa26.sep490.g58.otcms_be.servicecatalog.model.LabIndicator.ReferenceRange(13.5, 17),
                 new fu.fa26.sep490.g58.otcms_be.servicecatalog.model.LabIndicator.ReferenceRange(12, 15));
+        // Tên chỉ số không được trùng trong cùng một dịch vụ: ba chỉ số khác tên, cùng khoảng tham chiếu.
+        var row2 = new fu.fa26.sep490.g58.otcms_be.servicecatalog.model.LabIndicator("Hct", "%", row.refMale(), row.refFemale());
+        var row3 = new fu.fa26.sep490.g58.otcms_be.servicecatalog.model.LabIndicator("RBC", "T/L", row.refMale(), row.refFemale());
         when(repository.save(any(ClinicServiceJpaEntity.class))).thenAnswer(call -> call.getArgument(0));
         var handler = new CreateClinicServiceServiceImpl(repository, guard);
         var created = handler.create("Blood panel", null,
                 fu.fa26.sep490.g58.otcms_be.servicecatalog.model.ClinicServiceType.LABORATORY,
-                java.math.BigDecimal.TEN, 20, 0, false, null, "Fast beforehand", java.util.List.of(row, row, row));
+                java.math.BigDecimal.TEN, 20, 0, false, null, "Fast beforehand", java.util.List.of(row, row2, row3));
         assertEquals(3, created.indicators().size());
         assertEquals(13.5, created.indicators().getFirst().refMale().min());
         when(repository.findById(created.id())).thenReturn(Optional.of(entity(created)));

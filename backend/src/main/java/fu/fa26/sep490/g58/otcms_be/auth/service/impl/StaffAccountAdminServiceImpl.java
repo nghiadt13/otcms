@@ -13,6 +13,7 @@ import fu.fa26.sep490.g58.otcms_be.auth.repository.*;
 import fu.fa26.sep490.g58.otcms_be.auth.service.AuthSessionService;
 import fu.fa26.sep490.g58.otcms_be.auth.service.StaffAccountAdminService;
 import fu.fa26.sep490.g58.otcms_be.auth.validation.AdministratorUsernamePolicy;
+import fu.fa26.sep490.g58.otcms_be.auth.validation.TextSafety;
 import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
 import fu.fa26.sep490.g58.otcms_be.common.security.AccountRole;
 import fu.fa26.sep490.g58.otcms_be.staff.service.DoctorProfileIdentityQueryService;
@@ -102,7 +103,8 @@ public class StaffAccountAdminServiceImpl implements StaffAccountAdminService {
     public StaffAccountDtos.Page list(AuthenticatedAccount actor, String query, String role, String status,
             int page, int size) {
         requireAdmin(actor);
-        if (page < 0 || size < 1 || size > 100 || (query != null && query.length() > 100))
+        if (page < 0 || size < 1 || size > 100 || (query != null && query.length() > 100)
+                || TextSafety.hasNul(query) || TextSafety.hasNul(role) || TextSafety.hasNul(status))
             throw failure(Reason.SEARCH_INPUT);
         AccountType type = role == null ? null : role(role, Reason.SEARCH_INPUT);
         Boolean active = switch (status == null ? "" : status) {

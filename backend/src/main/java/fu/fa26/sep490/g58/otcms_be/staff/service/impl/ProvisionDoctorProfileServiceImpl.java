@@ -32,6 +32,10 @@ public class ProvisionDoctorProfileServiceImpl implements ProvisionDoctorProfile
         if (command == null || command.accountId() == null || command.fullName() == null || command.fullName().isBlank()) {
             throw new DoctorProfileException("DOCTOR_PROFILE_INVALID");
         }
+        if (!DoctorProfileInputRules.isValid(command.fullName(), command.photoUrl(), command.workContact(),
+                command.specialties(), command.qualifications(), command.biography(),
+                command.consultationInformation(), null, null))
+            throw new DoctorProfileException("DOCTOR_PROFILE_INVALID");
         coordinationGuard.acquire();
         if (!doctorAccountTypes.isDoctorAccount(command.accountId())) {
             throw new DoctorProfileException("DOCTOR_ACCOUNT_UNAVAILABLE");
@@ -45,12 +49,12 @@ public class ProvisionDoctorProfileServiceImpl implements ProvisionDoctorProfile
         if (existing != null) {
             existing.becomeDoctor(value(command.specialties()), value(command.qualifications()),
                     value(command.biography()), value(command.consultationInformation()), false);
-            existing.updateDoctor(command.fullName().trim(), command.photoUrl(), command.workContact(),
+            existing.updateDoctor(command.fullName().trim().replaceAll("\\s+", " "), command.photoUrl(), command.workContact(),
                     existing.specialties(), existing.qualifications(), existing.biography(),
                     existing.consultationInformation());
             return DoctorProfileMapper.toModel(profiles.save(existing));
         }
-        DoctorProfile profile = new DoctorProfile(UUID.randomUUID(), command.accountId(), command.fullName().trim(),
+        DoctorProfile profile = new DoctorProfile(UUID.randomUUID(), command.accountId(), command.fullName().trim().replaceAll("\\s+", " "),
                 command.photoUrl(), command.workContact(), value(command.specialties()), value(command.qualifications()),
                 value(command.biography()), value(command.consultationInformation()), false, false, true);
         return DoctorProfileMapper.toModel(profiles.save(DoctorProfileMapper.toEntity(profile)));

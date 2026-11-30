@@ -15,6 +15,7 @@ public class EmailOtpServiceImpl implements EmailOtpService {
 
     public String generate() { return String.format(Locale.ROOT, "%06d", random.nextInt(1_000_000)); }
     public String hash(String code) { return encoder.encode(code); }
-    public boolean matches(String code, String hash) { return code != null && encoder.matches(code, hash); }
+    // A real code is 6 digits; the length guard keeps over-long input away from BCrypt (72-byte limit).
+    public boolean matches(String code, String hash) { return code != null && code.length() <= 64 && encoder.matches(code, hash); }
     public Instant expiresAt(Instant createdAt) { return createdAt.plusSeconds(600); }
 }

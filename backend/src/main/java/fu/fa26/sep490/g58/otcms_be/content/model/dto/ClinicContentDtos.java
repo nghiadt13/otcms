@@ -2,6 +2,7 @@ package fu.fa26.sep490.g58.otcms_be.content.model.dto;
 
 import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import io.swagger.v3.oas.annotations.media.Schema;
 import fu.fa26.sep490.g58.otcms_be.content.model.ContentType;
 import java.time.Instant;
@@ -12,11 +13,14 @@ import tools.jackson.databind.JsonNode;
 public final class ClinicContentDtos {
     private ClinicContentDtos() {
     }
-    public record CreateWebsiteContentRequest(@NotNull String type, @NotNull String title, @NotNull JsonNode body, String imageUrl) {
+    public record CreateWebsiteContentRequest(@NotNull @Size(max = 50) String type, @NotNull @Size(max = 2000) String title,
+        @NotNull JsonNode body, @Size(max = 2000) String imageUrl) {
     }
-    public record UpdateWebsiteContentRequest(String type, @NotNull String title, @NotNull JsonNode body, String imageUrl) {
+    public record UpdateWebsiteContentRequest(@Size(max = 50) String type, @NotNull @Size(max = 2000) String title,
+        @NotNull JsonNode body, @Size(max = 2000) String imageUrl) {
     }
-    public record PublishAnnouncementRequest(@NotNull String title, @NotNull String body, @NotNull String audience, @NotNull List<String> channels) {
+    public record PublishAnnouncementRequest(@NotNull @Size(max = 2000) String title, @NotNull @Size(max = 200000) String body,
+        @NotNull @Size(max = 100) String audience, @NotNull @Size(max = 10) List<String> channels) {
     }
     public record PageResponse<T>(List<T> items, int page, int size, long totalItems, int totalPages) {
     }

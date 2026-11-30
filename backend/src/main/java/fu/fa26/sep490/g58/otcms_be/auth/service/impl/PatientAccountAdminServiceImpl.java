@@ -13,6 +13,7 @@ import fu.fa26.sep490.g58.otcms_be.auth.repository.AccountRepository;
 import fu.fa26.sep490.g58.otcms_be.auth.repository.PatientProfileRepository;
 import fu.fa26.sep490.g58.otcms_be.auth.service.AuthSessionService;
 import fu.fa26.sep490.g58.otcms_be.auth.service.PatientAccountAdminService;
+import fu.fa26.sep490.g58.otcms_be.auth.validation.TextSafety;
 import fu.fa26.sep490.g58.otcms_be.common.security.AccountRole;
 import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
 import java.time.Instant;
@@ -46,7 +47,8 @@ public class PatientAccountAdminServiceImpl implements PatientAccountAdminServic
     public PatientAccountsPageResponse list(AuthenticatedAccount actor, String query, String status,
             int page, int size) {
         requireAdmin(actor);
-        if (page < 0 || size < 1 || size > 100 || (query != null && query.length() > 100))
+        if (page < 0 || size < 1 || size > 100 || (query != null && query.length() > 100)
+                || TextSafety.hasNul(query))
             throw new PatientAccountAdminException("VALIDATION_FAILED");
         Boolean activeOnly = switch (status == null ? "" : status.toUpperCase(Locale.ROOT)) {
             case "" -> null;

@@ -9,8 +9,8 @@ import java.util.UUID;
 
 public final class StaffAccountDtos {
     private StaffAccountDtos() { }
-    public record CreateRequest(@NotBlank String role, @NotBlank @Size(max = 64) String username,
-            @NotBlank String initialPassword) {
+    public record CreateRequest(@NotBlank @Size(max = 64) String role, @NotBlank @Size(max = 64) String username,
+            @NotBlank @Size(max = 1000) String initialPassword) {
         @Override public String toString() { return "StaffAccountCreateRequest[REDACTED]"; }
     }
     public record Created(UUID accountId, String username, String role, String status, boolean mustChangePassword) { }

@@ -13,6 +13,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice(assignableTypes = ClinicServiceController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -27,11 +28,24 @@ public class ClinicServiceValidationExceptionHandler {
     }
 
     @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class})
-    public ResponseEntity<ErrorResponse> invalid(Exception exception, HttpServletRequest request) throws Exception {
-        if (!("POST".equals(request.getMethod()) && request.getRequestURI().equals("/api/v1/admin/clinic-services"))
-                && !("PUT".equals(request.getMethod())
-                && request.getRequestURI().matches("/api/v1/admin/clinic-services/[^/]+"))) throw exception;
-        return ResponseEntity.badRequest().body(ErrorResponse.of("MSG-66", "Invalid clinic service request",
-                CorrelationIdFilter.current(request)));
+    public ResponseEntity<ErrorResponse> invalid(Exception exception, HttpServletRequest request) {
+        // Create/update of a service answers MSG-66; every other endpoint (for example doctor assignments)
+        // gets the same 400 with the module's generic code instead of Spring's default error page.
+        boolean serviceForm = ("POST".equals(request.getMethod())
+                && request.getRequestURI().equals("/api/v1/admin/clinic-services"))
+                || ("PUT".equals(request.getMethod())
+                && request.getRequestURI().matches("/api/v1/admin/clinic-services/[^/]+"));
+        return ResponseEntity.badRequest().body(ErrorResponse.of(serviceForm ? "MSG-66" : "VALIDATION_FAILED",
+                "Invalid clinic service request", CorrelationIdFilter.current(request)));
+    }
+
+    /** A malformed id, enum or flag in the path or query: an unknown service id on update/delete is MSG-50 (404). */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> invalidParameter(HttpServletRequest request) {
+        boolean serviceItem = ("PUT".equals(request.getMethod()) || "DELETE".equals(request.getMethod()))
+                && request.getRequestURI().matches("/api/v1/admin/clinic-services/[^/]+");
+        return ResponseEntity.status(serviceItem ? HttpStatus.NOT_FOUND : HttpStatus.BAD_REQUEST)
+                .body(ErrorResponse.of(serviceItem ? "MSG-50" : "VALIDATION_FAILED", "Invalid clinic service request",
+                        CorrelationIdFilter.current(request)));
     }
 }

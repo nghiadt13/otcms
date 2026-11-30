@@ -1,28 +1,52 @@
 package fu.fa26.sep490.g58.otcms_be.content.service.impl;
 
+import fu.fa26.sep490.g58.otcms_be.common.validation.EmailFormat;
+import fu.fa26.sep490.g58.otcms_be.common.validation.PhoneFormat;
 import fu.fa26.sep490.g58.otcms_be.content.exception.ContentOperationException;
 import fu.fa26.sep490.g58.otcms_be.content.model.ClinicContact;
 import fu.fa26.sep490.g58.otcms_be.content.model.ContentType;
 import fu.fa26.sep490.g58.otcms_be.content.model.MarkdownBody;
 import fu.fa26.sep490.g58.otcms_be.content.model.WebsiteBody;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 final class ContentInputValidator {
+    // Liên kết/ảnh Markdown: chỉ http(s) có tên miền chấm hoặc đường dẫn nội bộ "/...", không khoảng trắng.
+    private static final Pattern MARKDOWN_LINK = Pattern.compile("!?\\[[^\\]]*\\]\\(([^)]*)\\)");
+    private static final Pattern WEB_URL = Pattern.compile(
+        "https?://[^\\s/?#.]+(?:\\.[^\\s/?#.]+)+(?:[/?#]\\S*)?", Pattern.CASE_INSENSITIVE);
+    private static final Pattern INTERNAL_PATH = Pattern.compile("/(?!/)\\S+");
+
     private ContentInputValidator() {
+    }
+    static boolean validLinks(String markdown) {
+        var matcher = MARKDOWN_LINK.matcher(markdown);
+        while (matcher.find()) {
+            String url = matcher.group(1);
+            if (!WEB_URL.matcher(url).matches() && !INTERNAL_PATH.matcher(url).matches()) {
+                return false;
+            }
+        }
+        return true;
     }
     public static WebsiteBody body(ContentType type, WebsiteBody value) {
         if (type != ContentType.CLINIC_INFO) {
             if (!(value instanceof MarkdownBody markdown)) {
                 throw new ContentOperationException(ContentOperationException.Reason.INVALID_CONTENT);
             }
-            return new MarkdownBody(text(markdown.text(), 100000, "MSG-69", true));
+            String text = text(markdown.text(), 100000, "MSG-69", true);
+            if (!validLinks(text)) {
+                throw new ContentOperationException(ContentOperationException.Reason.INVALID_CONTENT);
+            }
+            return new MarkdownBody(text);
         }
         if (!(value instanceof ClinicContact c) || c.openingHours() == null || c.openingHours().isEmpty()
             || c.openingHours().size() > 30) {
             throw new ContentOperationException(ContentOperationException.Reason.INVALID_CONTENT);
         }
         String phone = text(c.hotline(), 20, "MSG-69", true), email = text(c.email(), 254, "MSG-69", false);
-        if (!phone.matches("[0-9 +().-]{4,20}") || (!email.isEmpty() && !email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))) {
+        // Hotline công khai: di động, số bàn hoặc tổng đài 1800/1900 (PhoneFormat dùng chung với FE).
+        if (!PhoneFormat.isValidHotline(phone) || (!email.isEmpty() && !EmailFormat.isValid(email))) {
             throw new ContentOperationException(ContentOperationException.Reason.INVALID_CONTENT);
         }
         return new ClinicContact(text(c.clinicName(), 200, "MSG-69", true), text(c.address(), 1000, "MSG-69", true), phone, email,

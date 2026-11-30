@@ -8,6 +8,6 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
 
-public record CreateVisitInvoiceRequest(@NotEmpty @Size(max = 50) List<@Valid Item> items) {
+public record CreateVisitInvoiceRequest(@NotEmpty @Size(max = 50) List<@NotNull @Valid Item> items) {
     public record Item(@NotNull UUID serviceId, @Positive int quantity) { }
 }

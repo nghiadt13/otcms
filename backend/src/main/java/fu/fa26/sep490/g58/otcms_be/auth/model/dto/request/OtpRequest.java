@@ -1,11 +1,12 @@
 package fu.fa26.sep490.g58.otcms_be.auth.model.dto.request;
 
+import fu.fa26.sep490.g58.otcms_be.common.validation.EmailFormat;
 import jakarta.validation.constraints.*;
 public class OtpRequest {
-    private @NotBlank @Email @Size(max = 254) String email;
+    private @NotBlank @Pattern(regexp = EmailFormat.REGEX) @Size(max = 254) String email;
     private @NotBlank @Pattern(regexp = "\\d{6}") String otp;
     public OtpRequest() { }
-    public OtpRequest(@NotBlank @Email @Size(max = 254) String email, @NotBlank @Pattern(regexp = "\\d{6}") String otp) {
+    public OtpRequest(@NotBlank @Pattern(regexp = EmailFormat.REGEX) @Size(max = 254) String email, @NotBlank @Pattern(regexp = "\\d{6}") String otp) {
         this.email = email;
         this.otp = otp;
     }

@@ -21,6 +21,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
 import java.net.URI;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
@@ -87,7 +88,7 @@ public class DiagnosticRequestController {
     public ImagingRequest cancel(
             @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedAccount principal,
             @PathVariable UUID requestId,
-            @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @RequestHeader("Idempotency-Key") @Pattern(regexp = "[\\x21-\\x7E]{1,128}") String idempotencyKey,
             @RequestHeader("X-Expected-Version") @Min(0) long expectedVersion,
             @Valid @RequestBody DiagnosticDtos.CancelRequest body,
             HttpServletRequest request) {
@@ -100,7 +101,7 @@ public class DiagnosticRequestController {
     public ImagingRequest transferRoom(
             @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedAccount principal,
             @PathVariable UUID requestId,
-            @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @RequestHeader("Idempotency-Key") @Pattern(regexp = "[\\x21-\\x7E]{1,128}") String idempotencyKey,
             @RequestHeader("X-Expected-Version") @Min(0) long expectedVersion,
             @Valid @RequestBody DiagnosticDtos.RoomTransferRequest body,
             HttpServletRequest request) {

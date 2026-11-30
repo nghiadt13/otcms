@@ -1,5 +1,6 @@
 package fu.fa26.sep490.g58.otcms_be.auth.service.impl;
 
+import fu.fa26.sep490.g58.otcms_be.common.validation.PersonNameFormat;
 import fu.fa26.sep490.g58.otcms_be.auth.exception.RegistrationException;
 import fu.fa26.sep490.g58.otcms_be.auth.model.dto.request.RegistrationRequest;
 import fu.fa26.sep490.g58.otcms_be.auth.model.dto.response.RegistrationResponse;
@@ -107,7 +108,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         UUID accountId = UUID.randomUUID();
         String passwordHash = passwordEncoder.encode(request.password());
         int inserted = accounts.insertIfEmailAvailable(accountId, email, AccountType.PATIENT.name(),
-                AccountStatus.PENDING_VERIFICATION.name(), passwordHash, request.fullName().trim(), now, now);
+                AccountStatus.PENDING_VERIFICATION.name(), passwordHash, request.fullName().trim().replaceAll("\\s+", " "), now, now);
         if (inserted == 0) {
             accounts.findByNormalizedEmail(email).ifPresent(account -> recordOutcome(account, "DUPLICATE_RACE_SUPPRESSED"));
             return genericResponse();
@@ -197,9 +198,8 @@ public class RegistrationServiceImpl implements RegistrationService {
                 || !password.equals(request.confirmPassword()))
             throw new RegistrationException("VALIDATION_FAILED");
 
-        String name = request.fullName().trim();
-        int nameLength = name.codePointCount(0, name.length());
-        if (nameLength < 2 || nameLength > 100) throw new RegistrationException("VALIDATION_FAILED");
+        String name = request.fullName().trim().replaceAll("\\s+", " ");
+        if (!PersonNameFormat.isValid(name)) throw new RegistrationException("VALIDATION_FAILED");
     }
 
     private void resendPendingRegistration(AccountJpaEntity account) {

@@ -15,7 +15,7 @@ public class RescheduleAppointmentRequest extends StrictRequestBody {
     public OffsetDateTime getStartTime() { return startTime; }
     public UUID getDoctorId() { return doctorId; }
     public void setDoctorId(JsonNode doctorId) { this.doctorId = strictUuid(doctorId); }
-    public void setStartTime(JsonNode startTime) { this.startTime = strictOffsetDateTime(startTime); }
+    public void setStartTime(JsonNode startTime) { this.startTime = AppointmentRequestBounds.parse(() -> strictOffsetDateTime(startTime)); }
     public String getReason() { return reason; }
     public void setReason(JsonNode reason) { this.reason = strictText(reason); }
 }

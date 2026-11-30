@@ -56,7 +56,13 @@ public class MyAccountApiExceptionHandler implements org.springframework.web.ser
                 ? problem(400, "MSG-08", r) : problem(500, "MSG-04", r);
     }
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> unexpected(Exception e, HttpServletRequest r) { return problem(500, "MSG-04", r); }
+    public ResponseEntity<ErrorResponse> unexpected(Exception e, HttpServletRequest r) {
+        // Framework client errors (406, 404, 405...) stay 4xx instead of being reported as a server failure.
+        if (e instanceof org.springframework.web.ErrorResponse framework
+                && framework.getStatusCode().is4xxClientError())
+            return problem(framework.getStatusCode().value(), "MSG-08", r);
+        return problem(500, "MSG-04", r);
+    }
 
     private ResponseEntity<ErrorResponse> problem(int status, String code, HttpServletRequest r) {
         String message = switch (code) {

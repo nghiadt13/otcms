@@ -108,7 +108,8 @@ class UC07CreateAdministratorAccountTest {
 
     @Test
     void invalidUsernameIsRejectedBeforeAnyPersistence() {
-        for (String username : new String[]{"a".repeat(65), "admin\u0000", "admin\n", "admin\u007f", "admin\uD800"}) {
+        for (String username : new String[]{"a".repeat(65), "admin\u0000", "admin\n", "admin\u007f", "admin\uD800",
+                " admin", "admin ", "ad min", "admin\u00a0"}) {
             var error = assertThrows(AdministratorAccountException.class,
                     () -> service.create(actor(AccountRole.OWNER), username, "Initial123"));
             assertEquals("VALIDATION_FAILED", error.getMessage());

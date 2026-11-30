@@ -2,12 +2,14 @@ package fu.fa26.sep490.g58.otcms_be.auth.model.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Size;
 
 /** Accepts username for current staff accounts and email for older accounts. */
 public class StaffLoginRequest {
-    private String username;
-    private String email;
-    @NotBlank private String password;
+    // Anti-abuse ceilings only: the credential check itself decides what is a valid identifier or password.
+    @Size(max = 512) private String username;
+    @Size(max = 512) private String email;
+    @NotBlank @Size(max = 1000) private String password;
     /** Không gửi thì coi như ghi nhớ. */
     private Boolean rememberMe;
 

@@ -25,6 +25,7 @@ import fu.fa26.sep490.g58.otcms_be.clinical.repository.ClinicalPrescriptionItemR
 import fu.fa26.sep490.g58.otcms_be.clinical.repository.ClinicalPrescriptionRepository;
 import fu.fa26.sep490.g58.otcms_be.clinical.security.ClinicalMedicalDocumentAccess;
 import fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalExamFieldRules;
+import fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalFollowUpDateRule;
 import fu.fa26.sep490.g58.otcms_be.clinical.service.Icd10Catalog;
 import fu.fa26.sep490.g58.otcms_be.common.audit.AuditEntry;
 import fu.fa26.sep490.g58.otcms_be.common.audit.AuditLogWriter;
@@ -142,6 +143,7 @@ public class ResultAmendmentService {
                 && blank(body.warningSigns()) && blank(body.followUpRecommendation()) && body.followUpDate() == null) {
             throw error("MSG-39");
         }
+        ClinicalFollowUpDateRule.requireNotPastWhenChanged(body.followUpDate(), exam.getFollowUpDate(), now);
         before.put("advice", adviceState(exam.getHomeCareAdvice(), exam.getActivityAdvice(), exam.getRehabilitationAdvice(),
                 exam.getWarningSigns(), exam.getFollowUpRecommendation(), exam.getFollowUpIndicated(), exam.getFollowUpDate()));
         exam.updateAfterVisitAdvice(body.homeCareAdvice(), body.activityAdvice(), body.rehabilitationAdvice(),

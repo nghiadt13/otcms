@@ -10,10 +10,11 @@ public class DoctorProfileRequest {
     private @NotBlank @Size(max = 160) String fullName;
     private @Size(max = 2048) String photoUrl;
     private @Size(max = 254) String workContact;
-    private String specialties;
-    private String qualifications;
-    private String biography;
-    private String consultationInformation;
+    // Anti-abuse ceilings; the real limits (500/200/2000/1000) are enforced by DoctorProfileInputRules (MSG-22).
+    private @Size(max = 20000) String specialties;
+    private @Size(max = 20000) String qualifications;
+    private @Size(max = 20000) String biography;
+    private @Size(max = 20000) String consultationInformation;
     public DoctorProfileRequest() { }
     public DoctorProfileRequest(@NotNull UUID accountId, @NotBlank @Size(max = 160) String fullName, @Size(max = 2048) String photoUrl, @Size(max = 254) String workContact, String specialties, String qualifications, String biography, String consultationInformation) {
         this.accountId = accountId;

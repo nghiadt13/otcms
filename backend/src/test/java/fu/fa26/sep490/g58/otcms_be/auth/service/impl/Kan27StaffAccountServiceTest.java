@@ -62,10 +62,10 @@ class Kan27StaffAccountServiceTest {
             "IMAGING_TECHNICIAN,IMAGING_TECHNICIAN"})
     void createUsesSuppliedPasswordAndNoFabricatedIdentity(String external, AccountType internal) {
         String supplied = " Abc12345 ";
-        var response = service.create(admin, external, " Exact@User ", supplied, correlation);
+        var response = service.create(admin, external, "Exact@User", supplied, correlation);
         var account = savedAccount();
         assertEquals(internal, account.getAccountType());
-        assertEquals(" Exact@User ", account.getUsername());
+        assertEquals("Exact@User", account.getUsername());
         assertNull(account.getNormalizedEmail());
         assertNull(account.getFullName());
         assertNull(account.getDisplayName());
@@ -80,8 +80,8 @@ class Kan27StaffAccountServiceTest {
         verifyNoInteractions(profiles);
         assertAudit("CREATE", account.getId());
         var order = inOrder(locks, accounts);
-        order.verify(locks).lock("administrator-username: Exact@User ");
-        order.verify(accounts).existsByUsername(" Exact@User ");
+        order.verify(locks).lock("administrator-username:Exact@User");
+        order.verify(accounts).existsByUsername("Exact@User");
         order.verify(accounts).saveAndFlush(any());
         stubTarget(account);
         assertEquals(external, service.detail(admin, account.getId()).role());
@@ -99,7 +99,8 @@ class Kan27StaffAccountServiceTest {
         return Stream.of(Arguments.of(null, false), Arguments.of("", false), Arguments.of("  ", false),
                 Arguments.of("x".repeat(64), true), Arguments.of("x".repeat(65), false),
                 Arguments.of("user\nname", false), Arguments.of("user\u007f", false),
-                Arguments.of("user\uD800", false), Arguments.of("User@clinic", true), Arguments.of("UPPER", true));
+                Arguments.of("user\uD800", false), Arguments.of(" admin", false), Arguments.of("ad min", false),
+                Arguments.of("User@clinic", true), Arguments.of("UPPER", true));
     }
     @ParameterizedTest @MethodSource("usernames")
     void usernamePolicyPreservesExactCase(String username, boolean valid) {

@@ -59,6 +59,13 @@ class PatientProfileT007PostgresIntegrationTest {
     @Autowired DataSource dataSource;
     @Autowired PlatformTransactionManager transactions;
     @Autowired MockMvc mvc;
+    /** Unique letters-only suffix so generated names stay valid (digits and hyphens are rejected in names). */
+    static String letters() {
+        StringBuilder out = new StringBuilder();
+        for (char c : UUID.randomUUID().toString().replace("-", "").toCharArray())
+            out.append(Character.isDigit(c) ? (char) ('g' + (c - '0')) : c);
+        return out.toString();
+    }
     final UUID actor = UUID.randomUUID();
     final LocalDate dob = LocalDate.of(2000, 1, 2);
     @BeforeEach void receptionist() { account(actor, "RECEPTIONIST"); }
@@ -73,11 +80,11 @@ class PatientProfileT007PostgresIntegrationTest {
     @Test void createPersistsAdministrativeFieldsWithoutCreatingAnAccount() {
         int before = jdbc.queryForObject("select count(*) from accounts", Integer.class);
         var saved = service.create(actor, "Nguyễn An", "0912345678", "GUARDIAN", dob, "OTHER",
-                " Address ", "12345", "PERSONAL_ID");
+                " Address ", "A12345678", "PERSONAL_ID");
         em.flush(); em.clear();
         var entity = repository.findById(saved.id()).orElseThrow();
         assertNull(entity.getAccountId()); assertNull(entity.getAccount());
-        assertEquals("Address", entity.getAddress()); assertEquals("12345", entity.getNationalId());
+        assertEquals("Address", entity.getAddress()); assertEquals("A12345678", entity.getNationalId());
         assertEquals("PERSONAL_ID", entity.getIdentityDocumentType().name());
         assertFalse(service.detail(actor, saved.id()).hasAccount());
         assertEquals(before, jdbc.queryForObject("select count(*) from accounts", Integer.class));
@@ -162,7 +169,7 @@ class PatientProfileT007PostgresIntegrationTest {
     }
     @Test @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void competingCreatesUseTheExistingCoordinationGuardToPreventDuplicates() throws Exception {
-        String name = "Concurrent " + UUID.randomUUID();
+        String name = "Concurrent " + letters();
         UUID secondActor = UUID.randomUUID();
         account(secondActor, "RECEPTIONIST");
         var pool = Executors.newFixedThreadPool(2);
@@ -184,7 +191,7 @@ class PatientProfileT007PostgresIntegrationTest {
 
     @Test @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void sequentialCreateReturnsConflictForNormalizedDuplicate() throws Exception {
-        String name = "Sequential " + UUID.randomUUID();
+        String name = "Sequential " + letters();
         assertEquals(201, createRequest(actor, name).getResponse().getStatus());
 
         var duplicate = createRequest(actor, "  " + name.toUpperCase(Locale.ROOT) + "  ", "+84 912 345 678");
@@ -196,7 +203,7 @@ class PatientProfileT007PostgresIntegrationTest {
 
     @Test @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void createTimesOutWhileAnotherReceptionistTransactionStillHoldsTheGuard() throws Exception {
-        String name = "Lock timeout " + UUID.randomUUID();
+        String name = "Lock timeout " + letters();
         String phone = "0987654321";
         UUID secondActor = UUID.randomUUID();
         account(secondActor, "RECEPTIONIST");

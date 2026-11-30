@@ -4,6 +4,7 @@ import fu.fa26.sep490.g58.otcms_be.clinical.exception.ClinicalOperationException
 import fu.fa26.sep490.g58.otcms_be.clinical.model.entity.ClinicalExaminationJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.clinical.repository.ClinicalExaminationRepository;
 import fu.fa26.sep490.g58.otcms_be.clinical.service.AfterVisitAdviceService;
+import fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalFollowUpDateRule;
 import fu.fa26.sep490.g58.otcms_be.clinical.service.VisitClinicalContextPort;
 import java.time.Clock;
 import java.util.UUID;
@@ -34,6 +35,7 @@ public class AfterVisitAdviceServiceImpl implements AfterVisitAdviceService {
         var now = clock.instant();
         var examination = examinations.findByVisitId(command.visitId())
                 .orElseThrow(() -> new ClinicalOperationException("MSG-41"));
+        ClinicalFollowUpDateRule.requireNotPastWhenChanged(command.followUpDate(), examination.getFollowUpDate(), now);
         examination.updateAfterVisitAdvice(command.homeCareAdvice(), command.activityAdvice(),
                 command.rehabilitationAdvice(), command.warningSigns(), command.followUpRecommendation(), now);
         examination.setFollowUpDate(command.followUpDate());

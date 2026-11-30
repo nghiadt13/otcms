@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size;
 import tools.jackson.databind.JsonNode;
 
 public class UpdateAppointmentStatusRequest extends StrictRequestBody {
-    @NotBlank private String targetStatus;
+    @NotBlank @Size(max = 50) private String targetStatus;
     @Size(max = 1002) private String reason;
     private boolean reasonPropertyPresent;
 

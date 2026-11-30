@@ -8,6 +8,7 @@ import fu.fa26.sep490.g58.otcms_be.imaging.exception.ImagingOperationOutcome;
 import fu.fa26.sep490.g58.otcms_be.imaging.service.impl.ImagingViewerGrantService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.time.Duration;
 import java.time.Instant;
@@ -20,6 +21,7 @@ import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -29,6 +31,8 @@ import org.springframework.web.bind.annotation.RestController;
 /** Creates study-scoped HttpOnly grant cookies; neither the token nor archive URL enters the JSON body. */
 @RestController
 @RequestMapping("/api/v1/imaging/studies")
+// @Validated enables the @Pattern on the studyRef path variable; without it the constraint is never checked.
+@Validated
 public class ImagingViewerGrantController {
     private final ImagingViewerGrantService grants;
     private final boolean cookieSecure;
@@ -71,7 +75,7 @@ public class ImagingViewerGrantController {
                 .body(new ViewerGrantResponse(grant.expiresAt(), grant.studyInstanceUid()));
     }
 
-    public record ViewerGrantRequest(@Pattern(regexp = "DOCTOR_REVIEW|PATIENT_VIEW|TECHNICIAN_ASSIGNED")
+    public record ViewerGrantRequest(@NotNull @Pattern(regexp = "DOCTOR_REVIEW|PATIENT_VIEW|TECHNICIAN_ASSIGNED")
             String purpose) { }
     public record ViewerGrantResponse(Instant expiresAt, String studyInstanceUid) { }
 }

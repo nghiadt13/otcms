@@ -64,6 +64,21 @@ public class AppointmentBookingExceptionHandler {
                 CorrelationIdFilter.current(request)));
     }
 
+    /** UUID/ngày/số sai kiểu trong path hoặc query, hoặc thiếu tham số bắt buộc: lỗi 400 cùng mã MSG-31. */
+    @ExceptionHandler({org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
+            org.springframework.web.bind.MissingServletRequestParameterException.class})
+    public ResponseEntity<ErrorResponse> invalidParameter(Exception exception, HttpServletRequest request) {
+        return ResponseEntity.badRequest().body(ErrorResponse.of("MSG-31", "Invalid request parameter",
+                CorrelationIdFilter.current(request)));
+    }
+
+    /** Sai Content-Type (không phải JSON): 415 thay vì thân lỗi mặc định của Spring. */
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> unsupportedMediaType(Exception exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).body(ErrorResponse.of("MSG-31",
+                "Unsupported content type", CorrelationIdFilter.current(request)));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> invalidRequest(MethodArgumentNotValidException exception,
             HttpServletRequest request) {

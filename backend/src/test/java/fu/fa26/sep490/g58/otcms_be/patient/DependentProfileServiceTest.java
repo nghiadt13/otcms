@@ -64,7 +64,7 @@ class DependentProfileServiceTest {
         });
         when(patients.isActivePatient(actor)).thenReturn(true);
         when(profiles.findPatientProfile(actor)).thenReturn(Optional.of(own));
-        when(profiles.findProfile(target)).thenReturn(Optional.of(profile(recipient, "CCCD", "123")));
+        when(profiles.findProfile(target)).thenReturn(Optional.of(profile(recipient, "CCCD", "012345678901")));
     }
     ProfileRecord profile(UUID account, String type, String number) {
         return new ProfileRecord(target, account, "Nguyễn An", null, null, dob, "OTHER", null, number, type, 0);
@@ -85,7 +85,7 @@ class DependentProfileServiceTest {
 
     @Test void branchACreatesWithoutAccountContactAddressOrEmail() {
         when(profiles.create(any(), isNull())).thenAnswer(invocation -> invocation.getArgument(0));
-        var result = service.add(actor, request("123", "CCCD"));
+        var result = service.add(actor, request("012345678901", "CCCD"));
         assertEquals("LINKED", result.result());
         assertFalse(result.profile().hasAccount());
         assertNull(result.profile().phoneCanonical()); assertNull(result.profile().phoneOwnerType());
@@ -99,10 +99,10 @@ class DependentProfileServiceTest {
         verifyNoInteractions(email, challenges, accounts);
     }
     @Test void branchBSendsOnlyToLinkedAccountAndHashesOtp() {
-        existing(profile(recipient, "CCCD", "123"));
+        existing(profile(recipient, "CCCD", "012345678901"));
         when(accounts.find(recipient)).thenReturn(Optional.of(new MyAccountQueryService.MyAccountView(recipient,
                 "PATIENT", "dependent@example.test", "Dependent")));
-        var result = service.add(actor, request("123", "CCCD"));
+        var result = service.add(actor, request("012345678901", "CCCD"));
         assertEquals("OTP_SENT", result.result()); assertEquals("***@example.test", result.maskedEmail());
         var sent = ArgumentCaptor.forClass(String.class);
         verify(email).sendVerificationCode(eq("dependent@example.test"), sent.capture(), eq(recipient));
@@ -116,17 +116,17 @@ class DependentProfileServiceTest {
     }
     @ParameterizedTest @NullSource @ValueSource(strings = {"PERSONAL_ID", "PASSPORT"})
     void nonCccdOrLegacyRequiresCounter(String type) {
-        existing(profile(recipient, type, "123"));
+        existing(profile(recipient, type, "012345678901"));
         when(accounts.find(recipient)).thenReturn(Optional.of(new MyAccountQueryService.MyAccountView(recipient,
                 "PATIENT", "dependent@example.test", "Dependent")));
-        assertEquals("COUNTER_REQUIRED", service.add(actor, request("123", type == null ? "CCCD" : type)).result());
+        assertEquals("COUNTER_REQUIRED", service.add(actor, request("012345678901", type == null ? "CCCD" : type)).result());
         verifyNoInteractions(email, challenges);
     }
     @Test void accountlessAndMissingEmailRequireCounter() {
-        existing(profile(null, "CCCD", "123"));
-        assertEquals("COUNTER_REQUIRED", service.add(actor, request("123", "CCCD")).result());
-        existing(profile(recipient, "CCCD", "123"));
-        assertEquals("COUNTER_REQUIRED", service.add(actor, request("123", "CCCD")).result());
+        existing(profile(null, "CCCD", "012345678901"));
+        assertEquals("COUNTER_REQUIRED", service.add(actor, request("012345678901", "CCCD")).result());
+        existing(profile(recipient, "CCCD", "012345678901"));
+        assertEquals("COUNTER_REQUIRED", service.add(actor, request("012345678901", "CCCD")).result());
         verifyNoInteractions(email, challenges);
     }
     @Test void missingDocumentRequiresCounter() {
@@ -135,40 +135,40 @@ class DependentProfileServiceTest {
         verifyNoInteractions(email, challenges);
     }
     @Test void ambiguitySelfTypeMismatchAndDuplicateFailClosed() {
-        var p = profile(recipient, "CCCD", "123");
-        when(profiles.matchDependent(anyString(), eq(dob), eq("123"))).thenReturn(List.of(p, p));
-        code("CARE_LINK_NOT_AVAILABLE", () -> service.add(actor, request("123", "CCCD")));
-        existing(profile(actor, "CCCD", "123"));
-        code("CARE_LINK_NOT_AVAILABLE", () -> service.add(actor, request("123", "CCCD")));
+        var p = profile(recipient, "CCCD", "012345678901");
+        when(profiles.matchDependent(anyString(), eq(dob), eq("012345678901"))).thenReturn(List.of(p, p));
+        code("CARE_LINK_NOT_AVAILABLE", () -> service.add(actor, request("012345678901", "CCCD")));
+        existing(profile(actor, "CCCD", "012345678901"));
+        code("CARE_LINK_NOT_AVAILABLE", () -> service.add(actor, request("012345678901", "CCCD")));
         existing(p);
-        code("CARE_LINK_NOT_AVAILABLE", () -> service.add(actor, request("123", "PASSPORT")));
+        code("CARE_LINK_NOT_AVAILABLE", () -> service.add(actor, request("012345678901", "PASSPORT")));
         when(links.findFirstByRequesterAccountIdAndDependentPatientProfileIdAndStateIn(eq(actor), eq(target), any()))
                 .thenReturn(Optional.of(CareRelationshipMapper.toEntity(link(State.REQUESTED, PendingReason.COUNTER))));
-        code("CARE_LINK_NOT_AVAILABLE", () -> service.add(actor, request("123", "CCCD")));
+        code("CARE_LINK_NOT_AVAILABLE", () -> service.add(actor, request("012345678901", "CCCD")));
         verifyNoInteractions(email, challenges);
     }
     @Test void duplicateNationalIdOnAddAndUpdateFailsClosed() {
-        when(profiles.nationalIdTaken("123", null)).thenReturn(true);
-        code("CARE_LINK_NOT_AVAILABLE", () -> service.add(actor, request("123", "CCCD")));
+        when(profiles.nationalIdTaken("012345678901", null)).thenReturn(true);
+        code("CARE_LINK_NOT_AVAILABLE", () -> service.add(actor, request("012345678901", "CCCD")));
         verify(profiles, never()).create(any(), any());
 
-        when(profiles.findProfile(target)).thenReturn(Optional.of(profile(null, "CCCD", "123")));
+        when(profiles.findProfile(target)).thenReturn(Optional.of(profile(null, "CCCD", "012345678901")));
         when(links.findFirstByRequesterAccountIdAndDependentPatientProfileIdAndStateIn(eq(actor), eq(target), any()))
                 .thenReturn(Optional.of(CareRelationshipMapper.toEntity(link(State.CONFIRMED, null))));
-        when(profiles.nationalIdTaken("123", target)).thenReturn(true);
+        when(profiles.nationalIdTaken("012345678901", target)).thenReturn(true);
         code("CARE_LINK_NOT_AVAILABLE", () -> service.update(actor, target,
-                new UpdateDependentRequest("Nguyễn An", dob, "OTHER", "0912345678", "Hà Nội", "123", "CCCD")));
+                new UpdateDependentRequest("Nguyễn An", dob, "OTHER", "0912345678", "Hà Nội", "012345678901", "CCCD")));
         verify(profiles, never()).update(any(), anyLong());
     }
     @Test void rateLimitAndDeliveryFailureUseSafeCodes() {
-        var p = profile(recipient, "CCCD", "123"); existing(p);
+        var p = profile(recipient, "CCCD", "012345678901"); existing(p);
         when(accounts.find(recipient)).thenReturn(Optional.of(new MyAccountQueryService.MyAccountView(recipient,
                 "PATIENT", "dependent@example.test", "Dependent")));
         when(challenges.countRecipientSince(eq(recipient), any())).thenReturn(3L);
-        code("RATE_LIMIT_EXCEEDED", () -> service.add(actor, request("123", "CCCD")));
+        code("RATE_LIMIT_EXCEEDED", () -> service.add(actor, request("012345678901", "CCCD")));
         when(challenges.countRecipientSince(eq(recipient), any())).thenReturn(0L);
         doThrow(new IllegalStateException("internal details")).when(email).sendVerificationCode(any(), any(), any());
-        code("EMAIL_DELIVERY_UNAVAILABLE", () -> service.add(actor, request("123", "CCCD")));
+        code("EMAIL_DELIVERY_UNAVAILABLE", () -> service.add(actor, request("012345678901", "CCCD")));
     }
     @ParameterizedTest @ValueSource(strings = {"equal", "expired", "exhausted", "consumed", "superseded"})
     void invalidChallengeConditionsShareSameCode(String condition) {
@@ -228,9 +228,9 @@ class DependentProfileServiceTest {
     }
     @Test void sharedValidationRetainsNameAndDocumentRules() {
         var p = AdministrativeProfileFields.record(target, null, " Nguyễn   An ", null, null, dob,
-                "other", null, " 123 ", "CCCD", 0, false, true);
-        assertEquals("Nguyễn An", p.fullName()); assertEquals("123", p.nationalId());
+                "other", null, " 012345678901 ", "CCCD", 0, false, true);
+        assertEquals("Nguyễn An", p.fullName()); assertEquals("012345678901", p.nationalId());
         assertThrows(PatientProfileException.class, () -> AdministrativeProfileFields.record(target, null,
-                "Name", "bad", null, dob, "OTHER", null, "123", "CCCD", 0, false, true));
+                "Name", "bad", null, dob, "OTHER", null, "012345678901", "CCCD", 0, false, true));
     }
 }

@@ -5,6 +5,7 @@ import fu.fa26.sep490.g58.otcms_be.auth.model.entity.AccountJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.auth.model.entity.enums.AccountType;
 import fu.fa26.sep490.g58.otcms_be.auth.repository.AccountRepository;
 import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
+import fu.fa26.sep490.g58.otcms_be.common.validation.PersonNameFormat;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,9 +41,9 @@ public class CurrentPatientAccountService {
 
     @Transactional
     public CurrentPatientAccount updateDisplayName(AuthenticatedAccount actor, String requestedName) {
-        String displayName = requestedName == null ? "" : requestedName.trim();
-        int length = displayName.codePointCount(0, displayName.length());
-        if (length < 2 || length > 100) throw new CurrentPatientAccountException("VALIDATION_FAILED");
+        // Same name rule as registration: letters, spaces and . ' - only (no digits or symbols).
+        String displayName = requestedName == null ? "" : requestedName.trim().replaceAll("\\s+", " ");
+        if (!PersonNameFormat.isValid(displayName)) throw new CurrentPatientAccountException("VALIDATION_FAILED");
 
         AccountJpaEntity account = patientAccount(actor);
         account.setDisplayName(displayName);

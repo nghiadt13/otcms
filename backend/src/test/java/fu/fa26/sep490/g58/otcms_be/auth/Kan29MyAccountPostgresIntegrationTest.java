@@ -121,7 +121,7 @@ class Kan29MyAccountPostgresIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.displayName").value("Account name"));
     }
 
-    @ParameterizedTest @ValueSource(strings = {"", "a", "  ", "toolong"})
+    @ParameterizedTest @ValueSource(strings = {"", "a", "  ", "toolong", "12345", "@@@@", "Nguyen_01"})
     void invalidName(String value) throws Exception {
         if (value.equals("toolong")) value = "a".repeat(101);
         mvc.perform(patch("/api/v1/me").with(csrf()).header("Authorization", "Bearer " + token)
@@ -130,7 +130,7 @@ class Kan29MyAccountPostgresIntegrationTest {
     }
 
     @Test void unicodeNameCountsCodePointsAndRejectsUnknownFields() throws Exception {
-        String name = "\uD83D\uDE00".repeat(100);
+        String name = "\uD835\uDC00".repeat(100);
         mvc.perform(patch("/api/v1/me").with(csrf()).header("Authorization", "Bearer " + token)
                 .contentType("application/json").content(json.writeValueAsString(Map.of("displayName", name))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.displayName").value(name));
@@ -368,7 +368,7 @@ class Kan29MyAccountPostgresIntegrationTest {
     }
     String profileBody(int version, String name) {
         return json.writeValueAsString(Map.of("fullName",name,"phone","0912345678","phoneOwnerType","PATIENT", "dateOfBirth","2000-01-02",
-                "gender","OTHER","address"," Hanoi ","nationalId","12345","identityDocumentType","CCCD","version",version));
+                "gender","OTHER","address"," Hanoi ","nationalId","012345678901","identityDocumentType","CCCD","version",version));
     }
     byte[] png(int size) {
         byte[] valid = encodeImage("png");

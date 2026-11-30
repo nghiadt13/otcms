@@ -207,7 +207,7 @@ public class PasswordRecoveryServiceImpl implements PasswordRecoveryService {
                 .orElseThrow(() -> new PasswordRecoveryException("AUTHENTICATION_FAILED"));
         if (account.getStatus() != AccountStatus.ACTIVE || account.getPasswordHash() == null
                 || request.currentPassword() == null
-                || !encoder.matches(request.currentPassword(), account.getPasswordHash())) {
+                || !currentPasswordMatches(request.currentPassword(), account.getPasswordHash())) {
             throw new PasswordRecoveryException("CURRENT_PASSWORD_INVALID");
         }
         if (encoder.matches(request.newPassword(), account.getPasswordHash())) {
@@ -220,6 +220,15 @@ public class PasswordRecoveryServiceImpl implements PasswordRecoveryService {
         accounts.save(account);
         challenges.supersedeCurrent(accountId, VerificationPurpose.PASSWORD_RESET, Instant.now(clock));
         sessions.revokeAll(account.getId());
+    }
+
+    /** BCrypt throws IllegalArgumentException for a password over 72 bytes; such input cannot be the current password. */
+    private boolean currentPasswordMatches(String raw, String hash) {
+        try {
+            return encoder.matches(raw, hash);
+        } catch (IllegalArgumentException tooLong) {
+            return false;
+        }
     }
 
     private String token() {

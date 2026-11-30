@@ -45,6 +45,7 @@ public class ClinicalPastMedicalRecordsServiceImpl implements ClinicalPastMedica
     public HistoryResponse getPastMedicalRecords(UUID currentVisitId, UUID doctorId, UUID accountId, int page, int size,
             LocalDate date) {
         if (currentVisitId == null || page < 0 || size < 1 || size > 50) throw error("MSG-39");
+        ClinicalQueryDateRule.requireSane(date);
         if (doctorId == null || accountId == null || !accounts.isActiveDoctorAccount(accountId)) throw error("MSG-40");
         var context = contexts.getVisitContext(currentVisitId);
         if (context == null) throw error("MSG-41");

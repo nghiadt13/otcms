@@ -17,13 +17,13 @@ public final class ClinicalDtos {
 
     // Unknown properties are ignored; caller-supplied identities/status never enter commands.
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record ExaminationRequest(String reasonForVisit, String symptoms, String examinationFindings,
-            @Size(max = 120) String injuryBodySite, @Size(max = 24) String injurySide,
-            String injuryMechanism, List<@NotNull @Valid DiagnosisRequest> diagnoses,
-            String injuryDescription, List<String> treatmentDirections) { }
+    public record ExaminationRequest(@Size(max = 2000) String reasonForVisit, @Size(max = 2000) String symptoms,
+            @Size(max = 2000) String examinationFindings, @Size(max = 120) String injuryBodySite, @Size(max = 24) String injurySide,
+            @Size(max = 20000) String injuryMechanism, @Size(max = 50) List<@NotNull @Valid DiagnosisRequest> diagnoses,
+            @Size(max = 20000) String injuryDescription, @Size(max = 20) List<String> treatmentDirections) { }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record DiagnosisRequest(String code, DiagnosisType type) { }
+    public record DiagnosisRequest(@Size(max = 32) String code, DiagnosisType type) { }
 
     public record DiagnosisResponse(String code, DiagnosisType type) { }
 
@@ -33,8 +33,9 @@ public final class ClinicalDtos {
             String injuryDescription, List<String> treatmentDirections) { }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record AdviceRequest(String homeCareAdvice, String activityAdvice, String rehabilitationAdvice,
-            String warningSigns, String followUpRecommendation, Boolean followUpIndicated, LocalDate followUpDate) {
+    public record AdviceRequest(@Size(max = 2000) String homeCareAdvice, @Size(max = 2000) String activityAdvice,
+            @Size(max = 2000) String rehabilitationAdvice, @Size(max = 2000) String warningSigns,
+            @Size(max = 2000) String followUpRecommendation, Boolean followUpIndicated, LocalDate followUpDate) {
         public AdviceRequest(String homeCareAdvice, String activityAdvice, String rehabilitationAdvice,
                 String warningSigns, String followUpRecommendation) {
             this(homeCareAdvice, activityAdvice, rehabilitationAdvice, warningSigns, followUpRecommendation, null, null);
@@ -63,10 +64,10 @@ public final class ClinicalDtos {
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record AmendmentRequest(@Valid ExaminationRequest examination, @Valid AdviceRequest advice,
-            @Valid PrescriptionAmendment prescription, @Size(max = 2000) String reason) { }
+            @Valid PrescriptionAmendment prescription, @Size(max = 20000) String reason) { }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record PrescriptionAmendment(List<@NotNull @Valid ItemRequest> items) { }
+    public record PrescriptionAmendment(@Size(max = 100) List<@NotNull @Valid ItemRequest> items) { }
 
     public record AmendmentResponse(UUID documentId, long version) { }
 

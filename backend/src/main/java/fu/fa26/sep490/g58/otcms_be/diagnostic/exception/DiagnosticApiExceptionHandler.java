@@ -83,7 +83,8 @@ public class DiagnosticApiExceptionHandler {
 
     @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class,
             MethodArgumentTypeMismatchException.class, IllegalArgumentException.class,
-            jakarta.validation.ConstraintViolationException.class})
+            jakarta.validation.ConstraintViolationException.class,
+            org.springframework.web.method.annotation.HandlerMethodValidationException.class})
     public ResponseEntity<ErrorResponse> invalid(Exception exception, HttpServletRequest request) {
         return ResponseEntity.badRequest().body(ErrorResponse.of(isFindings(request.getRequestURI()) ? "MSG-39" : "VALIDATION_FAILED", "Invalid diagnostic request",
                 CorrelationIdFilter.current(request)));

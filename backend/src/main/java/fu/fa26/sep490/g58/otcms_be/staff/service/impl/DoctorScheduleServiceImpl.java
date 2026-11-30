@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DoctorScheduleServiceImpl implements DoctorScheduleService {
     private static final Duration MAX_RANGE = Duration.ofDays(90);
+    private static final Instant EARLIEST = Instant.parse("2000-01-01T00:00:00Z");
+    private static final Instant LATEST = Instant.parse("2200-01-01T00:00:00Z");
     private final StaffProfileRepository profiles;
     private final DoctorWorkShiftRepository shifts;
 
@@ -47,7 +49,9 @@ public class DoctorScheduleServiceImpl implements DoctorScheduleService {
     }
 
     private void validateRange(Instant from, Instant to) {
-        if (from == null || to == null || !from.isBefore(to) || Duration.between(from, to).compareTo(MAX_RANGE) > 0) {
+        // Instants outside 2000..2200 are rejected before they reach the timestamp query parameters.
+        if (from == null || to == null || !from.isBefore(to) || from.isBefore(EARLIEST) || to.isAfter(LATEST)
+                || Duration.between(from, to).compareTo(MAX_RANGE) > 0) {
             throw new DoctorProfileException("DOCTOR_SCHEDULE_RANGE_INVALID");
         }
     }

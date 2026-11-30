@@ -34,6 +34,12 @@ public class MyPatientProfileApiExceptionHandler {
             org.springframework.http.converter.HttpMessageNotReadableException.class})
     public ResponseEntity<ErrorResponse> invalid(Exception e, HttpServletRequest r) { return problem(400, "MSG-08", List.of(), r); }
 
+    /** Sai Content-Type (không phải JSON) là lỗi của client: 415, không rơi xuống 500. */
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> unsupportedMediaType(Exception e, HttpServletRequest r) {
+        return problem(415, "MSG-08", List.of(), r);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> unexpected(Exception e, HttpServletRequest r) { return problem(500, "MSG-04", List.of(), r); }
 

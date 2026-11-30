@@ -1,5 +1,6 @@
 package fu.fa26.sep490.g58.otcms_be.staff.service.impl;
 
+import fu.fa26.sep490.g58.otcms_be.auth.validation.TextSafety;
 import fu.fa26.sep490.g58.otcms_be.common.service.CoordinationGuardService;
 import fu.fa26.sep490.g58.otcms_be.staff.exception.DoctorProfileException;
 import fu.fa26.sep490.g58.otcms_be.staff.model.dto.request.DoctorIntroduction;
@@ -26,6 +27,10 @@ public class OwnDoctorIntroductionService {
 
     @Transactional
     public DoctorIntroduction update(UUID accountId, DoctorIntroduction request) {
+        // Specialties are free text: comma separated labels without stray symbols (limits are on the DTO).
+        if (!DoctorProfileInputRules.validSpecialties(request.specialties())
+                || TextSafety.hasNul(request.qualifications()) || TextSafety.hasNul(request.biography()))
+            throw new DoctorProfileException("DOCTOR_PROFILE_INVALID");
         guard.acquire();
         var profile = requireOwnProfile(accountId);
         profile.updateIntroduction(request.specialties().trim(), request.qualifications().trim(),

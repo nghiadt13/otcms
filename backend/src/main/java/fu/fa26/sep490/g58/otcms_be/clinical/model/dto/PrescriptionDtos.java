@@ -15,7 +15,7 @@ import tools.jackson.databind.deser.std.StdDeserializer;
 public final class PrescriptionDtos {
     private PrescriptionDtos() { }
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record DraftRequest(@NotEmpty List<@NotNull @Valid ItemRequest> items,
+    public record DraftRequest(@NotEmpty @Size(max = 100) List<@NotNull @Valid ItemRequest> items,
             @NotNull @Min(0) @JsonDeserialize(using = StrictVersion.class) Long version) {
         @Override public String toString() { return "DraftRequest[redacted]"; }
     }

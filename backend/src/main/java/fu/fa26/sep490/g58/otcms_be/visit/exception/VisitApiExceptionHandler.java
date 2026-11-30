@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice(assignableTypes = {
@@ -92,6 +93,17 @@ public class VisitApiExceptionHandler {
         String code = isRoomAdmin(uri) ? "MSG-62"
                 : (usesMsgCodes(uri) || uri.startsWith("/api/v1/public/queue/")) ? "MSG-39" : "VALIDATION_FAILED";
         return ResponseEntity.badRequest().body(ErrorResponse.of(code, "Invalid request parameter",
+                CorrelationIdFilter.current(request)));
+    }
+
+    /** A required query parameter (for example the queue stage) is absent: same 400 contract as a malformed one. */
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ErrorResponse> missingParam(MissingServletRequestParameterException exception,
+            HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        String code = isRoomAdmin(uri) ? "MSG-62"
+                : (usesMsgCodes(uri) || uri.startsWith("/api/v1/public/queue/")) ? "MSG-39" : "VALIDATION_FAILED";
+        return ResponseEntity.badRequest().body(ErrorResponse.of(code, "Missing request parameter",
                 CorrelationIdFilter.current(request)));
     }
 

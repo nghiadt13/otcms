@@ -47,7 +47,8 @@ public class ImagingApiExceptionHandler {
     }
 
     @ExceptionHandler({HandlerMethodValidationException.class, MissingRequestHeaderException.class,
-            IllegalArgumentException.class})
+            IllegalArgumentException.class, org.springframework.http.converter.HttpMessageNotReadableException.class,
+            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class})
     public ResponseEntity<ErrorResponse> malformedRequest(Exception exception, HttpServletRequest request) {
         return ResponseEntity.badRequest().body(ErrorResponse.of(isIngest(request.getRequestURI()) ? "MSG-39" : "VALIDATION_FAILED",
                 "Invalid imaging request", CorrelationIdFilter.current(request)));
@@ -68,8 +69,9 @@ public class ImagingApiExceptionHandler {
                 || outcome == ImagingOperationOutcome.RECORD_NOT_FOUND ? "UNAUTHORIZED_RECORD"
                 : outcome == ImagingOperationOutcome.FILE_INVALID ? "IMAGING_FILE_INVALID" : outcome.name();
         if (isIngest(request.getRequestURI())) {
-            code = outcome == ImagingOperationOutcome.FILE_INVALID && hasUnsupportedZipEntry(exception)
-                    ? "IMAGING_UNSUPPORTED_ZIP_ENTRY_TYPE"
+            String fileCode = outcome == ImagingOperationOutcome.FILE_INVALID ? specificFileCode(exception) : null;
+            code = fileCode != null
+                    ? fileCode
                     : switch (outcome) {
                         case UNAUTHORIZED_RECORD -> "MSG-40";
                         case RECORD_NOT_FOUND -> "MSG-41";
@@ -88,8 +90,20 @@ public class ImagingApiExceptionHandler {
                 || uri.startsWith("/api/v1/imaging/requests/") && uri.contains("/ingest-operations");
     }
 
-    private static boolean hasUnsupportedZipEntry(ImagingOperationException exception) {
+    /**
+     * Mã riêng cho lỗi file khi ingest để FE nêu đúng nguyên nhân (vượt dung lượng, quá số file, file rỗng).
+     * Không khớp thì null và giữ MSG-47 chung.
+     */
+    private static String specificFileCode(ImagingOperationException exception) {
         Throwable cause = exception.getCause();
-        return cause != null && "UNSUPPORTED_ZIP_ENTRY_TYPE".equals(cause.getMessage());
+        String reason = cause == null ? null : cause.getMessage();
+        if (reason == null) return null;
+        return switch (reason) {
+            case "UNSUPPORTED_ZIP_ENTRY_TYPE" -> "IMAGING_UNSUPPORTED_ZIP_ENTRY_TYPE";
+            case "BODY_TOO_LARGE" -> "IMAGING_UPLOAD_TOO_LARGE";
+            case "FILE_COUNT_LIMIT_EXCEEDED" -> "IMAGING_FILE_COUNT_LIMIT_EXCEEDED";
+            case "EMPTY_DICOM_FILE" -> "IMAGING_EMPTY_DICOM_FILE";
+            default -> null;
+        };
     }
 }

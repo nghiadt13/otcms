@@ -2,6 +2,11 @@ package fu.fa26.sep490.g58.otcms_be.patient.service.impl;
 
 import fu.fa26.sep490.g58.otcms_be.auth.service.PatientProfileDirectory.ProfileRecord;
 import fu.fa26.sep490.g58.otcms_be.common.api.ErrorResponse.FieldError;
+import fu.fa26.sep490.g58.otcms_be.common.validation.BirthDateRule;
+import fu.fa26.sep490.g58.otcms_be.common.validation.EmailFormat;
+import fu.fa26.sep490.g58.otcms_be.common.validation.IdentityDocumentFormat;
+import fu.fa26.sep490.g58.otcms_be.common.validation.PersonNameFormat;
+import fu.fa26.sep490.g58.otcms_be.common.validation.PhoneFormat;
 import fu.fa26.sep490.g58.otcms_be.patient.exception.PatientProfileException;
 import java.text.Normalizer;
 import java.time.LocalDate;
@@ -14,8 +19,9 @@ public final class AdministrativeProfileFields {
     private static final Set<String> GENDERS = Set.of("MALE", "FEMALE", "OTHER");
     private static final Set<String> PHONE_OWNERS = Set.of("PATIENT", "GUARDIAN");
     private static final Set<String> EMAIL_OWNERS = Set.of("PATIENT", "RELATIVE");
-    private static final java.util.regex.Pattern EMAIL_PATTERN =
-            java.util.regex.Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
+    private static final Set<String> DOCUMENT_TYPES = Set.of("CCCD", "PERSONAL_ID", "PASSPORT");
+    /** Longest address accepted on write (the column is TEXT, so this is a business limit). */
+    static final int MAX_ADDRESS_LENGTH = 255;
 
     public static ProfileRecord record(UUID id, UUID accountId, String rawName, String rawPhone, String rawOwner,
             LocalDate dob, String rawGender, String rawAddress, String rawNationalId, String rawDocumentType,
@@ -38,17 +44,20 @@ public final class AdministrativeProfileFields {
         String emailOwner = optionalText(rawEmailOwner);
         if (emailOwner != null) emailOwner = emailOwner.toUpperCase(Locale.ROOT);
         var errors = new ArrayList<FieldError>();
-        if (name.length() < 2 || name.length() > 100) errors.add(field("fullName"));
+        if (!PersonNameFormat.isValid(name)) errors.add(field("fullName"));
         if (phone == null && (!nullableContact || rawPhone != null && !rawPhone.isBlank())) errors.add(field("phone"));
         if (!PHONE_OWNERS.contains(owner) && !(nullableContact && owner.isEmpty())) errors.add(field("phoneOwnerType"));
-        if (dob == null || dob.isAfter(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")))) errors.add(field("dateOfBirth"));
+        if (!BirthDateRule.isValid(dob, LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")))) errors.add(field("dateOfBirth"));
         if (!GENDERS.contains(gender)) errors.add(field("gender"));
-        if (creating && (address == null || address.isBlank())) errors.add(field("address"));
-        if (nationalId != null && nationalId.length() > 20) errors.add(field("nationalId"));
+        if (creating && (address == null || address.isBlank())
+                || address != null && address.length() > MAX_ADDRESS_LENGTH) errors.add(field("address"));
+        if (nationalId != null && (nationalId.length() > 20 || documentType != null
+                && DOCUMENT_TYPES.contains(documentType) && !IdentityDocumentFormat.isValid(documentType, nationalId)))
+            errors.add(field("nationalId"));
         if ((nationalId != null && documentType == null) || (documentType != null
-                && !Set.of("CCCD", "PERSONAL_ID", "PASSPORT").contains(documentType)))
+                && !DOCUMENT_TYPES.contains(documentType)))
             errors.add(field("identityDocumentType"));
-        if (email != null && (email.length() > 255 || !EMAIL_PATTERN.matcher(email).matches()))
+        if (email != null && !EmailFormat.isValid(email))
             errors.add(field("email"));
         if ((email != null && emailOwner == null) || (email == null && emailOwner != null)
                 || (emailOwner != null && !EMAIL_OWNERS.contains(emailOwner)))
@@ -76,13 +85,9 @@ public final class AdministrativeProfileFields {
         return Normalizer.normalize(value.trim().replaceAll("\\s+", " "), Normalizer.Form.NFC);
     }
 
+    /** Stored phone form "+84xxxxxxxxx" for a Vietnamese mobile number (03/05/07/08/09), else null. */
     public static String canonicalPhone(String raw) {
-        if (raw == null) {
-            return null;
-        }
-        String value = normalizePhonePrefix(raw);
-        String digits = value.substring(1);
-        return digits.matches("[0-9]{8,15}") ? "+" + digits : null;
+        return PhoneFormat.toE164Mobile(raw);
     }
 
     public static String phoneSearchTerm(String raw) {

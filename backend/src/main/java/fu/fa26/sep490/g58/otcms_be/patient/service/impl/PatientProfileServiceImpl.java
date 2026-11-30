@@ -1,6 +1,7 @@
 package fu.fa26.sep490.g58.otcms_be.patient.service.impl;
 
 import fu.fa26.sep490.g58.otcms_be.common.service.CoordinationGuardService;
+import fu.fa26.sep490.g58.otcms_be.common.validation.BirthDateRule;
 import fu.fa26.sep490.g58.otcms_be.auth.service.PatientProfileDirectory;
 import fu.fa26.sep490.g58.otcms_be.auth.service.PatientProfileDirectory.ProfileRecord;
 import fu.fa26.sep490.g58.otcms_be.auth.service.ReceptionistAccountAccessService;
@@ -26,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PatientProfileServiceImpl implements PatientProfileService {
+    private static final int MAX_SEARCH_PAGE = 10_000;
     private static final Set<String> GENDERS = Set.of("MALE", "FEMALE", "OTHER");
     private static final Set<String> PHONE_OWNERS = Set.of("PATIENT", "GUARDIAN");
     private static final Pattern PROFILE_UUID = Pattern.compile(
@@ -44,7 +46,8 @@ public class PatientProfileServiceImpl implements PatientProfileService {
     @Transactional(readOnly = true)
     public Page<PatientProfile> search(String rawQuery, int page, int size) {
         String query = normalizeName(rawQuery);
-        if (query.isBlank() || query.length() > 100 || page < 0 || size < 1 || size > 50) {
+        // page > MAX_SEARCH_PAGE: offset phải nằm trong int của JPA, tránh lỗi 500 khi page cực lớn.
+        if (query.isBlank() || query.length() > 100 || page < 0 || page > MAX_SEARCH_PAGE || size < 1 || size > 50) {
             throw new PatientProfileException("VALIDATION_FAILED");
         }
         var pageable = PageRequest.of(page, size);
@@ -71,7 +74,7 @@ public class PatientProfileServiceImpl implements PatientProfileService {
         String owner = phoneOwnerType == null ? "" : phoneOwnerType.trim().toUpperCase(Locale.ROOT);
         String normalizedGender = gender == null ? "" : gender.trim().toUpperCase(Locale.ROOT);
         if (name.length() < 2 || name.length() > 100 || phone == null || dateOfBirth == null
-                || dateOfBirth.isAfter(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")))
+                || !BirthDateRule.isValid(dateOfBirth, LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")))
                 || !PHONE_OWNERS.contains(owner) || !GENDERS.contains(normalizedGender)) {
             throw new PatientProfileException("VALIDATION_FAILED");
         }
@@ -110,7 +113,7 @@ public class PatientProfileServiceImpl implements PatientProfileService {
         requireActiveReceptionist(actorAccountId);
         String phone = canonicalPhone(rawPhone);
         if (phone == null) throw invalid("phone");
-        if (dob == null || dob.isAfter(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")))) throw invalid("dateOfBirth");
+        if (!BirthDateRule.isValid(dob, LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")))) throw invalid("dateOfBirth");
         var candidates = profiles.match(phone, dob, null);
         if (candidates.size() > 1) {
             String name = normalizeName(rawName);

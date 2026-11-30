@@ -140,7 +140,8 @@ public class AppointmentArrivalApplicationServiceImpl implements AppointmentArri
     @Override
     @Transactional(readOnly = true)
     public ArrivalWorklistResponse list(LocalDate clinicDate, String requestedState, int page, int size) {
-        if (clinicDate == null || page < 0 || size < 1 || size > 100
+        if (clinicDate == null || clinicDate.getYear() < 1900 || clinicDate.getYear() > 2200
+                || page < 0 || size < 1 || size > 100
                 || (requestedState != null && !STATES.contains(requestedState))) {
             throw new AppointmentBookingException("VALIDATION_FAILED");
         }

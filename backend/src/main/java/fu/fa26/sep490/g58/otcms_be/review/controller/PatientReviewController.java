@@ -57,6 +57,6 @@ public class PatientReviewController {
     }
 
     private static void validatePage(int page, int size) {
-        if (page < 0 || size < 1 || size > 100) throw new fu.fa26.sep490.g58.otcms_be.review.exception.ReviewOperationException(400, "MSG-54");
+        if (page < 0 || page > 100_000 || size < 1 || size > 100) throw new fu.fa26.sep490.g58.otcms_be.review.exception.ReviewOperationException(400, "MSG-54");
     }
 }

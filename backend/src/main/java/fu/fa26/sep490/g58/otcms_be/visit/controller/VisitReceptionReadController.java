@@ -41,7 +41,8 @@ public class VisitReceptionReadController {
             @RequestParam(defaultValue = "50") int size,
             @AuthenticationPrincipal AuthenticatedAccount account, HttpServletRequest request) {
         if (account == null) throw new VisitOperationException("ACCESS_DENIED");
-        LocalDate clinicDate = date == null ? LocalDate.now(clock.withZone(booking.clinicTimeZone())) : date;
+        LocalDate clinicDate = date == null ? LocalDate.now(clock.withZone(booking.clinicTimeZone()))
+                : VisitQueryDateGuard.require(date);
         return ResponseEntity.ok().header(CorrelationIdFilter.HEADER, CorrelationIdFilter.current(request))
                 .body(reads.listWalkInQueue(account.accountId(), clinicDate, page, size));
     }

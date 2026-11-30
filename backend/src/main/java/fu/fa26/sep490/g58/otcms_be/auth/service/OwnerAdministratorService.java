@@ -15,6 +15,7 @@ import fu.fa26.sep490.g58.otcms_be.auth.repository.VerificationCodeRepository;
 import fu.fa26.sep490.g58.otcms_be.auth.service.impl.AdministratorPasswordIssuer;
 import fu.fa26.sep490.g58.otcms_be.auth.service.impl.PasswordPolicy;
 import fu.fa26.sep490.g58.otcms_be.auth.validation.AdministratorUsernamePolicy;
+import fu.fa26.sep490.g58.otcms_be.auth.validation.TextSafety;
 import fu.fa26.sep490.g58.otcms_be.common.security.AccountRole;
 import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
 import java.time.Instant;
@@ -106,7 +107,7 @@ public class OwnerAdministratorService {
                                                   int page, int size) {
         requireOwner(actor);
         // Same zero-based page and 1..50 page-size convention as PatientProfileServiceImpl.
-        if (page < 0 || size < 1 || size > 50 || (query != null && query.length() > 100)) {
+        if (page < 0 || size < 1 || size > 50 || (query != null && query.length() > 100) || TextSafety.hasNul(query)) {
             throw new AdministratorAccountException("VALIDATION_FAILED");
         }
         String term = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);

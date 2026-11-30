@@ -53,6 +53,10 @@ public class PatientProfileExceptionHandler {
                 : List.of(new ErrorResponse.FieldError(field, "MSG-17")));
     }
 
+    /** Sai Content-Type (không phải JSON) là lỗi của client: 415, không rơi xuống 500. */
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> unsupportedMediaType(Exception error) { return problem(415, "MSG-17", List.of()); }
+
     @ExceptionHandler({OptimisticLockingFailureException.class, OptimisticLockException.class})
     public ResponseEntity<ErrorResponse> stale(Exception error) { return problem(409, "MSG-16", List.of()); }
 

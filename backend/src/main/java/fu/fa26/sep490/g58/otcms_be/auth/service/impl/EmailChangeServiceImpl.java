@@ -1,5 +1,6 @@
 package fu.fa26.sep490.g58.otcms_be.auth.service.impl;
 
+import fu.fa26.sep490.g58.otcms_be.common.validation.EmailFormat;
 import fu.fa26.sep490.g58.otcms_be.auth.exception.MyAccountOperationException;
 import fu.fa26.sep490.g58.otcms_be.auth.exception.EmailChangeWriteException;
 import static fu.fa26.sep490.g58.otcms_be.auth.exception.MyAccountOperationException.Reason.*;
@@ -36,8 +37,7 @@ public class EmailChangeServiceImpl implements EmailChangeService {
     public void request(AuthenticatedAccount actor, String rawEmail) {
         var account = patient(actor);
         String email = rawEmail == null ? "" : rawEmail.trim().toLowerCase(Locale.ROOT);
-        if (email.length() > 254 || !email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")
-                || email.codePoints().anyMatch(Character::isISOControl))
+        if (!EmailFormat.isValid(email))
             throw new MyAccountOperationException(INVALID_INPUT);
         Instant now = Instant.now();
         // Latest valid intent invalidates the old OTP even when no replacement can be issued.

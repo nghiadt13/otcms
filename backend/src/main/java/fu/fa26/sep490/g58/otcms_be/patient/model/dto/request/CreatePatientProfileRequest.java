@@ -2,19 +2,20 @@ package fu.fa26.sep490.g58.otcms_be.patient.model.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
 public class CreatePatientProfileRequest {
-    private @NotBlank String fullName;
-    private @NotBlank String phone;
-    private @NotBlank String phoneOwnerType;
+    private @NotBlank @Size(max = 1000) String fullName;
+    private @NotBlank @Size(max = 100) String phone;
+    private @NotBlank @Size(max = 50) String phoneOwnerType;
     private @NotNull LocalDate dateOfBirth;
-    private @NotBlank String gender;
-    private @NotBlank String address;
-    private String nationalId;
-    private String identityDocumentType;
-    private String email;
-    private String emailOwnerType;
+    private @NotBlank @Size(max = 50) String gender;
+    private @NotBlank @Size(max = 2000) String address;
+    private @Size(max = 100) String nationalId;
+    private @Size(max = 50) String identityDocumentType;
+    private @Size(max = 500) String email;
+    private @Size(max = 50) String emailOwnerType;
     public CreatePatientProfileRequest() { }
     public CreatePatientProfileRequest(@NotBlank String fullName, @NotBlank String phone, @NotBlank String phoneOwnerType, @NotNull LocalDate dateOfBirth, @NotBlank String gender) {
         this.fullName = fullName;

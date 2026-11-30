@@ -21,6 +21,7 @@ import fu.fa26.sep490.g58.otcms_be.diagnostic.service.DiagnosticFindingsService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
 import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -51,7 +52,7 @@ public class DiagnosticFindingsController {
 
     @PostMapping("/reviews")
     public ImagingRequest review(@AuthenticationPrincipal AuthenticatedAccount principal,
-            @PathVariable UUID requestId, @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @PathVariable UUID requestId, @RequestHeader("Idempotency-Key") @Pattern(regexp = "[\\x21-\\x7E]{1,128}") String idempotencyKey,
             @RequestHeader("X-Expected-Version") @Min(0) long expectedVersion,
             @Valid @RequestBody ReviewStudyRequest body, HttpServletRequest request) {
         DiagnosticRequestView view = findings.review(actor(principal), requestId, idempotencyKey,
@@ -61,7 +62,7 @@ public class DiagnosticFindingsController {
 
     @PostMapping("/findings")
     public FindingsVersionResponse saveDraft(@AuthenticationPrincipal AuthenticatedAccount principal,
-            @PathVariable UUID requestId, @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @PathVariable UUID requestId, @RequestHeader("Idempotency-Key") @Pattern(regexp = "[\\x21-\\x7E]{1,128}") String idempotencyKey,
             @RequestHeader("X-Expected-Version") @Min(0) long expectedVersion,
             @Valid @RequestBody SaveFindingsDraftRequest body, HttpServletRequest request) {
         DiagnosticFindingsView view = findings.saveDraft(actor(principal), requestId, idempotencyKey,
@@ -71,7 +72,7 @@ public class DiagnosticFindingsController {
 
     @PostMapping("/findings/corrections")
     public FindingsVersionResponse createCorrection(@AuthenticationPrincipal AuthenticatedAccount principal,
-            @PathVariable UUID requestId, @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @PathVariable UUID requestId, @RequestHeader("Idempotency-Key") @Pattern(regexp = "[\\x21-\\x7E]{1,128}") String idempotencyKey,
             @RequestHeader("X-Expected-Version") @Min(0) long expectedVersion,
             @Valid @RequestBody FindingsCorrectionRequest body, HttpServletRequest request) {
         DiagnosticFindingsView view = findings.createCorrection(actor(principal), requestId, idempotencyKey,
@@ -81,7 +82,7 @@ public class DiagnosticFindingsController {
 
     @PostMapping(value = "/reports", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public DiagnosticReportResponse uploadReport(@AuthenticationPrincipal AuthenticatedAccount principal,
-            @PathVariable UUID requestId, @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @PathVariable UUID requestId, @RequestHeader("Idempotency-Key") @Pattern(regexp = "[\\x21-\\x7E]{1,128}") String idempotencyKey,
             @RequestParam @Min(0) long expectedVersion, @RequestPart("file") MultipartFile file,
             HttpServletRequest request) {
         DiagnosticReportView view = findings.uploadReport(actor(principal), requestId, idempotencyKey,
@@ -92,7 +93,7 @@ public class DiagnosticFindingsController {
 
     @PostMapping("/findings/completions")
     public FindingsReleaseStatusResponse complete(@AuthenticationPrincipal AuthenticatedAccount principal,
-            @PathVariable UUID requestId, @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @PathVariable UUID requestId, @RequestHeader("Idempotency-Key") @Pattern(regexp = "[\\x21-\\x7E]{1,128}") String idempotencyKey,
             @RequestHeader("X-Expected-Version") @Min(0) long expectedVersion,
             @Valid @RequestBody CompleteFindingsRequest body, HttpServletRequest request) {
         DiagnosticFindingsReleaseView view = findings.complete(actor(principal), requestId, idempotencyKey,

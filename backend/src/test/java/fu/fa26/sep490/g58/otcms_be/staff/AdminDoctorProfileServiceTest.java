@@ -75,6 +75,30 @@ class AdminDoctorProfileServiceTest {
         assertEquals("MD", result.qualifications());
     }
 
+    @Test void updateRejectsInvalidNameContactPhotoAndOversizedText() {
+        when(profiles.findByIdAndDoctorTrue(id)).thenReturn(Optional.of(profile()));
+        var bad = List.of(
+                new ProfileEdit("123", null, null, null, null, null, null),
+                new ProfileEdit("Dr Minh", null, "abc", null, null, null, null),
+                new ProfileEdit("Dr Minh", "https://", null, null, null, null, null),
+                new ProfileEdit("Dr Minh", null, null, "Nội, ???", null, null, null),
+                new ProfileEdit("Dr Minh", null, null, null, "q".repeat(201), null, null),
+                new ProfileEdit("Dr Minh", null, null, null, null, "b".repeat(2001), null),
+                new ProfileEdit("Dr Minh", null, null, null, null, null, "c".repeat(1001)));
+        for (var edit : bad)
+            assertEquals("DOCTOR_PROFILE_INVALID", assertThrows(fu.fa26.sep490.g58.otcms_be.staff.exception.DoctorProfileException.class,
+                    () -> service.update(id, edit)).getMessage());
+        verify(profiles, never()).save(any());
+    }
+
+    @Test void updateKeepsAnUnchangedStoredContactEvenIfItIsNotAMobileOrEmail() {
+        when(profiles.findByIdAndDoctorTrue(id)).thenReturn(Optional.of(profile()));
+        when(profiles.save(any())).thenAnswer(c -> c.getArgument(0));
+        // The stored contact in profile() is "contact"; sending it back unchanged must not be rejected.
+        var result = service.update(id, new ProfileEdit("Dr Minh", null, "contact", null, null, null, null));
+        assertEquals("contact", result.workContact());
+    }
+
     @Test void updateRejectsNullDoctorIdAsNotFound() {
         assertEquals("DOCTOR_PROFILE_NOT_FOUND", assertThrows(
                 fu.fa26.sep490.g58.otcms_be.staff.exception.DoctorProfileException.class,

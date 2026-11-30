@@ -81,6 +81,23 @@ class ProvisionDoctorProfileServiceImplTest {
     }
 
     @Test
+    void rejectsInvalidNameContactPhotoOrOversizedTextBeforeAcquiringGuard() {
+        UUID accountId = UUID.randomUUID();
+        var service = new ProvisionDoctorProfileServiceImpl(profiles, guard, doctorAccountTypes);
+        var bad = java.util.List.of(
+                new ProvisionDoctorProfileService.Command(accountId, "Dr 01", null, null, null, null, null, null),
+                new ProvisionDoctorProfileService.Command(accountId, "Doctor", null, "abc", null, null, null, null),
+                new ProvisionDoctorProfileService.Command(accountId, "Doctor", "https://", null, null, null, null, null),
+                new ProvisionDoctorProfileService.Command(accountId, "Doctor", null, null, "Nội, ???", null, null, null),
+                new ProvisionDoctorProfileService.Command(accountId, "Doctor", null, null, null, null, "b".repeat(2001), null));
+        for (var command : bad)
+            assertEquals("DOCTOR_PROFILE_INVALID", assertThrows(
+                    fu.fa26.sep490.g58.otcms_be.staff.exception.DoctorProfileException.class,
+                    () -> service.provision(command)).getMessage());
+        verifyNoInteractions(guard, doctorAccountTypes, profiles);
+    }
+
+    @Test
     void rejectsNullCommandBeforeAcquiringGuard() {
         assertEquals("DOCTOR_PROFILE_INVALID", assertThrows(
                 fu.fa26.sep490.g58.otcms_be.staff.exception.DoctorProfileException.class,

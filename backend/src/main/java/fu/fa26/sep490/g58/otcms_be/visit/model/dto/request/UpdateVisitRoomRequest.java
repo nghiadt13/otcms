@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.UUID;
 
 public class UpdateVisitRoomRequest {
+    @Size(max = 128)
     private String displayLabel;
 
     @Size(max = 32)

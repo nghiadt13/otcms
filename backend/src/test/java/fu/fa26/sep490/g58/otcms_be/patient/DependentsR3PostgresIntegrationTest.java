@@ -54,13 +54,27 @@ class DependentsR3PostgresIntegrationTest {
     @Autowired TestClock clock;
     final JsonMapper json = JsonMapper.builder().findAndAddModules().build();
     UUID actor, own, receptionist;
-    String name, number;
+    String name, number, ownName, ownNumber;
+
+    /** Unique 12-digit CCCD-shaped number (the real format rule rejects UUID-like fixtures). */
+    static String digits12() {
+        return String.format("%012d", java.util.concurrent.ThreadLocalRandom.current().nextLong(1_000_000_000_000L));
+    }
+
+    /** Unique letters-only suffix so names stay valid (digits and hyphens are rejected in names). */
+    static String letters() {
+        StringBuilder out = new StringBuilder();
+        for (char c : UUID.randomUUID().toString().replace("-", "").toCharArray())
+            out.append(Character.isDigit(c) ? (char) ('g' + (c - '0')) : c);
+        return out.toString();
+    }
 
     @BeforeEach void setup() {
         clock.now = NOW; delivery.fail = false; delivery.gate.set(null);
-        actor = account("PATIENT"); own = profile(actor, "Self " + actor, actor.toString().substring(0, 20), "CCCD");
+        actor = account("PATIENT"); ownName = "Self " + letters(); ownNumber = digits12();
+        own = profile(actor, ownName, ownNumber, "CCCD");
         receptionist = account("RECEPTIONIST");
-        name = "Nguyễn An " + UUID.randomUUID(); number = UUID.randomUUID().toString().substring(0, 20);
+        name = "Nguyễn An " + letters(); number = digits12();
     }
     UUID account(String role) {
         UUID id = UUID.randomUUID();
@@ -202,7 +216,7 @@ class DependentsR3PostgresIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.result").value("LINKED"));
         assertEquals(receptionist, jdbc.queryForObject("select verified_by_account_id from patient_caregivers where id=?", UUID.class, link));
         assertEquals("COUNTER_CHECK", jdbc.queryForObject("select verification_method from patient_caregivers where id=?", String.class, link));
-        name += " Reject"; number = UUID.randomUUID().toString().substring(0, 20); UUID rejected = counterLink();
+        name += " Reject"; number = digits12(); UUID rejected = counterLink();
         mvc.perform(post("/api/v1/care-links/{id}/counter-rejection", rejected).with(actor(receptionist, "RECEPTIONIST")).with(csrf()))
                 .andExpect(status().isNoContent());
         assertEquals("REVOKED", jdbc.queryForObject("select state from patient_caregivers where id=?", String.class, rejected));
@@ -215,7 +229,7 @@ class DependentsR3PostgresIntegrationTest {
         resend(stranger, link).andExpect(status().isNotFound());
         mvc.perform(post("/api/v1/care-links/{id}/counter-confirmation", link).with(actor(receptionist, "RECEPTIONIST")).with(csrf())
                 .contentType("application/json").content("{\"identityChecked\":true}")).andExpect(status().isConflict());
-        name += " Counter"; number = UUID.randomUUID().toString().substring(0, 20); UUID counter = counterLink();
+        name += " Counter"; number = digits12(); UUID counter = counterLink();
         verify(actor, counter, "123456").andExpect(status().isConflict());
         resend(actor, counter).andExpect(status().isConflict());
     }
@@ -289,7 +303,7 @@ class DependentsR3PostgresIntegrationTest {
         var result = add(number, "CCCD", 202); assertEquals("COUNTER_REQUIRED", result.get("result").asText());
         add(number, "CCCD", 409);
         profile(null, name, number, "CCCD"); add(number, "CCCD", 409);
-        name = "Nguyen An " + UUID.randomUUID(); number = UUID.randomUUID().toString().substring(0, 20);
+        name = "Nguyen An " + letters(); number = digits12();
         profile(null, name.replace("Nguyen", "Nguyễn"), number, "CCCD");
         add(number, "CCCD", 201);
     }
@@ -297,10 +311,10 @@ class DependentsR3PostgresIntegrationTest {
         var a = add(number, "CCCD", 201); UUID revoked = id(a, "linkId");
         mvc.perform(delete("/api/v1/me/dependents/{id}", id(a.get("profile"), "patientProfileId"))
                 .with(actor(actor, "PATIENT")).with(csrf())).andExpect(status().isNoContent());
-        name += " Confirmed"; number = UUID.randomUUID().toString().substring(0, 20);
+        name += " Confirmed"; number = digits12();
         UUID confirmed = id(add(number, "CCCD", 201), "linkId");
-        name += " Counter"; number = UUID.randomUUID().toString().substring(0, 20); UUID counter = counterLink();
-        name += " OTP"; number = UUID.randomUUID().toString().substring(0, 20); UUID otp = otpLink(account("PATIENT"));
+        name += " Counter"; number = digits12(); UUID counter = counterLink();
+        name += " OTP"; number = digits12(); UUID otp = otpLink(account("PATIENT"));
         var response = mvc.perform(get("/api/v1/me/patient-profiles").with(actor(actor, "PATIENT")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].relationship").value("SELF"))
                 .andExpect(jsonPath("$.items[0].linkId").isEmpty()).andReturn();
@@ -387,7 +401,7 @@ class DependentsR3PostgresIntegrationTest {
                 .andExpect(status().isNotFound());
         assertEquals(1, jdbc.queryForObject("select count(*) from appointments where id=?", Integer.class, appointment));
         for (boolean otp : List.of(false, true)) {
-            name += " Pending"; number = UUID.randomUUID().toString().substring(0, 20);
+            name += " Pending"; number = digits12();
             UUID pendingProfile = profile(otp ? account("PATIENT") : null, name, number, "CCCD"); add(number, "CCCD", 202);
             mvc.perform(post("/api/v1/appointments").with(actor(actor, "PATIENT")).with(csrf()).contentType("application/json")
                     .content(booking.replace(target.toString(), pendingProfile.toString()))).andExpect(status().isNotFound());
@@ -461,7 +475,7 @@ class DependentsR3PostgresIntegrationTest {
                 .content(body(name, number, "CCCD"))).andExpect(status().isAccepted());
         assertFalse(access.canAccess(second, target)); assertFalse(access.canAccess(actor, target));
         mvc.perform(post("/api/v1/me/dependents").with(actor(actor, "PATIENT")).with(csrf()).contentType("application/json")
-                .content(body("Self " + actor, actor.toString().substring(0, 20), "CCCD"))).andExpect(status().isConflict());
+                .content(body(ownName, ownNumber, "CCCD"))).andExpect(status().isConflict());
         // A document-type mismatch must not be mistaken for a new profile.
         add(number, "PASSPORT", 409);
         assertEquals(2, jdbc.queryForObject("select count(*) from patient_caregivers where dependent_patient_profile_id=?", Integer.class, target));

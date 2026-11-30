@@ -213,6 +213,28 @@ class AfterVisitAdviceServiceImplTest {
     }
 
     @Test
+    void pastFollowUpDateIsRejectedWhenChanged() {
+        existingExamination(ClinicalExaminationStatus.COMPLETED);
+        var past = java.time.LocalDate.of(2026, 11, 3);
+        assertEquals("MSG-39", assertThrows(ClinicalOperationException.class, () -> service.recordAdvice(
+                new AfterVisitAdviceService.AdviceCommand(visitId, doctorId, null, null, null, null, null, null, past)))
+                .code());
+        verify(examinations, never()).save(any());
+    }
+
+    @Test
+    void storedPastFollowUpDateIsKeptWhenUnchanged() {
+        var past = java.time.LocalDate.of(2026, 10, 1);
+        var examination = ClinicalExaminationJpaEntity.create(visitId, null, null, null, null, null, null,
+                ClinicalExaminationStatus.COMPLETED, now);
+        examination.setFollowUpDate(past);
+        when(examinations.findByVisitId(visitId)).thenReturn(Optional.of(examination));
+        var view = service.recordAdvice(new AfterVisitAdviceService.AdviceCommand(
+                visitId, doctorId, "Rest", null, null, null, null, null, past));
+        assertEquals(past, view.followUpDate());
+    }
+
+    @Test
     void readRequiresExistingExaminationAndVisit() {
         assertEquals("MSG-41", assertThrows(ClinicalOperationException.class,
                 () -> service.getAdvice(visitId, doctorId)).code());

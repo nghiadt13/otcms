@@ -1,13 +1,15 @@
 package fu.fa26.sep490.g58.otcms_be.auth.model.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 public class CredentialLoginRequest {
-    private @NotBlank String email;
-    private @NotBlank String password;
+    // Anti-abuse ceilings only: the credential check itself decides what is a valid email or password.
+    private @NotBlank @Size(max = 512) String email;
+    private @NotBlank @Size(max = 1000) String password;
     /** Không gửi thì coi như ghi nhớ (giữ hành vi cũ của các client chưa có ô này). */
     private Boolean rememberMe;
     public CredentialLoginRequest() { }
-    public CredentialLoginRequest(@NotBlank String email, @NotBlank String password) {
+    public CredentialLoginRequest(@NotBlank @Size(max = 512) String email, @NotBlank @Size(max = 1000) String password) {
         this.email = email;
         this.password = password;
     }

@@ -72,6 +72,7 @@ public class PatientVisitResultQueryServiceImpl implements PatientVisitResultQue
     public VisitResultPage list(UUID accountId, UUID requestedPatientId, LocalDate fromDate, String status,
             int page, int size) {
         requirePage(accountId, page, size);
+        ClinicalQueryDateRule.requireSane(fromDate);
         if (status != null && !Set.of("COMPLETED", "INCOMPLETE").contains(status)) throw error("MSG-39");
         Scope scope = scope(accountId, requestedPatientId);
         var fromInclusive = fromDate == null ? null : fromDate.atStartOfDay(CLINIC_ZONE).toInstant();

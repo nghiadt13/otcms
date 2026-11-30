@@ -55,7 +55,11 @@ public class AdminDoctorProfileServiceImpl implements AdminDoctorProfileService 
             throw new DoctorProfileException("DOCTOR_PROFILE_NOT_FOUND");
         var profile = profiles.findByIdAndDoctorTrue(doctorId)
                 .orElseThrow(() -> new DoctorProfileException("DOCTOR_PROFILE_NOT_FOUND"));
-        profile.updateDoctor(edit.fullName().trim(), clean(edit.photoUrl()), clean(edit.workContact()),
+        if (!DoctorProfileInputRules.isValid(edit.fullName(), edit.photoUrl(), edit.workContact(), edit.specialties(),
+                edit.qualifications(), edit.biography(), edit.consultationInformation(),
+                profile.photoUrl(), profile.workContact()))
+            throw new DoctorProfileException("DOCTOR_PROFILE_INVALID");
+        profile.updateDoctor(edit.fullName().trim().replaceAll("\\s+", " "), clean(edit.photoUrl()), clean(edit.workContact()),
                 clean(edit.specialties()), clean(edit.qualifications()), clean(edit.biography()), clean(edit.consultationInformation()));
         return DoctorProfileMapper.toModel(profiles.save(profile));
     }

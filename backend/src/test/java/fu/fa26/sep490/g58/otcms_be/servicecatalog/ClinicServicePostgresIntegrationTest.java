@@ -145,8 +145,8 @@ class ClinicServicePostgresIntegrationTest {
         String id = response.replaceAll(".*\\\"id\\\":\\\"([^\\\"]+)\\\".*", "$1");
         mvc.perform(put("/api/v1/admin/clinic-services/" + id).with(actor(AccountType.ADMIN)).with(csrf())
                         .contentType("application/json")
-                        .content("{\"name\":\"T010 diagnostic\",\"description\":\"Test service\",\"price\":95000.50,\"durationMinutes\":40,\"bufferMinutes\":10,\"onlineBookable\":true}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.price").value(95000.50));
+                        .content("{\"name\":\"T010 diagnostic\",\"description\":\"Test service\",\"price\":95000.00,\"durationMinutes\":40,\"bufferMinutes\":10,\"onlineBookable\":true}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.price").value(95000.00));
         mvc.perform(delete("/api/v1/admin/clinic-services/" + id).with(actor(AccountType.ADMIN)).with(csrf()))
                 .andExpect(status().isNoContent());
         assertEquals(1, jdbc.queryForObject("select count(*) from clinic_services where id = ? and active = false", Integer.class, UUID.fromString(id)));
@@ -162,8 +162,23 @@ class ClinicServicePostgresIntegrationTest {
     @Test
     void receptionistCannotManageServices() throws Exception {
         mvc.perform(post("/api/v1/admin/clinic-services").with(actor(AccountType.RECEPTIONIST)).with(csrf()).contentType("application/json")
-                .content("{\"name\":\"T010 denied\",\"price\":0.00,\"durationMinutes\":30,\"bufferMinutes\":0,\"onlineBookable\":false}"))
+                .content("{\"name\":\"T010 denied\",\"price\":100000.00,\"durationMinutes\":30,\"bufferMinutes\":0,\"onlineBookable\":false}"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminCannotSetZeroFractionalPriceOrOversizedDuration() throws Exception {
+        String[] bodies = {
+            "{\"name\":\"T010 zero price\",\"price\":0,\"durationMinutes\":30,\"bufferMinutes\":0,\"onlineBookable\":false}",
+            "{\"name\":\"T010 fraction price\",\"price\":100.50,\"durationMinutes\":30,\"bufferMinutes\":0,\"onlineBookable\":false}",
+            "{\"name\":\"T010 long duration\",\"price\":100000,\"durationMinutes\":481,\"bufferMinutes\":0,\"onlineBookable\":false}",
+            "{\"name\":\"T010 long buffer\",\"price\":100000,\"durationMinutes\":30,\"bufferMinutes\":121,\"onlineBookable\":false}"
+        };
+        for (String body : bodies) {
+            mvc.perform(post("/api/v1/admin/clinic-services").with(actor(AccountType.ADMIN)).with(csrf())
+                            .contentType("application/json").content(body))
+                    .andExpect(status().isBadRequest());
+        }
     }
 
     @Test

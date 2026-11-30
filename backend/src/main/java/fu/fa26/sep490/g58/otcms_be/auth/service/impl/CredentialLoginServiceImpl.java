@@ -11,6 +11,7 @@ import fu.fa26.sep490.g58.otcms_be.common.audit.AuditEntry;
 import fu.fa26.sep490.g58.otcms_be.common.audit.AuditLogWriter;
 import fu.fa26.sep490.g58.otcms_be.common.audit.repository.AuditLogRepository;
 import fu.fa26.sep490.g58.otcms_be.auth.service.CredentialLoginService;
+import fu.fa26.sep490.g58.otcms_be.auth.validation.TextSafety;
 import fu.fa26.sep490.g58.otcms_be.config.AuthProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -102,13 +103,14 @@ public class CredentialLoginServiceImpl implements CredentialLoginService {
         Instant now = Instant.now(clock);
         enforceIpRate(ip);
 
-        AccountJpaEntity account = lookup.get();
+        // U+0000 cannot be stored or compared by PostgreSQL; such an identifier simply never matches an account.
+        AccountJpaEntity account = TextSafety.hasNul(identifier) ? null : lookup.get();
         boolean authenticated = account != null
                 && portalMatches.test(account.getAccountType())
                 && usable(account, now)
                 && account.getPasswordHash() != null
                 && password != null
-                && encoder.matches(password, account.getPasswordHash());
+                && passwordMatches(password, account.getPasswordHash());
         if (!authenticated) {
             if (account != null && portalMatches.test(account.getAccountType())) {
                 fail(account, now);
@@ -124,6 +126,15 @@ public class CredentialLoginServiceImpl implements CredentialLoginService {
         accounts.save(account);
         audit(account, null, "LOGIN_" + portal, "SUCCESS");
         return new CredentialLoginResponse(account.getId(), account.getAccountType().name());
+    }
+
+    /** BCrypt rejects a password over 72 bytes with IllegalArgumentException; such input simply cannot match. */
+    private boolean passwordMatches(String password, String hash) {
+        try {
+            return encoder.matches(password, hash);
+        } catch (IllegalArgumentException tooLong) {
+            return false;
+        }
     }
 
     private boolean usable(AccountJpaEntity account, Instant now) {

@@ -95,11 +95,37 @@ class UpdateClinicServiceServiceImplTest {
     }
 
     @Test
+    void updateLabServiceRejectsDuplicateOrOversizedIndicators() {
+        when(services.findById(SERVICE_ID)).thenReturn(Optional.of(existingEntity(ClinicServiceType.LABORATORY, true)));
+        when(services.existsByNameIgnoreCaseAndActiveTrueAndIdNot("Xet nghiem mau", SERVICE_ID)).thenReturn(false);
+        var range = new LabIndicator.ReferenceRange(4.0, 10.0);
+        var wbc = new LabIndicator("WBC", "10^9/L", range, range);
+        var wbcAgain = new LabIndicator(" wbc ", "10^9/L", range, range);
+        var longName = new LabIndicator("a".repeat(101), "g/dL", range, range);
+        var hugeRange = new LabIndicator("HGB", "g/dL", new LabIndicator.ReferenceRange(0, 1e10), range);
+
+        for (List<LabIndicator> invalid : List.of(List.of(wbc, wbcAgain), List.of(longName), List.of(hugeRange)))
+            assertThrows(ClinicServiceException.class, () -> service.update(SERVICE_ID, "Xet nghiem mau", "Mo ta",
+                    new BigDecimal("120000"), 30, 10, true, null, "Lay mau sang", invalid));
+    }
+
+    @Test
     void updateRejectsNullIdOrInvalidPriceBeforeAcquiringGuard() {
         assertThrows(ClinicServiceException.class,
                 () -> service.update(null, "Kham", "Mo ta", new BigDecimal("100000"), 30, 10, true));
         assertThrows(ClinicServiceException.class,
                 () -> service.update(SERVICE_ID, "Kham", "Mo ta", new BigDecimal("-1"), 30, 10, true));
+        // Giá 0, giá có phần lẻ, thời lượng/đệm vượt trần, tên toàn ký hiệu đều bị chặn.
+        assertThrows(ClinicServiceException.class,
+                () -> service.update(SERVICE_ID, "Kham", "Mo ta", BigDecimal.ZERO, 30, 10, true));
+        assertThrows(ClinicServiceException.class,
+                () -> service.update(SERVICE_ID, "Kham", "Mo ta", new BigDecimal("100.50"), 30, 10, true));
+        assertThrows(ClinicServiceException.class,
+                () -> service.update(SERVICE_ID, "Kham", "Mo ta", new BigDecimal("100000"), 481, 10, true));
+        assertThrows(ClinicServiceException.class,
+                () -> service.update(SERVICE_ID, "Kham", "Mo ta", new BigDecimal("100000"), 30, 121, true));
+        assertThrows(ClinicServiceException.class,
+                () -> service.update(SERVICE_ID, "!!", "Mo ta", new BigDecimal("100000"), 30, 10, true));
         verifyNoInteractions(guard, services);
     }
 
@@ -128,15 +154,15 @@ class UpdateClinicServiceServiceImplTest {
     }
 
     @Test
-    void updateAcceptsZeroPriceAndZeroBufferAtLowerBoundary() {
+    void updateAcceptsMinimumPriceAndZeroBufferAtLowerBoundary() {
         when(services.findById(SERVICE_ID)).thenReturn(Optional.of(existingEntity(ClinicServiceType.EXAMINATION, true)));
-        when(services.existsByNameIgnoreCaseAndActiveTrueAndIdNot("Kham mien phi", SERVICE_ID)).thenReturn(false);
+        when(services.existsByNameIgnoreCaseAndActiveTrueAndIdNot("Kham gia thap", SERVICE_ID)).thenReturn(false);
         when(services.save(any())).thenAnswer(call -> call.getArgument(0));
 
-        var updated = service.update(SERVICE_ID, "Kham mien phi", "Mien phi",
-                BigDecimal.ZERO, 15, 0, true);
+        var updated = service.update(SERVICE_ID, "Kham gia thap", "Gia thap nhat",
+                BigDecimal.ONE, 15, 0, true);
 
-        assertEquals(BigDecimal.ZERO, updated.price());
+        assertEquals(BigDecimal.ONE, updated.price());
         assertEquals(Duration.ZERO, updated.bufferDuration());
     }
 }

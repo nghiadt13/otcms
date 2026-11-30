@@ -257,6 +257,19 @@ class StaffProfileAdminServiceTest {
     }
 
     @Test
+    void createRejectsNamesAndContactsThatAreNotRealValues() {
+        UUID accountId = UUID.randomUUID();
+        stubAccount(accountId, "jane", AccountType.RECEPTIONIST);
+        for (String name : new String[]{"A", "123", "!!!", "12345678", "BS 01"})
+            assertEquals("VALIDATION_FAILED", assertThrows(StaffProfileException.class,
+                    () -> service.create(staffInput(accountId, name, PHONE), null, null)).getMessage());
+        for (String contact : new String[]{"--------", "++++++++", "........", "12345678", "a@b.c", "a!b@x.com"})
+            assertEquals("VALIDATION_FAILED", assertThrows(StaffProfileException.class,
+                    () -> service.create(staffInput(accountId, "Jane", contact), null, null)).getMessage());
+        verify(profiles, never()).saveAndFlush(any(StaffProfileJpaEntity.class));
+    }
+
+    @Test
     void createRejectsDoctorDetailsThatDoNotMatchTheAccountRole() {
         UUID doctorAccount = UUID.randomUUID();
         UUID receptionAccount = UUID.randomUUID();

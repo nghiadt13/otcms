@@ -4,6 +4,7 @@ import fu.fa26.sep490.g58.otcms_be.common.api.ErrorResponse;
 import fu.fa26.sep490.g58.otcms_be.common.web.CorrelationIdFilter;
 import fu.fa26.sep490.g58.otcms_be.content.controller.AdminAnnouncementController;
 import fu.fa26.sep490.g58.otcms_be.content.controller.AdminWebsiteContentController;
+import fu.fa26.sep490.g58.otcms_be.content.controller.PatientAnnouncementController;
 import fu.fa26.sep490.g58.otcms_be.content.controller.PublicClinicContentController;
 import fu.fa26.sep490.g58.otcms_be.content.exception.ContentOperationException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -12,7 +13,9 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice(assignableTypes={
-        AdminWebsiteContentController.class,AdminAnnouncementController.class,PublicClinicContentController.class
+        AdminWebsiteContentController.class,AdminAnnouncementController.class,PublicClinicContentController.class,
+        // Patient list: a bad page/size throws ContentOperationException (MSG-54), which used to end as a 500.
+        PatientAnnouncementController.class
 })
 public class ContentApiExceptionHandler {
     @ExceptionHandler(ContentOperationException.class) public ResponseEntity<ErrorResponse> failure(ContentOperationException ex,HttpServletRequest request) {

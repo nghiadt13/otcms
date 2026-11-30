@@ -20,6 +20,7 @@ import fu.fa26.sep490.g58.otcms_be.staff.repository.DoctorWorkShiftRepository;
 import fu.fa26.sep490.g58.otcms_be.staff.service.DoctorProfileIdentityQueryService;
 import fu.fa26.sep490.g58.otcms_be.staff.service.ManageDoctorResourcesService;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -29,6 +30,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ManageDoctorResourcesServiceImpl implements ManageDoctorResourcesService {
+    private static final Duration MAX_SHIFT_LENGTH = Duration.ofHours(24);
+    private static final Duration MAX_SHIFT_LEAD = Duration.ofDays(400);
     private final StaffProfileRepository profiles;
     private final DoctorWorkShiftRepository shifts;
     private final DoctorProfileIdentityQueryService identity;
@@ -209,6 +212,10 @@ public class ManageDoctorResourcesServiceImpl implements ManageDoctorResourcesSe
         validateIds(doctorId, actor, correlationId);
         if (startsAt == null || endsAt == null || !startsAt.isBefore(endsAt)) throw invalid();
         requireFuture(startsAt);
+        // Sanity bounds: a shift is at most one day and starts within about a year, so absurd instants
+        // can never reach the database timestamp range.
+        if (Duration.between(startsAt, endsAt).compareTo(MAX_SHIFT_LENGTH) > 0
+                || startsAt.isAfter(clock.instant().plus(MAX_SHIFT_LEAD))) throw invalid();
     }
     private void validateIds(UUID doctorId, AuthenticatedAccount actor, String correlationId) {
         if (doctorId == null || actor == null || actor.accountId() == null || actor.accountRole() != AccountRole.ADMIN

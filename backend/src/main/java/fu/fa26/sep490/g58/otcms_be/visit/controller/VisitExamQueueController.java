@@ -37,7 +37,8 @@ public class VisitExamQueueController {
     public ResponseEntity<ExamQueueDtos.ItemList> queue(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             HttpServletRequest request) {
-        LocalDate clinicDate = date == null ? LocalDate.now(clock.withZone(booking.clinicTimeZone())) : date;
+        LocalDate clinicDate = date == null ? LocalDate.now(clock.withZone(booking.clinicTimeZone()))
+                : VisitQueryDateGuard.require(date);
         return noStore(request).body(reads.listForReception(clinicDate));
     }
 

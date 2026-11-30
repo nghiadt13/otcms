@@ -65,7 +65,7 @@ class DoctorProfileT011PostgresIntegrationTest {
     void adminLinksExistingDoctorAccountAndUnpublishedProfileStaysPrivate() throws Exception {
         UUID accountId = createAccount(AccountType.DOCTOR, "doctor", "TEMPORARILY_LOCKED");
         String response = mvc.perform(post("/api/v1/admin/doctor-profiles").with(actor(AccountType.ADMIN)).with(csrf())
-                        .contentType("application/json").content("{\"accountId\":\"" + accountId + "\",\"fullName\":\"Dr T011 Example\",\"workContact\":\"t011-contact\",\"specialties\":\"Orthopedics\"}"))
+                        .contentType("application/json").content("{\"accountId\":\"" + accountId + "\",\"fullName\":\"Dr Example\",\"workContact\":\"0901234567\",\"specialties\":\"Orthopedics\"}"))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.publiclyVisible").value(false))
                 .andExpect(jsonPath("$.acceptingNewBookings").value(false)).andReturn().getResponse().getContentAsString();
         UUID profileId = UUID.fromString(response.replaceAll(".*\\\"doctorProfileId\\\":\\\"([^\\\"]+)\\\".*", "$1"));
@@ -96,7 +96,7 @@ class DoctorProfileT011PostgresIntegrationTest {
         UUID accountId = createAccount(AccountType.DOCTOR, "kan25");
         mvc.perform(post("/api/v1/admin/doctor-profiles").with(actor(AccountType.ADMIN)).with(csrf())
                 .contentType("application/json").content("{\"accountId\":\"" + accountId
-                        + "\",\"fullName\":\"KAN25 Doctor\",\"workContact\":\"t011-kan25\"}"))
+                        + "\",\"fullName\":\"Doctor Kan\",\"workContact\":\"doctor.kan@example.com\"}"))
                 .andExpect(status().isCreated());
         UUID profileId = jdbc.queryForObject("select id from staff_profiles where account_id=?", UUID.class, accountId);
         UUID serviceId = UUID.randomUUID();
