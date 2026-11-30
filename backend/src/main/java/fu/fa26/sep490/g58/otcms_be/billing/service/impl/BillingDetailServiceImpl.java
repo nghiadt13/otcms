@@ -137,13 +137,30 @@ public class BillingDetailServiceImpl implements BillingDetailService {
         requireVisible(actor, invoice);
         boolean showRefundReason = REFUND_VIEWERS.contains(actor.accountRole());
         Instant now = Instant.now(clock);
-        List<Line> lines = items.findAllByPaymentAttemptIdOrderByLineNumber(paymentId).stream()
-                .map(item -> new Line(item.getId(), item.getLineNumber(), item.getDescriptionSnapshot(), item.getQuantity(),
-                        item.getUnitPriceSnapshot(), lineTotal(item), InvoiceItemStatus.resolve(item, payment, now).name(),
-                        showRefundReason ? item.getRefundReason() : null)).toList();
+        List<InvoiceItemJpaEntity> paidItems = items.findAllByPaymentAttemptIdOrderByInvoiceIdAscLineNumberAsc(paymentId);
+        List<InvoiceJpaEntity> relatedInvoices = invoices.findAllById(paidItems.stream()
+                .map(InvoiceItemJpaEntity::getInvoiceId).distinct().toList());
+        if (relatedInvoices.isEmpty() || relatedInvoices.stream()
+                .anyMatch(related -> !invoice.getPatientProfileId().equals(related.getPatientProfileId()))) {
+            throw error("MSG-50");
+        }
+        List<String> invoiceNumbers = relatedInvoices.stream().map(InvoiceJpaEntity::getInvoiceNumber).sorted().toList();
+        Map<UUID, InvoiceJpaEntity> invoiceById = relatedInvoices.stream()
+                .collect(java.util.stream.Collectors.toMap(InvoiceJpaEntity::getId, related -> related));
+        List<Line> lines = java.util.stream.IntStream.range(0, paidItems.size()).mapToObj(index -> {
+            InvoiceItemJpaEntity item = paidItems.get(index);
+            InvoiceJpaEntity lineInvoice = invoiceById.get(item.getInvoiceId());
+            String description = item.getDescriptionSnapshot();
+            if (invoiceNumbers.size() > 1 && lineInvoice != null) {
+                description += " (" + lineInvoice.getInvoiceNumber() + ")";
+            }
+            return new Line(item.getId(), index + 1, description, item.getQuantity(), item.getUnitPriceSnapshot(),
+                    lineTotal(item), InvoiceItemStatus.resolve(item, payment, now).name(),
+                    showRefundReason ? item.getRefundReason() : null);
+        }).toList();
         var identity = identities.findClinicalIdentities(List.of(invoice.getPatientProfileId())).get(invoice.getPatientProfileId());
         boolean counter = payment.getChannel() == PaymentChannel.COUNTER;
-        return new PaymentDetail(payment.getId(), receiptNumber(payment), invoice.getId(), invoice.getInvoiceNumber(),
+        return new PaymentDetail(payment.getId(), receiptNumber(payment), invoice.getId(), invoice.getInvoiceNumber(), invoiceNumbers,
                 invoice.getPatientProfileId(), identity == null ? null : identity.fullName(), payment.getAmount(),
                 payment.getCurrencyCode(), counter ? payment.getCounterMethod() : "PAYOS", payment.getChannel().name(),
                 payment.getConfirmedAt(), counter ? staff.staff(payment.getCreatedByAccountId())

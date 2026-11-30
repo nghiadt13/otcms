@@ -2,8 +2,12 @@ package fu.fa26.sep490.g58.otcms_be.billing.service.impl;
 
 import fu.fa26.sep490.g58.otcms_be.billing.exception.BillingException;
 import fu.fa26.sep490.g58.otcms_be.billing.model.InvoiceItemStatus;
+import fu.fa26.sep490.g58.otcms_be.billing.model.PaymentAllocationScope;
+import fu.fa26.sep490.g58.otcms_be.billing.model.PaymentAttemptStatus;
+import fu.fa26.sep490.g58.otcms_be.billing.model.PaymentChannel;
 import fu.fa26.sep490.g58.otcms_be.billing.model.entity.InvoiceItemJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.billing.model.entity.InvoiceJpaEntity;
+import fu.fa26.sep490.g58.otcms_be.billing.model.entity.PaymentAttemptJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.billing.repository.BillingReadRepository;
 import fu.fa26.sep490.g58.otcms_be.billing.repository.InvoiceItemRepository;
 import fu.fa26.sep490.g58.otcms_be.billing.repository.InvoiceRepository;
@@ -81,7 +85,7 @@ public class BillingRefundServiceImpl implements BillingRefundService {
                 }
                 case PENDING, PAYMENT_PENDING -> {
                     // Never delivered and never paid: void it. The invoice may now be fully paid without it.
-                    locked.item().markVoided(now);
+                    voidUnpaidClinicalOrder(locked, now);
                     settlement.settleByItems(locked.invoice(), locked.snapshot(), null);
                 }
                 case VOID, REFUND_PENDING, REFUNDED -> { }
@@ -105,7 +109,7 @@ public class BillingRefundServiceImpl implements BillingRefundService {
             Locked locked = lockItem(itemId);
             switch (locked.snapshot().status(locked.item())) {
                 case PENDING, PAYMENT_PENDING -> {
-                    locked.item().markVoided(Instant.now(clock));
+                    voidUnpaidClinicalOrder(locked, Instant.now(clock));
                     settlement.settleByItems(locked.invoice(), locked.snapshot(), null);
                 }
                 // Paid items stay paid (BR-53: no refund when the order is cancelled for an Incomplete visit).
@@ -163,27 +167,71 @@ public class BillingRefundServiceImpl implements BillingRefundService {
     }
 
     @Override
+    public Refund requestRefundApproval(UUID itemId, String note, AuthenticatedAccount actor) {
+        requireReceptionist(actor);
+        String cleanNote = clean(note);
+        return transactions.execute(status -> {
+            Locked locked = lockItem(itemId);
+            InvoiceItemJpaEntity item = locked.item();
+            // Only an owed (REFUND_PENDING) item can be asked for, and only once until the admin answers.
+            if (!InvoiceItemStatus.REFUND_PENDING_VALUE.equals(item.getRefundStatus())
+                    || item.getRefundRequestedAt() != null) throw new BillingException("MSG-42");
+            item.markRefundRequested(Instant.now(clock), actor.accountId(), cleanNote);
+            recordRefundAudit("REFUND_REQUESTED", locked, actor, Map.of("requested", false), Map.of("requested", true),
+                    cleanNote);
+            return toRefund(item, locked.invoice(), nameOf(locked.invoice().getPatientProfileId()));
+        });
+    }
+
+    @Override
     public Refund confirmRefund(UUID itemId, String note, AuthenticatedAccount actor) {
-        requireRefundStaff(actor);
+        requireApprover(actor);
         String cleanNote = clean(note);
         return transactions.execute(status -> {
             Locked locked = lockItem(itemId);
             InvoiceItemJpaEntity item = locked.item();
             if (!InvoiceItemStatus.REFUND_PENDING_VALUE.equals(item.getRefundStatus())) throw new BillingException("MSG-42");
             item.confirmRefund(Instant.now(clock), actor.accountId());
-            Map<String, Object> metadata = new HashMap<>();
-            metadata.put("invoiceId", locked.invoice().getId().toString());
-            metadata.put("amount", amountOf(item.getUnitPriceSnapshot(), item.getQuantity()));
-            metadata.put("requestReason", item.getRefundReason());
-            metadata.put("note", cleanNote);
-            audit.record(AuditEntry.builder("invoice_items", "BILLING", "REFUND_CONFIRMED", "INVOICE_ITEM")
-                    .entityId(item.getId()).recordLabel(locked.invoice().getInvoiceNumber())
-                    .actorAccountId(actor.accountId()).actorType("ACCOUNT")
-                    .beforeState(Map.of("refundStatus", InvoiceItemStatus.REFUND_PENDING_VALUE))
-                    .afterState(Map.of("refundStatus", InvoiceItemStatus.REFUNDED_VALUE))
-                    .metadata(metadata).build());
+            recordRefundAudit("REFUND_CONFIRMED", locked, actor,
+                    Map.of("refundStatus", InvoiceItemStatus.REFUND_PENDING_VALUE),
+                    Map.of("refundStatus", InvoiceItemStatus.REFUNDED_VALUE), cleanNote);
             return toRefund(item, locked.invoice(), nameOf(locked.invoice().getPatientProfileId()));
         });
+    }
+
+    @Override
+    public Refund rejectRefundRequest(UUID itemId, String reason, AuthenticatedAccount actor) {
+        requireApprover(actor);
+        String cleanReason = clean(reason);
+        if (cleanReason == null) throw new BillingException("MSG-39");
+        return transactions.execute(status -> {
+            Locked locked = lockItem(itemId);
+            InvoiceItemJpaEntity item = locked.item();
+            if (!InvoiceItemStatus.REFUND_PENDING_VALUE.equals(item.getRefundStatus())
+                    || item.getRefundRequestedAt() == null) throw new BillingException("MSG-42");
+            item.clearRefundRequest();
+            recordRefundAudit("REFUND_REJECTED", locked, actor, Map.of("requested", true), Map.of("requested", false),
+                    cleanReason);
+            return toRefund(item, locked.invoice(), nameOf(locked.invoice().getPatientProfileId()));
+        });
+    }
+
+    /** One audit row per step of the refund workflow: who did it, the state change and the note or reason given. */
+    private void recordRefundAudit(String action, Locked locked, AuthenticatedAccount actor, Map<String, Object> before,
+            Map<String, Object> after, String note) {
+        InvoiceItemJpaEntity item = locked.item();
+        Map<String, Object> metadata = new HashMap<>();
+        metadata.put("invoiceId", locked.invoice().getId().toString());
+        metadata.put("amount", amountOf(item.getUnitPriceSnapshot(), item.getQuantity()));
+        metadata.put("refundReason", item.getRefundReason());
+        metadata.put("note", note);
+        if (item.getRefundRequestedByAccountId() != null) {
+            metadata.put("requestedByAccountId", item.getRefundRequestedByAccountId().toString());
+        }
+        audit.record(AuditEntry.builder("invoice_items", "BILLING", action, "INVOICE_ITEM")
+                .entityId(item.getId()).recordLabel(locked.invoice().getInvoiceNumber())
+                .actorAccountId(actor.accountId()).actorType("ACCOUNT")
+                .beforeState(before).afterState(after).metadata(metadata).build());
     }
 
     @Override
@@ -202,7 +250,8 @@ public class BillingRefundServiceImpl implements BillingRefundService {
                 row.getInvoiceNumber(), row.getPatientId(),
                 names.containsKey(row.getPatientId()) ? names.get(row.getPatientId()).fullName() : null,
                 row.getDescription(), amountOf(row.getUnitPrice(), row.getQuantity()), row.getRefundStatus(),
-                row.getRefundReason(), row.getRefundedAt(), row.getRefundedByAccountId())).toList(),
+                row.getRefundReason(), row.getRefundedAt(), row.getRefundedByAccountId(), row.getRefundRequestedAt(),
+                row.getRefundRequestedByAccountId(), row.getRefundRequestNote())).toList(),
                 page, size, result.getTotalElements(), result.getTotalPages());
     }
 
@@ -226,14 +275,15 @@ public class BillingRefundServiceImpl implements BillingRefundService {
     private static Refund toRefund(InvoiceItemJpaEntity item, InvoiceJpaEntity invoice, String patientName) {
         return new Refund(item.getId(), invoice.getId(), invoice.getInvoiceNumber(), invoice.getPatientProfileId(),
                 patientName, item.getDescriptionSnapshot(), amountOf(item.getUnitPriceSnapshot(), item.getQuantity()),
-                item.getRefundStatus(), item.getRefundReason(), item.getRefundedAt(), item.getRefundedByAccountId());
+                item.getRefundStatus(), item.getRefundReason(), item.getRefundedAt(), item.getRefundedByAccountId(),
+                item.getRefundRequestedAt(), item.getRefundRequestedByAccountId(), item.getRefundRequestNote());
     }
 
     private static BigDecimal amountOf(BigDecimal unitPrice, int quantity) {
         return unitPrice.multiply(BigDecimal.valueOf(quantity));
     }
 
-    /** UC56 AF2: the receptionist (cash at the counter) and the administrator, and the owner, may list and confirm refunds. */
+    /** The receptionist, the administrator and the owner may list refunds. */
     private static void requireRefundStaff(AuthenticatedAccount actor) {
         if (actor == null || (actor.accountRole() != AccountRole.ADMIN && actor.accountRole() != AccountRole.OWNER
                 && actor.accountRole() != AccountRole.RECEPTIONIST)) {
@@ -241,10 +291,35 @@ public class BillingRefundServiceImpl implements BillingRefundService {
         }
     }
 
+    /** Only the administrator (or the owner) approves or refuses a refund (UC56 AF2). */
+    private static void requireApprover(AuthenticatedAccount actor) {
+        if (actor == null || (actor.accountRole() != AccountRole.ADMIN && actor.accountRole() != AccountRole.OWNER)) {
+            throw new BillingException("ACCESS_DENIED");
+        }
+    }
+
+    /** Only the receptionist at the counter sends the request to the administrator. */
+    private static void requireReceptionist(AuthenticatedAccount actor) {
+        if (actor == null || actor.accountRole() != AccountRole.RECEPTIONIST) throw new BillingException("ACCESS_DENIED");
+    }
+
     private static String clean(String text) {
         if (text == null || text.isBlank()) return null;
         String trimmed = text.trim();
         return trimmed.length() <= MAX_TEXT ? trimmed : trimmed.substring(0, MAX_TEXT);
+    }
+
+    private static void voidUnpaidClinicalOrder(Locked locked, Instant now) {
+        InvoiceItemJpaEntity item = locked.item();
+        PaymentAttemptJpaEntity attempt = locked.snapshot().attemptOf(item);
+        if (attempt != null && attempt.getAllocationScope() == PaymentAllocationScope.CLINICAL_VISIT
+                && attempt.getChannel() == PaymentChannel.COUNTER_QR
+                && attempt.getStatus() == PaymentAttemptStatus.PENDING) {
+            // The PayOS link cannot be trusted for a changed order set. Hide it at reception and require a provider
+            // status check; if money still arrives for the voided line, settlement flags it for a manual refund.
+            attempt.requireReconciliation("A clinical order in the visit QR was cancelled", null);
+        }
+        item.markVoided(now);
     }
 
     private record Locked(InvoiceJpaEntity invoice, InvoiceItemSnapshot snapshot, InvoiceItemJpaEntity item) { }

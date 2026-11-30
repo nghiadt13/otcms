@@ -32,7 +32,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-/** UC56 AF2: the receptionist lists and confirms cash refunds at the counter, as the administrator does. */
+/** UC56 AF2: the receptionist asks, the administrator approves or refuses; the receptionist cannot confirm. */
 @WebMvcTest(BillingRefundController.class)
 @Import({SecurityConfig.class, BillingExceptionHandler.class, CorrelationIdFilter.class, BillingRefundControllerTest.Fixture.class})
 class BillingRefundControllerTest {
@@ -59,23 +59,61 @@ class BillingRefundControllerTest {
         verify(refunds, times(2)).listRefunds(any(), eq("PENDING"), eq(0), eq(20));
     }
 
-    @Test void receptionistConfirmsTheCashRefundAndHerAccountReachesTheService() throws Exception {
+    private BillingRefundService.Refund refund(UUID itemId, String status) {
+        return new BillingRefundService.Refund(itemId, UUID.randomUUID(), "INV-1", UUID.randomUUID(), "Patient",
+                "Consultation fee", BigDecimal.TEN, status, "Doctor on leave", null, null,
+                Instant.parse("2026-11-29T02:00:00Z"), UUID.randomUUID(), "At the desk");
+    }
+
+    @Test void adminApprovesTheRefundAndHisAccountReachesTheService() throws Exception {
         var itemId = UUID.randomUUID();
-        when(refunds.confirmRefund(eq(itemId), eq("Paid at the desk"), any())).thenReturn(new BillingRefundService.Refund(
-                itemId, UUID.randomUUID(), "INV-1", UUID.randomUUID(), "Patient", "Consultation fee", BigDecimal.TEN,
-                "REFUNDED", "Doctor on leave", Instant.parse("2026-11-29T02:00:00Z"), UUID.randomUUID()));
-        mvc.perform(post("/api/v1/invoice-items/{id}/refund-confirmation", itemId).with(actor(AccountRole.RECEPTIONIST)).with(csrf())
+        when(refunds.confirmRefund(eq(itemId), eq("Paid at the desk"), any())).thenReturn(refund(itemId, "REFUNDED"));
+        mvc.perform(post("/api/v1/invoice-items/{id}/refund-confirmation", itemId).with(actor(AccountRole.ADMIN)).with(csrf())
                         .contentType("application/json").content("{\"note\":\"Paid at the desk\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REFUNDED"));
         verify(refunds).confirmRefund(eq(itemId), eq("Paid at the desk"),
-                argThat(account -> account != null && account.accountRole() == AccountRole.RECEPTIONIST));
+                argThat(account -> account != null && account.accountRole() == AccountRole.ADMIN));
     }
 
-    @Test void doctorCannotConfirmARefund() throws Exception {
-        mvc.perform(post("/api/v1/invoice-items/{id}/refund-confirmation", UUID.randomUUID()).with(actor(AccountRole.DOCTOR)).with(csrf())
-                        .contentType("application/json").content("{}"))
-                .andExpect(status().isForbidden());
+    @Test void receptionistDoctorAndPatientCannotConfirmARefund() throws Exception {
+        for (AccountRole role : List.of(AccountRole.RECEPTIONIST, AccountRole.DOCTOR, AccountRole.PATIENT)) {
+            mvc.perform(post("/api/v1/invoice-items/{id}/refund-confirmation", UUID.randomUUID()).with(actor(role)).with(csrf())
+                            .contentType("application/json").content("{}"))
+                    .andExpect(status().isForbidden());
+        }
         verifyNoInteractions(refunds);
+    }
+
+    @Test void receptionistSendsTheApprovalRequestAndOnlyShe() throws Exception {
+        var itemId = UUID.randomUUID();
+        when(refunds.requestRefundApproval(eq(itemId), eq("At the desk"), any())).thenReturn(refund(itemId, "REFUND_PENDING"));
+        mvc.perform(post("/api/v1/invoice-items/{id}/refund-request", itemId).with(actor(AccountRole.RECEPTIONIST)).with(csrf())
+                        .contentType("application/json").content("{\"note\":\"At the desk\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.requestNote").value("At the desk"));
+        verify(refunds).requestRefundApproval(eq(itemId), eq("At the desk"),
+                argThat(account -> account != null && account.accountRole() == AccountRole.RECEPTIONIST));
+        for (AccountRole role : List.of(AccountRole.ADMIN, AccountRole.OWNER, AccountRole.DOCTOR)) {
+            mvc.perform(post("/api/v1/invoice-items/{id}/refund-request", itemId).with(actor(role)).with(csrf())
+                            .contentType("application/json").content("{}"))
+                    .andExpect(status().isForbidden());
+        }
+        verifyNoMoreInteractions(refunds);
+    }
+
+    @Test void adminRejectsWithAReasonAndReceptionistCannot() throws Exception {
+        var itemId = UUID.randomUUID();
+        when(refunds.rejectRefundRequest(eq(itemId), eq("Not a clinic fault"), any())).thenReturn(refund(itemId, "REFUND_PENDING"));
+        mvc.perform(post("/api/v1/invoice-items/{id}/refund-rejection", itemId).with(actor(AccountRole.ADMIN)).with(csrf())
+                        .contentType("application/json").content("{\"reason\":\"Not a clinic fault\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/v1/invoice-items/{id}/refund-rejection", itemId).with(actor(AccountRole.ADMIN)).with(csrf())
+                        .contentType("application/json").content("{\"reason\":\" \"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/invoice-items/{id}/refund-rejection", itemId).with(actor(AccountRole.RECEPTIONIST)).with(csrf())
+                        .contentType("application/json").content("{\"reason\":\"No\"}"))
+                .andExpect(status().isForbidden());
+        verify(refunds).rejectRefundRequest(eq(itemId), eq("Not a clinic fault"), any());
+        verifyNoMoreInteractions(refunds);
     }
 
     @TestConfiguration @EnableWebSecurity @EnableConfigurationProperties(SessionSecurityProperties.class)

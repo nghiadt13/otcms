@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import ReceptionRefundsPage from "./page";
 
@@ -17,6 +17,9 @@ const refund = {
   reason: "Bệnh nhân từ chối",
   refundedAt: null,
   refundedByAccountId: null,
+  requestedAt: null,
+  requestedByAccountId: null,
+  requestNote: null,
 };
 
 beforeEach(() => {
@@ -37,6 +40,13 @@ it("lễ tân mở màn Chờ hoàn tiền và thấy khoản đang chờ hoàn"
     await screen.findByRole("heading", { name: "Chờ hoàn tiền" }),
   ).toBeInTheDocument();
   expect(await screen.findByText("Nguyễn An")).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Gửi yêu cầu hoàn tiền" }),
+  ).toBeInTheDocument();
+  const row = screen.getByRole("row", { name: /Nguyễn An/ });
+  expect(
+    within(row).queryByRole("button", { name: "Đã hoàn tiền" }),
+  ).toBeNull();
   expect(request).toHaveBeenCalledWith(
     expect.stringMatching(/^\/api\/v1\/admin\/refunds\?status=PENDING/),
     expect.anything(),

@@ -91,7 +91,7 @@ class BillingRefundPostgresTest extends HoldBillingTestSupport {
         mockMvc.perform(get("/api/v1/admin/refunds").param("status", "ALL").with(as(admin()))).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("MSG-54"));
 
-        // UC56 AF2: the receptionist may confirm a cash refund (see below); other roles are refused.
+        // UC56 AF2: only the admin (or owner) confirms a refund; the receptionist only requests it.
         mockMvc.perform(post("/api/v1/invoice-items/{id}/refund-confirmation", item).with(as(doctor())).with(csrf())
                 .contentType("application/json").content("{\"note\":\"x\"}")).andExpect(status().isForbidden());
         mockMvc.perform(post("/api/v1/invoice-items/{id}/refund-confirmation", item).with(as(admin())).with(csrf())
@@ -132,6 +132,55 @@ class BillingRefundPostgresTest extends HoldBillingTestSupport {
         assertTrue(refunds.listRefunds(admin(), "REFUNDED", 0, 100).items().stream().anyMatch(r -> r.itemId().equals(item)));
         assertEquals("MSG-54", assertThrows(BillingException.class, () -> refunds.listRefunds(admin(), "ALL", 0, 20)).code());
         assertEquals("ACCESS_DENIED", assertThrows(BillingException.class, () -> refunds.listRefunds(doctor(), "PENDING", 0, 20)).code());
+    }
+
+    @Test
+    void receptionistRequestsAdminRejectsThenRequestsAgainAndAdminApprovesWithEveryStepAudited() throws Exception {
+        UUID item = paidFeeItem();
+        refunds.requestRefund(item, "Doctor on leave");
+
+        // The receptionist cannot pay the refund out on her own; she can only ask.
+        mockMvc.perform(post("/api/v1/invoice-items/{id}/refund-confirmation", item).with(as(receptionist)).with(csrf())
+                .contentType("application/json").content("{}")).andExpect(status().isForbidden());
+        assertEquals("REFUND_PENDING", refundStatus(item));
+
+        mockMvc.perform(post("/api/v1/invoice-items/{id}/refund-request", item).with(as(receptionist)).with(csrf())
+                        .contentType("application/json").content("{\"note\":\"Patient waits at the desk\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REFUND_PENDING"))
+                .andExpect(jsonPath("$.requestNote").value("Patient waits at the desk"));
+        assertEquals(receptionistAccountId, jdbc.queryForObject(
+                "select refund_requested_by_account_id from invoice_items where id = ?", UUID.class, item));
+        // A request already waiting cannot be sent twice.
+        mockMvc.perform(post("/api/v1/invoice-items/{id}/refund-request", item).with(as(receptionist)).with(csrf())
+                .contentType("application/json").content("{}")).andExpect(status().isConflict());
+        // Requested items come first in the list and carry who asked.
+        var listed = refunds.listRefunds(admin(), "PENDING", 0, 100).items().stream()
+                .filter(r -> r.itemId().equals(item)).findFirst().orElseThrow();
+        assertNotNull(listed.requestedAt());
+        assertEquals(receptionistAccountId, listed.requestedByAccountId());
+
+        // The admin refuses (reason required): the item is owed again and the request is cleared.
+        mockMvc.perform(post("/api/v1/invoice-items/{id}/refund-rejection", item).with(as(admin())).with(csrf())
+                .contentType("application/json").content("{\"reason\":\" \"}")).andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/v1/invoice-items/{id}/refund-rejection", item).with(as(admin())).with(csrf())
+                        .contentType("application/json").content("{\"reason\":\"Not owed\"}")).andExpect(status().isOk());
+        assertEquals("REFUND_PENDING", refundStatus(item));
+        assertNull(jdbc.queryForObject("select refund_requested_at from invoice_items where id = ?", Timestamp.class, item));
+        assertEquals("MSG-42", assertThrows(BillingException.class,
+                () -> refunds.rejectRefundRequest(item, "Again", admin())).code());
+
+        // Asked again, the admin approves after the money was paid back.
+        refunds.requestRefundApproval(item, "Second try", receptionist);
+        var done = refunds.confirmRefund(item, "Paid back in cash", admin());
+        assertEquals("REFUNDED", done.status());
+        assertEquals("REFUNDED", refundStatus(item));
+        assertEquals(receptionistAccountId, done.requestedByAccountId());
+        for (String action : List.of("REFUND_REQUESTED", "REFUND_REJECTED", "REFUND_CONFIRMED")) {
+            assertTrue(jdbc.queryForObject("select count(*) from audit_logs where action = ? and record_type = 'INVOICE_ITEM' "
+                    + "and entity_id = ?", Integer.class, action, item) >= 1, action);
+        }
+        assertEquals(2, jdbc.queryForObject("select count(*) from audit_logs where action = 'REFUND_REQUESTED' "
+                + "and entity_id = ? and actor_account_id = ?", Integer.class, item, receptionistAccountId));
     }
 
     @Test

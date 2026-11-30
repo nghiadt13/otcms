@@ -15,7 +15,6 @@ import fu.fa26.sep490.g58.otcms_be.patient.service.PatientClinicalIdentityQueryS
 import java.util.*;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -63,9 +62,19 @@ public class ClinicalRoundWorkflowServiceImpl implements ClinicalRoundWorkflowSe
     public RoundPage listReceptionRounds(AuthenticatedAccount actor, int page, int size) {
         requireReceptionist(actor);
         if (page < 0 || size < 1 || size > 100) throw new ClinicalOperationException("MSG-39");
-        var result = rounds.findAll(PageRequest.of(page, size,
-                Sort.by(Sort.Direction.DESC, "orderedAt").and(Sort.by("id"))));
-        var ids = result.getContent().stream().map(ClinicalOrderingRoundJpaEntity::getId).toList();
+        var visitPage = rounds.findReceptionVisitIds(PageRequest.of(page, size));
+        var visitIds = visitPage.getContent();
+        var visitOrder = new HashMap<UUID, Integer>();
+        for (int index = 0; index < visitIds.size(); index++) {
+            visitOrder.put(visitIds.get(index), index);
+        }
+        var pageRounds = visitIds.isEmpty() ? List.<ClinicalOrderingRoundJpaEntity>of()
+                : rounds.findByVisitIdIn(visitIds).stream()
+                        .sorted(Comparator.comparingInt((ClinicalOrderingRoundJpaEntity round) ->
+                                visitOrder.getOrDefault(round.getVisitId(), Integer.MAX_VALUE))
+                                .thenComparingInt(ClinicalOrderingRoundJpaEntity::getRoundNumber))
+                        .toList();
+        var ids = pageRounds.stream().map(ClinicalOrderingRoundJpaEntity::getId).toList();
         var rows = ids.isEmpty() ? List.<ServiceOrderJpaEntity>of() : orders.findByOrderingRoundIdIn(ids);
         var grouped = rows.stream().collect(Collectors.groupingBy(ServiceOrderJpaEntity::getOrderingRoundId));
         // Every order of a round carries the same patient; the round row has no patient column.
@@ -73,14 +82,22 @@ public class ClinicalRoundWorkflowServiceImpl implements ClinicalRoundWorkflowSe
                 ServiceOrderJpaEntity::getPatientId, (first, second) -> first));
         var identity = patients.findClinicalIdentities(patientByRound.values().stream().distinct().toList());
         var diagnostic = statuses.findByServiceOrders(rows.stream().map(ServiceOrderJpaEntity::getId).toList());
-        var items = result.getContent().stream().map(round -> {
+        var laboratoryOrderIds = rows.stream()
+                .filter(order -> order.getServiceType() == ClinicalServiceType.LABORATORY)
+                .map(ServiceOrderJpaEntity::getId).toList();
+        var laboratoryAssignments = laboratoryOrderIds.isEmpty() ? Map.<UUID, LaboratoryAssignment>of()
+                : orders.findLaboratoryAssignmentsByOrderIds(laboratoryOrderIds).stream()
+                        .collect(Collectors.toMap(ServiceOrderRepository.LaboratoryQueueRow::getOrderId,
+                                row -> new LaboratoryAssignment(row.getRoomId(), row.getLabStatus())));
+        var items = pageRounds.stream().map(round -> {
             var patientId = patientByRound.get(round.getId());
             return new Round(round.getId(), round.getVisitId(), patientId,
                     identity.containsKey(patientId) ? identity.get(patientId).fullName() : null,
                     round.getRoundNumber(), round.getOrderedAt(), grouped.getOrDefault(round.getId(), List.of()).stream()
-                            .map(order -> view(order, round.getRoundNumber(), diagnostic)).sorted(Comparator.comparing(Order::orderCode)).toList());
+                            .map(order -> view(order, round.getRoundNumber(), diagnostic, laboratoryAssignments.get(order.getId())))
+                            .sorted(Comparator.comparing(Order::orderCode)).toList());
         }).toList();
-        return new RoundPage(page, size, result.hasNext(), items);
+        return new RoundPage(page, size, visitPage.hasNext(), items);
     }
     @Override
     @Transactional(readOnly = true)
@@ -153,9 +170,13 @@ public class ClinicalRoundWorkflowServiceImpl implements ClinicalRoundWorkflowSe
         return rounds.findAllById(roundIds).stream().collect(Collectors.toMap(ClinicalOrderingRoundJpaEntity::getId, round -> round));
     }
     private static Order view(ServiceOrderJpaEntity order, int roundNumber, Map<UUID, OrderDiagnosticStatus> diagnostic) {
+        return view(order, roundNumber, diagnostic, null);
+    }
+    private static Order view(ServiceOrderJpaEntity order, int roundNumber, Map<UUID, OrderDiagnosticStatus> diagnostic,
+            LaboratoryAssignment laboratoryAssignment) {
         return new Order(order.getId(), order.getOrderCode(), order.getOrderingRoundId(), roundNumber, order.getServiceId(),
                 order.getServiceNameSnapshot(), order.getServiceType(), order.getClinicalReason(), order.getBodyArea(), order.getPriceSnapshot(),
-                order.getOrderStatus(), order.getPaymentStatus(), diagnostic.get(order.getId()));
+                order.getOrderStatus(), order.getPaymentStatus(), diagnostic.get(order.getId()), laboratoryAssignment);
     }
     private static void requireReceptionist(AuthenticatedAccount actor) {
         if (actor == null || actor.accountRole() != AccountRole.RECEPTIONIST) throw new ClinicalOperationException("MSG-40");

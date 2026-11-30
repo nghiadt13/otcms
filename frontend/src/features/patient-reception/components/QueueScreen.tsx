@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
+import { ServiceRoomQueue } from "@/components/ServiceRoomQueue";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { Button } from "@/components/ui/button";
 import {
@@ -143,6 +144,9 @@ export function QueueScreen() {
           </Button>
         }
       />
+      <div className="mb-6">
+        <ServiceRoomQueue role="reception" />
+      </div>
       {error && (
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <p role="alert" className="text-sm text-destructive">

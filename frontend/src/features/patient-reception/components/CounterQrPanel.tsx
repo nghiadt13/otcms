@@ -20,14 +20,20 @@ const POLL_INTERVAL_MS = 5_000;
 export function CounterQrPanel({
   attempt: initial,
   onConfirmed,
+  onAttemptChange,
 }: {
   attempt: PayOsPaymentAttempt;
   onConfirmed: (paymentId: string) => void;
+  onAttemptChange?: (attempt: PayOsPaymentAttempt) => void;
 }) {
   const [attempt, setAttempt] = useState(initial);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const confirmed = useRef(false);
+
+  useEffect(() => {
+    onAttemptChange?.(attempt);
+  }, [attempt, onAttemptChange]);
 
   useEffect(() => {
     if (attempt.status !== "PENDING" || confirmed.current) return;
@@ -69,11 +75,23 @@ export function CounterQrPanel({
 
   if (attempt.status !== "PENDING")
     return (
-      <p role="alert" className="text-sm text-destructive">
-        {attempt.status === "RECONCILIATION_REQUIRED"
-          ? "Giao dịch cần đối soát với PayOS trước khi thu lại. Không thu thêm khoản này."
-          : "Mã QR đã hết hiệu lực hoặc không thu được. Hãy tạo mã mới để thử lại."}
-      </p>
+      <div className="space-y-3">
+        <p role="alert" className="text-sm text-destructive">
+          {attempt.status === "RECONCILIATION_REQUIRED"
+            ? "Giao dịch cần đối soát với PayOS trước khi thu lại. Không thu thêm khoản này."
+            : "Mã QR đã hết hiệu lực hoặc không thu được. Có thể tạo mã mới để thử lại."}
+        </p>
+        {attempt.status === "RECONCILIATION_REQUIRED" ? (
+          <Button variant="outline" disabled={busy} onClick={() => void checkNow()}>
+            {busy ? "Đang đối soát..." : "Đối soát với PayOS"}
+          </Button>
+        ) : null}
+        {error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        ) : null}
+      </div>
     );
 
   return (

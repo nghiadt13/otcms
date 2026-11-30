@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import type { ReceptionAppointment } from "../api/receptionLiveApi";
+import { formatReceptionDisplayCode } from "../format/receptionDisplayCode";
 import {
   effectiveReceptionStatus,
   receptionStatusValue,
@@ -24,6 +25,7 @@ export function IntakeAppointmentDetail({
     appointment.startTime,
     appointment.examFeePaid,
   );
+  const patientCode = appointment.patientCode || appointment.patientProfileId;
   return (
     <FormModal
       title="Chi tiết lịch hẹn"
@@ -32,11 +34,15 @@ export function IntakeAppointmentDetail({
       wide
     >
       <dl className="divide-y rounded-md border px-4">
-        <DetailRow label="Mã lịch hẹn">{appointment.id}</DetailRow>
+        <DetailRow label="Mã lịch hẹn">
+          {formatReceptionDisplayCode("AP", appointment.id)}
+        </DetailRow>
         <DetailRow label="Bệnh nhân">
           {appointment.patientName ?? "Chưa có tên bệnh nhân"}
         </DetailRow>
-        <DetailRow label="Mã hồ sơ">{appointment.patientProfileId}</DetailRow>
+        <DetailRow label="Mã hồ sơ">
+          {formatReceptionDisplayCode("BN", patientCode)}
+        </DetailRow>
         <DetailRow label="Ngày / giờ">
           {timeText(appointment.startTime)}
         </DetailRow>

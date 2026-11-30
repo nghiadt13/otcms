@@ -12,11 +12,13 @@ import org.springframework.data.repository.query.Param;
 
 public interface InvoiceItemRepository extends JpaRepository<InvoiceItemJpaEntity, InvoiceItemJpaEntity.Key> {
     List<InvoiceItemJpaEntity> findAllByInvoiceIdOrderByLineNumber(UUID invoiceId);
+    @org.springframework.data.jpa.repository.Query("select i from InvoiceItemJpaEntity i where i.id in :ids order by i.invoiceId, i.lineNumber")
+    List<InvoiceItemJpaEntity> findAllByItemIds(@Param("ids") java.util.Collection<UUID> ids);
     Optional<InvoiceItemJpaEntity> findFirstById(UUID id);
     /** The fee item of one service order (uk_invoice_items_service_order: at most one). */
     Optional<InvoiceItemJpaEntity> findFirstByServiceOrderId(UUID serviceOrderId);
     /** Items a payment settled (the receipt lines). */
-    List<InvoiceItemJpaEntity> findAllByPaymentAttemptIdOrderByLineNumber(UUID paymentAttemptId);
+    List<InvoiceItemJpaEntity> findAllByPaymentAttemptIdOrderByInvoiceIdAscLineNumberAsc(UUID paymentAttemptId);
 
     /**
      * Locks every item of one invoice (SELECT ... FOR UPDATE) in line order. Call it only after the invoice row is

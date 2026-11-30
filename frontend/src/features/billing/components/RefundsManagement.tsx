@@ -14,24 +14,40 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { RefundItem, RefundTab } from "@/lib/api/refundsApi";
+import {
+  rejectRefundRequest,
+  requestRefundApproval,
+  type RefundItem,
+  type RefundTab,
+} from "@/lib/api/refundsApi";
 import { formatCurrencyVnd } from "@/lib/format/formatCurrencyVnd";
 import { formatDateTime } from "@/lib/format/formatDate";
 import { useRefundList } from "../hooks/useRefundList";
 import { RefundConfirmDialog } from "./RefundConfirmDialog";
+import { RefundNoteDialog } from "./RefundNoteDialog";
 
 const TABS: { value: RefundTab; label: string }[] = [
   { value: "PENDING", label: "Chờ hoàn tiền" },
   { value: "REFUNDED", label: "Đã hoàn tiền" },
 ];
 
+type Step = "confirm" | "request" | "reject";
+
 /**
- * Màn Chờ hoàn tiền (admin, owner): khoản REFUND_PENDING do lịch bị hủy bởi phòng khám, chỉ định
- * không thực hiện được hoặc webhook tới muộn. Không gọi API hoàn tiền của PayOS.
+ * Màn Chờ hoàn tiền: khoản REFUND_PENDING do lịch bị hủy bởi phòng khám, chỉ định không thực hiện
+ * được hoặc webhook tới muộn. Không gọi API hoàn tiền của PayOS. Lễ tân (`reception`) chỉ gửi yêu cầu
+ * để admin duyệt; admin/owner duyệt (xác nhận đã hoàn) hoặc từ chối yêu cầu. Mọi bước ghi audit ở BE.
  */
-export function RefundsManagement() {
+export function RefundsManagement({
+  role = "admin",
+}: {
+  role?: "admin" | "reception";
+}) {
   const refunds = useRefundList();
-  const [target, setTarget] = useState<RefundItem | null>(null);
+  const [target, setTarget] = useState<{ item: RefundItem; step: Step } | null>(
+    null,
+  );
+  const isReception = role === "reception";
   const isPending = refunds.tab === "PENDING";
   const showData = !refunds.loading && !refunds.error;
 
@@ -39,7 +55,11 @@ export function RefundsManagement() {
     <>
       <PageHeader
         title="Chờ hoàn tiền"
-        description="Khoản đã thu nhưng phòng khám phải hoàn. Hoàn tiền ngoài hệ thống, rồi bấm xác nhận."
+        description={
+          isReception
+            ? "Khoản đã thu nhưng phòng khám phải hoàn. Gửi yêu cầu để admin duyệt trước khi hoàn tiền."
+            : "Khoản đã thu nhưng phòng khám phải hoàn. Duyệt yêu cầu của lễ tân: hoàn tiền ngoài hệ thống, rồi bấm xác nhận."
+        }
       />
       <div
         role="group"
@@ -99,16 +119,58 @@ export function RefundsManagement() {
                     </TableCell>
                     <TableCell className="break-words whitespace-normal">
                       {item.reason ?? "—"}
+                      {isPending && item.requestedAt ? (
+                        <p className="text-muted-foreground mt-1 text-xs">
+                          Lễ tân đã gửi yêu cầu lúc{" "}
+                          {formatDateTime(item.requestedAt)}
+                          {item.requestNote ? `: ${item.requestNote}` : ""}
+                        </p>
+                      ) : null}
                     </TableCell>
                     <TableCell>
                       {isPending ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setTarget(item)}
-                        >
-                          Đã hoàn tiền
-                        </Button>
+                        <div className="flex flex-wrap gap-2">
+                          {isReception ? (
+                            item.requestedAt ? (
+                              <span className="text-muted-foreground text-sm">
+                                Đã gửi, chờ admin duyệt
+                              </span>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                  setTarget({ item, step: "request" })
+                                }
+                              >
+                                Gửi yêu cầu hoàn tiền
+                              </Button>
+                            )
+                          ) : (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                  setTarget({ item, step: "confirm" })
+                                }
+                              >
+                                Đã hoàn tiền
+                              </Button>
+                              {item.requestedAt ? (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() =>
+                                    setTarget({ item, step: "reject" })
+                                  }
+                                >
+                                  Từ chối
+                                </Button>
+                              ) : null}
+                            </>
+                          )}
+                        </div>
                       ) : item.refundedAt ? (
                         formatDateTime(item.refundedAt)
                       ) : (
@@ -129,11 +191,43 @@ export function RefundsManagement() {
           onPageChange={refunds.setPage}
         />
       ) : null}
-      {target ? (
+      {target?.step === "confirm" ? (
         <RefundConfirmDialog
-          item={target}
+          item={target.item}
           onClose={() => setTarget(null)}
           onConfirmed={() => {
+            setTarget(null);
+            refunds.reload();
+          }}
+        />
+      ) : null}
+      {target?.step === "request" ? (
+        <RefundNoteDialog
+          title="Gửi yêu cầu hoàn tiền?"
+          description={`${target.item.patientName} · ${target.item.description} · ${formatCurrencyVnd(target.item.amount)}. Admin sẽ duyệt trước khi hoàn tiền cho bệnh nhân.`}
+          label="Ghi chú cho admin (tùy chọn)"
+          required={false}
+          submitLabel="Gửi yêu cầu"
+          successText="Đã gửi yêu cầu hoàn tiền cho admin duyệt."
+          submit={(note) => requestRefundApproval(target.item.itemId, note)}
+          onClose={() => setTarget(null)}
+          onDone={() => {
+            setTarget(null);
+            refunds.reload();
+          }}
+        />
+      ) : null}
+      {target?.step === "reject" ? (
+        <RefundNoteDialog
+          title="Từ chối yêu cầu hoàn tiền?"
+          description={`${target.item.patientName} · ${target.item.description} · ${formatCurrencyVnd(target.item.amount)}. Khoản vẫn ở trạng thái chờ hoàn tiền; lễ tân có thể gửi lại.`}
+          label="Lý do từ chối"
+          required
+          submitLabel="Từ chối"
+          successText="Đã từ chối yêu cầu hoàn tiền."
+          submit={(reason) => rejectRefundRequest(target.item.itemId, reason)}
+          onClose={() => setTarget(null)}
+          onDone={() => {
             setTarget(null);
             refunds.reload();
           }}

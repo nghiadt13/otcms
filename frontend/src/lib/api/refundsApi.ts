@@ -22,6 +22,10 @@ export type RefundItem = {
   reason: string | null;
   refundedAt: string | null;
   refundedByAccountId: string | null;
+  /** Lễ tân đã gửi yêu cầu cho admin duyệt (null = chưa gửi). */
+  requestedAt: string | null;
+  requestedByAccountId: string | null;
+  requestNote: string | null;
 };
 
 export function listRefunds(
@@ -38,7 +42,27 @@ export function listRefunds(
   );
 }
 
-/** Xác nhận đã hoàn tiền cho một khoản REFUND_PENDING. Ghi audit ở BE. */
+/** Lễ tân gửi yêu cầu để admin duyệt hoàn tiền một khoản REFUND_PENDING. Ghi audit ở BE. */
+export function requestRefundApproval(itemId: string, note?: string) {
+  const trimmed = note?.trim();
+  return apiRequest<RefundItem>(
+    `/api/v1/invoice-items/${encodeURIComponent(itemId)}/refund-request`,
+    {
+      method: "POST",
+      body: JSON.stringify({ note: trimmed ? trimmed : null }),
+    },
+  );
+}
+
+/** Admin từ chối yêu cầu hoàn tiền (bắt buộc có lý do). Ghi audit ở BE. */
+export function rejectRefundRequest(itemId: string, reason: string) {
+  return apiRequest<RefundItem>(
+    `/api/v1/invoice-items/${encodeURIComponent(itemId)}/refund-rejection`,
+    { method: "POST", body: JSON.stringify({ reason: reason.trim() }) },
+  );
+}
+
+/** Admin duyệt: xác nhận đã hoàn tiền cho một khoản REFUND_PENDING. Ghi audit ở BE. */
 export function confirmRefund(itemId: string, note?: string) {
   const trimmed = note?.trim();
   return apiRequest<RefundItem>(

@@ -74,18 +74,22 @@ class BillingRefundServiceImplTest {
     }
 
     @Test
-    void receptionistConfirmsTheCashRefundAndTheConfirmingAccountIsRecorded() {
-        stubLockedItem(InvoiceItemStatus.REFUND_PENDING);
-        when(item.getRefundStatus()).thenReturn(InvoiceItemStatus.REFUND_PENDING_VALUE);
-        when(item.getUnitPriceSnapshot()).thenReturn(BigDecimal.TEN);
-        when(item.getQuantity()).thenReturn(1);
-        when(invoice.getInvoiceNumber()).thenReturn("INV-1");
-        when(invoice.getPatientProfileId()).thenReturn(patientId);
-        var receptionist = staff(AccountRole.RECEPTIONIST);
-        var refund = service.confirmRefund(itemId, "Paid back in cash at the desk", receptionist);
-        verify(item).confirmRefund(NOW, receptionist.accountId());
+    void adminApprovesTheRefundAndTheApprovingAccountIsAudited() {
+        stubOwedItem();
+        var admin = staff(AccountRole.ADMIN);
+        var refund = service.confirmRefund(itemId, "Paid back in cash at the desk", admin);
+        verify(item).confirmRefund(NOW, admin.accountId());
         verify(audit).record(any());
         assertEquals(0, BigDecimal.TEN.compareTo(refund.amount()));
+    }
+
+    @Test
+    void receptionistCannotConfirmARefundOnlyRequestIt() {
+        stubOwedItem();
+        assertEquals("ACCESS_DENIED", assertThrows(BillingException.class,
+                () -> service.confirmRefund(itemId, null, staff(AccountRole.RECEPTIONIST))).code());
+        verify(item, never()).confirmRefund(any(), any());
+        verifyNoInteractions(audit);
     }
 
     @Test
@@ -94,6 +98,63 @@ class BillingRefundServiceImplTest {
                 () -> service.confirmRefund(itemId, null, staff(AccountRole.DOCTOR))).code());
         verify(item, never()).confirmRefund(any(), any());
         verifyNoInteractions(audit);
+    }
+
+    @Test
+    void receptionistRequestsApprovalOfAnOwedRefundAndTheRequestIsAudited() {
+        stubOwedItem();
+        var receptionist = staff(AccountRole.RECEPTIONIST);
+        service.requestRefundApproval(itemId, "Patient is at the desk", receptionist);
+        verify(item).markRefundRequested(NOW, receptionist.accountId(), "Patient is at the desk");
+        verify(item, never()).confirmRefund(any(), any());
+        verify(audit).record(argThat(entry -> "REFUND_REQUESTED".equals(entry.action())));
+    }
+
+    @Test
+    void aRequestAlreadyWaitingCannotBeSentAgain() {
+        stubOwedItem();
+        when(item.getRefundRequestedAt()).thenReturn(NOW);
+        assertEquals("MSG-42", assertThrows(BillingException.class,
+                () -> service.requestRefundApproval(itemId, null, staff(AccountRole.RECEPTIONIST))).code());
+        verify(item, never()).markRefundRequested(any(), any(), any());
+        verifyNoInteractions(audit);
+    }
+
+    @Test
+    void onlyTheReceptionistSendsTheRequest() {
+        stubOwedItem();
+        assertEquals("ACCESS_DENIED", assertThrows(BillingException.class,
+                () -> service.requestRefundApproval(itemId, null, staff(AccountRole.ADMIN))).code());
+        verify(item, never()).markRefundRequested(any(), any(), any());
+    }
+
+    @Test
+    void adminRejectsAWaitingRequestWithAReasonAndTheItemIsOwedAgain() {
+        stubOwedItem();
+        when(item.getRefundRequestedAt()).thenReturn(NOW);
+        service.rejectRefundRequest(itemId, "Not a clinic fault", staff(AccountRole.ADMIN));
+        verify(item).clearRefundRequest();
+        verify(item, never()).confirmRefund(any(), any());
+        verify(audit).record(argThat(entry -> "REFUND_REJECTED".equals(entry.action())));
+    }
+
+    @Test
+    void rejectingNeedsAWaitingRequestAndAnApproverRole() {
+        stubOwedItem();
+        assertEquals("MSG-42", assertThrows(BillingException.class,
+                () -> service.rejectRefundRequest(itemId, "No", staff(AccountRole.ADMIN))).code());
+        assertEquals("ACCESS_DENIED", assertThrows(BillingException.class,
+                () -> service.rejectRefundRequest(itemId, "No", staff(AccountRole.RECEPTIONIST))).code());
+        verify(item, never()).clearRefundRequest();
+    }
+
+    private void stubOwedItem() {
+        stubLockedItem(InvoiceItemStatus.REFUND_PENDING);
+        when(item.getRefundStatus()).thenReturn(InvoiceItemStatus.REFUND_PENDING_VALUE);
+        when(item.getUnitPriceSnapshot()).thenReturn(BigDecimal.TEN);
+        when(item.getQuantity()).thenReturn(1);
+        when(invoice.getInvoiceNumber()).thenReturn("INV-1");
+        when(invoice.getPatientProfileId()).thenReturn(patientId);
     }
 
     private void stubLockedItem(InvoiceItemStatus status) {

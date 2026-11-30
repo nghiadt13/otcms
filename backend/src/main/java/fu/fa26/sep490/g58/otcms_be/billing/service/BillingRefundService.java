@@ -51,14 +51,33 @@ public interface BillingRefundService {
      */
     void refundAppointmentFee(UUID appointmentId, String reason, Instant appointmentStart);
 
-    /** RECEPTIONIST, ADMIN or OWNER (UC56 AF2). REFUND_PENDING becomes REFUNDED and an audit row is written; any other state is MSG-42. */
+    /**
+     * RECEPTIONIST only. Asks the admin to approve the refund of a REFUND_PENDING item (the item stays REFUND_PENDING,
+     * the request is recorded on it) and writes an audit row. Any other state, or a request already waiting, is MSG-42.
+     */
+    Refund requestRefundApproval(UUID itemId, String note, AuthenticatedAccount actor);
+
+    /**
+     * ADMIN or OWNER approve the refund (UC56 AF2) after the money was paid back. REFUND_PENDING becomes REFUNDED and an
+     * audit row is written; any other state is MSG-42. The receptionist cannot confirm: she can only request.
+     */
     Refund confirmRefund(UUID itemId, String note, AuthenticatedAccount actor);
 
-    /** RECEPTIONIST, ADMIN or OWNER. {@code status}: PENDING (default, REFUND_PENDING items) or REFUNDED; anything else is MSG-54. */
+    /**
+     * ADMIN or OWNER refuse a waiting request: the item is owed again (request cleared) and an audit row keeps the
+     * reason. An item without a waiting request is MSG-42.
+     */
+    Refund rejectRefundRequest(UUID itemId, String reason, AuthenticatedAccount actor);
+
+    /** RECEPTIONIST, ADMIN or OWNER. {@code status}: PENDING (default, REFUND_PENDING items, requested ones first) or REFUNDED; anything else is MSG-54. */
     ResultPage<Refund> listRefunds(AuthenticatedAccount actor, String status, int page, int size);
 
-    /** {@code status} is REFUND_PENDING or REFUNDED; {@code amount} is the item's line total. */
+    /**
+     * {@code status} is REFUND_PENDING or REFUNDED; {@code amount} is the item's line total. {@code requestedAt} is set
+     * while (or after) the admin's approval was asked for; {@code requestedByAccountId} and {@code requestNote} say by
+     * whom and why.
+     */
     record Refund(UUID itemId, UUID invoiceId, String invoiceNumber, UUID patientId, String patientName,
             String description, BigDecimal amount, String status, String reason, Instant refundedAt,
-            UUID refundedByAccountId) { }
+            UUID refundedByAccountId, Instant requestedAt, UUID requestedByAccountId, String requestNote) { }
 }

@@ -3,8 +3,8 @@ import { RefundsManagement } from "@/features/billing/components/RefundsManageme
 
 export const metadata: Metadata = { title: "Chờ hoàn tiền" };
 
-// Lễ tân hoàn tiền mặt tại quầy và xác nhận (UC56 AF2, BR-53): dùng chung màn với Admin. Layout của
+// Lễ tân gửi yêu cầu hoàn tiền để admin duyệt (UC56 AF2, BR-53): dùng chung màn với Admin. Layout của
 // khu lễ tân (ReceptionAuthGate) đã chặn mọi tài khoản không phải lễ tân.
 export default function ReceptionRefundsPage() {
-  return <RefundsManagement />;
+  return <RefundsManagement role="reception" />;
 }

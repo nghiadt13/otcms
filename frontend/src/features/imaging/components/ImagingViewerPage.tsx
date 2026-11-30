@@ -137,7 +137,7 @@ export function ImagingViewerPage({
           Quay lại OTCMS
         </Button>
         <h1 className="min-w-0 flex-1 truncate text-sm font-semibold">
-          Trình xem ảnh DICOM
+          Trình xem ảnh chụp chiếu
         </h1>
         <Button
           type="button"

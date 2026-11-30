@@ -13,13 +13,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatAppMessage, messageFromError } from "@/lib/messages/appMessages";
-import { notifySuccess } from "@/lib/messages/notify";
 import {
   callNextService,
   getServiceWorklist,
   markServiceEntryAbsent,
   reportCannotPerform,
-  returnServiceEntry,
   type ServiceQueueStatus,
   type ServiceWorklistEntry,
 } from "../api/imagingQueueApi";
@@ -347,20 +345,7 @@ export function WorklistScreen() {
                           </>
                         )}
                         {entry.status === "ABSENT" && (
-                          <Button
-                            variant="ghost"
-                            className="im-text-button"
-                            disabled={busy}
-                            onClick={() =>
-                              setReturning({
-                                mode: "return",
-                                id: entry.entryId,
-                                reason: "",
-                              })
-                            }
-                          >
-                            Trở lại hàng đợi
-                          </Button>
+                          <span>Liên hệ lễ tân để đưa lại hàng</span>
                         )}
                       </div>
                     </TableCell>
@@ -377,16 +362,10 @@ export function WorklistScreen() {
               event.preventDefault();
               const target = returning;
               void run(
-                () =>
-                  target.mode === "unable"
-                    ? reportCannotPerform(target.id, target.reason)
-                    : returnServiceEntry(target.id, target.reason),
-                target.mode === "return" ? null : formatAppMessage("MSG-43"),
+                () => reportCannotPerform(target.id, target.reason),
+                formatAppMessage("MSG-43"),
               ).then((succeeded) => {
                 if (!succeeded) return;
-                if (target.mode === "return") {
-                  notifySuccess("Đã đưa bệnh nhân trở lại hàng đợi.");
-                }
                 setReturning(null);
               });
             }}

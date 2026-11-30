@@ -61,6 +61,7 @@ class ServiceOrderRoomTransferLabStaffingTest {
         var target = mock(VisitRoomJpaEntity.class);
         when(target.isActive()).thenReturn(true);
         when(target.getSupportedServiceIds()).thenReturn(Set.of(serviceId));
+        when(target.getCapabilities()).thenReturn(Set.of("LAB_ROOM"));
         when(rooms.findById(targetRoom)).thenReturn(Optional.of(target));
         when(rooms.findByIdForUpdate(any())).thenReturn(Optional.of(target));
     }

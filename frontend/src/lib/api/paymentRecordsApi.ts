@@ -11,7 +11,11 @@ export type PaymentRecord = {
   id: string;
   invoiceId: string;
   patientId: string;
+  /** Mã hiển thị của hồ sơ, ví dụ BN-000123. */
+  patientCode: string | null;
   invoiceNumber: string;
+  /** APPOINTMENT, CLINICAL_ROUND, or VISIT. */
+  sourceType: string;
   amount: number;
   currency: string;
   /** COUNTER (tiền mặt), COUNTER_QR hoặc ONLINE (PayOS). */
@@ -37,6 +41,8 @@ export type PaymentDetail = {
   receiptNumber: string;
   invoiceId: string;
   invoiceNumber: string;
+  /** All invoices whose line items were included in one visit-level collection. */
+  invoiceNumbers?: string[];
   patientProfileId: string;
   patientName: string;
   amount: number;
@@ -54,6 +60,7 @@ export type PaymentDetail = {
 
 export type PaymentListQuery = {
   patientId?: string;
+  sourceType?: string;
   /** yyyy-mm-dd */
   from?: string;
   /** yyyy-mm-dd */
@@ -69,6 +76,7 @@ export function listPayments(
   return apiRequest<PageResponse<PaymentRecord>>(
     `/api/v1/payments${toQueryString({
       patientId: query.patientId,
+      sourceType: query.sourceType,
       from: query.from,
       to: query.to,
       page: query.page ?? 0,

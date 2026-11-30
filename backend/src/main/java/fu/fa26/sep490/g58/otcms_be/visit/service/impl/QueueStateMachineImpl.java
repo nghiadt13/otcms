@@ -38,8 +38,7 @@ public class QueueStateMachineImpl implements QueueStateMachine {
     private final Clock clock;
     /** Room technicians run the SERVICE queue of their room (UC-46); null in unit tests that only use staff roles. */
     private final ImagingRoomQueueService imagingRooms;
-    /** Laboratory technicians on shift in the room run its SERVICE queue (UC-46); null in unit tests that do not use them. */
-    private final StaffRoomAssignmentQueryService staffAssignments;
+    private final StaffRoomAssignmentQueryService staffRooms;
 
     public QueueStateMachineImpl(QueueRoomRepository queue, VisitRoomJpaRepository rooms,
             ReceptionistAccountAccessService receptionists, DoctorAccountAccessService doctors,
@@ -47,14 +46,22 @@ public class QueueStateMachineImpl implements QueueStateMachine {
         this(queue, rooms, receptionists, doctors, schedules, booking, audit, clock, null, null);
     }
 
+    public QueueStateMachineImpl(QueueRoomRepository queue, VisitRoomJpaRepository rooms,
+            ReceptionistAccountAccessService receptionists, DoctorAccountAccessService doctors,
+            DoctorScheduleService schedules, AppointmentBookingProperties booking, AuditLogWriter audit, Clock clock,
+            ImagingRoomQueueService imagingRooms) {
+        this(queue, rooms, receptionists, doctors, schedules, booking, audit, clock, imagingRooms, null);
+    }
+
     @Autowired
     public QueueStateMachineImpl(QueueRoomRepository queue, VisitRoomJpaRepository rooms,
             ReceptionistAccountAccessService receptionists, DoctorAccountAccessService doctors,
             DoctorScheduleService schedules, AppointmentBookingProperties booking, AuditLogWriter audit, Clock clock,
-            ImagingRoomQueueService imagingRooms, StaffRoomAssignmentQueryService staffAssignments) {
+            ImagingRoomQueueService imagingRooms, StaffRoomAssignmentQueryService staffRooms) {
         this.queue = queue; this.rooms = rooms; this.receptionists = receptionists; this.doctors = doctors;
         this.schedules = schedules; this.booking = booking; this.audit = audit; this.clock = clock;
-        this.imagingRooms = imagingRooms; this.staffAssignments = staffAssignments;
+        this.imagingRooms = imagingRooms;
+        this.staffRooms = staffRooms;
     }
 
     @Override
@@ -87,10 +94,15 @@ public class QueueStateMachineImpl implements QueueStateMachine {
     @Transactional
     public QueueRoomDtos.Entry markAbsent(UUID entryId, AuthenticatedAccount actor) {
         QueueRoomRepository.Location location = requireLocation(entryId);
+        if (QueueEntryJpaEntity.STAGE_SERVICE.equals(location.getStage()) && actor != null
+                && actor.accountRole() == AccountRole.RECEPTIONIST) throw error("MSG-40");
         authorize(actor, location.getRoomId(), false, location.getStage());
         QueueEntryJpaEntity entry = lockedEntry(entryId, location);
         if (!today(entry) || !"CALLED".equals(entry.getStatus())) throw error("MSG-42");
         entry.markAbsent(clock.instant());
+        audit.record(AuditEntry.builder("queue_entries", "VISIT", "QUEUE_ABSENT", "QUEUE_ENTRY")
+                .entityId(entryId).actorAccountId(actor.accountId())
+                .beforeState(Map.of("status", "CALLED")).afterState(Map.of("status", "ABSENT")).build());
         return dto(entry);
     }
 
@@ -110,7 +122,10 @@ public class QueueStateMachineImpl implements QueueStateMachine {
         List<QueueEntryJpaEntity> active = new ArrayList<>(locked.stream().filter(this::today)
                 .filter(q -> List.of("WAITING", "CALLED", "IN_EXAMINATION").contains(q.getStatus())).toList());
         int position = active.size();
-        if (beforeEntryId != null) {
+        if (QueueEntryJpaEntity.STAGE_SERVICE.equals(location.getStage())) {
+            position = 0;
+            while (position < active.size() && !"WAITING".equals(active.get(position).getStatus())) position++;
+        } else if (beforeEntryId != null) {
             position = -1;
             for (int i = 0; i < active.size(); i++) if (active.get(i).getId().equals(beforeEntryId)) position = i;
             if (position < 0) throw error("MSG-41");
@@ -181,11 +196,10 @@ public class QueueStateMachineImpl implements QueueStateMachine {
     private void authorize(AuthenticatedAccount actor, UUID roomId, boolean receptionistOnly, String stage) {
         if (actor == null || actor.accountId() == null || roomId == null) throw error("MSG-40");
         // UC-46: the technician assigned to the room works its SERVICE queue (call, absent, return).
-        if (QueueEntryJpaEntity.STAGE_SERVICE.equals(stage) && actor.accountRole() == AccountRole.IMAGING_TECHNICIAN
+        if (!receptionistOnly && QueueEntryJpaEntity.STAGE_SERVICE.equals(stage) && actor.accountRole() == AccountRole.IMAGING_TECHNICIAN
                 && imagingRooms != null && imagingRooms.isAssignedTechnician(actor.accountId(), roomId)) return;
-        // UC-46 / BR-28: the laboratory technician on shift in the room works its SERVICE queue the same way.
-        if (QueueEntryJpaEntity.STAGE_SERVICE.equals(stage) && actor.accountRole() == AccountRole.LAB_TECHNICIAN
-                && staffAssignments != null && staffAssignments.isLabTechnicianAssigned(actor.accountId(), roomId, clock.instant())) return;
+        if (!receptionistOnly && QueueEntryJpaEntity.STAGE_SERVICE.equals(stage) && actor.accountRole() == AccountRole.LAB_TECHNICIAN
+                && staffRooms != null && staffRooms.isLabTechnicianAssigned(actor.accountId(), roomId, clock.instant())) return;
         if (actor.accountRole() == AccountRole.RECEPTIONIST && receptionists.isActiveReceptionistAccount(actor.accountId())) return;
         Instant now = clock.instant();
         if (!receptionistOnly && actor.accountRole() == AccountRole.DOCTOR && doctors.isActiveDoctorAccount(actor.accountId())

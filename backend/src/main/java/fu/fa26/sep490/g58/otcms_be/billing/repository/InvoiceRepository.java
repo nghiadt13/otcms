@@ -14,6 +14,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface InvoiceRepository extends JpaRepository<InvoiceJpaEntity, UUID> {
     Optional<InvoiceJpaEntity> findFirstByClinicalOrderingRoundId(UUID roundId);
+    java.util.List<InvoiceJpaEntity> findAllByClinicalOrderingRoundIdIn(Collection<UUID> roundIds);
     Optional<InvoiceJpaEntity> findFirstByVisitId(UUID visitId);
     Optional<InvoiceJpaEntity> findFirstByAppointmentId(UUID appointmentId);
     java.util.List<InvoiceJpaEntity> findAllByAppointmentIdIn(Collection<UUID> appointmentIds);

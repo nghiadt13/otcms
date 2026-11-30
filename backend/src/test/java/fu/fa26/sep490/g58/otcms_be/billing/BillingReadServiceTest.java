@@ -26,39 +26,39 @@ class BillingReadServiceTest {
     AuthenticatedAccount actor(AccountRole role) { return new AuthenticatedAccount(account, role, null); }
     void code(String code, Runnable action) { assertEquals(code, assertThrows(BillingException.class, action::run).code()); }
     @Test void noAnonymousDoctorOrTechnicianBillingAccess() {
-        code("ACCESS_DENIED", () -> service.payments(null, null, null, null, 0, 20));
+        code("ACCESS_DENIED", () -> service.payments(null, null, null, null, 0, 20, null));
         for (var role : List.of(AccountRole.DOCTOR, AccountRole.IMAGING_TECHNICIAN)) {
-            code("ACCESS_DENIED", () -> service.payments(actor(role), null, null, null, 0, 20));
+            code("ACCESS_DENIED", () -> service.payments(actor(role), null, null, null, 0, 20, null));
             code("ACCESS_DENIED", () -> service.unpaid(actor(role), 0, 20));
         }
         verifyNoInteractions(reads, invoices);
     }
     @Test void patientFilterMustBelongToAuthorizedProfiles() {
         when(patients.accessibleProfileIds(account)).thenReturn(List.of(patient, dependent));
-        code("ACCESS_DENIED", () -> service.payments(actor(AccountRole.PATIENT), UUID.randomUUID(), null, null, 0, 20));
+        code("ACCESS_DENIED", () -> service.payments(actor(AccountRole.PATIENT), UUID.randomUUID(), null, null, 0, 20, null));
         verifyNoInteractions(reads);
     }
     @Test void patientHistoryNarrowsDependentScopeAndConvertsClinicDateBoundaries() {
         when(patients.accessibleProfileIds(account)).thenReturn(List.of(patient, dependent));
-        when(reads.completedPayments(anyBoolean(), any(), any(), any(), any())).thenReturn(Page.empty());
+        when(reads.completedPayments(anyBoolean(), any(), any(), any(), any(), any())).thenReturn(Page.empty());
         var date = LocalDate.of(2026, 11, 5);
-        service.payments(actor(AccountRole.PATIENT), dependent, date, date, 0, 20);
+        service.payments(actor(AccountRole.PATIENT), dependent, date, date, 0, 20, null);
         verify(reads).completedPayments(false, List.of(dependent), Instant.parse("2026-11-04T17:00:00Z"),
-                Instant.parse("2026-11-05T17:00:00Z"), PageRequest.of(0, 20));
+                Instant.parse("2026-11-05T17:00:00Z"), null, PageRequest.of(0, 20));
     }
     @Test void staffHasClinicReadScopeAndCanNarrowPatient() {
-        when(reads.completedPayments(anyBoolean(), any(), any(), any(), any())).thenReturn(Page.empty());
+        when(reads.completedPayments(anyBoolean(), any(), any(), any(), any(), any())).thenReturn(Page.empty());
         for (var role : List.of(AccountRole.RECEPTIONIST, AccountRole.ADMIN, AccountRole.OWNER)) {
-            service.payments(actor(role), null, null, null, 0, 20);
+            service.payments(actor(role), null, null, null, 0, 20, null);
         }
-        verify(reads, times(3)).completedPayments(true, List.of(), null, null, PageRequest.of(0, 20));
-        service.payments(actor(AccountRole.ADMIN), patient, null, null, 1, 10);
-        verify(reads).completedPayments(false, List.of(patient), null, null, PageRequest.of(1, 10));
+        verify(reads, times(3)).completedPayments(true, List.of(), null, null, null, PageRequest.of(0, 20));
+        service.payments(actor(AccountRole.ADMIN), patient, null, null, 1, 10, null);
+        verify(reads).completedPayments(false, List.of(patient), null, null, null, PageRequest.of(1, 10));
         verifyNoInteractions(patients);
     }
     @Test void malformedRangeAndUnboundedPageRejected() {
         var staff = actor(AccountRole.RECEPTIONIST);
-        code("MSG-54", () -> service.payments(staff, null, LocalDate.of(2026, 2, 2), LocalDate.of(2026, 2, 1), 0, 20));
+        code("MSG-54", () -> service.payments(staff, null, LocalDate.of(2026, 2, 2), LocalDate.of(2026, 2, 1), 0, 20, null));
         code("MSG-39", () -> service.unpaid(staff, -1, 20));
         code("MSG-39", () -> service.unpaid(staff, 0, 101));
         code("MSG-39", () -> service.unpaid(staff, Integer.MAX_VALUE, 100));

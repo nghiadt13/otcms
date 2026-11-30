@@ -6,6 +6,7 @@ import { formatAppMessage, messageFromError } from "@/lib/messages/appMessages";
 import { notifySuccess } from "@/lib/messages/notify";
 import {
   listClinicalImagingRoomOptions,
+  listLaboratoryRooms,
   type ImagingQueueRoom,
 } from "../api/receptionLiveApi";
 import { transferServiceOrderRoom } from "../api/receptionTransferLiveApi";
@@ -24,6 +25,7 @@ export function ServiceOrderRoomTransferDialog({
   orderId,
   serviceName,
   currentRoomId,
+  serviceType = "IMAGING",
   onClose,
   onSaved,
   onFailed,
@@ -31,6 +33,7 @@ export function ServiceOrderRoomTransferDialog({
   orderId: string;
   serviceName: string;
   currentRoomId: string;
+  serviceType?: "IMAGING" | "LABORATORY";
   onClose: () => void;
   /** Đổi thành công: đóng hộp thoại và tải lại danh sách. */
   onSaved: () => void;
@@ -48,13 +51,15 @@ export function ServiceOrderRoomTransferDialog({
 
   useEffect(() => {
     let active = true;
-    listClinicalImagingRoomOptions([orderId])
-      .then((groups) => {
-        if (!active) return;
-        const own = groups.find((group) => group.serviceOrderId === orderId);
-        setRooms(
-          (own?.items ?? []).filter((room) => room.roomId !== currentRoomId),
+    const request = serviceType === "LABORATORY"
+      ? listLaboratoryRooms(orderId)
+      : listClinicalImagingRoomOptions([orderId]).then(
+          (groups) => groups.find((group) => group.serviceOrderId === orderId)?.items ?? [],
         );
+    request
+      .then((items) => {
+        if (!active) return;
+        setRooms(items.filter((room) => room.roomId !== currentRoomId));
       })
       .catch((cause: unknown) => {
         if (active) setLoadError(messageFromError(cause));
@@ -65,7 +70,7 @@ export function ServiceOrderRoomTransferDialog({
     return () => {
       active = false;
     };
-  }, [orderId, currentRoomId]);
+  }, [orderId, currentRoomId, serviceType]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -108,7 +113,7 @@ export function ServiceOrderRoomTransferDialog({
           </p>
         ) : rooms.length === 0 ? (
           <p role="status" className="text-sm text-muted-foreground">
-            {formatAppMessage("MSG-41")}
+            Không có phòng khác phù hợp để chuyển chỉ định.
           </p>
         ) : (
           <SelectField

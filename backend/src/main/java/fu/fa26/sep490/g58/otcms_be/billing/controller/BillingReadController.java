@@ -20,8 +20,8 @@ public class BillingReadController {
     public ResponseEntity<ResultPage<Payment>> payments(@AuthenticationPrincipal AuthenticatedAccount actor,
             @RequestParam(required = false) UUID patientId, @RequestParam(required = false) LocalDate from,
             @RequestParam(required = false) LocalDate to, @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reads.payments(actor, patientId, from, to, page, size));
+            @RequestParam(defaultValue = "20") int size, @RequestParam(required = false) String sourceType) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reads.payments(actor, patientId, from, to, page, size, sourceType));
     }
     @GetMapping("/invoices/unpaid")
     @PreAuthorize("hasAnyAuthority('ROLE_RECEPTIONIST','ROLE_ADMIN','ROLE_OWNER')")

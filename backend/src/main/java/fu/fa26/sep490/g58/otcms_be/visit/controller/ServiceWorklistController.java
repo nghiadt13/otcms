@@ -20,7 +20,7 @@ public class ServiceWorklistController {
     public ServiceWorklistController(ServiceWorklistQueryService worklist) { this.worklist = worklist; }
 
     @GetMapping("/api/v1/queue/rooms/{roomId}/service-worklist")
-    @PreAuthorize("hasAnyAuthority('ROLE_RECEPTIONIST','ROLE_IMAGING_TECHNICIAN')")
+    @PreAuthorize("hasAnyAuthority('ROLE_RECEPTIONIST','ROLE_IMAGING_TECHNICIAN','ROLE_LAB_TECHNICIAN')")
     public ResponseEntity<ServiceWorklistDtos.Worklist> get(@PathVariable UUID roomId,
             @AuthenticationPrincipal AuthenticatedAccount actor) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(worklist.worklist(roomId, actor));

@@ -28,6 +28,7 @@ import {
   type ReceptionPatientDetail,
   type ReceptionPatientInput,
 } from "../api/receptionLiveApi";
+import { formatReceptionDisplayCode } from "../format/receptionDisplayCode";
 import {
   DataTable,
   dateText,
@@ -437,7 +438,7 @@ export function PatientSearchScreen() {
             <PatientName
               key="name"
               name={p.fullName}
-              code={p.patientProfileId}
+              code={formatReceptionDisplayCode("BN", p.patientProfileId)}
             />,
             dateText(p.dateOfBirth),
             p.phoneCanonical,

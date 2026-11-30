@@ -1,6 +1,7 @@
 package fu.fa26.sep490.g58.otcms_be.billing.controller;
 
 import fu.fa26.sep490.g58.otcms_be.billing.model.dto.request.RefundConfirmationRequest;
+import fu.fa26.sep490.g58.otcms_be.billing.model.dto.request.RefundRejectionRequest;
 import fu.fa26.sep490.g58.otcms_be.billing.service.BillingReadService.ResultPage;
 import fu.fa26.sep490.g58.otcms_be.billing.service.BillingRefundService;
 import fu.fa26.sep490.g58.otcms_be.billing.service.BillingRefundService.Refund;
@@ -21,7 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1")
-// UC56 AF2, BR-53: the receptionist refunds the cash at the counter and confirms it, as an administrator does.
+// UC56 AF2, BR-53: the receptionist asks the administrator to approve a refund; only the administrator (or owner)
+// approves it after the money is paid back, or refuses the request. Every step is audited.
 @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_OWNER','ROLE_RECEPTIONIST')")
 public class BillingRefundController {
     private final BillingRefundService refunds;
@@ -34,7 +36,26 @@ public class BillingRefundController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(refunds.listRefunds(actor, status, page, size));
     }
 
+    /** The receptionist asks the admin to approve the refund of an Awaiting Refund item. */
+    @PostMapping("/invoice-items/{itemId}/refund-request")
+    @PreAuthorize("hasAuthority('ROLE_RECEPTIONIST')")
+    public ResponseEntity<Refund> request(@AuthenticationPrincipal AuthenticatedAccount actor, @PathVariable UUID itemId,
+            @Valid @RequestBody(required = false) RefundConfirmationRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(refunds.requestRefundApproval(itemId, request == null ? null : request.note(), actor));
+    }
+
+    /** The admin refuses a waiting request; the reason is required. */
+    @PostMapping("/invoice-items/{itemId}/refund-rejection")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_OWNER')")
+    public ResponseEntity<Refund> reject(@AuthenticationPrincipal AuthenticatedAccount actor, @PathVariable UUID itemId,
+            @Valid @RequestBody RefundRejectionRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(refunds.rejectRefundRequest(itemId, request.reason(), actor));
+    }
+
     @PostMapping("/invoice-items/{itemId}/refund-confirmation")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_OWNER')")
     public ResponseEntity<Refund> confirm(@AuthenticationPrincipal AuthenticatedAccount actor, @PathVariable UUID itemId,
             @Valid @RequestBody(required = false) RefundConfirmationRequest request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())

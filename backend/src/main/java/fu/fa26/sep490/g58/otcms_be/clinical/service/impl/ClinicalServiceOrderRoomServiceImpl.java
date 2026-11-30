@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ClinicalServiceOrderRoomServiceImpl implements ClinicalServiceOrderRoomService {
     private static final String LOCK = """
             select o.id, o.visit_id, o.service_id, o.service_type, e.imaging_type, o.room_id, o.order_status,
-                   e.execution_status, e.version as execution_version
+                   e.execution_status, e.version as execution_version, o.lab_status
             from service_orders o left join imaging_executions e on e.service_order_id = o.id
             where o.id = :id for update of o
             """;
@@ -44,7 +44,9 @@ public class ClinicalServiceOrderRoomServiceImpl implements ClinicalServiceOrder
         UUID roomId = row.get("room_id", UUID.class);
         String execution = row.get("execution_status", String.class);
         boolean movable = "ORDERED".equals(row.get("order_status", String.class)) && roomId != null
-                && (execution == null || "PENDING".equals(execution));
+                && (execution == null || "PENDING".equals(execution))
+                && (!"LABORATORY".equals(row.get("service_type", String.class))
+                    || "ASSIGNED".equals(row.get("lab_status", String.class)));
         return Optional.of(new OrderRoom(row.get("id", UUID.class), row.get("visit_id", UUID.class),
                 row.get("service_id", UUID.class), row.get("service_type", String.class),
                 row.get("imaging_type", String.class), roomId, movable));
@@ -58,7 +60,9 @@ public class ClinicalServiceOrderRoomServiceImpl implements ClinicalServiceOrder
         Tuple row = (Tuple) rows.getFirst();
         String execution = row.get("execution_status", String.class);
         if (!"ORDERED".equals(row.get("order_status", String.class)) || row.get("room_id", UUID.class) == null
-                || (execution != null && !"PENDING".equals(execution))) return false;
+                || (execution != null && !"PENDING".equals(execution))
+                || ("LABORATORY".equals(row.get("service_type", String.class))
+                    && !"ASSIGNED".equals(row.get("lab_status", String.class)))) return false;
         if (execution != null) {
             long version = ((Number) row.get("execution_version")).longValue();
             // Each move records its own replay key: a fixed key would collide on the second move of the same order.
@@ -66,7 +70,7 @@ public class ClinicalServiceOrderRoomServiceImpl implements ClinicalServiceOrder
                     sha256(orderId + ":" + roomId)) == 1;
         }
         return entityManager.createNativeQuery("""
-                update service_orders set room_id = :roomId, updated_at = clock_timestamp()
+                update service_orders set room_id = :roomId, version = version + 1, updated_at = clock_timestamp()
                 where id = :id and order_status = 'ORDERED'
                   and not exists (select 1 from imaging_executions e where e.service_order_id = :id)
                 """).setParameter("roomId", roomId).setParameter("id", orderId).executeUpdate() == 1;

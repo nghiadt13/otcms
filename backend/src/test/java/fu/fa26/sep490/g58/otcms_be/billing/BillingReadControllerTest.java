@@ -50,7 +50,7 @@ class BillingReadControllerTest {
         verifyNoInteractions(reads);
     }
     @Test void patientHistoryAndStaffUnpaidPaginationArePrivate() throws Exception {
-        when(reads.payments(any(), any(), any(), any(), anyInt(), anyInt()))
+        when(reads.payments(any(), any(), any(), any(), anyInt(), anyInt(), any()))
                 .thenReturn(new BillingReadService.ResultPage<>(List.of(), 0, 20, 0, 0));
         mvc.perform(get("/api/v1/payments").with(actor(AccountRole.PATIENT)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items").isArray())

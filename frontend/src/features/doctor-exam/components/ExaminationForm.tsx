@@ -1,13 +1,16 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { ArrowRight } from "lucide-react";
+import Link from "next/link";
 import { AdminFormField } from "@/components/admin/AdminFormField";
 import { FieldError } from "@/components/admin/FieldError";
 import { StatusBadge } from "@/components/admin/StatusBadge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError } from "@/lib/api/apiError";
 import { notifyError } from "@/lib/messages/notify";
+import { doctorVisitHref } from "@/lib/routes/doctorRoutes";
 import { getDoctorExamApi } from "../api/doctorExamApi";
 import { useAsyncAction } from "../hooks/useAsyncAction";
 import {
@@ -183,21 +186,33 @@ export function ExaminationForm({
           </p>
         ) : null}
         <div className="ml-auto flex gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={readOnly}
-            onClick={() => void save("draft")}
-          >
-            Lưu nháp
-          </Button>
-          <Button
-            type="button"
-            disabled={readOnly}
-            onClick={() => void save("complete")}
-          >
-            {pending ? "Đang lưu..." : "Hoàn thành ghi nhận khám"}
-          </Button>
+          {examinationCompleted && !locked ? (
+            <Link
+              href={doctorVisitHref(visitId, "paraclinical")}
+              className={buttonVariants()}
+            >
+              Tiếp tục: Cận lâm sàng
+              <ArrowRight aria-hidden />
+            </Link>
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={readOnly}
+                onClick={() => void save("draft")}
+              >
+                Lưu nháp
+              </Button>
+              <Button
+                type="button"
+                disabled={readOnly}
+                onClick={() => void save("complete")}
+              >
+                {pending ? "Đang lưu..." : "Hoàn thành ghi nhận khám"}
+              </Button>
+            </>
+          )}
         </div>
       </div>
     </form>

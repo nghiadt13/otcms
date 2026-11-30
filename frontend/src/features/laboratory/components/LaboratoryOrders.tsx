@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
+import { ServiceRoomQueue } from "@/components/ServiceRoomQueue";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -160,7 +161,8 @@ function CollectionActions({
       )}
       {sample && (
         <p>
-          Mã mẫu: <strong title={sample.code}>{displaySampleCode(sample.code)}</strong>
+          Mã mẫu:{" "}
+          <strong title={sample.code}>{displaySampleCode(sample.code)}</strong>
         </p>
       )}
       {(status === "COLLECTED" || status === "RESULT_AVAILABLE") && (
@@ -217,7 +219,7 @@ function LaboratoryResultHistory({ orderId }: { orderId: string }) {
   if (error)
     return (
       <div role="alert">
-        Không thể tải kết quả xét nghiệm. {" "}
+        Không thể tải kết quả xét nghiệm.{" "}
         <Button
           variant="outline"
           onClick={() => {
@@ -230,7 +232,11 @@ function LaboratoryResultHistory({ orderId }: { orderId: string }) {
       </div>
     );
   if (values.length === 0)
-    return <p className="text-sm text-muted-foreground">Chưa có dữ liệu chỉ số cho kết quả này.</p>;
+    return (
+      <p className="text-sm text-muted-foreground">
+        Chưa có dữ liệu chỉ số cho kết quả này.
+      </p>
+    );
 
   return (
     <div className="space-y-3">
@@ -250,10 +256,16 @@ function LaboratoryResultHistory({ orderId }: { orderId: string }) {
             {values.map((value, index) => (
               <tr key={`${value.indicator}-${index}`}>
                 <td className="p-3 font-medium">{value.indicator}</td>
-                <td className="p-3">{value.value} {value.unit}</td>
+                <td className="p-3">
+                  {value.value} {value.unit}
+                </td>
                 <td className="p-3">{value.referenceRange || "—"}</td>
                 <td className="p-3">
-                  {value.abnormal === null ? "Chưa xác định" : value.abnormal ? "Bất thường" : "Bình thường"}
+                  {value.abnormal === null
+                    ? "Chưa xác định"
+                    : value.abnormal
+                      ? "Bất thường"
+                      : "Bình thường"}
                 </td>
                 <td className="p-3">{value.comment || "—"}</td>
               </tr>
@@ -284,7 +296,8 @@ export function LaboratoryOrders({
   const [revision, setRevision] = useState(0);
   const [query, setQuery] = useState("");
   const [serviceFilter, setServiceFilter] = useState("Tất cả loại xét nghiệm");
-  const [historyServiceFilter, setHistoryServiceFilter] = useState("Tất cả dịch vụ");
+  const [historyServiceFilter, setHistoryServiceFilter] =
+    useState("Tất cả dịch vụ");
   const [historyDateFilter, setHistoryDateFilter] = useState("");
   const [historyPage, setHistoryPage] = useState(1);
   const [selected, setSelected] = useState<Order | null>(null);
@@ -344,7 +357,9 @@ export function LaboratoryOrders({
   );
   const sourceOrders = screen === "Trạng thái chỉ định" ? orders : waiting;
   const serviceOptions = [
-    ...new Set([...sourceOrders, ...historyOrders].map((order) => order.serviceName)),
+    ...new Set(
+      [...sourceOrders, ...historyOrders].map((order) => order.serviceName),
+    ),
   ]
     .filter(Boolean)
     .sort((a, b) => a.localeCompare(b, "vi"));
@@ -354,7 +369,8 @@ export function LaboratoryOrders({
         .toLocaleLowerCase("vi")
         .includes(query.toLocaleLowerCase("vi"));
     const matchesService =
-      serviceFilter === "Tất cả loại xét nghiệm" || order.serviceName === serviceFilter;
+      serviceFilter === "Tất cả loại xét nghiệm" ||
+      order.serviceName === serviceFilter;
     return matchesSearch && matchesService;
   });
   const visibleHistory = historyOrders.filter((order) => {
@@ -363,16 +379,22 @@ export function LaboratoryOrders({
         .toLocaleLowerCase("vi")
         .includes(query.toLocaleLowerCase("vi"));
     const matchesService =
-      historyServiceFilter === "Tất cả dịch vụ" || order.serviceName === historyServiceFilter;
+      historyServiceFilter === "Tất cả dịch vụ" ||
+      order.serviceName === historyServiceFilter;
     const orderDate = order.orderedAt ? new Date(order.orderedAt) : null;
-    const orderLocalDate = orderDate && !Number.isNaN(orderDate.getTime())
-      ? `${orderDate.getFullYear()}-${String(orderDate.getMonth() + 1).padStart(2, "0")}-${String(orderDate.getDate()).padStart(2, "0")}`
-      : "";
-    const matchesDate = !historyDateFilter || orderLocalDate === historyDateFilter;
+    const orderLocalDate =
+      orderDate && !Number.isNaN(orderDate.getTime())
+        ? `${orderDate.getFullYear()}-${String(orderDate.getMonth() + 1).padStart(2, "0")}-${String(orderDate.getDate()).padStart(2, "0")}`
+        : "";
+    const matchesDate =
+      !historyDateFilter || orderLocalDate === historyDateFilter;
     return matchesSearch && matchesService && matchesDate;
   });
   const historyPageSize = 10;
-  const historyPageCount = Math.max(1, Math.ceil(visibleHistory.length / historyPageSize));
+  const historyPageCount = Math.max(
+    1,
+    Math.ceil(visibleHistory.length / historyPageSize),
+  );
   const visibleHistoryPage = Math.min(historyPage, historyPageCount);
   const pagedHistory = visibleHistory.slice(
     (visibleHistoryPage - 1) * historyPageSize,
@@ -411,17 +433,37 @@ export function LaboratoryOrders({
           Quay lại danh sách
         </Button>
         <div>
-          <h2 className="text-lg font-semibold">{selectedHistory.serviceName}</h2>
-          <p className="text-sm text-muted-foreground" title={selectedHistory.code}>
+          <h2 className="text-lg font-semibold">
+            {selectedHistory.serviceName}
+          </h2>
+          <p
+            className="text-sm text-muted-foreground"
+            title={selectedHistory.code}
+          >
             Mã chỉ định: {displayOrderCode(selectedHistory.code)}
           </p>
         </div>
         <div className="grid gap-2 text-sm sm:grid-cols-2">
-          <p>Người bệnh: <strong>{selectedHistory.patientName ?? "Chưa có thông tin"}</strong></p>
-          <p>Ngày sinh: <strong>{formatBirthDate(selectedHistory.dateOfBirth)}</strong></p>
-          <p>Ngày chỉ định: <strong>{formatOrderDate(selectedHistory.orderedAt)}</strong></p>
-          <p>Trạng thái: <strong>Đã có kết quả</strong></p>
-          <p className="sm:col-span-2">Lý do lâm sàng: {selectedHistory.clinicalReason}</p>
+          <p>
+            Người bệnh:{" "}
+            <strong>
+              {selectedHistory.patientName ?? "Chưa có thông tin"}
+            </strong>
+          </p>
+          <p>
+            Ngày sinh:{" "}
+            <strong>{formatBirthDate(selectedHistory.dateOfBirth)}</strong>
+          </p>
+          <p>
+            Ngày chỉ định:{" "}
+            <strong>{formatOrderDate(selectedHistory.orderedAt)}</strong>
+          </p>
+          <p>
+            Trạng thái: <strong>Đã có kết quả</strong>
+          </p>
+          <p className="sm:col-span-2">
+            Lý do lâm sàng: {selectedHistory.clinicalReason}
+          </p>
         </div>
         <LaboratoryResultHistory orderId={selectedHistory.id} />
       </section>
@@ -441,9 +483,16 @@ export function LaboratoryOrders({
         </Button>
         <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
           <div>
-            <p className="text-sm font-medium text-muted-foreground">Tiếp nhận mẫu xét nghiệm</p>
-            <h2 className="mt-1 text-xl font-semibold">{selected.serviceName}</h2>
-            <p className="mt-1 text-sm text-muted-foreground" title={selected.code}>
+            <p className="text-sm font-medium text-muted-foreground">
+              Tiếp nhận mẫu xét nghiệm
+            </p>
+            <h2 className="mt-1 text-xl font-semibold">
+              {selected.serviceName}
+            </h2>
+            <p
+              className="mt-1 text-sm text-muted-foreground"
+              title={selected.code}
+            >
               Mã chỉ định: {displayOrderCode(selected.code)}
             </p>
           </div>
@@ -457,8 +506,12 @@ export function LaboratoryOrders({
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="rounded-lg bg-muted/40 p-4">
-            <p className="text-xs font-medium text-muted-foreground">Người bệnh</p>
-            <p className="mt-1 font-semibold">{selected.patientName ?? "Chưa có thông tin"}</p>
+            <p className="text-xs font-medium text-muted-foreground">
+              Người bệnh
+            </p>
+            <p className="mt-1 font-semibold">
+              {selected.patientName ?? "Chưa có thông tin"}
+            </p>
             <p className="mt-1 text-sm text-muted-foreground">
               Ngày sinh: {formatBirthDate(selected.dateOfBirth)}
             </p>
@@ -486,6 +539,7 @@ export function LaboratoryOrders({
     );
   return (
     <div className="space-y-5">
+      {screen === "Danh sách chờ" && <ServiceRoomQueue role="laboratory" />}
       {screen === "Tổng quan" && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card p-5 shadow-sm sm:p-6">
@@ -588,7 +642,9 @@ export function LaboratoryOrders({
                     <SelectValue placeholder="Tất cả loại xét nghiệm" />
                   </SelectTrigger>
                   <SelectContent className="min-w-[min(24rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)]">
-                    <SelectItem value="Tất cả loại xét nghiệm">Tất cả loại xét nghiệm</SelectItem>
+                    <SelectItem value="Tất cả loại xét nghiệm">
+                      Tất cả loại xét nghiệm
+                    </SelectItem>
                     {serviceOptions.map((serviceName) => (
                       <SelectItem key={serviceName} value={serviceName}>
                         {serviceName}
@@ -757,12 +813,21 @@ export function LaboratoryOrders({
                     setHistoryPage(1);
                   }}
                 >
-                  <SelectTrigger aria-label="Lọc lịch sử theo dịch vụ" className="w-full sm:w-72">
+                  <SelectTrigger
+                    aria-label="Lọc lịch sử theo dịch vụ"
+                    className="w-full sm:w-72"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="min-w-[min(24rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)]">
-                    <SelectItem value="Tất cả dịch vụ">Tất cả dịch vụ</SelectItem>
-                    {[...new Set(historyOrders.map((order) => order.serviceName))]
+                    <SelectItem value="Tất cả dịch vụ">
+                      Tất cả dịch vụ
+                    </SelectItem>
+                    {[
+                      ...new Set(
+                        historyOrders.map((order) => order.serviceName),
+                      ),
+                    ]
                       .filter(Boolean)
                       .sort((a, b) => a.localeCompare(b, "vi"))
                       .map((serviceName) => (
@@ -788,10 +853,12 @@ export function LaboratoryOrders({
             </div>
           </div>
           {historyLoading ? (
-            <p className="p-5" role="status">Đang tải lịch sử xét nghiệm...</p>
+            <p className="p-5" role="status">
+              Đang tải lịch sử xét nghiệm...
+            </p>
           ) : historyError ? (
             <div className="p-5" role="alert">
-              Không thể tải lịch sử xét nghiệm. {" "}
+              Không thể tải lịch sử xét nghiệm.{" "}
               <Button
                 variant="outline"
                 onClick={() => {
@@ -822,14 +889,17 @@ export function LaboratoryOrders({
                     }
                   >
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-sm font-semibold text-primary">
-                      {String((visibleHistoryPage - 1) * historyPageSize + index + 1).padStart(2, "0")}
+                      {String(
+                        (visibleHistoryPage - 1) * historyPageSize + index + 1,
+                      ).padStart(2, "0")}
                     </span>
                     <div className="min-w-0 flex-1">
                       <strong className="block truncate">
                         {order.patientName ?? "Chưa có thông tin người bệnh"}
                       </strong>
                       <span className="mt-1 block text-sm text-muted-foreground">
-                        {order.serviceName} · Mã chỉ định {displayOrderCode(order.code)}
+                        {order.serviceName} · Mã chỉ định{" "}
+                        {displayOrderCode(order.code)}
                       </span>
                       <span className="mt-1 block text-xs text-muted-foreground">
                         Ngày chỉ định: {formatOrderDate(order.orderedAt)}
@@ -838,26 +908,36 @@ export function LaboratoryOrders({
                     <span className="shrink-0 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
                       Đã có kết quả
                     </span>
-                    <ArrowRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                    <ArrowRight
+                      aria-hidden
+                      className="size-4 shrink-0 text-muted-foreground"
+                    />
                   </button>
                 ))}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3 border-t p-4">
                 <p className="text-sm text-muted-foreground">
-                  {visibleHistory.length} xét nghiệm · Trang {visibleHistoryPage}/{historyPageCount}
+                  {visibleHistory.length} xét nghiệm · Trang{" "}
+                  {visibleHistoryPage}/{historyPageCount}
                 </p>
                 <div className="flex gap-2">
                   <Button
                     variant="outline"
                     disabled={visibleHistoryPage <= 1}
-                    onClick={() => setHistoryPage((page) => Math.max(1, page - 1))}
+                    onClick={() =>
+                      setHistoryPage((page) => Math.max(1, page - 1))
+                    }
                   >
                     Trước
                   </Button>
                   <Button
                     variant="outline"
                     disabled={visibleHistoryPage >= historyPageCount}
-                    onClick={() => setHistoryPage((page) => Math.min(historyPageCount, page + 1))}
+                    onClick={() =>
+                      setHistoryPage((page) =>
+                        Math.min(historyPageCount, page + 1),
+                      )
+                    }
                   >
                     Sau
                   </Button>

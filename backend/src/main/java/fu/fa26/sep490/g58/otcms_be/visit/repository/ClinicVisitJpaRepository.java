@@ -27,7 +27,7 @@ public interface ClinicVisitJpaRepository extends JpaRepository<ClinicVisitJpaEn
     @Query("""
             select v from ClinicVisitJpaEntity v
             where v.patientProfileId in :patientIds
-                and (:fromInclusive is null or v.arrivedAt >= :fromInclusive)
+                and (:filterByDate = false or v.arrivedAt >= :fromInclusive)
                 and (v.status in ('OPEN', 'INCOMPLETE') or (v.status = 'CLOSED' and exists (
                     select a.id from VisitCareAssignmentJpaEntity a
                     where a.visitId = v.id and a.status = 'COMPLETED')))
@@ -38,6 +38,7 @@ public interface ClinicVisitJpaRepository extends JpaRepository<ClinicVisitJpaEn
             """)
     org.springframework.data.domain.Page<ClinicVisitJpaEntity> findPatientPortalHistory(
             @Param("patientIds") java.util.Collection<UUID> patientIds,
+            @Param("filterByDate") boolean filterByDate,
             @Param("fromInclusive") java.time.Instant fromInclusive,
             @Param("resultStatus") String resultStatus,
             org.springframework.data.domain.Pageable pageable);
@@ -45,23 +46,23 @@ public interface ClinicVisitJpaRepository extends JpaRepository<ClinicVisitJpaEn
     @Query("""
             select count(v) from ClinicVisitJpaEntity v
             where v.patientProfileId in :patientIds
-                and (:fromInclusive is null or v.arrivedAt >= :fromInclusive)
+                and (:filterByDate = false or v.arrivedAt >= :fromInclusive)
                 and (v.status in ('OPEN', 'INCOMPLETE') or (v.status = 'CLOSED' and exists (
                     select a.id from VisitCareAssignmentJpaEntity a
                     where a.visitId = v.id and a.status = 'COMPLETED')))
             """)
     long countPatientPortalHistory(@Param("patientIds") java.util.Collection<UUID> patientIds,
-            @Param("fromInclusive") java.time.Instant fromInclusive);
+            @Param("filterByDate") boolean filterByDate, @Param("fromInclusive") java.time.Instant fromInclusive);
 
     @Query("""
             select count(v) from ClinicVisitJpaEntity v
             where v.patientProfileId in :patientIds and v.status = 'CLOSED'
-                and (:fromInclusive is null or v.arrivedAt >= :fromInclusive)
+                and (:filterByDate = false or v.arrivedAt >= :fromInclusive)
                 and exists (select a.id from VisitCareAssignmentJpaEntity a
                     where a.visitId = v.id and a.status = 'COMPLETED')
             """)
     long countCompletedPatientPortalHistory(@Param("patientIds") java.util.Collection<UUID> patientIds,
-            @Param("fromInclusive") java.time.Instant fromInclusive);
+            @Param("filterByDate") boolean filterByDate, @Param("fromInclusive") java.time.Instant fromInclusive);
 
     @Query("""
             select v from ClinicVisitJpaEntity v

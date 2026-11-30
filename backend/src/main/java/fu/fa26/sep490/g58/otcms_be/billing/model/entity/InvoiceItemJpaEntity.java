@@ -39,6 +39,12 @@ public class InvoiceItemJpaEntity {
     private Instant refundedAt;
     @Column(name = "refunded_by_account_id")
     private UUID refundedByAccountId;
+    @Column(name = "refund_requested_at")
+    private Instant refundRequestedAt;
+    @Column(name = "refund_requested_by_account_id")
+    private UUID refundRequestedByAccountId;
+    @Column(name = "refund_request_note", columnDefinition = "text")
+    private String refundRequestNote;
     @Column(name = "description_snapshot", nullable = false, length = 255)
     private String descriptionSnapshot;
     @Column(nullable = false)
@@ -77,6 +83,17 @@ public class InvoiceItemJpaEntity {
     }
     public void confirmRefund(Instant now, UUID accountId) {
         refundStatus = "REFUNDED"; refundedAt = now; refundedByAccountId = accountId;
+    }
+    public Instant getRefundRequestedAt() { return refundRequestedAt; }
+    public UUID getRefundRequestedByAccountId() { return refundRequestedByAccountId; }
+    public String getRefundRequestNote() { return refundRequestNote; }
+    /** A receptionist asks the admin to approve the refund of this REFUND_PENDING item. */
+    public void markRefundRequested(Instant now, UUID accountId, String note) {
+        refundRequestedAt = now; refundRequestedByAccountId = accountId; refundRequestNote = note;
+    }
+    /** The admin refused the request: the item is owed again and may be requested anew. */
+    public void clearRefundRequest() {
+        refundRequestedAt = null; refundRequestedByAccountId = null; refundRequestNote = null;
     }
     public int getLineNumber() { return lineNumber; }
     public UUID getServiceId() { return serviceId; }

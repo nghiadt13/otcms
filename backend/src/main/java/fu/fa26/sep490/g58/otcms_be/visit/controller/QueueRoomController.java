@@ -37,7 +37,7 @@ public class QueueRoomController {
     }
 
     @PostMapping("/api/v1/queue/entries/{id}/return")
-    @PreAuthorize("hasAnyAuthority('ROLE_RECEPTIONIST','ROLE_IMAGING_TECHNICIAN','ROLE_LAB_TECHNICIAN')")
+    @PreAuthorize("hasAuthority('ROLE_RECEPTIONIST')")
     public QueueRoomDtos.Updated returnEntry(@PathVariable UUID id, @Valid @RequestBody QueueRoomDtos.ReturnRequest request,
             @AuthenticationPrincipal AuthenticatedAccount actor) {
         return updated(queue.returnFromAbsence(id, request.beforeEntryId(), request.reason(), actor));
