@@ -191,7 +191,7 @@ public class BillingRefundServiceImpl implements BillingRefundService {
             Locked locked = lockItem(itemId);
             InvoiceItemJpaEntity item = locked.item();
             if (!InvoiceItemStatus.REFUND_PENDING_VALUE.equals(item.getRefundStatus())) throw new BillingException("MSG-42");
-            item.confirmRefund(Instant.now(clock), actor.accountId());
+            item.confirmRefund(Instant.now(clock), actor.accountId(), cleanNote);
             recordRefundAudit("REFUND_CONFIRMED", locked, actor,
                     Map.of("refundStatus", InvoiceItemStatus.REFUND_PENDING_VALUE),
                     Map.of("refundStatus", InvoiceItemStatus.REFUNDED_VALUE), cleanNote);
@@ -209,9 +209,10 @@ public class BillingRefundServiceImpl implements BillingRefundService {
             InvoiceItemJpaEntity item = locked.item();
             if (!InvoiceItemStatus.REFUND_PENDING_VALUE.equals(item.getRefundStatus())
                     || item.getRefundRequestedAt() == null) throw new BillingException("MSG-42");
-            item.clearRefundRequest();
+            // Audit before clearing: the row must still name the requester that this refusal ends.
             recordRefundAudit("REFUND_REJECTED", locked, actor, Map.of("requested", true), Map.of("requested", false),
                     cleanReason);
+            item.clearRefundRequest();
             return toRefund(item, locked.invoice(), nameOf(locked.invoice().getPatientProfileId()));
         });
     }
@@ -251,7 +252,7 @@ public class BillingRefundServiceImpl implements BillingRefundService {
                 names.containsKey(row.getPatientId()) ? names.get(row.getPatientId()).fullName() : null,
                 row.getDescription(), amountOf(row.getUnitPrice(), row.getQuantity()), row.getRefundStatus(),
                 row.getRefundReason(), row.getRefundedAt(), row.getRefundedByAccountId(), row.getRefundRequestedAt(),
-                row.getRefundRequestedByAccountId(), row.getRefundRequestNote())).toList(),
+                row.getRefundRequestedByAccountId(), row.getRefundRequestNote(), row.getRefundNote())).toList(),
                 page, size, result.getTotalElements(), result.getTotalPages());
     }
 
@@ -276,7 +277,8 @@ public class BillingRefundServiceImpl implements BillingRefundService {
         return new Refund(item.getId(), invoice.getId(), invoice.getInvoiceNumber(), invoice.getPatientProfileId(),
                 patientName, item.getDescriptionSnapshot(), amountOf(item.getUnitPriceSnapshot(), item.getQuantity()),
                 item.getRefundStatus(), item.getRefundReason(), item.getRefundedAt(), item.getRefundedByAccountId(),
-                item.getRefundRequestedAt(), item.getRefundRequestedByAccountId(), item.getRefundRequestNote());
+                item.getRefundRequestedAt(), item.getRefundRequestedByAccountId(), item.getRefundRequestNote(),
+                item.getRefundNote());
     }
 
     private static BigDecimal amountOf(BigDecimal unitPrice, int quantity) {

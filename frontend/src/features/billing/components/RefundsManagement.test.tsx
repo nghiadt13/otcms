@@ -28,6 +28,7 @@ it("admin xác nhận khoản đã hoàn ngoài hệ thống", async () => {
     requestedAt: null,
     requestedByAccountId: null,
     requestNote: null,
+    refundNote: null,
   };
   request.mockImplementation(async (path: string) =>
     path.includes("refund-confirmation")
@@ -79,6 +80,7 @@ const owed = {
   requestedAt: null,
   requestedByAccountId: null,
   requestNote: null,
+  refundNote: null,
 };
 const asked = {
   ...owed,
@@ -174,5 +176,23 @@ it("khoản chưa có yêu cầu thì admin không thấy nút Từ chối", asy
   expect(within(row).queryByRole("button", { name: "Từ chối" })).toBeNull();
   expect(
     within(row).getByRole("button", { name: "Đã hoàn tiền" }),
+  ).toBeInTheDocument();
+});
+
+it("tab Đã hoàn tiền hiện ghi chú admin nhập khi xác nhận", async () => {
+  serve({
+    ...asked,
+    status: "REFUNDED",
+    refundedAt: "2026-11-30T05:00:00Z",
+    refundedByAccountId: "a1",
+    refundNote: "Chuyển khoản tại quầy",
+  });
+  render(<RefundsManagement />);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Đã hoàn tiền", pressed: false }),
+  );
+  const row = await screen.findByRole("row", { name: /Trần Bình/ });
+  expect(
+    within(row).getByText("Ghi chú hoàn tiền: Chuyển khoản tại quầy"),
   ).toBeInTheDocument();
 });
