@@ -20,6 +20,9 @@ import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -84,13 +87,23 @@ public class InvoiceSettlementSupport {
         return Optional.of(invoice);
     }
 
-    private void refresh(Object entity) {
-        if (entityManager.contains(entity)) entityManager.refresh(entity);
+    /** Locks a payment's invoices in stable order before any of their item rows are locked. */
+    Map<UUID, InvoiceJpaEntity> lockInvoicesFresh(Collection<UUID> invoiceIds,
+            PaymentAttemptJpaEntity... staleAttempts) {
+        Map<UUID, InvoiceJpaEntity> locked = new LinkedHashMap<>();
+        invoiceIds.stream().filter(java.util.Objects::nonNull).distinct().sorted().forEach(invoiceId -> {
+            InvoiceJpaEntity invoice = entityManager.find(InvoiceJpaEntity.class, invoiceId);
+            if (invoice != null) {
+                entityManager.refresh(invoice, LockModeType.PESSIMISTIC_WRITE);
+                locked.put(invoiceId, invoice);
+            }
+        });
+        for (PaymentAttemptJpaEntity attempt : staleAttempts) refresh(attempt);
+        return locked;
     }
 
-    BigDecimal confirmed(UUID invoiceId) {
-        BigDecimal amount = attempts.sumByInvoiceAndStatus(invoiceId, PaymentAttemptStatus.CONFIRMED);
-        return amount == null ? BigDecimal.ZERO : amount;
+    private void refresh(Object entity) {
+        if (entityManager.contains(entity)) entityManager.refresh(entity);
     }
 
     /**
@@ -106,7 +119,9 @@ public class InvoiceSettlementSupport {
      * payment was per item (a partial amount), which no item can claim. Staff settle those by hand.
      */
     void requireConsistentAllocation(UUID invoiceId, InvoiceItemSnapshot snapshot) {
-        if (confirmed(invoiceId).compareTo(snapshot.paidItemsTotal()) != 0) throw new BillingException("MSG-49");
+        BigDecimal regularPayments = attempts.sumRegularByInvoiceAndStatus(invoiceId, PaymentAttemptStatus.CONFIRMED);
+        if (regularPayments == null) regularPayments = BigDecimal.ZERO;
+        if (regularPayments.compareTo(snapshot.regularPaidItemsTotal()) != 0) throw new BillingException("MSG-49");
     }
 
     /** What {@link #settleByItems} concluded about the money. */
@@ -170,11 +185,14 @@ public class InvoiceSettlementSupport {
      * </ul>
      * The caller holds the invoice lock and has not modified {@code attempt} yet.
      */
-    ProviderPayment applyProviderPayment(InvoiceJpaEntity invoice, PaymentAttemptJpaEntity attempt,
+    ProviderPayment applyProviderPayment(Map<UUID, InvoiceJpaEntity> invoices,
+            Map<UUID, InvoiceItemSnapshot> snapshots, PaymentAttemptJpaEntity attempt,
             String transactionReference, Instant now) {
-        InvoiceItemSnapshot snapshot = lockItems(invoice.getId(), now);
-        List<InvoiceItemJpaEntity> linked = snapshot.linkedTo(attempt.getId());
-        if (linked.isEmpty() || InvoiceItemSnapshot.total(linked).compareTo(attempt.getAmount()) != 0) {
+        List<InvoiceItemJpaEntity> linked = snapshots.values().stream()
+                .flatMap(snapshot -> snapshot.linkedTo(attempt.getId()).stream()).toList();
+        if (linked.isEmpty() || InvoiceItemSnapshot.total(linked).compareTo(attempt.getAmount()) != 0
+                || linked.stream().anyMatch(item -> !invoices.containsKey(item.getInvoiceId())
+                        || !snapshots.containsKey(item.getInvoiceId()))) {
             holdForReconciliation(attempt, "Paid attempt no longer matches its invoice items", transactionReference);
             return new ProviderPayment("RECONCILIATION_REQUIRED", DETAIL_ITEMS_CHANGED);
         }
@@ -187,12 +205,19 @@ public class InvoiceSettlementSupport {
                 detail = DETAIL_REFUND_ITEM_VOID;
             }
         }
-        Settled settled = settleByItems(invoice, snapshot, attempt);
-        if (settled == Settled.APPOINTMENT_NOT_ACTIVE) {
-            linked.forEach(item -> item.requestRefund("Paid for an appointment that was cancelled"));
-            detail = DETAIL_REFUND_APPOINTMENT;
-        } else {
-            publishServiceOrdersPaid(invoice.getId(), linked);
+        Map<UUID, List<InvoiceItemJpaEntity>> linkedByInvoice = linked.stream().collect(
+                java.util.stream.Collectors.groupingBy(InvoiceItemJpaEntity::getInvoiceId));
+        for (var entry : linkedByInvoice.entrySet()) {
+            InvoiceJpaEntity invoice = invoices.get(entry.getKey());
+            InvoiceItemSnapshot snapshot = snapshots.get(entry.getKey());
+            if (invoice == null || snapshot == null) throw new IllegalStateException("Locked payment invoice is missing");
+            Settled settled = settleByItems(invoice, snapshot, attempt);
+            if (settled == Settled.APPOINTMENT_NOT_ACTIVE) {
+                entry.getValue().forEach(item -> item.requestRefund("Paid for an appointment that was cancelled"));
+                detail = DETAIL_REFUND_APPOINTMENT;
+            } else {
+                publishServiceOrdersPaid(invoice.getId(), entry.getValue());
+            }
         }
         return new ProviderPayment("APPLIED", detail);
     }

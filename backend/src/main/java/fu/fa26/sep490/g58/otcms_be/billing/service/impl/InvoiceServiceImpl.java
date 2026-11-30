@@ -6,10 +6,13 @@ import fu.fa26.sep490.g58.otcms_be.billing.exception.BillingException;
 import fu.fa26.sep490.g58.otcms_be.billing.mapper.BillingMapper;
 import fu.fa26.sep490.g58.otcms_be.billing.model.InvoiceItemStatus;
 import fu.fa26.sep490.g58.otcms_be.billing.model.InvoiceStatus;
+import fu.fa26.sep490.g58.otcms_be.billing.model.PaymentAllocationScope;
 import fu.fa26.sep490.g58.otcms_be.billing.model.PaymentAttemptStatus;
+import fu.fa26.sep490.g58.otcms_be.billing.model.PaymentChannel;
 import fu.fa26.sep490.g58.otcms_be.billing.model.dto.request.CreateVisitInvoiceRequest;
 import fu.fa26.sep490.g58.otcms_be.billing.model.dto.response.InvoicePageResponse;
 import fu.fa26.sep490.g58.otcms_be.billing.model.dto.response.InvoiceResponse;
+import fu.fa26.sep490.g58.otcms_be.billing.model.dto.response.PaymentAttemptResponse;
 import fu.fa26.sep490.g58.otcms_be.billing.model.entity.InvoiceItemJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.billing.model.entity.InvoiceJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.billing.model.entity.PaymentAttemptJpaEntity;
@@ -36,6 +39,7 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
@@ -83,6 +87,85 @@ public class InvoiceServiceImpl implements InvoiceService {
     public InvoiceResponse createForClinicalRound(UUID roundId, AuthenticatedAccount actor) {
         requireReceptionist(actor);
         return openOrGetClinicalRoundInvoice(roundId, actor.accountId());
+    }
+
+    @Override
+    public ClinicalVisitOrderItems clinicalVisitOrderItems(UUID visitId, AuthenticatedAccount actor) {
+        requireReceptionist(actor);
+        if (visitId == null) throw new BillingException("VALIDATION_FAILED");
+        List<ResumableClinicalVisitAttempt> activeBatchAttempts = findActiveClinicalVisitAttempts(visitId);
+        var orders = clinicalRounds.findUnpaidOrders(visitId);
+        if (orders.isEmpty()) return visitOrderItems(visitId, List.of(), activeBatchAttempts);
+
+        orders.stream().map(fu.fa26.sep490.g58.otcms_be.billing.integration.ClinicalRoundBillingPort.VisitUnpaidOrder::roundId)
+                .distinct().forEach(roundId -> openOrGetClinicalRoundInvoice(roundId, actor.accountId()));
+
+        Instant now = Instant.now(clock);
+        List<ClinicalVisitOrderItem> payableItems = new ArrayList<>();
+        for (var order : orders) {
+            InvoiceItemJpaEntity item = items.findFirstByServiceOrderId(order.orderId())
+                    .orElseThrow(() -> new BillingException("SOURCE_NOT_BILLABLE"));
+            PaymentAttemptJpaEntity attempt = item.getPaymentAttemptId() == null ? null
+                    : payments.findById(item.getPaymentAttemptId()).orElse(null);
+            InvoiceItemStatus status = InvoiceItemStatus.resolve(item, attempt, now);
+            if (status != InvoiceItemStatus.PENDING && status != InvoiceItemStatus.PAYMENT_PENDING) continue;
+            BigDecimal lineTotal = item.getUnitPriceSnapshot().multiply(BigDecimal.valueOf(item.getQuantity()));
+            payableItems.add(new ClinicalVisitOrderItem(item.getId(), order.orderId(), order.serviceNameSnapshot(),
+                    order.serviceType(), order.roundNumber(), item.getQuantity(), item.getUnitPriceSnapshot(),
+                    lineTotal, status.name()));
+        }
+        return visitOrderItems(visitId, payableItems, activeBatchAttempts);
+    }
+
+    private ClinicalVisitOrderItems visitOrderItems(UUID visitId, List<ClinicalVisitOrderItem> payableItems,
+            List<ResumableClinicalVisitAttempt> activeBatchAttempts) {
+        boolean itemBlocked = payableItems.stream().anyMatch(item -> !"PENDING".equals(item.status()));
+        ResumableClinicalVisitAttempt resumable = activeBatchAttempts.isEmpty() ? null : activeBatchAttempts.get(0);
+        boolean blocked = itemBlocked || resumable != null;
+        String blockedReason = null;
+        if (blocked) {
+            if (resumable == null) {
+                blockedReason = "Có chỉ định trong lượt khám đang có giao dịch chờ xác nhận. Hãy kiểm tra giao dịch trước khi thu gộp.";
+            } else if (resumable.attempt().getStatus() == PaymentAttemptStatus.PENDING) {
+                blockedReason = "Đang có mã QR chờ xác nhận. Tiếp tục theo dõi giao dịch này trước khi thu khoản mới.";
+            } else {
+                blockedReason = "Giao dịch cần đối soát với PayOS trước khi có thể thu lại.";
+            }
+        }
+        return new ClinicalVisitOrderItems(visitId, !payableItems.isEmpty() && !blocked, blockedReason,
+                resumable == null ? null : mapper.toPaymentAttempt(resumable.attempt()),
+                resumable == null ? List.of() : resumable.itemIds(), payableItems);
+    }
+
+    private List<ResumableClinicalVisitAttempt> findActiveClinicalVisitAttempts(UUID visitId) {
+        List<UUID> roundIds = clinicalRounds.findRoundIdsByVisit(visitId);
+        if (roundIds.isEmpty()) return List.of();
+        List<InvoiceJpaEntity> visitInvoices = invoices.findAllByClinicalOrderingRoundIdIn(roundIds);
+        Set<UUID> visitInvoiceIds = visitInvoices.stream().map(InvoiceJpaEntity::getId)
+                .collect(java.util.stream.Collectors.toSet());
+        Set<UUID> attemptIds = visitInvoiceIds.stream().flatMap(invoiceId ->
+                items.findAllByInvoiceIdOrderByLineNumber(invoiceId).stream())
+                .map(InvoiceItemJpaEntity::getPaymentAttemptId).filter(java.util.Objects::nonNull)
+                .collect(java.util.stream.Collectors.toSet());
+        Instant now = Instant.now(clock);
+        return payments.findAllById(attemptIds).stream()
+                .filter(attempt -> attempt.getChannel() == PaymentChannel.COUNTER_QR
+                        && attempt.getAllocationScope() == PaymentAllocationScope.CLINICAL_VISIT
+                        && (attempt.getStatus() == PaymentAttemptStatus.RECONCILIATION_REQUIRED
+                                || attempt.getStatus() == PaymentAttemptStatus.PENDING && attempt.isOpenAt(now)))
+                .map(attempt -> new ResumableClinicalVisitAttempt(attempt,
+                        items.findAllByPaymentAttemptIdOrderByInvoiceIdAscLineNumberAsc(attempt.getId())))
+                .filter(resumable -> !resumable.linkedItems().isEmpty()
+                        && resumable.linkedItems().stream().allMatch(item -> visitInvoiceIds.contains(item.getInvoiceId())))
+                .sorted(java.util.Comparator.comparing(
+                        (ResumableClinicalVisitAttempt item) -> item.attempt().getCreatedAt(),
+                        java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
+                .toList();
+    }
+
+    private record ResumableClinicalVisitAttempt(PaymentAttemptJpaEntity attempt,
+            List<InvoiceItemJpaEntity> linkedItems) {
+        List<UUID> itemIds() { return linkedItems.stream().map(InvoiceItemJpaEntity::getId).toList(); }
     }
 
     @Override
@@ -307,7 +390,12 @@ public class InvoiceServiceImpl implements InvoiceService {
         java.util.Map<UUID, InvoiceItemStatus> statuses = new java.util.HashMap<>();
         lines.forEach(line -> statuses.put(line.getId(),
                 InvoiceItemStatus.resolve(line, attemptsById.get(line.getPaymentAttemptId()), now)));
-        return mapper.toInvoice(invoice, lines, payments.sumByInvoiceAndStatus(invoice.getId(), PaymentAttemptStatus.CONFIRMED), statuses);
+        BigDecimal paidItems = lines.stream().filter(item -> {
+            var attempt = attemptsById.get(item.getPaymentAttemptId());
+            return attempt != null && attempt.getStatus() == PaymentAttemptStatus.CONFIRMED;
+        }).map(item -> item.getUnitPriceSnapshot().multiply(BigDecimal.valueOf(item.getQuantity())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return mapper.toInvoice(invoice, lines, paidItems, statuses);
     }
 
     private InvoiceResponse response(UUID invoiceId) {

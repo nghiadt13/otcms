@@ -60,10 +60,10 @@ export function ImagingViewerLauncher({
         {issuing
           ? "Đang xác thực và mở viewer…"
           : purpose === "DOCTOR_REVIEW"
-            ? "Mở ảnh DICOM"
+            ? "Mở ảnh chụp chiếu"
             : purpose === "TECHNICIAN_ASSIGNED"
               ? "Mở OHIF Viewer"
-              : "Mở ảnh DICOM"}
+              : "Mở ảnh chụp chiếu"}
       </Button>
       {error ? (
         <div className="space-y-2">
@@ -74,15 +74,6 @@ export function ImagingViewerLauncher({
             Thử lại
           </Button>
         </div>
-      ) : null}
-      {purpose === "PATIENT_VIEW" && !error ? (
-        <p className="text-sm text-muted-foreground">
-          Hệ thống tự xác minh quyền xem study trước khi mở OHIF.
-        </p>
-      ) : purpose === "DOCTOR_REVIEW" && !error ? (
-        <p className="text-base text-muted-foreground">
-          Hệ thống tự xác minh quyền của bác sĩ điều trị khi mở study.
-        </p>
       ) : null}
     </div>
   );

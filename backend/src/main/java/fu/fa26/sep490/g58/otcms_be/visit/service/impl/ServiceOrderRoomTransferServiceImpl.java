@@ -69,6 +69,9 @@ public class ServiceOrderRoomTransferServiceImpl implements ServiceOrderRoomTran
         if (!room.isActive() || !room.getSupportedServiceIds().contains(order.serviceId())) {
             throw new VisitOperationException("MSG-42");
         }
+        if ("LABORATORY".equals(order.serviceType()) && !room.getCapabilities().contains("LAB_ROOM")) {
+            throw new VisitOperationException("MSG-42");
+        }
         if ("IMAGING".equals(order.serviceType()) && order.imagingType() != null) {
             try {
                 imagingRooms.requireEligibleRoom(newRoomId, order.serviceId(), order.imagingType());

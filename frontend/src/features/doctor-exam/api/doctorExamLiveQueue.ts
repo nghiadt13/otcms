@@ -8,6 +8,7 @@ import {
 import { isApiError } from "@/lib/api/apiError";
 import type { ExamQueueStatus, VisitStatus } from "@/lib/domain/clinicVisit";
 import { todayIsoDate } from "@/lib/format/formatDate";
+import { effectiveAppointmentStatus } from "@/lib/domain/effectiveAppointmentStatus";
 import type { TodayPatient, VisitContext } from "../types/doctorExam";
 import {
   ageFromBirthDate,
@@ -22,7 +23,8 @@ import {
 
 // Phần hàng chờ khám của bản live (plan 261111-0208 mục 3: A2, A6, A8, A9). Hàng chờ
 // (`visit_exam_queue`) là nguồn duy nhất cho danh sách hôm nay và trạng thái lượt. Lịch đã xác nhận
-// nhưng chưa check-in (chưa có lượt) lấy từ `GET /appointments` và nằm ở nhóm "Chưa đến".
+// nhưng chưa check-in (chưa có lượt) lấy từ `GET /appointments` và nằm ở nhóm "Chưa đến". Lịch chưa
+// thanh toán đã quá giờ bắt đầu được lọc theo cùng trạng thái hiệu lực với màn bệnh nhân/lễ tân.
 
 /** Mã bước khám gửi cho BE; BE chỉ nhận mã có trong `otcms.visit.care-step-duration-minutes`. */
 export const WALK_IN_CARE_STEP = "CONSULTATION";
@@ -80,6 +82,7 @@ export async function listTodayPatients(
   const appointments = new Map<string, AppointmentDto>(
     page.items.map((item): [string, AppointmentDto] => [item.id, item]),
   );
+  const now = Date.now();
   const queued = new Set<string>();
   const rows: TodayPatient[] = [];
   for (const item of queue.items) {
@@ -106,7 +109,17 @@ export async function listTodayPatients(
     });
   }
   for (const item of page.items) {
-    if (item.status !== "CONFIRMED" || queued.has(item.id)) continue;
+    if (
+      effectiveAppointmentStatus(
+        item.status,
+        item.startTime,
+        item.examFeePaid,
+        now,
+      ) !== "CONFIRMED" ||
+      queued.has(item.id)
+    ) {
+      continue;
+    }
     rows.push({
       appointmentId: item.id,
       visitId: null,

@@ -4,10 +4,15 @@ import fu.fa26.sep490.g58.otcms_be.billing.model.dto.request.CounterPaymentReque
 import fu.fa26.sep490.g58.otcms_be.billing.model.dto.request.PaymentAttemptRequest;
 import fu.fa26.sep490.g58.otcms_be.billing.model.dto.response.PaymentAttemptResponse;
 import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
+import java.util.List;
 import java.util.UUID;
 
 public interface PaymentService {
     PaymentAttemptResponse recordCounterPayment(UUID invoiceId, CounterPaymentRequest request,
+            AuthenticatedAccount actor, String idempotencyKey);
+    PaymentAttemptResponse recordClinicalVisitCounterPayment(UUID visitId, List<UUID> itemIds,
+            AuthenticatedAccount actor, String idempotencyKey);
+    PaymentAttemptResponse createClinicalVisitCounterQrAttempt(UUID visitId, List<UUID> itemIds,
             AuthenticatedAccount actor, String idempotencyKey);
     /** Opens a PayOS checkout for the requested items (all payable items when {@code request} names none). */
     PaymentAttemptResponse createOnlineAttempt(UUID invoiceId, PaymentAttemptRequest request,

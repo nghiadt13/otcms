@@ -3,7 +3,9 @@
 import { useRef, useState } from "react";
 import {
   createCounterQrAttempt,
+  createClinicalVisitCounterQrAttempt,
   recordCounterPayment,
+  recordClinicalVisitCounterPayment,
   type BillingInvoice,
   type PayOsPaymentAttempt,
 } from "@/lib/api/billingApi";
@@ -29,6 +31,12 @@ export function CounterPaymentForm({
   note,
   onClose,
   onPaid,
+  clinicalVisitId,
+  blockedReason,
+  emptyMessage,
+  initialQrAttempt,
+  initialSelectedItemIds,
+  renewQrIdempotencyKey,
 }: {
   invoice: BillingInvoice;
   title: string;
@@ -37,29 +45,45 @@ export function CounterPaymentForm({
   note?: string;
   onClose: () => void;
   onPaid: (paymentId: string) => Promise<void> | void;
+  /** Set when one receipt collects item IDs from the clinical invoices of a visit. */
+  clinicalVisitId?: string;
+  /** Prevents a new batch while any included order already has an open/reconciliation payment. */
+  blockedReason?: string | null;
+  emptyMessage?: string;
+  initialQrAttempt?: PayOsPaymentAttempt | null;
+  initialSelectedItemIds?: readonly string[];
+  /** A prior QR attempt is known to be closed, so its stored idempotency key must not be replayed. */
+  renewQrIdempotencyKey?: boolean;
 }) {
-  const payable = invoice.items.filter((item) => item.status === "PENDING");
+  const [lineItems, setLineItems] = useState(invoice.items);
+  const payable = lineItems.filter((item) => item.status === "PENDING");
   const [selected, setSelected] = useState<string[]>(() =>
-    payable.map((item) => item.id),
+    initialQrAttempt && initialSelectedItemIds?.length
+      ? [...initialSelectedItemIds]
+      : payable.map((item) => item.id),
   );
+  const [localBlockedReason, setLocalBlockedReason] = useState(blockedReason);
   const [method, setMethod] = useState<Method>("CASH");
   const [received, setReceived] = useState(false);
   const [pending, setPending] = useState(false);
-  const [qrAttempt, setQrAttempt] = useState<PayOsPaymentAttempt | null>(null);
+  const [qrAttempt, setQrAttempt] = useState<PayOsPaymentAttempt | null>(
+    initialQrAttempt ?? null,
+  );
   const [error, setError] = useState("");
   const key = useRef({ fingerprint: "", value: "" });
+  const renewQrKeyOnOpen = useRef(Boolean(renewQrIdempotencyKey));
   const busy = useRef(false);
   const chosen = payable.filter((item) => selected.includes(item.id));
   const total = chosen.reduce((sum, item) => sum + item.lineTotal, 0);
-  const valid = chosen.length > 0;
+  const valid = chosen.length > 0 && !localBlockedReason;
 
-  function idempotencyKey(fingerprint: string): string {
+  function idempotencyKey(fingerprint: string, renew = false): string {
     // Giữ một khóa cho cùng một lần thu (kể cả khi thử lại sau lỗi mạng hoặc mở lại form).
-    if (key.current.fingerprint === fingerprint) return key.current.value;
+    if (!renew && key.current.fingerprint === fingerprint) return key.current.value;
     let value = crypto.randomUUID();
     try {
       const slot = `otcms:counter-payment:${fingerprint}`;
-      value = sessionStorage.getItem(slot) ?? value;
+      value = renew ? value : sessionStorage.getItem(slot) ?? value;
       sessionStorage.setItem(slot, value);
     } catch {
       /* Khóa trong bộ nhớ vẫn ổn định khi không có sessionStorage. */
@@ -73,22 +97,39 @@ export function CounterPaymentForm({
     busy.current = true;
     setPending(true);
     setError("");
-    const fingerprint = `${invoice.id}:${[...selected].sort().join(",")}:${method}`;
+    const fingerprint = `${clinicalVisitId ?? invoice.id}:${[...selected].sort().join(",")}:${method}`;
     try {
+      const paymentKey = idempotencyKey(
+        fingerprint,
+        method === "COUNTER_QR" && renewQrKeyOnOpen.current,
+      );
+      if (method === "COUNTER_QR") renewQrKeyOnOpen.current = false;
       if (method === "CASH") {
-        const attempt = await recordCounterPayment(
-          invoice.id,
-          selected,
-          idempotencyKey(fingerprint),
-        );
+        const attempt = clinicalVisitId
+          ? await recordClinicalVisitCounterPayment(
+              clinicalVisitId,
+              selected,
+              paymentKey,
+            )
+          : await recordCounterPayment(
+              invoice.id,
+              selected,
+              paymentKey,
+            );
         await onPaid(attempt.id);
       } else {
         setQrAttempt(
-          await createCounterQrAttempt(
-            invoice.id,
-            selected,
-            idempotencyKey(fingerprint),
-          ),
+          clinicalVisitId
+            ? await createClinicalVisitCounterQrAttempt(
+                clinicalVisitId,
+                selected,
+                paymentKey,
+              )
+            : await createCounterQrAttempt(
+                invoice.id,
+                selected,
+                paymentKey,
+              ),
         );
       }
     } catch (cause) {
@@ -102,6 +143,27 @@ export function CounterPaymentForm({
       busy.current = false;
       setPending(false);
     }
+  }
+
+  function prepareNewCounterQr() {
+    const retryable = lineItems.filter(
+      (item) => item.status === "PENDING" || item.status === "PAYMENT_PENDING",
+    );
+    const retryIds = retryable.map((item) => item.id);
+    const fingerprint = `${clinicalVisitId ?? invoice.id}:${[...retryIds].sort().join(",")}:COUNTER_QR`;
+    idempotencyKey(fingerprint, true);
+    renewQrKeyOnOpen.current = false;
+    setSelected(retryIds);
+    setLineItems((current) =>
+      current.map((item) =>
+        retryIds.includes(item.id) ? { ...item, status: "PENDING" } : item,
+      ),
+    );
+    setMethod("COUNTER_QR");
+    setReceived(false);
+    setLocalBlockedReason(null);
+    setQrAttempt(null);
+    setError("");
   }
 
   return (
@@ -121,12 +183,15 @@ export function CounterPaymentForm({
       >
         <p>Hóa đơn {invoice.invoiceNumber}</p>
         <div className="space-y-2">
-          {invoice.items.map((item) => (
+          {lineItems.map((item) => (
             <label className="flex items-start gap-3" key={item.id}>
               <Checkbox
                 checked={selected.includes(item.id)}
                 disabled={
-                  pending || item.status !== "PENDING" || qrAttempt !== null
+                  pending ||
+                  item.status !== "PENDING" ||
+                  qrAttempt !== null ||
+                  Boolean(clinicalVisitId)
                 }
                 onCheckedChange={(value) =>
                   setSelected((ids) =>
@@ -152,7 +217,12 @@ export function CounterPaymentForm({
             {money(invoice.outstandingBalance)}
           </InfoRow>
         </dl>
-        {payable.length > 0 && qrAttempt === null ? (
+        {localBlockedReason ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {localBlockedReason}
+          </p>
+        ) : null}
+        {payable.length > 0 && qrAttempt === null && !localBlockedReason ? (
           <>
             <SelectField
               label="Phương thức thanh toán"
@@ -203,10 +273,19 @@ export function CounterPaymentForm({
         {qrAttempt ? (
           <CounterQrPanel
             attempt={qrAttempt}
+            onAttemptChange={setQrAttempt}
             onConfirmed={(paymentId) => void onPaid(paymentId)}
           />
         ) : null}
-        {payable.length === 0 ? <p role="status">Đã thanh toán</p> : null}
+        {qrAttempt &&
+        ["FAILED", "CANCELLED", "EXPIRED"].includes(qrAttempt.status) ? (
+          <Button type="button" variant="outline" onClick={prepareNewCounterQr}>
+            Tạo mã QR mới
+          </Button>
+        ) : null}
+        {payable.length === 0 && !localBlockedReason ? (
+          <p role="status">{emptyMessage ?? "Đã thanh toán"}</p>
+        ) : null}
       </form>
     </FormModal>
   );

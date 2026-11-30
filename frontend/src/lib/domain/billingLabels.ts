@@ -20,3 +20,16 @@ const PAYMENT_CHANNEL_LABELS: Record<string, string> = {
 export function paymentChannelLabel(channel: string): string {
   return PAYMENT_CHANNEL_LABELS[channel] ?? channel;
 }
+
+const INVOICE_SOURCE_LABELS: Record<string, string> = {
+  APPOINTMENT: "Phí khám",
+  CLINICAL_ROUND: "Chỉ định cận lâm sàng",
+  VISIT: "Phí khám",
+};
+
+export function invoiceSourceLabel(
+  sourceType: string | null | undefined,
+): string {
+  if (!sourceType) return "Loại hóa đơn chưa xác định";
+  return INVOICE_SOURCE_LABELS[sourceType] ?? sourceType;
+}

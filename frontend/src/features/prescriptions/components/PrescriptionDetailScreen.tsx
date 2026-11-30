@@ -1,7 +1,5 @@
 "use client";
 
-import { ChevronLeft } from "lucide-react";
-import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { PortalPageHeader } from "@/components/patient/PortalPageHeader";
@@ -46,13 +44,6 @@ export function PrescriptionDetailScreen({
 
   return (
     <div className="space-y-6">
-      <Link
-        href={PATIENT_ROUTES.prescriptions}
-        className="inline-flex min-h-11 items-center gap-1 rounded-md text-base font-medium text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <ChevronLeft aria-hidden />
-        Đơn thuốc
-      </Link>
       <PortalPageHeader
         title={`Đơn thuốc ngày ${formatDate(prescription.issuedAt)}`}
         description={`${prescription.patient.fullName} (${CARE_RELATIONSHIP_LABELS[prescription.patient.relationship]})`}

@@ -3,12 +3,14 @@ package fu.fa26.sep490.g58.otcms_be.billing.service.impl;
 import fu.fa26.sep490.g58.otcms_be.billing.exception.BillingException;
 import fu.fa26.sep490.g58.otcms_be.billing.repository.*;
 import fu.fa26.sep490.g58.otcms_be.billing.service.*;
+import fu.fa26.sep490.g58.otcms_be.auth.service.PatientProfileDirectory;
 import fu.fa26.sep490.g58.otcms_be.common.security.*;
 import fu.fa26.sep490.g58.otcms_be.patient.service.AuthorizePatientBillingProfileService;
 import fu.fa26.sep490.g58.otcms_be.patient.exception.PatientAuthorizationDeniedException;
 import java.time.*;
 import java.util.*;
 import org.springframework.data.domain.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
@@ -20,14 +22,22 @@ public class BillingReadServiceImpl implements BillingReadService {
     private final BillingReadRepository reads;
     private final AuthorizePatientBillingProfileService patients;
     private final InvoiceService invoices;
+    private final PatientProfileDirectory profiles;
 
     public BillingReadServiceImpl(BillingReadRepository reads, AuthorizePatientBillingProfileService patients,
             InvoiceService invoices) {
-        this.reads = reads; this.patients = patients; this.invoices = invoices;
+        this(reads, patients, invoices, null);
+    }
+
+    @Autowired
+    public BillingReadServiceImpl(BillingReadRepository reads, AuthorizePatientBillingProfileService patients,
+            InvoiceService invoices, PatientProfileDirectory profiles) {
+        this.reads = reads; this.patients = patients; this.invoices = invoices; this.profiles = profiles;
     }
     @Override
-    public ResultPage<Payment> payments(AuthenticatedAccount actor, UUID patientId, LocalDate from, LocalDate to, int page, int size) {
+    public ResultPage<Payment> payments(AuthenticatedAccount actor, UUID patientId, LocalDate from, LocalDate to, int page, int size, String sourceType) {
         requireActor(actor);
+        if (sourceType != null && !Set.of("APPOINTMENT", "CLINICAL_ROUND", "VISIT", "EXAM_FEE").contains(sourceType)) throw error("MSG-54");
         boolean staff = STAFF.contains(actor.accountRole());
         List<UUID> scope = List.of();
         if (!staff) {
@@ -45,9 +55,15 @@ public class BillingReadServiceImpl implements BillingReadService {
             start = from == null ? null : from.atStartOfDay(CLINIC_ZONE).toInstant();
             end = to == null ? null : to.plusDays(1).atStartOfDay(CLINIC_ZONE).toInstant();
         } catch (DateTimeException invalid) { throw error("MSG-54"); }
-        var result = reads.completedPayments(staff, scope, start, end, page(page, size));
+        var result = reads.completedPayments(staff, scope, start, end, sourceType, page(page, size));
+        Map<UUID, String> patientCodes = profiles == null || result.isEmpty() ? Map.of()
+                : profiles.findProfiles(result.getContent().stream().map(BillingReadRepository.PaymentRow::getPatientId).distinct().toList())
+                        .stream().filter(profile -> profile.patientCode() != null)
+                        .collect(java.util.stream.Collectors.toMap(PatientProfileDirectory.ProfileRecord::id,
+                                PatientProfileDirectory.ProfileRecord::patientCode, (first, ignored) -> first));
         return new ResultPage<>(result.stream().map(p -> new Payment(p.getId(), p.getInvoiceId(), p.getPatientId(),
-                p.getInvoiceNumber(), p.getAmount(), p.getCurrency(), p.getChannel(), p.getConfirmedAt())).toList(),
+                patientCodes.get(p.getPatientId()), p.getInvoiceNumber(), p.getSourceType(), p.getAmount(),
+                p.getCurrency(), p.getChannel(), p.getConfirmedAt())).toList(),
                 page, size, result.getTotalElements(), result.getTotalPages());
     }
     @Override

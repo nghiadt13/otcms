@@ -1,13 +1,17 @@
 package fu.fa26.sep490.g58.otcms_be.billing.service;
 
 import fu.fa26.sep490.g58.otcms_be.billing.model.dto.request.CreateVisitInvoiceRequest;
+import fu.fa26.sep490.g58.otcms_be.billing.model.dto.response.PaymentAttemptResponse;
 import fu.fa26.sep490.g58.otcms_be.billing.model.dto.response.InvoicePageResponse;
 import fu.fa26.sep490.g58.otcms_be.billing.model.dto.response.InvoiceResponse;
+import java.math.BigDecimal;
+import java.util.List;
 import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
 import java.util.UUID;
 
 public interface InvoiceService {
     InvoiceResponse createForClinicalRound(UUID roundId, AuthenticatedAccount actor);
+    ClinicalVisitOrderItems clinicalVisitOrderItems(UUID visitId, AuthenticatedAccount actor);
     InvoiceResponse createForVisit(UUID visitId, CreateVisitInvoiceRequest request, AuthenticatedAccount actor);
     InvoiceResponse createForAppointment(UUID appointmentId, AuthenticatedAccount actor);
     InvoiceResponse get(UUID invoiceId, AuthenticatedAccount actor);
@@ -26,4 +30,14 @@ public interface InvoiceService {
      * already has an invoice or has no billable orders.
      */
     void openForClinicalRound(UUID roundId, UUID createdByAccountId);
+
+    record ClinicalVisitOrderItems(UUID visitId, boolean payable, String blockedReason,
+            PaymentAttemptResponse resumableAttempt, List<UUID> resumableItemIds, List<ClinicalVisitOrderItem> items) {
+        public ClinicalVisitOrderItems {
+            resumableItemIds = List.copyOf(resumableItemIds);
+            items = List.copyOf(items);
+        }
+    }
+    record ClinicalVisitOrderItem(UUID itemId, UUID serviceOrderId, String serviceName, String serviceType,
+            int roundNumber, int quantity, BigDecimal unitPrice, BigDecimal lineTotal, String status) { }
 }

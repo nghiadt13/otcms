@@ -20,6 +20,7 @@ export type AppointmentDto = {
   doctorId: string;
   status: string;
   startTime: string;
+  examFeePaid?: boolean | null;
   visitId: string | null;
 };
 export type AppointmentPage = {

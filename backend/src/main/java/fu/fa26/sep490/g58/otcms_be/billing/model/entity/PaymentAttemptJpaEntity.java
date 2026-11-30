@@ -3,6 +3,7 @@ package fu.fa26.sep490.g58.otcms_be.billing.model.entity;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import fu.fa26.sep490.g58.otcms_be.billing.model.PaymentAttemptStatus;
 import fu.fa26.sep490.g58.otcms_be.billing.model.PaymentChannel;
+import fu.fa26.sep490.g58.otcms_be.billing.model.PaymentAllocationScope;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -21,6 +22,8 @@ public class PaymentAttemptJpaEntity {
     public static final long IN_FLIGHT_LINK_SECONDS = 120;
     @Id private UUID id;
     @Column(name = "invoice_id", nullable = false) private UUID invoiceId;
+    @Enumerated(EnumType.STRING) @Column(name = "allocation_scope", nullable = false, length = 20)
+    private PaymentAllocationScope allocationScope = PaymentAllocationScope.INVOICE;
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 16) private PaymentChannel channel;
     @Column(name = "counter_method", length = 24) private String counterMethod;
     @Column(length = 32) private String provider;
@@ -56,6 +59,14 @@ public class PaymentAttemptJpaEntity {
         return attempt;
     }
 
+    /** One PayOS checkout may cover unpaid clinical-order lines from multiple invoices of the same visit. */
+    public static PaymentAttemptJpaEntity pendingClinicalVisitProvider(PaymentChannel channel, UUID id,
+            UUID anchorInvoiceId, BigDecimal amount, UUID actor, long orderCode) {
+        PaymentAttemptJpaEntity attempt = pendingProvider(channel, id, anchorInvoiceId, amount, actor, orderCode);
+        attempt.allocationScope = PaymentAllocationScope.CLINICAL_VISIT;
+        return attempt;
+    }
+
     public static PaymentAttemptJpaEntity counter(UUID id, UUID invoiceId, BigDecimal amount,
             UUID actor, String method, Instant now) {
         PaymentAttemptJpaEntity attempt = base(id, invoiceId, amount, actor);
@@ -63,6 +74,14 @@ public class PaymentAttemptJpaEntity {
         attempt.counterMethod = method;
         attempt.status = PaymentAttemptStatus.CONFIRMED;
         attempt.confirmedAt = now;
+        return attempt;
+    }
+
+    /** One counter receipt may allocate its lines across the clinical invoices of a single visit. */
+    public static PaymentAttemptJpaEntity clinicalVisitCounter(UUID id, UUID anchorInvoiceId, BigDecimal amount,
+            UUID actor, String method, Instant now) {
+        PaymentAttemptJpaEntity attempt = counter(id, anchorInvoiceId, amount, actor, method, now);
+        attempt.allocationScope = PaymentAllocationScope.CLINICAL_VISIT;
         return attempt;
     }
 
@@ -116,6 +135,7 @@ public class PaymentAttemptJpaEntity {
     public String getLastEventFingerprint() { return lastEventFingerprint; }
     public UUID getId() { return id; }
     public UUID getInvoiceId() { return invoiceId; }
+    public PaymentAllocationScope getAllocationScope() { return allocationScope; }
     public PaymentChannel getChannel() { return channel; }
     public String getProvider() { return provider; }
     public String getCounterMethod() { return counterMethod; }

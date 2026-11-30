@@ -12,10 +12,12 @@ import fu.fa26.sep490.g58.otcms_be.billing.model.entity.InvoiceItemJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.billing.model.entity.InvoiceJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.billing.model.entity.PaymentAttemptJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.billing.repository.InvoiceRepository;
+import fu.fa26.sep490.g58.otcms_be.billing.repository.InvoiceItemRepository;
 import fu.fa26.sep490.g58.otcms_be.billing.repository.PaymentAttemptRepository;
 import fu.fa26.sep490.g58.otcms_be.billing.service.PaymentGateway;
 import fu.fa26.sep490.g58.otcms_be.billing.service.PaymentGatewayRegistry;
 import fu.fa26.sep490.g58.otcms_be.billing.service.PaymentService;
+import fu.fa26.sep490.g58.otcms_be.billing.service.InvoiceService;
 import fu.fa26.sep490.g58.otcms_be.common.audit.AuditEntry;
 import fu.fa26.sep490.g58.otcms_be.common.audit.AuditLogWriter;
 import fu.fa26.sep490.g58.otcms_be.idempotency.model.IdempotencyScope;
@@ -31,12 +33,16 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -47,7 +53,9 @@ public class PaymentServiceImpl implements PaymentService {
     private static final String PAID_AFTER_VOID = "Paid after the invoice was voided";
     private final InvoiceSettlementSupport settlement;
     private final InvoiceRepository invoices;
+    private final InvoiceItemRepository items;
     private final PaymentAttemptRepository attempts;
+    private final InvoiceService invoiceService;
     private final AuditLogWriter audit;
     private final PaymentGatewayRegistry gateways;
     private final AuthorizePatientBillingProfileService patientAuthorization;
@@ -56,14 +64,17 @@ public class PaymentServiceImpl implements PaymentService {
     private final Clock clock;
     private final IdempotencyService idempotency;
 
+    @Autowired
     public PaymentServiceImpl(InvoiceRepository invoices, PaymentAttemptRepository attempts,
             AuditLogWriter audit, PaymentGatewayRegistry gateways,
             AuthorizePatientBillingProfileService patientAuthorization, BillingMapper mapper,
             PlatformTransactionManager transactionManager, Clock clock, InvoiceSettlementSupport settlement,
-            IdempotencyService idempotency) {
+            IdempotencyService idempotency, InvoiceItemRepository items, InvoiceService invoiceService) {
         this.settlement = settlement;
         this.invoices = invoices;
+        this.items = items;
         this.attempts = attempts;
+        this.invoiceService = invoiceService;
         this.audit = audit;
         this.gateways = gateways;
         this.patientAuthorization = patientAuthorization;
@@ -71,6 +82,16 @@ public class PaymentServiceImpl implements PaymentService {
         this.transactions = new TransactionTemplate(transactionManager);
         this.clock = clock;
         this.idempotency = idempotency;
+    }
+
+    /** Compatibility constructor for focused service tests that do not exercise visit-level payment batches. */
+    public PaymentServiceImpl(InvoiceRepository invoices, PaymentAttemptRepository attempts,
+            AuditLogWriter audit, PaymentGatewayRegistry gateways,
+            AuthorizePatientBillingProfileService patientAuthorization, BillingMapper mapper,
+            PlatformTransactionManager transactionManager, Clock clock, InvoiceSettlementSupport settlement,
+            IdempotencyService idempotency) {
+        this(invoices, attempts, audit, gateways, patientAuthorization, mapper, transactionManager, clock,
+                settlement, idempotency, null, null);
     }
 
     @Override
@@ -110,6 +131,189 @@ public class PaymentServiceImpl implements PaymentService {
         });
         return attempts.findById(result.getId()).map(mapper::toPaymentAttempt)
                 .orElseThrow(() -> new BillingException("PAYMENT_ATTEMPT_NOT_FOUND"));
+    }
+
+    @Override
+    public PaymentAttemptResponse recordClinicalVisitCounterPayment(UUID visitId, List<UUID> itemIds,
+            AuthenticatedAccount actor, String idempotencyKey) {
+        requireRole(actor, AccountRole.RECEPTIONIST);
+        requireVisitItemIds(itemIds);
+        String fingerprint = hash("CLINICAL_VISIT|" + visitId + "|COUNTER|" + sorted(itemIds) + "|CASH");
+        PaymentAttemptJpaEntity result = transactions.execute(status -> {
+            PaymentAttemptJpaEntity prior = findIdempotent(actor, idempotencyKey, fingerprint);
+            if (prior != null) return prior;
+            ClinicalVisitBatchLock locked = lockClinicalVisitBatch(visitId, itemIds, actor, idempotencyKey, fingerprint);
+            if (locked.idempotentPrior() != null) return locked.idempotentPrior();
+            ClinicalVisitPaymentBatch batch = locked.batch();
+            UUID paymentId = UUID.randomUUID();
+            if (!idempotency.record(IdempotencyScope.PAYMENT_ATTEMPT, actor.accountId(), idempotencyKey,
+                    fingerprint, paymentId)) {
+                return replayOrConflict(actor, idempotencyKey, fingerprint);
+            }
+            Instant now = Instant.now(clock);
+            BigDecimal amount = InvoiceItemSnapshot.total(batch.pickedItems());
+            if (amount.signum() <= 0) throw new BillingException("MSG-49");
+            PaymentAttemptJpaEntity payment = PaymentAttemptJpaEntity.clinicalVisitCounter(paymentId,
+                    batch.anchorInvoiceId(), amount, actor.accountId(), "CASH", now);
+            attempts.saveAndFlush(payment);
+            claimClinicalVisitBatch(batch, payment);
+            settleClinicalVisitBatch(batch, payment);
+            return payment;
+        });
+        return attempts.findById(result.getId()).map(mapper::toPaymentAttempt)
+                .orElseThrow(() -> new BillingException("PAYMENT_ATTEMPT_NOT_FOUND"));
+    }
+
+    @Override
+    public PaymentAttemptResponse createClinicalVisitCounterQrAttempt(UUID visitId, List<UUID> itemIds,
+            AuthenticatedAccount actor, String idempotencyKey) {
+        requireRole(actor, AccountRole.RECEPTIONIST);
+        requireVisitItemIds(itemIds);
+        PaymentGateway gateway = gateways.require(PROVIDER);
+        String fingerprint = hash("CLINICAL_VISIT|" + visitId + "|COUNTER_QR|" + sorted(itemIds));
+        LinkReservation reservation = transactions.execute(status -> {
+            PaymentAttemptJpaEntity prior = findIdempotent(actor, idempotencyKey, fingerprint);
+            if (prior != null) return new LinkReservation(prior, false, List.of());
+            ClinicalVisitBatchLock locked = lockClinicalVisitBatch(visitId, itemIds, actor, idempotencyKey, fingerprint);
+            if (locked.idempotentPrior() != null) {
+                return new LinkReservation(locked.idempotentPrior(), false, List.of());
+            }
+            ClinicalVisitPaymentBatch batch = locked.batch();
+            UUID paymentId = UUID.randomUUID();
+            long orderCode = nextOrderCode();
+            BigDecimal amount = InvoiceItemSnapshot.total(batch.pickedItems());
+            if (amount.signum() <= 0) throw new BillingException("MSG-49");
+            if (!idempotency.record(IdempotencyScope.PAYMENT_ATTEMPT, actor.accountId(), idempotencyKey,
+                    fingerprint, paymentId)) {
+                return new LinkReservation(replayOrConflict(actor, idempotencyKey, fingerprint), false, List.of());
+            }
+            PaymentAttemptJpaEntity pending = PaymentAttemptJpaEntity.pendingClinicalVisitProvider(
+                    PaymentChannel.COUNTER_QR, paymentId, batch.anchorInvoiceId(), amount, actor.accountId(), orderCode);
+            attempts.saveAndFlush(pending);
+            claimClinicalVisitBatch(batch, pending);
+            List<PaymentGateway.GatewayItem> gatewayItems = batch.pickedItems().stream()
+                    .map(item -> new PaymentGateway.GatewayItem(item.getDescriptionSnapshot(), item.getQuantity(),
+                            item.getUnitPriceSnapshot().longValueExact()))
+                    .toList();
+            return new LinkReservation(pending, true, gatewayItems);
+        });
+
+        PaymentAttemptJpaEntity attempt = reservation.attempt();
+        if (attempt.getCheckoutUrl() != null) return mapper.toPaymentAttempt(attempt);
+        if (!reservation.createLink()) {
+            PaymentAttemptJpaEntity latest = attempts.findById(attempt.getId()).orElse(attempt);
+            if (latest.getCheckoutUrl() != null) return mapper.toPaymentAttempt(latest);
+            if (latest.getStatus() == PaymentAttemptStatus.RECONCILIATION_REQUIRED) {
+                throw new BillingException("PAYMENT_RECONCILIATION_FAILED");
+            }
+            if (latest.getStatus() == PaymentAttemptStatus.PENDING) throw new BillingException("GATEWAY_UNAVAILABLE");
+            return mapper.toPaymentAttempt(latest);
+        }
+        Instant now = Instant.now(clock);
+        Instant expiry = now.plusSeconds(gateway.linkTtlSeconds());
+        try {
+            PaymentGateway.GatewayLink link = gateway.createLink(new PaymentGateway.GatewayPaymentCommand(
+                    attempt.getProviderOrderCode(), attempt.getAmount().longValueExact(),
+                    "Clinical visit " + visitId.toString().substring(0, 8), attempt.getId(), expiry,
+                    reservation.gatewayItems()));
+            PaymentAttemptJpaEntity updated = transactions.execute(status -> {
+                PaymentAttemptJpaEntity managed = attempts.findById(attempt.getId())
+                        .orElseThrow(() -> new BillingException("PAYMENT_ATTEMPT_NOT_FOUND"));
+                if (managed.getStatus() == PaymentAttemptStatus.PENDING && managed.getCheckoutUrl() == null) {
+                    var transfer = link.transfer();
+                    managed.attachPayOsLink(link.providerLinkId(), link.checkoutUrl(), link.qrCode(), link.expiresAt(),
+                            transfer == null ? null : transfer.bankBin(),
+                            transfer == null ? null : transfer.accountNumber(),
+                            transfer == null ? null : transfer.accountName(),
+                            transfer == null ? null : transfer.description());
+                }
+                return attempts.save(managed);
+            });
+            return mapper.toPaymentAttempt(updated);
+        } catch (RuntimeException exception) {
+            transactions.executeWithoutResult(status -> attempts.findById(attempt.getId()).ifPresent(payment ->
+                    payment.fail(PaymentAttemptStatus.RECONCILIATION_REQUIRED,
+                            "PayOS link creation outcome is unknown; reconcile before retrying")));
+            if (exception instanceof BillingException billing) throw billing;
+            throw new BillingException("GATEWAY_UNAVAILABLE", exception);
+        }
+    }
+
+    private ClinicalVisitBatchLock lockClinicalVisitBatch(UUID visitId, List<UUID> itemIds,
+            AuthenticatedAccount actor, String idempotencyKey, String fingerprint) {
+        if (visitId == null || invoiceService == null || items == null) throw new BillingException("MSG-39");
+        List<InvoiceItemJpaEntity> initialItems = items.findAllByItemIds(itemIds);
+        if (initialItems.size() != itemIds.size()) throw new BillingException("MSG-49");
+        List<UUID> invoiceIds = initialItems.stream().map(InvoiceItemJpaEntity::getInvoiceId).distinct().sorted().toList();
+        Map<UUID, InvoiceJpaEntity> lockedInvoices = settlement.lockInvoicesFresh(invoiceIds);
+        if (lockedInvoices.size() != invoiceIds.size()) throw new BillingException("MSG-50");
+        // A duplicate request may have waited on these invoice locks while the first request committed. Replay it
+        // before validating now-paid items, so concurrent retries return the original receipt instead of MSG-49.
+        PaymentAttemptJpaEntity idempotentPrior = findIdempotent(actor, idempotencyKey, fingerprint);
+        if (idempotentPrior != null) return new ClinicalVisitBatchLock(null, idempotentPrior);
+
+        var preview = invoiceService.clinicalVisitOrderItems(visitId, actor);
+        Set<UUID> expectedIds = preview.items().stream()
+                .filter(item -> "PENDING".equals(item.status()))
+                .map(fu.fa26.sep490.g58.otcms_be.billing.service.InvoiceService.ClinicalVisitOrderItem::itemId)
+                .collect(java.util.stream.Collectors.toSet());
+        if (!preview.payable() || !expectedIds.equals(new HashSet<>(itemIds))) throw new BillingException("MSG-49");
+
+        Instant now = Instant.now(clock);
+        Map<UUID, InvoiceItemSnapshot> snapshots = new LinkedHashMap<>();
+        Map<UUID, List<UUID>> itemIdsByInvoice = new LinkedHashMap<>();
+        for (InvoiceItemJpaEntity item : initialItems) {
+            itemIdsByInvoice.computeIfAbsent(item.getInvoiceId(), ignored -> new java.util.ArrayList<>()).add(item.getId());
+        }
+        List<InvoiceItemJpaEntity> pickedItems = new java.util.ArrayList<>();
+        UUID patientId = null;
+        Map<UUID, UUID> expectedOrders = preview.items().stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        fu.fa26.sep490.g58.otcms_be.billing.service.InvoiceService.ClinicalVisitOrderItem::itemId,
+                        fu.fa26.sep490.g58.otcms_be.billing.service.InvoiceService.ClinicalVisitOrderItem::serviceOrderId));
+        for (UUID invoiceId : invoiceIds) {
+            InvoiceJpaEntity invoice = lockedInvoices.get(invoiceId);
+            if (invoice.getStatus() != InvoiceStatus.OPEN || !"CLINICAL_ROUND".equals(invoice.getSourceType())) {
+                throw new BillingException("MSG-49");
+            }
+            if (patientId == null) patientId = invoice.getPatientProfileId();
+            else if (!patientId.equals(invoice.getPatientProfileId())) throw new BillingException("MSG-49");
+            InvoiceItemSnapshot snapshot = settlement.lockItems(invoiceId, now);
+            settlement.requireConsistentAllocation(invoiceId, snapshot);
+            List<InvoiceItemJpaEntity> picked = snapshot.pick(itemIdsByInvoice.get(invoiceId));
+            for (InvoiceItemJpaEntity item : picked) {
+                if (item.getServiceOrderId() == null || !item.getServiceOrderId().equals(expectedOrders.get(item.getId()))) {
+                    throw new BillingException("MSG-49");
+                }
+            }
+            snapshots.put(invoiceId, snapshot);
+            pickedItems.addAll(picked);
+        }
+        if (pickedItems.size() != itemIds.size() || invoiceIds.isEmpty()) throw new BillingException("MSG-49");
+        return new ClinicalVisitBatchLock(
+                new ClinicalVisitPaymentBatch(lockedInvoices, snapshots, itemIdsByInvoice, pickedItems, invoiceIds.get(0)),
+                null);
+    }
+
+    private void claimClinicalVisitBatch(ClinicalVisitPaymentBatch batch, PaymentAttemptJpaEntity payment) {
+        batch.itemIdsByInvoice().forEach((invoiceId, ids) -> {
+            var snapshot = batch.snapshots().get(invoiceId);
+            snapshot.claim(snapshot.pick(ids), payment);
+        });
+    }
+
+    private void settleClinicalVisitBatch(ClinicalVisitPaymentBatch batch, PaymentAttemptJpaEntity payment) {
+        batch.itemIdsByInvoice().forEach((invoiceId, ids) -> {
+            var snapshot = batch.snapshots().get(invoiceId);
+            List<InvoiceItemJpaEntity> selected = snapshot.items().stream().filter(item -> ids.contains(item.getId())).toList();
+            settlement.settleByItems(batch.invoices().get(invoiceId), snapshot, payment);
+            settlement.publishServiceOrdersPaid(invoiceId, selected);
+        });
+    }
+
+    private static void requireVisitItemIds(List<UUID> itemIds) {
+        if (itemIds == null || itemIds.isEmpty() || itemIds.stream().anyMatch(java.util.Objects::isNull)
+                || new HashSet<>(itemIds).size() != itemIds.size()) throw new BillingException("MSG-49");
     }
 
     @Override
@@ -261,25 +465,26 @@ public class PaymentServiceImpl implements PaymentService {
                     true, null, "REJECTED", "UNKNOWN_ORDER_CODE");
             return;
         }
-        // Lock the invoice and re-read the attempt BEFORE the replay check: an identical delivery running in
-        // parallel waits here and then sees the fingerprint the first delivery committed.
-        InvoiceJpaEntity invoice = settlement.lockInvoiceFresh(payment.getInvoiceId(), payment).orElse(null);
+        // Lock every invoice represented by this attempt, then re-read the attempt BEFORE replay checking.
+        // A clinical-visit payment may allocate its one PayOS transfer across several invoices.
+        Map<UUID, InvoiceJpaEntity> lockedInvoices = lockAttemptInvoices(payment);
         if (fingerprint.equals(payment.getLastEventFingerprint())) return; // replay: no state change, no audit row
         String outcome = "REJECTED";
         String detail = "ATTEMPT_OR_AMOUNT_MISMATCH";
         if (event.successful() && matches(payment, event)) {
-            if (invoice == null) {
+            if (lockedInvoices.isEmpty()) {
                 detail = "INVOICE_NOT_FOUND";
             } else if (payment.getStatus() == PaymentAttemptStatus.CONFIRMED) {
                 outcome = "DUPLICATE";
                 detail = null;
-            } else if (invoice.getStatus() == InvoiceStatus.VOID) {
+            } else if (lockedInvoices.values().stream().anyMatch(invoice -> invoice.getStatus() == InvoiceStatus.VOID)) {
                 settlement.holdForReconciliation(payment, PAID_AFTER_VOID, event.transactionReference());
                 outcome = "RECONCILIATION_REQUIRED";
                 detail = "INVOICE_VOID";
             } else {
-                var applied = settlement.applyProviderPayment(invoice, payment, event.transactionReference(),
-                        Instant.now(clock));
+                Map<UUID, InvoiceItemSnapshot> snapshots = lockAttemptItems(lockedInvoices, Instant.now(clock));
+                var applied = settlement.applyProviderPayment(lockedInvoices, snapshots, payment,
+                        event.transactionReference(), Instant.now(clock));
                 outcome = applied.outcome();
                 detail = applied.detail();
             }
@@ -342,22 +547,24 @@ public class PaymentServiceImpl implements PaymentService {
         PaymentAttemptJpaEntity reconciled = transactions.execute(status -> {
             PaymentAttemptJpaEntity managed = attempts.findById(attemptId)
                     .orElseThrow(() -> new BillingException("PAYMENT_ATTEMPT_NOT_FOUND"));
-            InvoiceJpaEntity invoice = settlement.lockInvoiceFresh(managed.getInvoiceId(), managed)
-                    .orElseThrow(() -> new BillingException("INVOICE_NOT_FOUND"));
+            Map<UUID, InvoiceJpaEntity> lockedInvoices = lockAttemptInvoices(managed);
+            if (lockedInvoices.isEmpty()) throw new BillingException("INVOICE_NOT_FOUND");
             if ("PAID".equalsIgnoreCase(providerStatus.status())) {
                 boolean providerMatches = "VND".equalsIgnoreCase(providerStatus.currency())
                         && providerStatus.amountPaid() == managed.getAmount().longValueExact()
                         && providerStatus.amount() == managed.getAmount().longValueExact()
                         && managed.getProviderOrderCode() == providerStatus.orderCode()
                         && (managed.getProviderPaymentLinkId() == null || managed.getProviderPaymentLinkId().equals(providerStatus.paymentLinkId()));
-                if (invoice.getStatus() == InvoiceStatus.VOID && managed.getStatus() != PaymentAttemptStatus.CONFIRMED) {
+                if (lockedInvoices.values().stream().anyMatch(invoice -> invoice.getStatus() == InvoiceStatus.VOID)
+                        && managed.getStatus() != PaymentAttemptStatus.CONFIRMED) {
                     settlement.holdForReconciliation(managed, PAID_AFTER_VOID, providerStatus.transactionReference());
                 } else if (!providerMatches) {
                     managed.requireReconciliation("PayOS payment does not match the recorded attempt",
                             providerStatus.transactionReference());
                 } else if (managed.getStatus() != PaymentAttemptStatus.CONFIRMED) {
-                    settlement.applyProviderPayment(invoice, managed, providerStatus.transactionReference(),
-                            Instant.now(clock));
+                    Map<UUID, InvoiceItemSnapshot> snapshots = lockAttemptItems(lockedInvoices, Instant.now(clock));
+                    settlement.applyProviderPayment(lockedInvoices, snapshots, managed,
+                            providerStatus.transactionReference(), Instant.now(clock));
                 }
             } else if (managed.getStatus() != PaymentAttemptStatus.CONFIRMED
                     && List.of("CANCELLED", "EXPIRED", "FAILED").contains(providerStatus.status().toUpperCase(Locale.ROOT))) {
@@ -368,6 +575,23 @@ public class PaymentServiceImpl implements PaymentService {
             return attempts.save(managed);
         });
         return mapper.toPaymentAttempt(reconciled);
+    }
+
+    private Map<UUID, InvoiceJpaEntity> lockAttemptInvoices(PaymentAttemptJpaEntity payment) {
+        List<UUID> invoiceIds = new java.util.ArrayList<>(items.findAllByPaymentAttemptIdOrderByInvoiceIdAscLineNumberAsc(
+                        payment.getId()).stream().map(InvoiceItemJpaEntity::getInvoiceId).toList());
+        invoiceIds.add(payment.getInvoiceId());
+        return settlement.lockInvoicesFresh(invoiceIds, payment);
+    }
+
+    private Map<UUID, InvoiceItemSnapshot> lockAttemptItems(Map<UUID, InvoiceJpaEntity> lockedInvoices, Instant now) {
+        Map<UUID, InvoiceItemSnapshot> snapshots = new LinkedHashMap<>();
+        lockedInvoices.keySet().stream().sorted().forEach(invoiceId -> {
+            InvoiceItemSnapshot snapshot = settlement.lockItems(invoiceId, now);
+            settlement.requireConsistentAllocation(invoiceId, snapshot);
+            snapshots.put(invoiceId, snapshot);
+        });
+        return snapshots;
     }
 
     private boolean matches(PaymentAttemptJpaEntity payment, PaymentGateway.VerifiedGatewayEvent event) {
@@ -422,4 +646,9 @@ public class PaymentServiceImpl implements PaymentService {
     }
     private record LinkReservation(PaymentAttemptJpaEntity attempt, boolean createLink,
             List<PaymentGateway.GatewayItem> gatewayItems) { }
+    private record ClinicalVisitBatchLock(ClinicalVisitPaymentBatch batch,
+            PaymentAttemptJpaEntity idempotentPrior) { }
+    private record ClinicalVisitPaymentBatch(Map<UUID, InvoiceJpaEntity> invoices,
+            Map<UUID, InvoiceItemSnapshot> snapshots, Map<UUID, List<UUID>> itemIdsByInvoice,
+            List<InvoiceItemJpaEntity> pickedItems, UUID anchorInvoiceId) { }
 }

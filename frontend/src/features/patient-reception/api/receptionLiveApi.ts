@@ -415,6 +415,10 @@ export type ClinicalRoundOrder = {
     roomCode: string | null;
     displayLabel: string | null;
   } | null;
+  laboratoryAssignment?: {
+    roomId: string | null;
+    status: string | null;
+  } | null;
 };
 export type ClinicalOrderingRound = {
   roundId: string;
@@ -425,9 +429,11 @@ export type ClinicalOrderingRound = {
   orderedAt: string;
   orders: ClinicalRoundOrder[];
 };
+const CLINICAL_ORDERING_VISITS_PAGE_SIZE = 5;
+
 export function listClinicalOrderingRounds(page = 0, signal?: AbortSignal) {
   return apiRequest<{ items: ClinicalOrderingRound[]; hasMore: boolean }>(
-    `/api/v1/reception/clinical-ordering-rounds?page=${page}&size=20`,
+    `/api/v1/reception/clinical-ordering-rounds?page=${page}&size=${CLINICAL_ORDERING_VISITS_PAGE_SIZE}`,
     { signal },
   );
 }

@@ -6,10 +6,13 @@ import { Button } from "@/components/ui/button";
 import { usePaymentRecordList } from "@/hooks/usePaymentRecordList";
 import { formatCurrencyVnd } from "@/lib/format/formatCurrencyVnd";
 import { formatDateTime } from "@/lib/format/formatDate";
-import { paymentChannelLabel } from "@/lib/domain/billingLabels";
+import {
+  invoiceSourceLabel,
+  paymentChannelLabel,
+} from "@/lib/domain/billingLabels";
 import { formatAppMessage } from "@/lib/messages/appMessages";
+import { PaymentDetailDialog } from "@/components/billing/PaymentDetailDialog";
 import type { ReceptionPatient } from "../api/receptionLiveApi";
-import { PaymentReceiptDialog } from "./PaymentReceiptDialog";
 import { ReceptionPatientPicker } from "./ReceptionPatientPicker";
 import { DataLoading, TextField } from "./ReceptionUi";
 
@@ -44,7 +47,11 @@ export function PaymentHistoryScreen() {
 
 function PaymentHistoryTable({ patientId }: { patientId?: string }) {
   const history = usePaymentRecordList(patientId ? { patientId } : undefined);
-  const [receiptId, setReceiptId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<{
+    paymentId: string;
+    patientCode: string | null;
+    sourceType: string;
+  } | null>(null);
   const rangeInvalid = history.rangeError !== null;
 
   return (
@@ -98,8 +105,13 @@ function PaymentHistoryTable({ patientId }: { patientId?: string }) {
                 <span className="block font-medium tabular-nums">
                   {payment.invoiceNumber}
                 </span>
+                <span className="block text-xs text-muted-foreground">
+                  {invoiceSourceLabel(payment.sourceType)}
+                </span>
+                <span className="block text-sm font-medium tabular-nums">
+                  Mã bệnh nhân: {payment.patientCode ?? "—"}
+                </span>
                 <span className="block text-sm text-muted-foreground">
-                  {formatDateTime(payment.confirmedAt)} ·{" "}
                   {paymentChannelLabel(payment.channel)}
                 </span>
               </span>
@@ -110,10 +122,19 @@ function PaymentHistoryTable({ patientId }: { patientId?: string }) {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => setReceiptId(payment.id)}
+                  onClick={() =>
+                    setSelected({
+                      paymentId: payment.id,
+                      patientCode: payment.patientCode,
+                      sourceType: payment.sourceType,
+                    })
+                  }
                 >
-                  Biên lai
+                  Chi tiết
                 </Button>
+              </span>
+              <span className="w-full text-sm text-muted-foreground">
+                Thời gian nộp tiền: {formatDateTime(payment.confirmedAt)}
               </span>
             </li>
           ))}
@@ -140,10 +161,13 @@ function PaymentHistoryTable({ patientId }: { patientId?: string }) {
           </Button>
         </div>
       ) : null}
-      {receiptId ? (
-        <PaymentReceiptDialog
-          paymentId={receiptId}
-          onClose={() => setReceiptId(null)}
+      {selected ? (
+        <PaymentDetailDialog
+          mode="receipt"
+          paymentId={selected.paymentId}
+          patientCode={selected.patientCode}
+          sourceType={selected.sourceType}
+          onClose={() => setSelected(null)}
         />
       ) : null}
     </>

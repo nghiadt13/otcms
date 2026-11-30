@@ -33,7 +33,7 @@ function Fact({ label, value }: { label: string; value: string | null }) {
   return (
     <div className="min-w-0">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="truncate text-sm">{value || "—"}</dd>
+      <dd className="min-w-0 break-words text-sm leading-5">{value || "—"}</dd>
     </div>
   );
 }
@@ -122,13 +122,18 @@ export function VisitPatientHeader() {
           <dl className="grid gap-x-6 gap-y-3 border-t pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
             <div className="min-w-0">
               <dt className="text-xs text-muted-foreground">Dị ứng</dt>
-              <dd className="mt-0.5 text-sm">
+              <dd className="mt-0.5 min-w-0 text-sm leading-5">
                 {!context.allergiesLoaded && context.patientProfileId ? (
                   <StatusBadge tone="warning">
                     Chưa đọc được dị ứng, hỏi bệnh nhân trước khi chỉ định
                   </StatusBadge>
                 ) : context.allergies && context.allergies !== "Không" ? (
-                  <StatusBadge tone="danger">{context.allergies}</StatusBadge>
+                  <StatusBadge
+                    tone="danger"
+                    className="h-auto max-w-full whitespace-normal break-words py-1 leading-5"
+                  >
+                    {context.allergies}
+                  </StatusBadge>
                 ) : (
                   <span className="text-muted-foreground">
                     {context.allergies || "Chưa ghi nhận"}

@@ -40,7 +40,7 @@ public class ClinicalRoundWorkflowController {
     @GetMapping("/api/v1/reception/clinical-ordering-rounds")
     @PreAuthorize("hasAuthority('ROLE_RECEPTIONIST')")
     public ResponseEntity<ClinicalRoundWorkflowService.RoundPage> queue(@AuthenticationPrincipal AuthenticatedAccount actor,
-            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "5") int size) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(workflow.listReceptionRounds(actor, page, size));
     }
     @GetMapping("/api/v1/reception/clinical-service-orders/{serviceOrderId}/eligible-imaging-rooms")
