@@ -3,18 +3,47 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ServicePicker } from "./ServicePicker";
 
-it("giữ danh sách gọn và mở chi tiết khi chọn tên dịch vụ", async () => {
-  const onChange = vi.fn();
-  render(<ServicePicker services={[
-    { id: "a", name: "Khám A", price: 3000, bookingDetails: "Chi tiết khám A" },
-    { id: "b", name: "Khám B", price: 5000, bookingDetails: "Chi tiết khám B" },
-  ]} loading={false} failed={false} value={null} onChange={onChange} onRetry={vi.fn()} variant="patient" label="Dịch vụ khám" />);
-  expect(screen.queryByText("Chi tiết khám A")).not.toBeInTheDocument();
+it("hiện giá ở mọi hàng, chọn được qua tên và không mở phần mô tả", async () => {
+  const props = {
+    services: [
+      {
+        id: "a",
+        name: "Khám A",
+        price: 3000,
+        bookingDetails: "Chi tiết khám A",
+      },
+      {
+        id: "b",
+        name: "Khám B",
+        price: 5000,
+        bookingDetails: "Chi tiết khám B",
+      },
+    ],
+    loading: false,
+    failed: false,
+    onChange: vi.fn(),
+    onRetry: vi.fn(),
+    variant: "patient" as const,
+    label: "Dịch vụ khám",
+  };
+  const { rerender } = render(<ServicePicker {...props} value={null} />);
+  expect(screen.getByText("3.000 ₫")).toBeVisible();
+  expect(screen.getByText("5.000 ₫")).toBeVisible();
+  expect(screen.queryByText(/Chi tiết khám/)).not.toBeInTheDocument();
+
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Khám A" }));
-  expect(onChange).toHaveBeenCalledWith("a");
-  expect(screen.getByText("Chi tiết khám A")).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Khám B" }));
-  expect(screen.queryByText("Chi tiết khám A")).not.toBeInTheDocument();
-  expect(screen.getByText("Chi tiết khám B")).toBeInTheDocument();
+  await user.click(screen.getByText("Khám A"));
+  expect(props.onChange).toHaveBeenLastCalledWith("a");
+  rerender(<ServicePicker {...props} value="a" />);
+  expect(screen.getByRole("radio", { name: "Khám A" })).toBeChecked();
+  expect(
+    screen.getByRole("radio", { name: "Khám A" }),
+  ).toHaveAccessibleDescription(/3\.000\s₫/);
+  expect(screen.queryByText(/Chi tiết khám/)).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole("radio", { name: "Khám B" }));
+  expect(props.onChange).toHaveBeenLastCalledWith("b");
+  rerender(<ServicePicker {...props} value="b" />);
+  expect(screen.getByRole("radio", { name: "Khám B" })).toBeChecked();
+  expect(screen.queryByText(/Chi tiết khám/)).not.toBeInTheDocument();
 });

@@ -6,7 +6,7 @@ import { isApiError } from "@/lib/api/apiError";
 export type BookingSubmitOutcome =
   /** MSG-30: giờ đã bị người khác đặt. Bỏ giờ, tải lại giờ trống, đưa focus về lưới giờ. */
   | "slotTaken"
-  /** MSG-24: bác sĩ đã chọn không còn nhận. Về "Phòng khám sắp xếp", tải lại giờ trống. */
+  /** MSG-24: bác sĩ đã chọn không còn nhận. Xóa lựa chọn và tải lại giờ trống. */
   | "doctorUnavailable"
   /** Mọi lỗi khác (MSG-29, MSG-31, MSG-04, lỗi mạng): giữ nguyên lựa chọn để người dùng sửa. */
   | "keepForm";

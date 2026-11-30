@@ -23,7 +23,7 @@ export default async function ServiceDetailPage({ params }: Props) {
   const { serviceId } = await params;
   const service = await loadService(serviceId);
   return (
-    <div className={`${publicContainerClass} py-16 lg:py-24`}>
+    <div className={`${publicContainerClass} py-8 sm:py-10 lg:py-12`}>
       <PublicServiceDetail service={service} />
     </div>
   );

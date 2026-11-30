@@ -4,7 +4,7 @@ import { PATIENT_ROUTES } from "./patientRoutes";
 // already chosen: ?serviceId=&doctorId=&date=&time=. The booking page still re-checks that the time is
 // open before preselecting it; malformed parameters are ignored.
 
-/** Preselected slot from the URL. `doctorId` null means the clinic arranges the doctor. */
+/** Slot preference from the URL. `doctorId` null leaves the doctor choice to the patient. */
 export interface BookingSlotQuery {
   serviceId: string;
   doctorId: string | null;
@@ -49,7 +49,7 @@ export function readBookingSlotQuery(
   if (!serviceId || !ID_PATTERN.test(serviceId)) return null;
   if (!date || !isCalendarDate(date)) return null;
   if (!time || !TIME_PATTERN.test(time)) return null;
-  // A malformed doctor is dropped on its own: the slot is still preselected and the doctor left open.
+  // A malformed doctor is dropped so the patient can pick one in the wizard.
   const doctor = firstValue(params.doctorId);
   const doctorId = doctor && ID_PATTERN.test(doctor) ? doctor : null;
   return { serviceId, doctorId, date, time };

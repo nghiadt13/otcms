@@ -1,10 +1,11 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId } from "react";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCurrencyVnd } from "@/lib/format/formatCurrencyVnd";
+import { cn } from "@/lib/utils";
 import type { BookableService, BookingVariant } from "../../types/booking";
 import { BookingLoadError } from "./BookingLoadError";
 import { bookingSize } from "./bookingSizes";
@@ -33,13 +34,12 @@ export function ServicePicker({
 }) {
   const sizes = bookingSize(variant);
   const groupId = useId();
-  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   if (loading)
     return (
       <div className="grid gap-2" aria-hidden>
-        <Skeleton className="h-14 w-full rounded-lg" />
-        <Skeleton className="h-14 w-full rounded-lg" />
+        <Skeleton className="h-11 w-full rounded-lg" />
+        <Skeleton className="h-11 w-full rounded-lg" />
       </div>
     );
   if (failed)
@@ -70,40 +70,36 @@ export function ServicePicker({
         return (
           <div
             key={service.id}
-            className={`flex items-start gap-3 ${sizes.row}`}
+            className={cn(
+              "flex items-center gap-2",
+              sizes.row,
+              "px-3 py-0",
+              variant === "patient" && "min-h-11",
+            )}
           >
-            <RadioGroupItem id={id} value={service.id} />
-            <Label htmlFor={id} className="sr-only">
-              {service.name}
-            </Label>
-            <div className="grid min-w-0 flex-1 gap-1">
-              <button
-                type="button"
-                className={`${sizes.strong} text-left`}
-                aria-expanded={expandedId === service.id}
-                aria-controls={`${id}-details`}
-                onClick={() => {
-                  if (value !== service.id) onChange(service.id);
-                  setExpandedId((current) =>
-                    current === service.id ? null : service.id,
-                  );
-                }}
+            <RadioGroupItem
+              id={id}
+              value={service.id}
+              aria-labelledby={`${id}-name`}
+              aria-describedby={`${id}-price`}
+            />
+            <Label
+              htmlFor={id}
+              className="grid min-w-0 flex-1 cursor-pointer grid-cols-[minmax(0,1fr)_auto] gap-2 self-stretch py-2 sm:gap-3"
+            >
+              <span
+                id={`${id}-name`}
+                className={`${sizes.strong} text-left leading-snug wrap-anywhere`}
               >
                 {service.name}
-              </button>
-              {expandedId === service.id ? (
-                <div id={`${id}-details`} className="grid gap-1">
-                  <span className={`${sizes.body} tabular-nums`}>
-                    {formatCurrencyVnd(service.price)}
-                  </span>
-                  {service.bookingDetails ? (
-                    <span className={`${sizes.detail} whitespace-pre-line`}>
-                      {service.bookingDetails}
-                    </span>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
+              </span>
+              <span
+                id={`${id}-price`}
+                className={`${sizes.body} text-right leading-snug whitespace-nowrap tabular-nums`}
+              >
+                {formatCurrencyVnd(service.price)}
+              </span>
+            </Label>
           </div>
         );
       })}

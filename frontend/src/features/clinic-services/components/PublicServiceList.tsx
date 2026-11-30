@@ -1,6 +1,5 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Clock } from "lucide-react";
 import Link from "next/link";
-import { publicButtonClass } from "@/components/brand/publicButtonStyles";
 import { formatClinicServicePrice } from "../formatClinicServicePrice";
 import type { PublicService } from "../types/clinicService";
 
@@ -15,48 +14,52 @@ export function PublicServiceList({
 }) {
   if (services.length === 0) {
     return (
-      <div className="mt-12 max-w-2xl rounded-2xl border bg-card p-8">
+      <div className="mt-4 max-w-2xl rounded-lg border bg-card p-5 sm:p-6">
         <p className="text-lg font-semibold">Chưa có dịch vụ phù hợp.</p>
         <p className="mt-2 text-base leading-7 text-muted-foreground">
-          Thử tìm bằng một phần khác trong tên dịch vụ.
+          {filtered
+            ? "Thử đổi từ khóa, chọn mức giá khác hoặc xóa bộ lọc."
+            : "Hiện chưa có dịch vụ nào trong danh mục."}
         </p>
-        {filtered ? (
-          <Link
-            className={publicButtonClass("secondary", "md") + " mt-6"}
-            href="/services"
-          >
-            Xem tất cả dịch vụ
-          </Link>
-        ) : null}
       </div>
     );
   }
 
   return (
-    <ul className="mt-12 divide-y divide-border overflow-hidden rounded-2xl border bg-card">
+    <ul className="mt-4 divide-y divide-border overflow-hidden rounded-lg border bg-card">
       {services.map((service) => (
         <li key={service.id}>
           <Link
-            className="group flex items-center gap-4 px-5 py-6 outline-none transition-colors duration-150 hover:bg-secondary/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset motion-reduce:transition-none sm:gap-6 sm:px-6 lg:px-8"
+            aria-label={`Xem chi tiết ${service.name}`}
+            className="grid gap-3 px-4 py-4 outline-none hover:bg-secondary/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset sm:px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,12rem)] md:items-center md:gap-6"
             href={`/services/${encodeURIComponent(service.id)}`}
           >
-            <div className="min-w-0 flex-1">
-              <h2 className="text-xl font-semibold text-balance">
+            <div className="min-w-0">
+              <h2 className="text-lg leading-snug font-semibold wrap-anywhere md:text-xl">
                 {service.name}
               </h2>
-              {service.description ? (
-                <p className="mt-2 text-base leading-7 text-muted-foreground">
+              {service.description?.trim() ? (
+                <p className="mt-1 line-clamp-2 text-sm leading-6 wrap-anywhere text-muted-foreground md:text-base">
                   {service.description}
                 </p>
               ) : null}
+              {Number.isInteger(service.durationMinutes) &&
+              service.durationMinutes > 0 ? (
+                <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+                  <Clock aria-hidden className="size-4 shrink-0" />
+                  {service.durationMinutes} phút
+                </p>
+              ) : null}
             </div>
-            <span className="shrink-0 text-right text-lg font-semibold text-primary tabular-nums">
-              {formatClinicServicePrice(service.price)}
-            </span>
-            <ChevronRight
-              aria-hidden
-              className="size-5 shrink-0 text-primary transition-transform duration-150 group-hover:translate-x-1 motion-reduce:transition-none"
-            />
+            <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 md:flex md:flex-col md:items-end">
+              <span className="order-last min-w-0 text-right text-base font-semibold wrap-anywhere text-primary tabular-nums md:order-first md:text-lg">
+                {formatClinicServicePrice(service.price)}
+              </span>
+              <span className="inline-flex items-center gap-1 text-sm font-medium text-primary">
+                Xem chi tiết
+                <ChevronRight aria-hidden className="size-4 shrink-0" />
+              </span>
+            </div>
           </Link>
         </li>
       ))}

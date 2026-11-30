@@ -1,4 +1,5 @@
 import type { LinkedProfile } from "@/lib/patient-scope/types";
+import type { DoctorRef } from "../types/appointment";
 import type {
   BookingPatient,
   OpenDay,
@@ -7,11 +8,9 @@ import type {
 } from "../types/booking";
 import { isBeforeServerNow, hhmmOfStart } from "./bookingTime";
 
-// Trạng thái lựa chọn của luồng đặt lịch. Giá trị các khối là nguồn duy nhất; khối mở/đã chọn/ẩn
-// suy ra từ giá trị (không có biến "đang sửa" riêng). "Đổi" một khối = xóa giá trị của khối đó
-// và các khối sau (riêng giờ thì giữ bác sĩ, xem reducer).
+// Trạng thái lựa chọn của luồng đặt lịch. Đổi bác sĩ hoặc ngày yêu cầu chọn lại giờ.
 
-/** Khối có thể mở lại bằng "Đổi". Bác sĩ không có "Đổi": bỏ trống là hợp lệ. */
+/** Khối có thể mở lại bằng "Đổi". */
 export type BookingStepKey = "patient" | "service" | "date" | "time";
 
 export interface BookingSelection {
@@ -21,8 +20,8 @@ export interface BookingSelection {
   date: string | null;
   /** ISO +07:00 */
   startAt: string | null;
-  /** null = phòng khám sắp xếp bác sĩ (UC21 N1.3). */
-  doctorId: string | null;
+  /** null khi bệnh nhân chưa chọn bác sĩ. */
+  doctor: DoctorRef | null;
 }
 
 export const EMPTY_BOOKING_SELECTION: BookingSelection = {
@@ -30,7 +29,7 @@ export const EMPTY_BOOKING_SELECTION: BookingSelection = {
   serviceId: null,
   date: null,
   startAt: null,
-  doctorId: null,
+  doctor: null,
 };
 
 /** Hồ sơ đã gắn của tài khoản thành người khám của luồng đặt (khu bệnh nhân). */
@@ -66,12 +65,11 @@ export type BookingSelectionAction =
   | { type: "selectPatient"; patientId: string }
   | { type: "selectService"; serviceId: string }
   | { type: "selectDate"; date: string }
-  /** `doctorIdsAtTime`: bác sĩ còn trống ở giờ mới; giữ bác sĩ cũ nếu còn trong danh sách. */
-  | { type: "selectTime"; startAt: string; doctorIdsAtTime: readonly string[] }
-  | { type: "selectDoctor"; doctorId: string | null }
+  | { type: "selectTime"; startAt: string }
+  | { type: "selectDoctor"; doctor: DoctorRef | null }
   | { type: "reopen"; step: BookingStepKey };
 
-/** Xóa giá trị của `step` và các khối sau. Giờ không xóa bác sĩ (để giữ nếu còn ở giờ mới). */
+/** Xóa giá trị của `step` và các khối sau. */
 function reopenStep(
   state: BookingSelection,
   step: BookingStepKey,
@@ -85,10 +83,10 @@ function reopenStep(
         serviceId: null,
         date: null,
         startAt: null,
-        doctorId: null,
+        doctor: null,
       };
     case "date":
-      return { ...state, date: null, startAt: null, doctorId: null };
+      return { ...state, date: null, startAt: null };
     case "time":
       return { ...state, startAt: null };
   }
@@ -107,22 +105,19 @@ export function bookingSelectionReducer(
         serviceId: action.serviceId,
         date: null,
         startAt: null,
-        doctorId: null,
+        doctor: null,
       };
     case "selectDate":
-      return { ...state, date: action.date, startAt: null, doctorId: null };
+      return { ...state, date: action.date, startAt: null };
     case "selectTime":
+      return { ...state, startAt: action.startAt };
+    case "selectDoctor":
       return {
         ...state,
-        startAt: action.startAt,
-        doctorId:
-          state.doctorId !== null &&
-          action.doctorIdsAtTime.includes(state.doctorId)
-            ? state.doctorId
-            : null,
+        doctor: action.doctor,
+        date: action.doctor ? state.date : null,
+        startAt: null,
       };
-    case "selectDoctor":
-      return { ...state, doctorId: action.doctorId };
     case "reopen":
       return reopenStep(state, action.step);
   }
@@ -135,7 +130,7 @@ export interface BookingStepStates {
   service: StepState;
   date: StepState;
   time: StepState;
-  /** Luôn "open" khi hiện: bác sĩ không bắt buộc, mặc định là phòng khám sắp xếp. */
+  /** Hiện sau khi chọn dịch vụ. */
   doctor: "hidden" | "open";
   /** Khối "Kiểm tra lại" hiện từ khi đã chọn dịch vụ; nút đặt chỉ bật khi đủ thông tin. */
   summary: boolean;
@@ -160,22 +155,20 @@ export function bookingStepStates(
     : selection.serviceId
       ? "done"
       : "open";
-  const date: StepState = !selection.serviceId
-    ? "hidden"
-    : selection.date
-      ? "done"
-      : "open";
-  const time: StepState = !selection.date
-    ? "hidden"
-    : selection.startAt
-      ? "done"
-      : "open";
+  const date: StepState =
+    !selection.serviceId || !selection.doctor
+      ? "hidden"
+      : selection.date
+        ? "done"
+        : "open";
+  const time: StepState =
+    date !== "done" ? "hidden" : selection.startAt ? "done" : "open";
   return {
     patient,
     service,
     date,
     time,
-    doctor: selection.startAt ? "open" : "hidden",
+    doctor: selection.serviceId ? "open" : "hidden",
     summary: selection.serviceId !== null,
   };
 }
@@ -192,17 +185,45 @@ export function groupTimesByPeriod(times: readonly OpenTime[]): {
   return { morning, afternoon };
 }
 
-/** Bỏ giờ đã qua theo `serverNow` của BE; giữ đủ 14 ô ngày (ngày không còn giờ là "Hết giờ"). */
+/** Chỉ giữ ngày còn giờ đặt được, theo thứ tự từ sớm đến muộn. */
 export function upcomingDays(response: OpenTimesResponse): OpenDay[] {
-  return response.days.map((day) => ({
-    date: day.date,
-    times: day.times.filter(
-      (time) => !isBeforeServerNow(time.startAt, response.serverNow),
-    ),
-  }));
+  return response.days
+    .map((day) => ({
+      date: day.date,
+      times: day.times.filter(
+        (time) =>
+          time.doctors.length > 0 &&
+          !isBeforeServerNow(time.startAt, response.serverNow),
+      ),
+    }))
+    .filter((day) => day.times.length > 0)
+    .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** Cả dải không còn giờ nào (kịch bản MSG-25). */
-export function allDaysClosed(days: readonly OpenDay[]): boolean {
-  return days.every((day) => day.times.length === 0);
+export function daysForDoctor(days: readonly OpenDay[], doctorId: string) {
+  return days
+    .map((day) => ({
+      ...day,
+      times: day.times.filter((time) =>
+        time.doctors.some((doctor) => doctor.id === doctorId),
+      ),
+    }))
+    .filter((day) => day.times.length > 0);
+}
+
+export function preferredOpenDay(
+  days: readonly OpenDay[],
+  date: string | null,
+): OpenDay | undefined {
+  return days.find((day) => day.date === date) ?? days[0];
+}
+
+export function doctorsWithOpenTimes(days: readonly OpenDay[]): DoctorRef[] {
+  const doctors = new Map<string, DoctorRef>();
+  for (const day of days)
+    for (const time of day.times)
+      for (const doctor of time.doctors) doctors.set(doctor.id, doctor);
+  return [...doctors.values()].sort((a, b) =>
+    a.fullName.localeCompare(b.fullName, "vi"),
+  );
 }

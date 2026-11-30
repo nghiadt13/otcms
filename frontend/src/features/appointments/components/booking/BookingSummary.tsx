@@ -45,7 +45,6 @@ export function BookingSummary({
   /** VND, giá dịch vụ BE trả. */
   price: number;
   startAt: string | null;
-  /** null = phòng khám sắp xếp. */
   doctorName: string | null;
   ready: boolean;
   submitting: boolean;
@@ -65,7 +64,7 @@ export function BookingSummary({
         <SummaryRow
           variant={variant}
           label="Bác sĩ"
-          value={doctorName ?? "Phòng khám sắp xếp bác sĩ"}
+          value={doctorName ?? "Chưa chọn bác sĩ"}
         />
         <SummaryRow
           variant={variant}

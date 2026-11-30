@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import {
   fetchCurrentAccount,
@@ -43,6 +43,8 @@ vi.mock("@/lib/auth/currentAccountApi", () => {
 const NOW = new Date("2026-10-23T07:00:00+07:00");
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
   vi.mocked(toast.success).mockClear();
   vi.mocked(toast.error).mockClear();
   vi.mocked(fetchCurrentAccount).mockClear();
@@ -50,6 +52,8 @@ beforeEach(() => {
   resetBookingMock({ now: NOW });
   resetPatientAppointmentMock();
 });
+
+afterEach(() => vi.useRealTimers());
 
 describe("PatientBookingPage", () => {
   it("bước 2 hiển thị các hồ sơ đã gắn và quan hệ", async () => {
@@ -125,7 +129,10 @@ describe("PatientBookingPage", () => {
       await screen.findByRole("radio", { name: /Khám chỉnh hình tổng quát/ }),
     );
     await user.click(
-      await screen.findByRole("button", { name: "Thứ ba 27/10, còn giờ" }),
+      await screen.findByRole("radio", { name: "BS. Phạm Thu Hà" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Thứ ba 27/10" }),
     );
     await user.click(await screen.findByRole("button", { name: "10:00" }));
     await user.click(screen.getByRole("button", { name: "Tiếp tục" }));
@@ -170,7 +177,10 @@ describe("PatientBookingPage", () => {
       await screen.findByRole("radio", { name: /Khám chỉnh hình tổng quát/ }),
     );
     await user.click(
-      await screen.findByRole("button", { name: "Thứ ba 27/10, còn giờ" }),
+      await screen.findByRole("radio", { name: "BS. Phạm Thu Hà" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Thứ ba 27/10" }),
     );
     await user.click(await screen.findByRole("button", { name: "10:00" }));
     await user.click(screen.getByRole("button", { name: "Tiếp tục" }));

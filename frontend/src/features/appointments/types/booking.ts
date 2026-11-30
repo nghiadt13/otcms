@@ -130,3 +130,10 @@ export interface StoredAppointment extends BookedAppointment {
   patientPhone: string | null;
   bookedFor: BookedFor;
 }
+export type LoadBookingDoctorProfiles = (signal: AbortSignal) => Promise<{
+  items: readonly {
+    id: string;
+    photoUrl: string | null;
+    specialties: readonly string[];
+  }[];
+}>;

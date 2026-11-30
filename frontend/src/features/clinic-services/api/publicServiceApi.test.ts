@@ -50,6 +50,16 @@ function mockCatalog(items: PublicService[] = catalog) {
   return fetchMock;
 }
 
+const priceCatalog = [
+  { id: "at-500k", name: "Khám gối nâng cao", price: 500_000 },
+  { id: "below-300k", name: "Khám gối cơ bản", price: 299_999.99 },
+  { id: "at-300k", name: "Khám gối theo hẹn", price: 300_000 },
+  { id: "below-500k", name: "Khám gối chuyên khoa", price: 499_999.99 },
+  { id: "same-300k", name: "Khám vai", price: 300_000 },
+  { id: "above-500k", name: "Chụp X-quang", price: 750_000 },
+  { id: "zero", name: "Tư vấn", price: 0 },
+].map((service) => ({ ...catalog[0], ...service }));
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe("publicServiceApi", () => {
@@ -79,6 +89,62 @@ describe("publicServiceApi", () => {
     expect(imaging.items.map((service) => service.name)).toEqual([
       "Chụp X-quang khớp gối",
     ]);
+  });
+
+  it.each([
+    ["under-300k", ["below-300k", "zero"]],
+    ["300k-to-500k", ["at-300k", "below-500k", "same-300k"]],
+    ["from-500k", ["at-500k", "above-500k"]],
+  ] as const)(
+    "lọc khoảng giá %s đúng tại các ranh giới",
+    async (price, ids) => {
+      mockCatalog(priceCatalog);
+      const result = await listPublicServices({ price });
+      expect(result.items.map((item) => item.id)).toEqual(ids);
+    },
+  );
+
+  it("sắp xếp giá theo số ở cả hai chiều và giữ thứ tự gốc khi giá bằng nhau", async () => {
+    mockCatalog(priceCatalog);
+
+    const ascending = await listPublicServices({ sort: "price-asc" });
+    expect(ascending.items.map((item) => item.id)).toEqual([
+      "zero",
+      "below-300k",
+      "at-300k",
+      "same-300k",
+      "below-500k",
+      "at-500k",
+      "above-500k",
+    ]);
+    const descending = await listPublicServices({ sort: "price-desc" });
+    expect(descending.items.map((item) => item.id)).toEqual([
+      "above-500k",
+      "at-500k",
+      "below-500k",
+      "at-300k",
+      "same-300k",
+      "below-300k",
+      "zero",
+    ]);
+    expect((await listPublicServices()).items).toEqual(priceCatalog);
+  });
+
+  it("kết hợp tên, khoảng giá và thứ tự trên toàn bộ danh mục API", async () => {
+    const fetchMock = mockCatalog(priceCatalog);
+    const result = await listPublicServices({
+      q: "  KHAM GOI ",
+      price: "300k-to-500k",
+      sort: "price-desc",
+    });
+    expect(result.items.map((item) => item.id)).toEqual([
+      "below-500k",
+      "at-300k",
+    ]);
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+      "http://localhost:8080/api/v1/clinic-services",
+      expect.objectContaining({ cache: "no-store" }),
+    );
   });
 
   it("từ chối truy vấn tên dài hơn giới hạn mà không gọi backend", async () => {

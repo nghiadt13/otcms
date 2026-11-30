@@ -3,7 +3,6 @@ import { ApiError } from "@/lib/api/apiError";
 import type { OpenTimesResponse, OpenTime } from "../types/booking";
 import {
   EMPTY_BOOKING_SELECTION,
-  allDaysClosed,
   bookingSelectionReducer,
   bookingStepStates,
   groupTimesByPeriod,
@@ -19,14 +18,14 @@ import {
   vnIsoOf,
 } from "./bookingTime";
 
-const HA = "doc-ha";
-const MINH = "doc-minh";
+const HA = { id: "doc-ha", fullName: "Bác sĩ Hà" };
+const MINH = { id: "doc-minh", fullName: "Bác sĩ Minh" };
 const picked: BookingSelection = {
   patientId: "pat-an",
   serviceId: "svc-kham-tq",
   date: "2026-10-27",
   startAt: "2026-10-27T10:00:00+07:00",
-  doctorId: HA,
+  doctor: HA,
 };
 
 describe("bookingSelectionReducer", () => {
@@ -40,11 +39,11 @@ describe("bookingSelectionReducer", () => {
       serviceId: "svc-kham-cs",
       date: null,
       startAt: null,
-      doctorId: null,
+      doctor: null,
     });
   });
 
-  it("đổi ngày xóa giờ và bác sĩ, giữ dịch vụ", () => {
+  it("đổi ngày xóa giờ, giữ bác sĩ và dịch vụ", () => {
     const next = bookingSelectionReducer(picked, {
       type: "selectDate",
       date: "2026-10-28",
@@ -53,24 +52,15 @@ describe("bookingSelectionReducer", () => {
       ...picked,
       date: "2026-10-28",
       startAt: null,
-      doctorId: null,
     });
   });
 
-  it("đổi giờ giữ bác sĩ nếu bác sĩ đó còn ở giờ mới, không thì về phòng khám sắp xếp", () => {
+  it("chọn giờ trong danh sách đã lọc giữ bác sĩ", () => {
     const kept = bookingSelectionReducer(picked, {
       type: "selectTime",
       startAt: "2026-10-27T11:00:00+07:00",
-      doctorIdsAtTime: [HA, MINH],
     });
-    expect(kept.doctorId).toBe(HA);
-
-    const dropped = bookingSelectionReducer(picked, {
-      type: "selectTime",
-      startAt: "2026-10-27T11:00:00+07:00",
-      doctorIdsAtTime: [MINH],
-    });
-    expect(dropped.doctorId).toBeNull();
+    expect(kept.doctor).toBe(HA);
   });
 
   it("mở lại khối giờ bỏ giờ nhưng giữ bác sĩ để dùng cho giờ mới", () => {
@@ -81,7 +71,7 @@ describe("bookingSelectionReducer", () => {
     expect(next).toEqual({ ...picked, startAt: null });
   });
 
-  it("mở lại khối dịch vụ, ngày hoặc người khám xóa mọi lựa chọn từ khối đó trở đi", () => {
+  it("mở lại người khám hoặc dịch vụ xóa lựa chọn phụ thuộc, mở lại ngày giữ bác sĩ", () => {
     expect(
       bookingSelectionReducer(picked, { type: "reopen", step: "service" }),
     ).toEqual({
@@ -94,18 +84,21 @@ describe("bookingSelectionReducer", () => {
       ...picked,
       date: null,
       startAt: null,
-      doctorId: null,
     });
     expect(
       bookingSelectionReducer(picked, { type: "reopen", step: "patient" }),
     ).toEqual(EMPTY_BOOKING_SELECTION);
   });
 
-  it("chọn bác sĩ và quay về phòng khám sắp xếp", () => {
+  it("đổi bác sĩ xóa giờ, bỏ chọn bác sĩ xóa cả ngày và giờ", () => {
+    const changed = bookingSelectionReducer(picked, {
+      type: "selectDoctor",
+      doctor: MINH,
+    });
+    expect(changed).toEqual({ ...picked, doctor: MINH, startAt: null });
     expect(
-      bookingSelectionReducer(picked, { type: "selectDoctor", doctorId: null })
-        .doctorId,
-    ).toBeNull();
+      bookingSelectionReducer(changed, { type: "selectDoctor", doctor: null }),
+    ).toEqual({ ...changed, doctor: null, date: null, startAt: null });
   });
 });
 
@@ -132,7 +125,7 @@ describe("bookingStepStates", () => {
     });
   });
 
-  it("khu Lễ tân không có khối người khám; bác sĩ hiện từ khi có giờ; tóm tắt hiện từ khi có dịch vụ", () => {
+  it("hiện bác sĩ sau dịch vụ, ngày sau bác sĩ và giờ sau ngày", () => {
     expect(bookingStepStates(EMPTY_BOOKING_SELECTION, false)).toMatchObject({
       patient: "hidden",
       service: "open",
@@ -143,7 +136,18 @@ describe("bookingStepStates", () => {
         { ...EMPTY_BOOKING_SELECTION, serviceId: "svc-kham-tq" },
         false,
       ),
-    ).toMatchObject({ date: "open", summary: true });
+    ).toMatchObject({
+      doctor: "open",
+      date: "hidden",
+      time: "hidden",
+      summary: true,
+    });
+    expect(
+      bookingStepStates({ ...picked, date: null, startAt: null }, true),
+    ).toMatchObject({
+      date: "open",
+      time: "hidden",
+    });
     expect(bookingStepStates(picked, false)).toMatchObject({
       date: "done",
       time: "done",
@@ -170,19 +174,24 @@ describe("groupTimesByPeriod", () => {
   });
 });
 
-describe("upcomingDays và allDaysClosed", () => {
+describe("upcomingDays", () => {
   const response: OpenTimesResponse = {
     serviceId: "svc-kham-tq",
     from: "2026-10-23",
-    to: "2026-10-24",
+    to: "2026-10-25",
     slotMinutes: 15,
     serverNow: "2026-10-23T08:05:00+07:00",
     days: [
       {
+        date: "2026-10-25",
+        times: [{ startAt: "2026-10-25T08:00:00+07:00", doctors: [MINH] }],
+      },
+      {
         date: "2026-10-23",
         times: [
-          { startAt: "2026-10-23T08:00:00+07:00", doctors: [] },
-          { startAt: "2026-10-23T08:15:00+07:00", doctors: [] },
+          { startAt: "2026-10-23T08:00:00+07:00", doctors: [HA] },
+          { startAt: "2026-10-23T08:15:00+07:00", doctors: [HA] },
+          { startAt: "2026-10-23T08:30:00+07:00", doctors: [] },
         ],
       },
       {
@@ -192,26 +201,25 @@ describe("upcomingDays và allDaysClosed", () => {
     ],
   };
 
-  it("bỏ giờ đã qua theo serverNow và giữ đủ ngày", () => {
+  it("bỏ giờ đã qua, ẩn ngày hết lịch và sắp xếp ngày còn lịch", () => {
     const days = upcomingDays(response);
-    expect(days).toHaveLength(2);
+    expect(days.map((day) => day.date)).toEqual(["2026-10-23", "2026-10-25"]);
     expect(days[0].times.map((time) => time.startAt)).toEqual([
       "2026-10-23T08:15:00+07:00",
     ]);
   });
 
-  it("cả dải không còn giờ sau khi lọc thì báo đóng hết", () => {
-    expect(allDaysClosed(upcomingDays(response))).toBe(false);
+  it("trả danh sách rỗng khi cả dải không còn giờ hợp lệ", () => {
     const closed = upcomingDays({
       ...response,
-      serverNow: "2026-10-25T00:00:00+07:00",
+      serverNow: "2026-10-26T00:00:00+07:00",
     });
-    expect(allDaysClosed(closed)).toBe(true);
+    expect(closed).toEqual([]);
   });
 });
 
 describe("bookingSubmitOutcome", () => {
-  it("MSG-30 bỏ giờ, MSG-24 về phòng khám sắp xếp, còn lại giữ form", () => {
+  it("MSG-30 báo giờ không khả dụng, MSG-24 báo bác sĩ không khả dụng", () => {
     expect(bookingSubmitOutcome(new ApiError(409, { code: "MSG-30" }))).toBe(
       "slotTaken",
     );

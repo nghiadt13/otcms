@@ -5,6 +5,7 @@ export type PublicService = {
   id: string;
   name: string;
   description: string | null;
+  patientNote?: string | null;
   type?: PublicServiceCategory;
   /** Current clinic price as a decimal amount serialized as a JSON number. */
   price: number;
@@ -14,7 +15,13 @@ export type PublicService = {
   active: boolean;
 };
 
-/** The backend catalog currently supports client-side name search only. */
+export type PublicServicePriceRange =
+  "under-300k" | "300k-to-500k" | "from-500k";
+export type PublicServiceSort = "price-asc" | "price-desc";
+
+/** Tiêu chí áp dụng trên toàn bộ danh mục công khai sau khi lấy từ API. */
 export type PublicServiceQuery = {
   q?: string;
+  price?: PublicServicePriceRange;
+  sort?: PublicServiceSort;
 };
