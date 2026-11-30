@@ -22,6 +22,7 @@ vi.mock("@/lib/auth/currentAccountApi", () => ({
 }));
 
 import {
+  cancelMyAppointment,
   getMyAppointment,
   getMyRescheduleSlots,
   listMyAppointments,
@@ -126,6 +127,49 @@ describe("patientAppointmentLiveApi expired appointments", () => {
     expect(appointment.status).toBe("BOOKED");
     expect(appointment.allowedActions).toEqual([]);
   });
+
+  it("marks an unpaid confirmed appointment cancelled as soon as it starts", async () => {
+    apiRequest.mockResolvedValueOnce({
+      ...dto(false),
+      startTime: "2026-10-31T09:00:00+07:00",
+    });
+    const appointment = await getMyAppointment("apt-past");
+    expect(appointment.status).toBe("CANCELLED");
+    expect(appointment.allowedActions).toEqual([]);
+  });
+
+  it.each([
+    "AWAITING_PAYMENT",
+    "PAYMENT_EXPIRED",
+    "CHECKED_IN",
+    "NO_SHOW",
+  ] as const)(
+    "preserves the backend status %s for past unpaid appointments",
+    async (status) => {
+      apiRequest.mockResolvedValueOnce({ ...dto(false), status });
+      const appointment = await getMyAppointment("apt-past");
+      expect(appointment.status).toBe(status);
+      expect(appointment.allowedActions).toEqual([]);
+    },
+  );
+});
+
+it("posts cancellation and preserves the cancelled status returned by backend", async () => {
+  apiRequest.mockResolvedValueOnce({
+    ...dto(false),
+    status: "CANCELLED",
+    startTime: "2026-10-31T12:00:00+07:00",
+  });
+  const appointment = await cancelMyAppointment("apt-past");
+  expect(apiRequest).toHaveBeenLastCalledWith(
+    "/api/v1/appointments/apt-past/cancel",
+    {
+      method: "POST",
+      body: "{}",
+    },
+  );
+  expect(appointment.status).toBe("CANCELLED");
+  expect(appointment.allowedActions).toEqual([]);
 });
 
 // Đồng hồ ở beforeEach: 31/10/2026 09:00 giờ VN. Hạn tự hủy/đổi lịch 120 phút (plan mục 3, A11).

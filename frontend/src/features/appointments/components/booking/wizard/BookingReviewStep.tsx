@@ -60,7 +60,6 @@ export function BookingReviewStep({
   serviceName: string;
   price: number;
   startAt: string | null;
-  /** null = phòng khám sắp xếp. */
   doctorName: string | null;
   purpose: string;
   onPurposeChange: (value: string) => void;
@@ -97,7 +96,7 @@ export function BookingReviewStep({
         />
         <ReviewRow
           label="Bác sĩ"
-          value={doctorName ?? "Phòng khám sắp xếp bác sĩ"}
+          value={doctorName ?? "Chưa chọn bác sĩ"}
           editStep="schedule"
           onGoTo={onGoTo}
         />

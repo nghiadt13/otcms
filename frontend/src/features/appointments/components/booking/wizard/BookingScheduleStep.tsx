@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   groupTimesByPeriod,
   type BookingSelection,
@@ -10,17 +11,24 @@ import {
 import type { DoctorRef } from "../../../types/appointment";
 import type {
   BookableService,
+  LoadBookingDoctorProfiles,
   OpenDay,
   OpenTime,
 } from "../../../types/booking";
 import { DateStrip } from "../DateStrip";
+import { BookingLoadError } from "../BookingLoadError";
 import { DoctorChoice } from "../DoctorChoice";
 import { ServicePicker } from "../ServicePicker";
 import { TimeSlotGrid } from "../TimeSlotGrid";
 import type { Dispatch } from "react";
 
-// Bước 3: loại khám, ngày, giờ và bác sĩ trong một màn. Các phần hiện dần theo `steps` (ngày sau
-// khi chọn dịch vụ, giờ sau khi chọn ngày, bác sĩ sau khi chọn giờ) để không ngợp.
+function NoAvailability() {
+  return (
+    <p role="status" className="text-sm text-muted-foreground">
+      Hiện chưa có lịch khám phù hợp. Vui lòng chọn bác sĩ hoặc dịch vụ khác.
+    </p>
+  );
+}
 
 export interface BookingScheduleStepProps {
   steps: BookingStepStates;
@@ -34,10 +42,9 @@ export interface BookingScheduleStepProps {
   timesLoading: boolean;
   timesFailed: boolean;
   onRetryTimes: () => void;
-  allDaysClosed: boolean;
   dayTimes: readonly OpenTime[];
-  doctorsAtTime: readonly DoctorRef[];
-  doctorId: string | null;
+  doctors: readonly DoctorRef[];
+  loadDoctorProfiles?: LoadBookingDoctorProfiles;
 }
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
@@ -52,10 +59,6 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 export function BookingScheduleStep(props: BookingScheduleStepProps) {
   const { steps, selection, dispatch, dayTimes } = props;
   const groups = groupTimesByPeriod(dayTimes);
-  const doctorIdsAt = (startAt: string) =>
-    dayTimes
-      .find((time) => time.startAt === startAt)
-      ?.doctors.map((doctor) => doctor.id) ?? [];
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
@@ -74,19 +77,52 @@ export function BookingScheduleStep(props: BookingScheduleStepProps) {
         />
       </Part>
 
-      {steps.date !== "hidden" ? (
+      {steps.doctor !== "hidden" ? (
+        <Part title="Bác sĩ khám">
+          {props.timesLoading ? (
+            <div role="status" className="grid gap-2">
+              <span className="text-sm text-muted-foreground">
+                Đang tải bác sĩ và lịch trống…
+              </span>
+              <Skeleton className="h-12 rounded-lg" />
+            </div>
+          ) : props.timesFailed ? (
+            <BookingLoadError
+              message="Không tải được bác sĩ và lịch trống."
+              onRetry={props.onRetryTimes}
+              variant="patient"
+            />
+          ) : props.doctors.length > 0 ? (
+            <DoctorChoice
+              doctors={props.doctors}
+              value={selection.doctor?.id ?? null}
+              onChange={(id) => {
+                const doctor = props.doctors.find((item) => item.id === id);
+                if (doctor) dispatch({ type: "selectDoctor", doctor });
+              }}
+              loadProfiles={props.loadDoctorProfiles}
+              variant="patient"
+              label="Bác sĩ khám"
+            />
+          ) : (
+            <NoAvailability />
+          )}
+        </Part>
+      ) : null}
+
+      {steps.date !== "hidden" && props.days ? (
         <Part title="Ngày khám">
-          <DateStrip
-            days={props.days}
-            loading={props.timesLoading}
-            failed={props.timesFailed}
-            selected={selection.date}
-            onSelect={(date) => dispatch({ type: "selectDate", date })}
-            onRetry={props.onRetryTimes}
-            allClosed={props.allDaysClosed}
-            variant="patient"
-            label="Ngày khám"
-          />
+          {props.days.length > 0 ? (
+            <DateStrip
+              days={props.days}
+              selected={selection.date}
+              onSelect={(date) => dispatch({ type: "selectDate", date })}
+              variant="patient"
+              label="Ngày khám"
+            />
+          ) : (
+            <NoAvailability />
+          )}
         </Part>
       ) : null}
 
@@ -98,27 +134,9 @@ export function BookingScheduleStep(props: BookingScheduleStepProps) {
             loading={props.timesLoading}
             dayClosed={dayTimes.length === 0}
             value={selection.startAt}
-            onChange={(startAt) =>
-              dispatch({
-                type: "selectTime",
-                startAt,
-                doctorIdsAtTime: doctorIdsAt(startAt),
-              })
-            }
+            onChange={(startAt) => dispatch({ type: "selectTime", startAt })}
             variant="patient"
             label="Giờ khám"
-          />
-        </Part>
-      ) : null}
-
-      {steps.doctor !== "hidden" ? (
-        <Part title="Bác sĩ khám">
-          <DoctorChoice
-            doctors={props.doctorsAtTime}
-            value={props.doctorId}
-            onChange={(id) => dispatch({ type: "selectDoctor", doctorId: id })}
-            variant="patient"
-            label="Bác sĩ khám"
           />
         </Part>
       ) : null}

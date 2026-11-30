@@ -2,6 +2,7 @@
 
 import { PatientBookingPage } from "@/features/appointments/components/portal/PatientBookingPage";
 import { AppointmentPayOsPayment } from "@/features/billing/components/portal/AppointmentPayOsPayment";
+import { listPublicDoctors } from "@/features/staff-profiles/api/publicDoctorApi";
 import type { BookingPreference } from "@/lib/routes/bookingSlotLink";
 
 // Ghép wizard đặt lịch (feature appointments) với màn thanh toán PayOS (feature billing) ở tầng app,
@@ -16,6 +17,7 @@ export function NewBookingScreen({
   return (
     <PatientBookingPage
       preselect={preselect}
+      loadDoctorProfiles={listPublicDoctors}
       renderPayment={({ appointment, onFinish }) => (
         <AppointmentPayOsPayment
           appointmentId={appointment.id}

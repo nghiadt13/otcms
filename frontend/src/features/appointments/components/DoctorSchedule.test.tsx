@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { DoctorSchedule } from "./DoctorSchedule";
 
 vi.mock("@/lib/api/client", () => ({
@@ -21,8 +21,16 @@ vi.mock("@/lib/api/client", () => ({
   ),
 }));
 
+afterEach(() => vi.useRealTimers());
+
 it("shows the doctor's shifts", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-20T12:00:00+07:00"));
   render(<DoctorSchedule />);
-  expect(await screen.findByText(/20\/11\/2026/)).toBeInTheDocument();
+  expect(
+    await screen.findByRole("button", {
+      name: "Xem chi tiết ca 08:00–11:00 ngày 20/11/2026",
+    }),
+  ).toBeInTheDocument();
   expect(screen.queryByText(/Nguyễn An/)).not.toBeInTheDocument();
 });

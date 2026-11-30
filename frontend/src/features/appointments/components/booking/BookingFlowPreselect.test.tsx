@@ -107,14 +107,19 @@ describe("BookingFlow - chọn sẵn khung giờ từ link trang bác sĩ", () =
 
   it("giờ đã hết: báo MSG-30, giữ ngày đã chọn và bắt chọn lại giờ", async () => {
     const patients = selfProfiles();
-    const { day } = await openSlot(patients[0].id);
+    const { day, time } = await openSlot(patients[0].id);
+    const doctor = time.doctors[0];
 
     render(
       <BookingFlow
         variant="patient"
         patients={patients}
         onBooked={vi.fn()}
-        preselect={linkFor({ date: day.date, time: "23:45" })}
+        preselect={linkFor({
+          doctorId: doctor.id,
+          date: day.date,
+          time: "23:45",
+        })}
       />,
     );
 
@@ -127,10 +132,12 @@ describe("BookingFlow - chọn sẵn khung giờ từ link trang bác sĩ", () =
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(MSG_30, expect.anything()),
     );
+    expect(screen.getByRole("radio", { name: doctor.fullName })).toBeChecked();
+    expect(screen.getByRole("group", { name: "Giờ khám" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Tiếp tục" })).toBeDisabled();
   });
 
-  it("bác sĩ không còn ở giờ đó: báo MSG-24, giữ giờ và để phòng khám sắp xếp bác sĩ", async () => {
+  it("bác sĩ từ link không còn khả dụng: báo MSG-24 và yêu cầu chọn bác sĩ lại", async () => {
     const user = userEvent.setup();
     const patients = selfProfiles();
     const { day, time } = await openSlot(patients[0].id);
@@ -151,14 +158,45 @@ describe("BookingFlow - chọn sẵn khung giờ từ link trang bác sĩ", () =
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(MSG_24, expect.anything()),
     );
-    await user.click(await screen.findByRole("button", { name: "Tiếp tục" }));
     expect(
-      await screen.findByRole("heading", {
-        level: 2,
-        name: "Kiểm tra lại lịch hẹn",
-      }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Phòng khám sắp xếp bác sĩ")).toBeInTheDocument();
+      screen.queryByRole("radio", { checked: true, name: /BS\./ }),
+    ).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Ngày khám" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Giờ khám" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Tiếp tục" })).toBeDisabled();
+    await user.click(
+      screen.getByRole("radio", { name: time.doctors[0].fullName }),
+    );
+    expect(screen.getByRole("group", { name: "Giờ khám" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tiếp tục" })).toBeDisabled();
+  });
+
+  it("link chỉ gợi ý dịch vụ và ngày vẫn yêu cầu chọn bác sĩ và giờ", async () => {
+    const user = userEvent.setup();
+    const patients = selfProfiles();
+    const { day, time } = await openSlot(patients[0].id);
+    render(
+      <BookingFlow
+        variant="patient"
+        patients={patients}
+        onBooked={vi.fn()}
+        preselect={{
+          serviceId: SERVICE_ID,
+          doctorId: null,
+          date: day.date,
+          time: null,
+        }}
+      />,
+    );
+    const doctor = await screen.findByRole("radio", {
+      name: time.doctors[0].fullName,
+    });
+    expect(doctor).not.toBeChecked();
+    expect(screen.queryByRole("heading", { name: "Ngày khám" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Tiếp tục" })).toBeDisabled();
+    await user.click(doctor);
+    expect(screen.getByRole("group", { name: "Giờ khám" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tiếp tục" })).toBeDisabled();
   });
 
   it("dịch vụ trong link không đặt được: báo MSG-29 và không chọn dịch vụ", async () => {

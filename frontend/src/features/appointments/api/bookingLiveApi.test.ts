@@ -12,7 +12,12 @@ vi.mock("@/lib/auth/currentAccountApi", () => ({
   peekCurrentAccount: () => ({ displayName: "Người bệnh" }),
 }));
 
-import { createAppointment, listBookableServices } from "./bookingLiveApi";
+import { vnIsoOf } from "../schema/bookingTime";
+import {
+  createAppointment,
+  getOpenTimes,
+  listBookableServices,
+} from "./bookingLiveApi";
 
 const created = (overrides: Record<string, unknown> = {}) => ({
   id: "apt-1",
@@ -49,6 +54,34 @@ beforeEach(async () => {
 });
 
 describe("createAppointment (live): lịch đặt luôn đã xác nhận, phí trả sau", () => {
+  it("từ chối tạo lịch thiếu doctorId dù giờ đó còn bác sĩ", async () => {
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    apiRequest.mockResolvedValueOnce({
+      slots: [
+        {
+          doctorId: "doc-1",
+          doctorDisplayName: "Bác sĩ",
+          startTime: tomorrow.toISOString(),
+        },
+      ],
+    });
+    const booking = request();
+    await getOpenTimes({
+      serviceId: booking.serviceId,
+      patientId: booking.patientId,
+    });
+    apiRequest.mockClear();
+
+    await expect(
+      createAppointment({
+        ...booking,
+        startAt: vnIsoOf(tomorrow),
+        doctorId: null,
+      }),
+    ).rejects.toMatchObject({ status: 400, code: "MSG-31" });
+    expect(apiRequest).not.toHaveBeenCalled();
+  });
+
   it("CONFIRMED có phí: lịch đã đặt, phí còn chờ trả (bước thanh toán tùy chọn)", async () => {
     apiRequest.mockResolvedValue(created({ status: "CONFIRMED" }));
 

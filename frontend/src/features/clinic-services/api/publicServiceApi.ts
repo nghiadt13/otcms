@@ -1,6 +1,9 @@
 import { ApiError } from "@/lib/api/apiError";
 import { publicApiRequest } from "@/lib/api/client";
-import { SERVICE_SEARCH_MAX_LENGTH } from "../schema/serviceListQuery";
+import {
+  SERVICE_PRICE_RANGES,
+  SERVICE_SEARCH_MAX_LENGTH,
+} from "../schema/serviceListQuery";
 import type { PublicService, PublicServiceQuery } from "../types/clinicService";
 
 type PublicServiceCatalogResponse = { items: PublicService[] };
@@ -30,14 +33,20 @@ export async function listPublicServices(
     "/api/v1/clinic-services",
     { signal },
   );
-  if (!q) return catalog;
+  if (!q && !query.price && !query.sort) return catalog;
 
   const needle = fold(q);
-  return {
-    items: catalog.items.filter((service) =>
-      fold(service.name).includes(needle),
-    ),
-  };
+  const range = SERVICE_PRICE_RANGES.find(({ value }) => value === query.price);
+  const items = catalog.items.filter(
+    (service) =>
+      (!needle || fold(service.name).includes(needle)) &&
+      (!range || (service.price >= range.min && service.price < range.max)),
+  );
+  if (query.sort) {
+    const direction = query.sort === "price-asc" ? 1 : -1;
+    items.sort((a, b) => direction * (a.price - b.price));
+  }
+  return { items };
 }
 
 /** Endpoint hiện trả danh sách; chi tiết được chọn từ cùng projection công khai. */

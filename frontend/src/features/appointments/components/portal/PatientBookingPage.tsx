@@ -11,7 +11,11 @@ import {
   type BookingPreference,
 } from "@/lib/routes/bookingSlotLink";
 import { publicButtonClass } from "@/components/brand/publicButtonStyles";
-import type { BookedAppointment, PaymentRenderer } from "../../types/booking";
+import type {
+  BookedAppointment,
+  LoadBookingDoctorProfiles,
+  PaymentRenderer,
+} from "../../types/booking";
 import { BookingFlow } from "../booking/BookingFlow";
 import { BookingSignInPrompt } from "../booking/wizard/BookingSignInPrompt";
 import { PatientBookingResult } from "./PatientBookingResult";
@@ -22,9 +26,11 @@ import { PatientLoadError } from "./PatientLoadError";
 
 export function PatientBookingPage({
   renderPayment,
+  loadDoctorProfiles,
   preselect = null,
 }: {
   renderPayment?: PaymentRenderer;
+  loadDoctorProfiles?: LoadBookingDoctorProfiles;
   /** Khung giờ chọn sẵn từ URL (link giờ trống của trang bác sĩ). */
   preselect?: BookingPreference | null;
 }) {
@@ -50,15 +56,21 @@ export function PatientBookingPage({
       />
     );
   return (
-    <SignedInBooking preselect={preselect} renderPayment={renderPayment} />
+    <SignedInBooking
+      preselect={preselect}
+      renderPayment={renderPayment}
+      loadDoctorProfiles={loadDoctorProfiles}
+    />
   );
 }
 
 function SignedInBooking({
   renderPayment,
+  loadDoctorProfiles,
   preselect,
 }: {
   renderPayment?: PaymentRenderer;
+  loadDoctorProfiles?: LoadBookingDoctorProfiles;
   preselect: BookingPreference | null;
 }) {
   const [booked, setBooked] = useState<BookedAppointment | null>(null);
@@ -85,6 +97,7 @@ function SignedInBooking({
       onBooked={setBooked}
       preselect={preselect}
       renderPayment={renderPayment}
+      loadDoctorProfiles={loadDoctorProfiles}
       patients={linked.profiles.map((profile) => ({
         id: profile.id,
         fullName: profile.fullName,

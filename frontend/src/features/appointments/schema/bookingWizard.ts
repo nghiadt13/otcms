@@ -29,6 +29,7 @@ export function canLeaveWizardStep(
     case "schedule":
       return (
         selection.serviceId !== null &&
+        selection.doctor !== null &&
         selection.date !== null &&
         selection.startAt !== null
       );
@@ -46,7 +47,8 @@ export function wizardMissingHint(
   if (canLeaveWizardStep(step, selection)) return null;
   if (step === "patient") return "Chọn người đi khám để tiếp tục.";
   if (step === "schedule") {
-    if (!selection.serviceId) return "Chọn loại khám để xem ngày còn lịch.";
+    if (!selection.serviceId) return "Chọn loại khám để xem bác sĩ.";
+    if (!selection.doctor) return "Chọn bác sĩ để tiếp tục.";
     if (!selection.date) return "Chọn ngày khám để xem giờ còn trống.";
     return "Chọn giờ khám để tiếp tục.";
   }

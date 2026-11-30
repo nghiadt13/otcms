@@ -1,21 +1,19 @@
 "use client";
 
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { ApiError, isApiError } from "@/lib/api/apiError";
-import {
-  notifyError,
-  notifySuccess,
-  notifyWarning,
-} from "@/lib/messages/notify";
+import { notifyError, notifySuccess } from "@/lib/messages/notify";
 import { createAppointment as createLiveAppointment } from "../../api/bookingLiveApi";
 import { clearPayOsIdempotencyKeys } from "../../api/clearPayOsIdempotencyKeys";
 import { useBookableServices } from "../../hooks/useBookableServices";
 import { useOpenTimes } from "../../hooks/useOpenTimes";
 import {
-  allDaysClosed,
   bookingSelectionReducer,
   bookingStepStates,
+  daysForDoctor,
+  doctorsWithOpenTimes,
   initialBookingSelection,
+  preferredOpenDay,
   preselectedPatientId,
   upcomingDays,
   type BookingSelection,
@@ -28,6 +26,7 @@ import type {
   BookedAppointment,
   BookingPatient,
   PaymentRenderer,
+  LoadBookingDoctorProfiles,
 } from "../../types/booking";
 import type { WizardStepKey } from "../../schema/bookingWizard";
 import { PaymentOfferStep } from "./PaymentOfferStep";
@@ -39,6 +38,7 @@ export type BookingFlowProps = {
   variant: "patient";
   patients: readonly BookingPatient[];
   renderPayment?: PaymentRenderer;
+  loadDoctorProfiles?: LoadBookingDoctorProfiles;
   /** Khung giờ chọn sẵn từ link trang bác sĩ; chỉ áp dụng phần nào còn trống. */
   preselect?: BookingPreference | null;
   onBooked: (appointment: BookedAppointment) => void;
@@ -85,42 +85,57 @@ export function BookingFlow(props: BookingFlowProps) {
     handleTimesError,
     true,
   );
-  const days = times.data ? upcomingDays(times.data) : null;
-  const dayTimes =
-    days && state.date
-      ? (days.find((day) => day.date === state.date)?.times ?? [])
-      : [];
-  const timeAtStart = dayTimes.find((time) => time.startAt === state.startAt);
-  // Giờ đã chọn biến mất sau khi tải lại (có người đặt trước): bỏ chọn, khối giờ mở lại.
+  const availableDays = useMemo(
+    () => (times.data ? upcomingDays(times.data) : null),
+    [times.data],
+  );
+  const doctors = useMemo(
+    () => (availableDays ? doctorsWithOpenTimes(availableDays) : []),
+    [availableDays],
+  );
+  const doctorId = state.doctor?.id ?? null;
+  const days =
+    availableDays && doctorId ? daysForDoctor(availableDays, doctorId) : null;
+  const selectedDay =
+    days && state.date ? preferredOpenDay(days, state.date) : undefined;
+  const selectedDate = selectedDay?.date ?? null;
+  const dayTimes = selectedDay?.times ?? [];
+  const timeAtStart =
+    selectedDate === state.date
+      ? dayTimes.find((time) => time.startAt === state.startAt)
+      : undefined;
+  const bookingDoctor = timeAtStart?.doctors.find(
+    (doctor) => doctor.id === doctorId,
+  );
+  const currentDoctor = doctors.find((doctor) => doctor.id === doctorId);
+  const selectedDoctor = currentDoctor ?? state.doctor;
+  const selectableDoctors =
+    state.doctor && !currentDoctor ? [...doctors, state.doctor] : doctors;
   const selection: BookingSelection = {
     ...state,
     patientId,
-    startAt:
-      days !== null && state.startAt !== null && !timeAtStart
-        ? null
-        : state.startAt,
+    date: selectedDate,
+    startAt: bookingDoctor ? (timeAtStart?.startAt ?? null) : null,
   };
-  const doctorsAtTime = timeAtStart?.doctors ?? [];
-  const doctorId =
-    selection.doctorId !== null &&
-    doctorsAtTime.some((doctor) => doctor.id === selection.doctorId)
-      ? selection.doctorId
-      : null;
-  const doctorName =
-    doctorsAtTime.find((doctor) => doctor.id === doctorId)?.fullName ?? null;
   const service = services.services.find(
     (item) => item.id === selection.serviceId,
   );
   const steps = bookingStepStates(selection, true);
-  const ready = Boolean(
-    patientId && selection.serviceId && selection.date && selection.startAt,
-  );
+  const ready = Boolean(patientId && service && timeAtStart && bookingDoctor);
 
-  // Cả dải không còn giờ: thông báo một lần cho mỗi lần có dữ liệu mới.
+  // Khi tải lại, chuyển ngày đã hết lịch sang ngày còn giờ sớm nhất.
+  const hasDays = days !== null;
   useEffect(() => {
-    if (times.data && allDaysClosed(upcomingDays(times.data)))
-      notifyWarning("MSG-25");
-  }, [times.data]);
+    if (!hasDays || !state.date) return;
+    if (selectedDate !== state.date)
+      dispatch(
+        selectedDate
+          ? { type: "selectDate", date: selectedDate }
+          : { type: "reopen", step: "date" },
+      );
+    else if (state.startAt && !timeAtStart)
+      dispatch({ type: "reopen", step: "time" });
+  }, [hasDays, selectedDate, state.date, state.startAt, timeAtStart]);
 
   // Preselect step 1: pick the service from the link once a patient is known and the services are loaded.
   useEffect(() => {
@@ -150,51 +165,60 @@ export function BookingFlow(props: BookingFlowProps) {
   // Anything that no longer exists is reported with its MSG code and left for the user to choose.
   useEffect(() => {
     const pending = pendingSlotRef.current;
-    if (!pending || !times.data || state.serviceId !== pending.serviceId)
+    if (!pending || !availableDays || state.serviceId !== pending.serviceId)
       return;
     pendingSlotRef.current = null;
-    const availableDays = upcomingDays(times.data);
-    if (pending.time === null) {
-      if (
-        availableDays.some(
-          (day) => day.date === pending.date && day.times.length > 0,
-        )
-      ) {
+    if (pending.doctorId === null) {
+      if (availableDays.some((day) => day.date === pending.date)) {
         dispatch({ type: "selectDate", date: pending.date });
-      } else {
-        notifyError(new ApiError(409, { code: "MSG-30" }));
+        if (
+          pending.time === null ||
+          resolvePreselectedSlot(availableDays, pending).time
+        )
+          return;
       }
-      return;
-    }
-    const outcome = resolvePreselectedSlot(availableDays, pending);
-    if (outcome.day === null) {
       notifyError(new ApiError(409, { code: "MSG-30" }));
       return;
     }
-    dispatch({ type: "selectDate", date: outcome.day.date });
-    if (outcome.time === null) {
-      notifyError(new ApiError(409, { code: "MSG-30" }));
+    // Link trên trang bác sĩ mang lựa chọn cụ thể của bệnh nhân.
+    const doctor = doctors.find((item) => item.id === pending.doctorId);
+    if (!doctor) {
+      notifyError(new ApiError(404, { code: "MSG-24" }));
       return;
     }
-    dispatch({
-      type: "selectTime",
-      startAt: outcome.time.startAt,
-      doctorIdsAtTime: outcome.time.doctors.map((doctor) => doctor.id),
-    });
-    if (pending.doctorId !== null) {
-      if (!outcome.doctorAvailable) {
-        notifyError(new ApiError(404, { code: "MSG-24" }));
-        return;
-      }
-      dispatch({ type: "selectDoctor", doctorId: pending.doctorId });
-    }
-    // The user checks the applied choices on the schedule step and continues from there.
-  }, [times.data, state.serviceId]);
+    const doctorDays = daysForDoctor(availableDays, doctor.id);
+    const { time } = resolvePreselectedSlot(doctorDays, pending);
+    const day = preferredOpenDay(doctorDays, pending.date);
+    dispatch({ type: "selectDoctor", doctor });
+    if (day) dispatch({ type: "selectDate", date: day.date });
+    if (time) dispatch({ type: "selectTime", startAt: time.startAt });
+    else notifyError(new ApiError(409, { code: "MSG-30" }));
+  }, [availableDays, doctors, state.serviceId]);
 
   /** A user's own selection cancels a waiting preselect; changing the patient keeps it for later. */
   function dispatchUserAction(action: BookingSelectionAction) {
+    if (
+      action.type === "selectDate" &&
+      !days?.some((day) => day.date === action.date)
+    )
+      return;
+    if (
+      action.type === "selectTime" &&
+      !dayTimes.some((time) => time.startAt === action.startAt)
+    )
+      return;
     if (action.type !== "selectPatient") pendingSlotRef.current = null;
     dispatch(action);
+    if (action.type === "selectDoctor" && action.doctor && availableDays) {
+      const doctorDays = daysForDoctor(availableDays, action.doctor.id);
+      const date = preferredOpenDay(doctorDays, state.date)?.date ?? null;
+      if (date !== state.date)
+        dispatch(
+          date
+            ? { type: "selectDate", date }
+            : { type: "reopen", step: "date" },
+        );
+    }
   }
 
   /** MSG-29 khi lấy giờ trống: dịch vụ hoặc người khám không đặt được, bỏ chọn dịch vụ. */
@@ -214,18 +238,23 @@ export function BookingFlow(props: BookingFlowProps) {
       submitting ||
       !patientId ||
       !selection.serviceId ||
-      !selection.startAt
+      !timeAtStart ||
+      !bookingDoctor ||
+      !purpose.trim()
     )
       return;
     setSubmitting(true);
     try {
+      // Giờ còn trống khi tải có thể đã qua nếu bệnh nhân để màn xác nhận mở.
+      if (Date.parse(timeAtStart.startAt) < Date.now())
+        throw new ApiError(409, { code: "MSG-30" });
       // Đặt lịch mới: bỏ khóa idempotency PayOS còn sót để lần thanh toán này không dính attempt cũ.
       clearPayOsIdempotencyKeys();
       const appointment = await createLiveAppointment({
         patientId,
         serviceId: selection.serviceId,
-        startAt: selection.startAt,
-        doctorId,
+        startAt: timeAtStart.startAt,
+        doctorId: bookingDoctor.id,
         purpose,
         bookedOnline: true,
       });
@@ -246,7 +275,7 @@ export function BookingFlow(props: BookingFlowProps) {
         setWizardStep("schedule");
         times.reload();
       } else if (outcome === "doctorUnavailable") {
-        dispatch({ type: "selectDoctor", doctorId: null });
+        dispatch({ type: "selectDoctor", doctor: null });
         setWizardStep("schedule");
         times.reload();
       }
@@ -281,11 +310,10 @@ export function BookingFlow(props: BookingFlowProps) {
         timesLoading={times.loading}
         timesFailed={times.failed}
         onRetryTimes={times.reload}
-        allDaysClosed={days !== null && allDaysClosed(days)}
         dayTimes={dayTimes}
-        doctorsAtTime={doctorsAtTime}
-        doctorId={doctorId}
-        doctorName={doctorName}
+        doctors={selectableDoctors}
+        loadDoctorProfiles={props.loadDoctorProfiles}
+        doctorName={selectedDoctor?.fullName ?? null}
         ready={ready && purpose.trim().length > 0}
         purpose={purpose}
         onPurposeChange={setPurpose}

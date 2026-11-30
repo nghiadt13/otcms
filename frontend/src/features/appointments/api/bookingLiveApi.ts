@@ -33,11 +33,7 @@ const DEFAULT_ROOM = "Phòng khám";
 // Backend không trả lại tên dịch vụ, tên bác sĩ hay giá trong phản hồi đặt lịch, nên nhớ lại từ
 // hai lần GET gần nhất để dựng BookedAppointment.
 const servicesById = new Map<string, BookableService>();
-const doctorsByStart = new Map<string, DoctorRef[]>();
 const doctorsById = new Map<string, DoctorRef>();
-
-const startKey = (serviceId: string, startAt: string) =>
-  `${serviceId}|${startAt}`;
 
 /** GET /api/v1/clinic-services (công khai: chỉ dịch vụ đang mở, đặt trực tuyến được). */
 export async function listBookableServices(
@@ -73,13 +69,12 @@ export async function getOpenTimes(
     `/api/v1/appointments/availability?${params.toString()}`,
     { signal },
   );
+  signal?.throwIfAborted();
 
   const days = groupSlotsByDay(slots, from, to);
   for (const day of days)
-    for (const time of day.times) {
-      doctorsByStart.set(startKey(query.serviceId, time.startAt), time.doctors);
+    for (const time of day.times)
       for (const doctor of time.doctors) doctorsById.set(doctor.id, doctor);
-    }
   return {
     serviceId: query.serviceId,
     from,
@@ -101,8 +96,7 @@ interface AppointmentDto {
 }
 
 /**
- * POST /api/v1/appointments. `doctorId` null (phòng khám sắp xếp): chọn bác sĩ đầu tiên còn trống ở
- * giờ đó, vì backend bắt buộc `doctorId`. `patientProfileId` là hồ sơ được chọn;
+ * POST /api/v1/appointments. `doctorId` và `patientProfileId` là các lựa chọn của bệnh nhân;
  * backend phải kiểm quyền quản lý hồ sơ. `purpose` lấy lý do khám ở bước xác nhận.
  * Kết quả: BOOKED. Dịch vụ có phí còn `examFee.status` PENDING_PAYMENT (bước thanh toán tùy chọn).
  */
@@ -111,9 +105,7 @@ export async function createAppointment(
   signal?: AbortSignal,
 ): Promise<BookedAppointment> {
   const service = servicesById.get(body.serviceId);
-  const doctorId =
-    body.doctorId ??
-    doctorsByStart.get(startKey(body.serviceId, body.startAt))?.[0]?.id;
+  const { doctorId } = body;
   if (!service || !doctorId) throw new ApiError(400, { code: "MSG-31" });
 
   let created: AppointmentDto;

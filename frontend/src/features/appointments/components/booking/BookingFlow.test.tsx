@@ -135,7 +135,10 @@ describe("BookingFlow - khu bệnh nhân (variant patient, wizard 5 bước)", (
       await screen.findByRole("radio", { name: /Khám chỉnh hình tổng quát/ }),
     );
     await user.click(
-      await screen.findByRole("button", { name: "Thứ ba 27/10, còn giờ" }),
+      await screen.findByRole("radio", { name: "BS. Phạm Thu Hà" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Thứ ba 27/10" }),
     );
     await user.click(await screen.findByRole("button", { name: "10:00" }));
     await next(user);
@@ -144,7 +147,7 @@ describe("BookingFlow - khu bệnh nhân (variant patient, wizard 5 bước)", (
       screen.getByRole("heading", { level: 2, name: "Kiểm tra lại lịch hẹn" }),
     ).toBeInTheDocument();
     expect(screen.getByText(/Nguyễn Thị Lan · Cha\/Mẹ/)).toBeInTheDocument();
-    expect(screen.getByText("Phòng khám sắp xếp bác sĩ")).toBeInTheDocument();
+    expect(screen.getByText("BS. Phạm Thu Hà")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Đặt lịch khám" }),
     ).toBeDisabled();

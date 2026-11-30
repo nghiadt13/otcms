@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { publicServiceCategories } from "@/lib/routes/publicServices";
 import { PublicPageHeader } from "@/components/brand/PublicPageHeader";
 import { publicContainerClass } from "@/components/brand/publicLayout";
@@ -10,7 +9,7 @@ import { parseServiceListQuery } from "@/features/clinic-services/schema/service
 
 export const metadata: Metadata = { title: "Dịch vụ và bảng giá | OTCMS" };
 
-// UC71 Xem dịch vụ và giá. Tiêu chí đọc từ URL (?q=) nên lọc vẫn chạy khi chưa có
+// Tiêu chí đọc từ URL nên lọc vẫn chạy khi chưa có
 // JavaScript. Tiêu chí sai (MSG-54) hiện ngay dưới form và không gọi danh mục.
 export default async function ServicesPage({
   searchParams,
@@ -28,28 +27,28 @@ export default async function ServicesPage({
     : catalog;
 
   return (
-    <div className={`${publicContainerClass} py-16 lg:py-24`}>
+    <div className={`${publicContainerClass} py-8 sm:py-10 lg:py-12`}>
       <PublicPageHeader
         description="Giá công khai của các dịch vụ đang cung cấp tại phòng khám."
         title={category?.label ?? "Dịch vụ và bảng giá"}
       />
-      {category ? (
-        <Link
-          className="mt-5 inline-block font-medium text-primary underline"
-          href="/services"
-        >
-          Xem tất cả dịch vụ
-        </Link>
-      ) : null}
       <PublicServiceSearchForm
-        className="mt-10"
+        key={JSON.stringify([
+          category?.type,
+          input.q,
+          input.price,
+          input.sort,
+          error?.field,
+        ])}
+        className="mt-6"
         error={error}
         input={input}
         category={category?.type}
+        resultCount={services?.length}
       />
       {services ? (
         <PublicServiceList
-          filtered={Boolean(query.q || category)}
+          filtered={Boolean(query.q || query.price || category)}
           services={services}
         />
       ) : null}
