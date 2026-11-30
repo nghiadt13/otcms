@@ -40,9 +40,18 @@ class ClinicalImagingRequestPostgresIntegrationTest {
     private final UUID doctorId = UUID.randomUUID(), patientId = UUID.randomUUID(), serviceId = UUID.randomUUID();
     private final UUID visitId = UUID.randomUUID();
     private final UUID doctorAccountId = UUID.randomUUID();
+    private final UUID patientAccountId = UUID.randomUUID();
     private final String key = "uc38-" + UUID.randomUUID();
 
     @BeforeEach void setUp() {
+        // Real foreign keys: the round invoice (created before commit) needs its patient, creating account and service rows.
+        insertAccount(patientAccountId, "PATIENT");
+        insertAccount(doctorAccountId, "DOCTOR");
+        jdbc.update("insert into patient_profiles (id, account_id, full_name, phone_canonical, phone_owner_type, date_of_birth, gender) "
+                        + "values (?, ?, 'Clinical imaging patient', ?, 'PATIENT', date '1990-01-01', 'OTHER')",
+                patientId, patientAccountId,
+                "+849" + String.format("%09d", Math.floorMod(patientId.getLeastSignificantBits(), 1_000_000_000L)));
+        insertImagingService(serviceId, "X-ray Knee");
         when(doctorIdentities.findDoctorAccountId(doctorId)).thenReturn(java.util.Optional.of(doctorAccountId));
         when(doctorAccounts.isActiveDoctorAccount(doctorAccountId)).thenReturn(true);
         when(diagnosticVisits.requireImagingOrderEligibility(any(), eq(doctorAccountId))).thenAnswer(call ->
@@ -156,9 +165,16 @@ class ClinicalImagingRequestPostgresIntegrationTest {
         var round = laboratoryService.submit(command).round();
         var orderId = round.orders().getFirst().orderId();
         UUID room = UUID.randomUUID(), actor = UUID.randomUUID();
-        jdbc.update("insert into clinic_services(id,name,service_type,duration_minutes,buffer_minutes,price) values (?,?,'LABORATORY',15,0,100)", serviceId, "Lab " + serviceId);
+        jdbc.update("update clinic_services set service_type='LABORATORY', modality=null, duration_minutes=15, buffer_minutes=0, price=100 where id=?", serviceId);
         jdbc.update("insert into rooms(id,room_code,display_label,room_type,capabilities) values (?,?,'Lab room','LABORATORY',array['LAB_ROOM'])", room, "LAB-" + room);
         jdbc.update("insert into room_supported_services(room_id,service_id) values (?,?)", room, serviceId);
+        // A laboratory room takes orders only with a laboratory technician on shift (MSG-42 otherwise).
+        UUID technician = UUID.randomUUID(), technicianProfile = UUID.randomUUID();
+        jdbc.update("insert into accounts(id,normalized_email,account_type,status,created_at,updated_at) values (?,?,'LAB_TECHNICIAN','ACTIVE',now(),now())", technician, technician + "@lab-staffing.test");
+        jdbc.update("insert into staff_profiles(id,account_id,display_name,work_contact,status) values (?,?,'Lab technician',null,'ACTIVE')", technicianProfile, technician);
+        var shiftStart = java.time.Instant.now().minusSeconds(3600);
+        jdbc.update("insert into work_shifts(id,staff_profile_id,room_id,starts_at,ends_at) values (?,?,?,?,?)", UUID.randomUUID(), technicianProfile, room,
+                java.sql.Timestamp.from(shiftStart), java.sql.Timestamp.from(shiftStart.plusSeconds(8 * 3600)));
         jdbc.update("insert into accounts(id,normalized_email,account_type,status,created_at,updated_at) values (?,?,'RECEPTIONIST','ACTIVE',now(),now())", actor, actor + "@lab-dispatch.test");
         billing.markRoundPaid(round.id());
         var receptionist = new fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount(
@@ -166,17 +182,24 @@ class ClinicalImagingRequestPostgresIntegrationTest {
         laboratoryDispatch.assign(orderId, room, receptionist);
         laboratoryDispatch.assign(orderId, room, receptionist);
         assertThrows(ClinicalOperationException.class, () -> laboratoryDispatch.assign(orderId, UUID.randomUUID(), receptionist));
-        assertEquals(room, jdbc.queryForObject("select room_id from clinical_service_orders where id=?", UUID.class, orderId));
-        assertEquals("ASSIGNED", jdbc.queryForObject("select lab_status from clinical_service_orders where id=?", String.class, orderId));
+        assertEquals(room, jdbc.queryForObject("select room_id from service_orders where id=?", UUID.class, orderId));
+        assertEquals("ASSIGNED", jdbc.queryForObject("select lab_status from service_orders where id=?", String.class, orderId));
         assertEquals(1, jdbc.queryForObject("select count(*) from audit_logs where entity_id=? and action='ASSIGN_ROOM'", Integer.class, orderId));
     }
 
     @Test void differentKeysForSameVisitAllocateDistinctRoundNumbers() throws Exception {
+        // A visit may not order the same service again while an order is active (MSG-42), so round two uses another service.
+        UUID secondServiceId = UUID.randomUUID();
+        insertImagingService(secondServiceId, "X-ray Ankle");
+        when(catalog.getService(secondServiceId)).thenReturn(new ClinicServiceCatalogPort.ClinicalServiceSnapshot(
+                secondServiceId, "X-ray Ankle", ClinicalServiceType.IMAGING, new BigDecimal("250000.00"), true));
+        when(imagingCatalog.requireImagingService(eq(secondServiceId), isNull())).thenReturn(
+                new fu.fa26.sep490.g58.otcms_be.diagnostic.integration.DiagnosticPortModels.ImagingService(secondServiceId, "MRI", true));
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
         try (var executor = Executors.newFixedThreadPool(2)) {
-            var first = executor.submit(startTogether(ready, start, () -> service.submit(command(visitId, key))));
-            var second = executor.submit(startTogether(ready, start, () -> service.submit(command(visitId, key + "-2"))));
+            var first = executor.submit(startTogether(ready, start, () -> service.submit(command(visitId, key, serviceId))));
+            var second = executor.submit(startTogether(ready, start, () -> service.submit(command(visitId, key + "-2", secondServiceId))));
             releaseWorkers(ready, start);
             var a = first.get(30, TimeUnit.SECONDS); var b = second.get(30, TimeUnit.SECONDS);
             assertNotEquals(a.round().id(), b.round().id());
@@ -255,8 +278,20 @@ class ClinicalImagingRequestPostgresIntegrationTest {
         }
     }
     private ImagingRequestCommand command(UUID visit, String requestKey) {
+        return command(visit, requestKey, serviceId);
+    }
+    private ImagingRequestCommand command(UUID visit, String requestKey, UUID imagingService) {
         return new ImagingRequestCommand(visit, doctorId, requestKey,
-                List.of(new ImagingOrderRequest(serviceId, "Reason", "RIGHT_KNEE", null)), true);
+                List.of(new ImagingOrderRequest(imagingService, "Reason", "RIGHT_KNEE", null)), true);
+    }
+    private void insertAccount(UUID id, String type) {
+        jdbc.update("insert into accounts (id, normalized_email, account_type, status, created_at, updated_at) "
+                + "values (?, ?, ?, 'ACTIVE', now(), now())", id, id + "@clinical-imaging.test", type);
+    }
+    /** Catalog row for the invoice line (invoice_items.service_id references clinic_services). */
+    private void insertImagingService(UUID id, String name) {
+        jdbc.update("insert into clinic_services (id, name, service_type, modality, price, duration_minutes, buffer_minutes) "
+                + "values (?, ?, 'IMAGING', 'XRAY', 250000.00, 30, 0)", id, name);
     }
     private void assertCounts(int count) {
         assertEquals(0, jdbc.queryForObject("select count(*) from imaging_executions e join service_orders o "

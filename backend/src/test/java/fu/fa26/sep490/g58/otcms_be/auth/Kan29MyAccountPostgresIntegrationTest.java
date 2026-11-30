@@ -323,8 +323,10 @@ class Kan29MyAccountPostgresIntegrationTest {
 
     @Test void concurrentProfileUpdatesCannotLoseAnUpdate() throws Exception {
         profile(patient);
+        // National ID must be unique across profiles and other tests leave profiles behind in this schema, so use a fresh one
+        String body=profileBody(0,"Updated Person",String.format("%012d",java.util.concurrent.ThreadLocalRandom.current().nextLong(1_000_000_000_000L)));
         Callable<Integer> write=() -> mvc.perform(put("/api/v1/me/patient-profile").with(csrf())
-                .header("Authorization","Bearer "+token).contentType("application/json").content(profileBody(0,"Updated Person")))
+                .header("Authorization","Bearer "+token).contentType("application/json").content(body))
                 .andReturn().getResponse().getStatus();
         var outcomes=race(write,write);
         assertEquals(1,outcomes.stream().filter(s -> s==200).count());
@@ -366,9 +368,10 @@ class Kan29MyAccountPostgresIntegrationTest {
         jdbc.update("insert into patient_profiles(id,account_id,full_name,phone_canonical,phone_owner_type,date_of_birth,gender) values (?,?,'Profile name','+84912345678','PATIENT','2000-01-02','OTHER')",p,id);
         return p;
     }
-    String profileBody(int version, String name) {
+    String profileBody(int version, String name) { return profileBody(version, name, "012345678901"); }
+    String profileBody(int version, String name, String nationalId) {
         return json.writeValueAsString(Map.of("fullName",name,"phone","0912345678","phoneOwnerType","PATIENT", "dateOfBirth","2000-01-02",
-                "gender","OTHER","address"," Hanoi ","nationalId","012345678901","identityDocumentType","CCCD","version",version));
+                "gender","OTHER","address"," Hanoi ","nationalId",nationalId,"identityDocumentType","CCCD","version",version));
     }
     byte[] png(int size) {
         byte[] valid = encodeImage("png");

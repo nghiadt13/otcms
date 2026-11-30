@@ -11,6 +11,7 @@ import fu.fa26.sep490.g58.otcms_be.billing.model.entity.InvoiceJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.billing.repository.BillingReadRepository;
 import fu.fa26.sep490.g58.otcms_be.billing.repository.InvoiceItemRepository;
 import fu.fa26.sep490.g58.otcms_be.billing.repository.InvoiceRepository;
+import fu.fa26.sep490.g58.otcms_be.common.audit.AuditEntry;
 import fu.fa26.sep490.g58.otcms_be.common.audit.AuditLogWriter;
 import fu.fa26.sep490.g58.otcms_be.common.security.AccountRole;
 import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
@@ -23,7 +24,9 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -78,7 +81,7 @@ class BillingRefundServiceImplTest {
         stubOwedItem();
         var admin = staff(AccountRole.ADMIN);
         var refund = service.confirmRefund(itemId, "Paid back in cash at the desk", admin);
-        verify(item).confirmRefund(NOW, admin.accountId());
+        verify(item).confirmRefund(NOW, admin.accountId(), "Paid back in cash at the desk");
         verify(audit).record(any());
         assertEquals(0, BigDecimal.TEN.compareTo(refund.amount()));
     }
@@ -88,7 +91,7 @@ class BillingRefundServiceImplTest {
         stubOwedItem();
         assertEquals("ACCESS_DENIED", assertThrows(BillingException.class,
                 () -> service.confirmRefund(itemId, null, staff(AccountRole.RECEPTIONIST))).code());
-        verify(item, never()).confirmRefund(any(), any());
+        verify(item, never()).confirmRefund(any(), any(), any());
         verifyNoInteractions(audit);
     }
 
@@ -96,7 +99,7 @@ class BillingRefundServiceImplTest {
     void doctorCannotConfirmARefund() {
         assertEquals("ACCESS_DENIED", assertThrows(BillingException.class,
                 () -> service.confirmRefund(itemId, null, staff(AccountRole.DOCTOR))).code());
-        verify(item, never()).confirmRefund(any(), any());
+        verify(item, never()).confirmRefund(any(), any(), any());
         verifyNoInteractions(audit);
     }
 
@@ -106,7 +109,7 @@ class BillingRefundServiceImplTest {
         var receptionist = staff(AccountRole.RECEPTIONIST);
         service.requestRefundApproval(itemId, "Patient is at the desk", receptionist);
         verify(item).markRefundRequested(NOW, receptionist.accountId(), "Patient is at the desk");
-        verify(item, never()).confirmRefund(any(), any());
+        verify(item, never()).confirmRefund(any(), any(), any());
         verify(audit).record(argThat(entry -> "REFUND_REQUESTED".equals(entry.action())));
     }
 
@@ -134,8 +137,27 @@ class BillingRefundServiceImplTest {
         when(item.getRefundRequestedAt()).thenReturn(NOW);
         service.rejectRefundRequest(itemId, "Not a clinic fault", staff(AccountRole.ADMIN));
         verify(item).clearRefundRequest();
-        verify(item, never()).confirmRefund(any(), any());
+        verify(item, never()).confirmRefund(any(), any(), any());
         verify(audit).record(argThat(entry -> "REFUND_REJECTED".equals(entry.action())));
+    }
+
+    @Test
+    void rejectionAuditStillNamesTheRequesterItRefuses() {
+        stubOwedItem();
+        when(item.getRefundRequestedAt()).thenReturn(NOW);
+        UUID requesterId = UUID.randomUUID();
+        var requester = new AtomicReference<>(requesterId);
+        when(item.getRefundRequestedByAccountId()).thenAnswer(call -> requester.get());
+        // The entity drops the request when it is cleared; the audit row has to be written while it still names the requester.
+        doAnswer(call -> {
+            requester.set(null);
+            return null;
+        }).when(item).clearRefundRequest();
+        service.rejectRefundRequest(itemId, "Not a clinic fault", staff(AccountRole.ADMIN));
+        var entry = ArgumentCaptor.forClass(AuditEntry.class);
+        verify(audit).record(entry.capture());
+        assertEquals("REFUND_REJECTED", entry.getValue().action());
+        assertEquals(requesterId.toString(), entry.getValue().metadata().get("requestedByAccountId"));
     }
 
     @Test

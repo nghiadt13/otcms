@@ -6,8 +6,12 @@ import fu.fa26.sep490.g58.otcms_be.common.storage.ObjectStoragePort;
 import fu.fa26.sep490.g58.otcms_be.support.LocalPostgresTest;
 import java.net.URI;
 import java.net.http.*;
+import java.awt.image.BufferedImage;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import java.util.zip.CRC32;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.*;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -52,7 +56,7 @@ class Kan29AvatarHttpPostgresIntegrationTest {
         assertFalse(csrfToken.isBlank());
         String boundary="kan29-boundary";
         for(int size:new int[]{2097152,2097153}) {
-            byte[] image=new byte[size]; byte[] sig={(byte)137,80,78,71,13,10,26,10}; System.arraycopy(sig,0,image,0,8);
+            byte[] image=pngOfSize(size);
             var body=new java.io.ByteArrayOutputStream();
             body.write(("--"+boundary+"\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"avatar.png\"\r\nContent-Type: image/png\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
             body.write(image); body.write(("\r\n--"+boundary+"--\r\n").getBytes(StandardCharsets.US_ASCII));
@@ -68,6 +72,28 @@ class Kan29AvatarHttpPostgresIntegrationTest {
                 assertEquals(correlation,json.readTree(response.body()).path("error").path("correlationId").asString());
             }
         }
+    }
+    /** A real 1x1 PNG padded to exactly {@code size} bytes by an ancillary tEXt chunk, so the server can decode it. */
+    static byte[] pngOfSize(int size) throws Exception {
+        var raw=new java.io.ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(1,1,BufferedImage.TYPE_INT_RGB),"png",raw);
+        byte[] png=raw.toByteArray();
+        int textLength=size-png.length-20; // chunk framing (length+type+CRC = 12) + "Comment\0" (8)
+        if(textLength<0) throw new IllegalArgumentException("size too small for a PNG: "+size);
+        byte[] data=new byte[8+textLength];
+        System.arraycopy("Comment".getBytes(StandardCharsets.US_ASCII),0,data,0,7);
+        java.util.Arrays.fill(data,8,data.length,(byte)'a');
+        var chunk=ByteBuffer.allocate(12+data.length);
+        chunk.putInt(data.length).put("tEXt".getBytes(StandardCharsets.US_ASCII)).put(data);
+        var crc=new CRC32();
+        crc.update(chunk.array(),4,4+data.length);
+        chunk.putInt((int)crc.getValue());
+        byte[] out=new byte[size];
+        int iend=png.length-12; // the IEND chunk is the final 12 bytes; the tEXt chunk goes in front of it
+        System.arraycopy(png,0,out,0,iend);
+        System.arraycopy(chunk.array(),0,out,iend,chunk.capacity());
+        System.arraycopy(png,iend,out,iend+chunk.capacity(),12);
+        return out;
     }
     URI uri(String path) { return URI.create("http://127.0.0.1:"+port+path); }
 }

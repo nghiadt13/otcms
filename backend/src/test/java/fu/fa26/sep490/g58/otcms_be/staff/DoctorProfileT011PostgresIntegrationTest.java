@@ -38,8 +38,12 @@ class DoctorProfileT011PostgresIntegrationTest {
     @Autowired java.time.Clock clock;
 
     @AfterEach void cleanup() {
-        jdbc.update("delete from work_shifts where staff_profile_id in (select id from staff_profiles where work_contact like 't011-%')");
-        jdbc.update("delete from staff_profiles where work_contact like 't011-%'");
+        // Children before parents: staff_profiles.account_id references accounts, so profiles of T011 accounts go
+        // first, whatever contact they were given (admin-created profiles keep the contact they were posted with).
+        String t011Accounts = "select id from accounts where normalized_email like 't011-%'";
+        jdbc.update("delete from work_shifts where staff_profile_id in (select id from staff_profiles where account_id in ("
+                + t011Accounts + ") or work_contact like 't011-%')");
+        jdbc.update("delete from staff_profiles where account_id in (" + t011Accounts + ") or work_contact like 't011-%'");
         jdbc.update("delete from accounts where normalized_email like 't011-%'");
     }
 

@@ -72,7 +72,12 @@ class ClinicalImagingRequestServiceImplTest {
     }
 
     @Test void firstSubmissionCreatesOneRoundMultipleImagingOrdersAndDurableReplay() {
-        var result = service.submit(new ImagingRequestCommand(visitId, doctorId, " key ", List.of(order(), order()), true));
+        // A round may not repeat a service (MSG-42), so the second order uses another imaging service.
+        UUID otherServiceId = UUID.randomUUID();
+        when(catalog.getService(otherServiceId)).thenReturn(new ClinicServiceCatalogPort.ClinicalServiceSnapshot(
+                otherServiceId, "X-ray Ankle", ClinicalServiceType.IMAGING, new BigDecimal("250000.00"), true));
+        var otherOrder = new ImagingOrderRequest(otherServiceId, "Suspected injury", "LEFT_ANKLE", "Weight-bearing");
+        var result = service.submit(new ImagingRequestCommand(visitId, doctorId, " key ", List.of(order(), otherOrder), true));
         assertFalse(result.replayed());
         assertEquals(2, orderRows.size());
         assertEquals(1, result.round().roundNumber());
