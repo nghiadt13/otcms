@@ -51,7 +51,12 @@ export function AuthTextField({
           aria-describedby={message ? messageId : undefined}
           aria-invalid={error ? true : undefined}
           aria-required={required || undefined}
-          className={cn(authInputClass, Icon && "pl-11", trailing && "pr-12")}
+          className={cn(
+            authInputClass,
+            Icon && "pl-11",
+            trailing && "pr-12",
+            inputProps.type === "password" && "[&::-ms-reveal]:hidden",
+          )}
           id={id}
         />
         {trailing && (

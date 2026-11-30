@@ -200,6 +200,40 @@ class AppointmentArrivalT053PostgresIntegrationTest {
     }
 
     @Test
+    void caregiverCanCheckInOnlyWhileFamilyLinkIsConfirmed() throws Exception {
+        UUID target = appointment(NOW.plusSeconds(600), otherPatientProfile);
+        String proof = issueProof();
+        mvc.perform(recordQr(target, patientAccount, proof)).andExpect(status().isForbidden());
+        assertNoArrival(target);
+
+        UUID linkId = UUID.randomUUID();
+        jdbc.update("insert into patient_caregivers (id, requester_account_id, dependent_patient_profile_id, "
+                        + "state, requested_at, confirmed_at, relationship, verification_method, verified_by_account_id, verified_at) "
+                        + "values (?, ?, ?, 'CONFIRMED', ?, ?, 'SPOUSE', 'CREATED_WITHOUT_OTP', ?, ?)",
+                linkId, patientAccount, otherPatientProfile, Timestamp.from(NOW), Timestamp.from(NOW), patientAccount,
+                Timestamp.from(NOW));
+        try {
+            var first = mvc.perform(recordQr(target, patientAccount, proof)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.checkedIn").value(true))
+                    .andExpect(jsonPath("$.patientProfileId").value(otherPatientProfile.toString()))
+                    .andReturn();
+            String visitId = json(first.getResponse().getContentAsString(), "visitId");
+            mvc.perform(recordQr(target, patientAccount, proof)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.visitId").value(visitId));
+            assertEquals(1, arrivalCount(target));
+            assertEquals(otherPatientProfile, jdbc.queryForObject("select patient_profile_id from visits where id = ?",
+                    UUID.class, UUID.fromString(visitId)));
+            jdbc.update("update patient_caregivers set state='REVOKED', revoked_at=?, revoked_by_account_id=? where id=?",
+                    Timestamp.from(NOW), patientAccount, linkId);
+            mvc.perform(recordQr(target, patientAccount, proof)).andExpect(status().isForbidden());
+        } finally {
+            jdbc.execute("alter table patient_caregivers disable trigger protect_patient_care_relationship_history");
+            try { jdbc.update("delete from patient_caregivers where id=?", linkId); }
+            finally { jdbc.execute("alter table patient_caregivers enable trigger protect_patient_care_relationship_history"); }
+        }
+    }
+
+    @Test
     void qrCheckInWithAnotherOpenVisitRollsBackNewArrivalClaim() throws Exception {
         UUID first = appointment(NOW.plusSeconds(600), patientProfile);
         UUID second = appointment(NOW.plusSeconds(7200), patientProfile);

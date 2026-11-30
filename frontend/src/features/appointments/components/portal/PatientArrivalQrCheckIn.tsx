@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { notifySuccess } from "@/lib/messages/notify";
+import { PATIENT_ROUTES } from "@/lib/routes/patientRoutes";
 import { recordPatientArrivalCheckIn } from "../../api/patientArrivalCheckInApi";
 import {
   arrivalFailureOf,
@@ -17,8 +19,10 @@ export function PatientArrivalQrCheckIn({
   appointment: PatientAppointment;
   onRecorded: () => void;
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [proof, setProof] = useState("");
+  const [manualEntry, setManualEntry] = useState(false);
   const [error, setError] = useState<ArrivalFailure | null>(null);
   const [pending, setPending] = useState(false);
   const [cameraState, setCameraState] = useState<
@@ -110,6 +114,10 @@ export function PatientArrivalQrCheckIn({
       });
       onRecorded();
       setOpen(false);
+      const visitId = result.visitId ?? appointment.visitId;
+      router.push(
+        visitId ? PATIENT_ROUTES.visitDetail(visitId) : PATIENT_ROUTES.visits,
+      );
     } catch (cause) {
       setError(arrivalFailureOf(cause));
     } finally {
@@ -176,16 +184,30 @@ export function PatientArrivalQrCheckIn({
           {cameraMessage}
         </p>
       )}
-      <label className="block space-y-1 text-sm font-medium">
-        <span>Mã QR</span>
-        <textarea
-          className="min-h-24 w-full rounded-md border bg-background p-3 font-mono text-xs"
-          maxLength={2048}
-          onChange={(event) => setProof(event.target.value)}
-          placeholder="Quét mã bằng camera hoặc dán nội dung mã"
-          value={proof}
-        />
-      </label>
+      {!manualEntry && !proof && (
+        <Button onClick={() => setManualEntry(true)} variant="link">
+          Nhập mã QR thủ công
+        </Button>
+      )}
+      {manualEntry && (
+        <label className="block space-y-1 text-sm font-medium">
+          <span>Mã QR</span>
+          <textarea
+            className="min-h-24 w-full rounded-md border bg-background p-3 font-mono text-xs"
+            maxLength={2048}
+            onChange={(event) => setProof(event.target.value)}
+            placeholder="Dán nội dung mã QR"
+            value={proof}
+          />
+        </label>
+      )}
+      {!manualEntry && proof && (
+        <p className="text-sm text-muted-foreground" role="status">
+          {pending
+            ? "Đã quét mã QR. Đang xác nhận check-in…"
+            : "Đã quét mã QR. Chọn “Xác nhận mã QR” để hoàn tất check-in."}
+        </p>
+      )}
       {error && (
         <div className="space-y-1 text-sm" role="alert">
           <p className="text-destructive">{error.message}</p>

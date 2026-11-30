@@ -51,6 +51,29 @@ class ServiceQueueTechnicianAccessTest {
     }
 
     @Test
+    void laboratoryTechnicianMustBeAssignedAndCannotReturnPatient() {
+        var labRooms = mock(StaffRoomAssignmentQueryService.class);
+        var lab = new AuthenticatedAccount(account, AccountRole.LAB_TECHNICIAN, UUID.randomUUID());
+        var labMachine = new QueueStateMachineImpl(queue, rooms, mock(ReceptionistAccountAccessService.class),
+                mock(DoctorAccountAccessService.class), mock(DoctorScheduleService.class), booking,
+                mock(AuditLogWriter.class), Clock.fixed(NOW, ZoneId.of("UTC")), imagingRooms, labRooms);
+        var entry = QueueEntryJpaEntity.service(UUID.randomUUID(), UUID.randomUUID(), room, null,
+                LocalDate.of(2026, 11, 17), 1, NOW.toEpochMilli(), NOW);
+        when(queue.lockRoom(room, "SERVICE")).thenReturn(List.of(entry));
+        var location = mock(QueueRoomRepository.Location.class);
+        when(location.getRoomId()).thenReturn(room);
+        when(location.getStage()).thenReturn("SERVICE");
+        when(queue.findLocation(entry.getId())).thenReturn(Optional.of(location));
+        assertEquals("MSG-40", assertThrows(VisitOperationException.class,
+                () -> labMachine.callNext(room, "SERVICE", lab)).code());
+        when(labRooms.isLabTechnicianAssigned(account, room, NOW)).thenReturn(true);
+        labMachine.callNext(room, "SERVICE", lab);
+        labMachine.markAbsent(entry.getId(), lab);
+        assertEquals("MSG-40", assertThrows(VisitOperationException.class,
+                () -> labMachine.returnFromAbsence(entry.getId(), null, "Returned", lab)).code());
+    }
+
+    @Test
     void assignedTechnicianCallsAndMarksAbsentInTheServiceQueue() {
         when(imagingRooms.isAssignedTechnician(account, room)).thenReturn(true);
         QueueEntryJpaEntity entry = QueueEntryJpaEntity.service(UUID.randomUUID(), UUID.randomUUID(), room, null,
