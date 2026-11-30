@@ -18,9 +18,14 @@ vi.mock("@/lib/messages/notify", () => ({
   notifyWarning: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
+// Runtime bác sĩ luôn dùng API thật; test ép getDoctorExamApi trả bản demo trong bộ nhớ.
+vi.mock("../api/doctorExamApi", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../api/doctorExamApi")>();
+  const { doctorDemoApi } = await import("../api/doctorExamDemoApi");
+  return { ...actual, getDoctorExamApi: () => doctorDemoApi };
+});
 
 beforeEach(() => {
-  window.localStorage.setItem("otcms.doctorDemo", "1");
   resetDoctorDemo();
   notify.success.mockReset();
   notify.error.mockReset();
@@ -31,18 +36,22 @@ describe("Bệnh nhân hôm nay", () => {
   it("xếp theo nhóm trạng thái rồi số thứ tự, đếm theo trạng thái, và khóa nút mở khi chưa check-in", async () => {
     render(<TodayPatientsScreen />);
     const table = await screen.findByRole("table");
-    const rows = within(table).getAllByRole("row").slice(1);
-    // Cột: STT, Giờ, Bệnh nhân, ...
+    // Bỏ hàng tiêu đề cột và hàng tiêu đề nhóm (một ô gộp); chỉ còn hàng bệnh nhân (7 ô).
+    const rows = within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .filter((row) => within(row).queryAllByRole("cell").length > 1);
+    // Cột: STT, Mã bệnh nhân, Tên bệnh nhân, ...
     const names = rows.map(
       (row) => within(row).getAllByRole("cell")[2].textContent,
     );
-    expect(names[0]).toContain("Trần Thị Bích"); // đang khám
-    expect(names[1]).toContain("Lê Quang Huy"); // chờ kết luận
-    expect(names[2]).toContain("Nguyễn Văn An"); // chờ khám, số 3
-    expect(names[3]).toContain("Đỗ Thanh Bình"); // chờ khám, số 4 (vãng lai)
+    expect(names[0]).toContain("Nguyễn Văn An"); // chờ khám (nhóm đầu), số 3
+    expect(names[1]).toContain("Đỗ Thanh Bình"); // chờ khám, số 4 (vãng lai)
+    expect(names[2]).toContain("Trần Thị Bích"); // các lượt khác: đang khám
+    expect(names[3]).toContain("Lê Quang Huy"); // các lượt khác: chờ kết luận
     expect(names[4]).toContain("Hoàng Minh Tuấn"); // chưa đến
     expect(names[5]).toContain("Phạm Thu Hà"); // đã xong
-    expect(within(rows[3]).getAllByRole("cell")[0]).toHaveTextContent("4");
+    expect(within(rows[1]).getAllByRole("cell")[0]).toHaveTextContent("4");
 
     expect(
       screen.getByRole("button", { name: /Chờ khám\s*2/ }),
@@ -54,8 +63,9 @@ describe("Bệnh nhân hôm nay", () => {
     ).toHaveLength(5);
 
     await userEvent.type(screen.getByLabelText("Tìm bệnh nhân"), "tran thi");
+    // Tiêu đề cột, tiêu đề nhóm "Các lượt khác (1)" và một bệnh nhân.
     expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(
-      2,
+      3,
     );
   });
 
@@ -236,12 +246,12 @@ describe("Điều kiện hoàn tất và kết thúc lượt (BR-33)", () => {
     finish.mockRestore();
   });
 
-  it("lượt đã hoàn tất chỉ hiển thị trạng thái, không có nút kết thúc hay phiếu kết quả giả", async () => {
+  it("lượt đã hoàn tất: hiện trạng thái và phiếu kết quả đọc từ API, không có nút kết thúc hay lưu sửa đổi", async () => {
     renderClosing("demo-visit-4");
     expect(
       await screen.findByText("Lượt khám đã hoàn tất."),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Phiên bản 1")).not.toBeInTheDocument();
+    expect(await screen.findByText("Phiên bản 1")).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Kết thúc lượt khám" }),
     ).not.toBeInTheDocument();

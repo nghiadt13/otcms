@@ -103,7 +103,13 @@ describe("lượt khám và danh sách hôm nay", () => {
       "/api/v1/appointments?": {
         items: [
           appointment({ id: "a1", status: "IN_PROGRESS", visitId: "visit-1" }),
-          appointment({ id: "a2", status: "CONFIRMED", visitId: null }),
+          // Lịch xác nhận đã quá giờ chỉ còn hiện "Chưa đến" khi đã trả phí khám; chưa trả thì coi là hủy.
+          appointment({
+            id: "a2",
+            status: "CONFIRMED",
+            visitId: null,
+            examFeePaid: true,
+          }),
           appointment({ id: "a4", status: "CANCELLED" }),
           appointment({ id: "a5", status: "NO_SHOW" }),
         ],
@@ -194,7 +200,12 @@ describe("lượt khám và danh sách hôm nay", () => {
             status: "CONFIRMED",
             visitId: "visit-1",
           }),
-          appointment({ id: "appt-2", status: "CONFIRMED", visitId: null }),
+          appointment({
+            id: "appt-2",
+            status: "CONFIRMED",
+            visitId: null,
+            examFeePaid: true,
+          }),
         ],
       },
     });

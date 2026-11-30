@@ -16,6 +16,12 @@ vi.mock("@/lib/messages/notify", () => ({
 vi.mock("./IcdDiagnosisPicker", () => ({
   IcdDiagnosisPicker: () => <div>chọn chẩn đoán</div>,
 }));
+// Runtime bác sĩ luôn gọi API thật; gắn cổng demo cho riêng file này để spy trên doctorDemoApi thấy lệnh lưu.
+vi.mock("../api/doctorExamApi", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../api/doctorExamApi")>();
+  const { doctorDemoApi } = await import("../api/doctorExamDemoApi");
+  return { ...actual, getDoctorExamApi: () => doctorDemoApi };
+});
 
 const EXAMINATION: Examination = {
   reasonForVisit: "Đau gối",
@@ -30,7 +36,6 @@ const EXAMINATION: Examination = {
 };
 
 beforeEach(() => {
-  window.localStorage.setItem("otcms.doctorDemo", "1");
   resetDoctorDemo();
   notify.success.mockReset();
   notify.error.mockReset();
