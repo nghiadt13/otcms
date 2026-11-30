@@ -67,8 +67,11 @@ export interface DoctorExamApi {
     stage: RoomQueueStage,
     signal?: AbortSignal,
   ): Promise<RoomQueueEntry[]>;
-  /** Gọi người kế tiếp của phòng, không gửi stage. BE trả MSG-42 khi phòng đang bận, MSG-41 khi không còn ai chờ. */
-  callNextPatient(roomId: string): Promise<RoomCallResult>;
+  /** Gọi người đứng đầu hàng stage của phòng; bác sĩ tự chọn hàng. BE trả MSG-42 khi phòng đang bận, MSG-41 khi hàng đó không còn ai chờ. */
+  callNextPatient(
+    roomId: string,
+    stage: RoomQueueStage,
+  ): Promise<RoomCallResult>;
   getVisitContext(visitId: string, signal?: AbortSignal): Promise<VisitContext>;
   /** Bác sĩ bắt đầu khám: hẹn đặt trước → IN_PROGRESS, vãng lai → bước chăm sóc. */
   startExamination(context: VisitContext): Promise<void>;

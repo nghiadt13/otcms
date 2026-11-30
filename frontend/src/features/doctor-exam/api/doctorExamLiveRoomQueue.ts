@@ -41,12 +41,17 @@ export function listRoomQueue(
 }
 
 /**
- * Gọi người kế tiếp của phòng, không gửi `stage`: BE chọn hàng đọc kết quả trước, hết mới đến hàng khám
- * mới. BE trả MSG-42 khi phòng đang có người được gọi hoặc đang khám, MSG-41 khi không còn ai chờ.
+ * Gọi người đứng đầu hàng `stage` của phòng. Bác sĩ tự chọn hàng (khám mới hoặc đọc kết quả); BE luôn gọi
+ * người đứng đầu hàng nên các lượt được gọi tuần tự. BE trả MSG-42 khi phòng đang có người được gọi hoặc
+ * đang khám, MSG-41 khi hàng đó không còn ai chờ.
  */
-export function callNextPatient(roomId: string): Promise<RoomCallResult> {
+export function callNextPatient(
+  roomId: string,
+  stage: RoomQueueStage,
+): Promise<RoomCallResult> {
+  const query = new URLSearchParams({ stage });
   return apiRequest<RoomCallResult>(
-    `/api/v1/queue/rooms/${encodeURIComponent(roomId)}/call-next`,
+    `/api/v1/queue/rooms/${encodeURIComponent(roomId)}/call-next?${query.toString()}`,
     { method: "POST" },
   );
 }
