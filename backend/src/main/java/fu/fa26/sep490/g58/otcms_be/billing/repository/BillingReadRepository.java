@@ -45,6 +45,7 @@ public interface BillingReadRepository extends Repository<InvoiceJpaEntity, UUID
         Instant getRefundRequestedAt();
         UUID getRefundRequestedByAccountId();
         String getRefundRequestNote();
+        String getRefundNote();
     }
     String PAYMENT_SCOPE = """
             from PaymentAttemptJpaEntity p, InvoiceJpaEntity i
@@ -72,7 +73,8 @@ public interface BillingReadRepository extends Repository<InvoiceJpaEntity, UUID
             + " l.descriptionSnapshot as description, l.unitPriceSnapshot as unitPrice, l.quantity as quantity,"
             + " l.refundStatus as refundStatus, l.refundReason as refundReason, l.refundedAt as refundedAt,"
             + " l.refundedByAccountId as refundedByAccountId, l.refundRequestedAt as refundRequestedAt,"
-            + " l.refundRequestedByAccountId as refundRequestedByAccountId, l.refundRequestNote as refundRequestNote"
+            + " l.refundRequestedByAccountId as refundRequestedByAccountId, l.refundRequestNote as refundRequestNote,"
+            + " l.refundNote as refundNote"
             + REFUNDS + " order by case when l.refundRequestedAt is null then 1 else 0 end, i.issuedAt asc, l.lineNumber asc",
             countQuery = "select count(l.id)" + REFUNDS)
     Page<RefundRow> refunds(@Param("status") String status, Pageable pageable);

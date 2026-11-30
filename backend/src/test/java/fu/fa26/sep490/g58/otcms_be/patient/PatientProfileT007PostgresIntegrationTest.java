@@ -120,14 +120,15 @@ class PatientProfileT007PostgresIntegrationTest {
         assertEquals("STALE_VERSION", assertThrows(PatientProfileException.class, () -> service.update(actor, id,
                 "Stale", "0912345678", "PATIENT", dob, "OTHER", null, null, null, initial.version())).getMessage());
     }
-    @Test void nullNationalIdAndSameNationalIdOnDifferentProfilesAreAllowed() {
+    @Test void nullNationalIdIsAllowedButSameNationalIdOnDifferentProfilesIsRejected() {
         var first = service.create(actor, "First Patient", "0912345678", "PATIENT", dob, "OTHER", "Address", "SHARED", "PASSPORT");
-        var second = service.create(actor, "Second Patient", "0912345678", "PATIENT", dob, "OTHER", "Address", "SHARED", "PASSPORT");
+        assertEquals("PATIENT_PROFILE_DUPLICATE", assertThrows(PatientProfileException.class,
+                () -> service.create(actor, "Second Patient", "0912345678", "PATIENT", dob, "OTHER", "Address", "SHARED", "PASSPORT")).getMessage());
         var guest = service.create(actor, "Third Patient", "0912345678", "PATIENT", dob, "OTHER", "Address", null, null);
         em.flush();
-        assertEquals(3, jdbc.queryForObject(
-                "select count(*) from patient_profiles where phone_canonical = ? and id in (?, ?, ?)",
-                Integer.class, "+84912345678", first.id(), second.id(), guest.id()));
+        assertEquals(2, jdbc.queryForObject(
+                "select count(*) from patient_profiles where phone_canonical = ? and id in (?, ?)",
+                Integer.class, "+84912345678", first.id(), guest.id()));
         assertNull(service.detail(actor, guest.id()).nationalId());
     }
 

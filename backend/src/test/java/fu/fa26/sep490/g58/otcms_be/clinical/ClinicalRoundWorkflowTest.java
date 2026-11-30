@@ -111,6 +111,9 @@ class ClinicalRoundWorkflowTest {
         verify(orders, never()).findVisitOrdersByType(any(), any());
     }
     @Test void receptionQueueBatchesPatientIdentityAndOrderStatus() {
+        // One page of visits (paged by visit), whose rounds are then loaded in a single batch.
+        when(rounds.findReceptionVisitIds(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(visit)));
+        when(rounds.findByVisitIdIn(List.of(visit))).thenReturn(List.of(round));
         when(orders.findByOrderingRoundIdIn(List.of(roundId))).thenReturn(List.of(order));
         when(patients.findClinicalIdentities(List.of(patient))).thenReturn(Map.of(patient,
                 new PatientClinicalIdentityQueryService.ClinicalIdentity(patient, "Patient A", LocalDate.of(1990, 1, 1), "OTHER")));

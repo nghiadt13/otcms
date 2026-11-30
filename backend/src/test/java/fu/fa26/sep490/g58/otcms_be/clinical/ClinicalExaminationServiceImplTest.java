@@ -189,15 +189,16 @@ class ClinicalExaminationServiceImplTest {
     }
 
     @Test
-    void completedExaminationCanBeUpdatedWithExistingIdentity() {
-        var first = service.completeExamination(command("Pain", List.of(
+    void completedExaminationCannotBeRewrittenByCompletingAgain() {
+        service.completeExamination(command("Pain", List.of(
                 new ClinicalExaminationService.Diagnosis("M25.5", DiagnosisType.PRIMARY))));
         when(examinations.findByVisitId(visitId)).thenReturn(Optional.of(savedExamination));
-        var updated = service.completeExamination(command("Updated pain", List.of(
-                new ClinicalExaminationService.Diagnosis("S83.5", DiagnosisType.PRIMARY))));
-        assertEquals(first.id(), updated.id());
-        assertEquals("Updated pain", updated.reasonForVisit());
-        assertEquals(ClinicalExaminationStatus.COMPLETED, updated.status());
+        // A completed examination changes only through amendment (UC38), so a second completion is MSG-42.
+        assertEquals("MSG-42", assertThrows(ClinicalOperationException.class, () -> service.completeExamination(command("Updated pain", List.of(
+                new ClinicalExaminationService.Diagnosis("S83.5", DiagnosisType.PRIMARY))))).code());
+        verify(examinations, times(1)).save(any());
+        assertEquals("Pain", savedExamination.getReasonForVisit());
+        assertEquals(ClinicalExaminationStatus.COMPLETED, savedExamination.getStatus());
     }
 
     private ClinicalExaminationService.ExaminationCommand command(

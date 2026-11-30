@@ -39,6 +39,8 @@ public class InvoiceItemJpaEntity {
     private Instant refundedAt;
     @Column(name = "refunded_by_account_id")
     private UUID refundedByAccountId;
+    @Column(name = "refund_note", columnDefinition = "text")
+    private String refundNote;
     @Column(name = "refund_requested_at")
     private Instant refundRequestedAt;
     @Column(name = "refund_requested_by_account_id")
@@ -81,9 +83,11 @@ public class InvoiceItemJpaEntity {
     public void requestRefund(String reason) {
         if (refundStatus == null) { refundStatus = "REFUND_PENDING"; refundReason = reason; }
     }
-    public void confirmRefund(Instant now, UUID accountId) {
-        refundStatus = "REFUNDED"; refundedAt = now; refundedByAccountId = accountId;
+    /** The admin confirms the money was paid back; {@code note} (nullable) says how. */
+    public void confirmRefund(Instant now, UUID accountId, String note) {
+        refundStatus = "REFUNDED"; refundedAt = now; refundedByAccountId = accountId; refundNote = note;
     }
+    public String getRefundNote() { return refundNote; }
     public Instant getRefundRequestedAt() { return refundRequestedAt; }
     public UUID getRefundRequestedByAccountId() { return refundRequestedByAccountId; }
     public String getRefundRequestNote() { return refundRequestNote; }

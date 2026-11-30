@@ -26,6 +26,8 @@ export type RefundItem = {
   requestedAt: string | null;
   requestedByAccountId: string | null;
   requestNote: string | null;
+  /** Ghi chú admin nhập khi xác nhận đã hoàn tiền (null nếu để trống hoặc chưa hoàn). */
+  refundNote: string | null;
 };
 
 export function listRefunds(

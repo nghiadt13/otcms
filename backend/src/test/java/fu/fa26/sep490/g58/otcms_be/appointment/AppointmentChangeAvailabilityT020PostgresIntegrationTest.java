@@ -276,7 +276,7 @@ class AppointmentChangeAvailabilityT020PostgresIntegrationTest {
         jdbc.update("insert into invoices (id, invoice_number, patient_profile_id, appointment_id, source_type, "
                         + "source_fingerprint, status, created_by_account_id) values (?, ?, ?, ?, 'APPOINTMENT', ?, 'PAID', ?)",
                 invoiceId, "INV-T020-" + invoiceId.toString().substring(0, 8), profileId, appointmentId,
-                "fp-" + invoiceId, creatorId);
+                invoiceId.toString().replace("-", "").repeat(2), creatorId);
     }
 
     private Timestamp shiftStart() {

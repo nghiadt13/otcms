@@ -80,7 +80,8 @@ class SplitWideTablesMigrationPostgresTest {
             // the wide tables really got narrower
             assertTrue(columns(schema, "appointments") <= 21);
             assertTrue(columns(schema, "imaging_studies") <= 23);
-            assertTrue(columns(schema, "payment_attempts") <= 18);
+            // 26 before the split; V137 drops 2 and V142 folds 7 PayOS columns into provider_payload (+1), V156 adds allocation_scope: 19
+            assertTrue(columns(schema, "payment_attempts") <= 19);
         } finally {
             try (Statement reset = own.createStatement()) {
                 reset.execute("reset session_replication_role");

@@ -74,7 +74,7 @@ class ClinicalRoundBillingTest {
         invoiceService = new InvoiceServiceImpl(invoices, items, attempts, mock(AppointmentBillingSourceService.class),
                 visits, catalog, authorization, new BillingMapper(), tx, clock, clinical);
         paymentService = new PaymentServiceImpl(invoices, attempts, audit, new PaymentGatewayRegistry(List.of(gateway)),
-                authorization, new BillingMapper(), tx, clock, support, idempotency);
+                authorization, new BillingMapper(), tx, clock, support, idempotency, items, invoiceService);
         when(clinical.requirePayableRound(roundId)).thenReturn(new ClinicalRoundBillingPort.ClinicalRoundBillingSource(roundId, visitId, patient,
                 List.of(new ClinicalRoundBillingPort.PayableOrder(UUID.randomUUID(), serviceId, "Snapshot X-ray", new BigDecimal("150000")),
                         new ClinicalRoundBillingPort.PayableOrder(UUID.randomUUID(), serviceId, "Snapshot MRI", new BigDecimal("350000")))));
@@ -85,6 +85,8 @@ class ClinicalRoundBillingTest {
         when(items.saveAll(any())).thenAnswer(call -> { List<InvoiceItemJpaEntity> rows = call.getArgument(0); itemRows.put(rows.getFirst().getInvoiceId(), rows); return rows; });
         when(items.findAllByInvoiceIdOrderByLineNumber(any())).thenAnswer(call -> itemRows.getOrDefault(call.getArgument(0), List.of()));
         when(items.lockAllByInvoice(any())).thenAnswer(call -> itemRows.getOrDefault(call.getArgument(0), List.of()));
+        when(items.findAllByPaymentAttemptIdOrderByInvoiceIdAscLineNumberAsc(any())).thenAnswer(call -> itemRows.values().stream()
+                .flatMap(List::stream).filter(item -> Objects.equals(item.getPaymentAttemptId(), call.getArgument(0))).toList());
         when(attempts.findAllById(any())).thenAnswer(call -> {
             Set<UUID> ids = new HashSet<>(); ((Iterable<UUID>) call.getArgument(0)).forEach(ids::add);
             return paymentRows.values().stream().filter(row -> ids.contains(row.getId())).toList();
@@ -99,8 +101,10 @@ class ClinicalRoundBillingTest {
         when(idempotency.record(eq(IdempotencyScope.PAYMENT_ATTEMPT), any(), any(), any(), any())).thenAnswer(call ->
                 idempotencyRows.putIfAbsent(call.getArgument(1) + "|" + call.getArgument(2),
                         new IdempotencyReplay(call.getArgument(3), call.getArgument(4), clock.instant())) == null);
-        when(attempts.sumByInvoiceAndStatus(any(), eq(PaymentAttemptStatus.CONFIRMED))).thenAnswer(call -> paymentRows.values().stream()
-                .filter(row -> row.getInvoiceId().equals(call.getArgument(0)) && row.getStatus() == PaymentAttemptStatus.CONFIRMED)
+        // Mirrors sumRegularByInvoiceAndStatus: only single-invoice (INVOICE scope) confirmed attempts count against the paid items.
+        when(attempts.sumRegularByInvoiceAndStatus(any(), eq(PaymentAttemptStatus.CONFIRMED))).thenAnswer(call -> paymentRows.values().stream()
+                .filter(row -> row.getInvoiceId().equals(call.getArgument(0)) && row.getStatus() == PaymentAttemptStatus.CONFIRMED
+                        && row.getAllocationScope() == PaymentAllocationScope.INVOICE)
                 .map(PaymentAttemptJpaEntity::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add));
     }
     @Test void receptionCreatesSnapshotInvoiceWithoutRequiringClosedVisitOrCatalogAndReusesIt() {
@@ -180,7 +184,7 @@ class ClinicalRoundBillingTest {
                 return submitted;
             });
             paymentService = new PaymentServiceImpl(invoices, attempts, audit, new PaymentGatewayRegistry(List.of(gateway)),
-                    authorization, new BillingMapper(), tx, clock, settlementSupport(adapter), idempotency);
+                    authorization, new BillingMapper(), tx, clock, settlementSupport(adapter), idempotency, items, invoiceService);
         }
         ServiceOrderJpaEntity order(String code, String price) {
             return new ServiceOrderJpaEntity(code, roundId, visitId, patient, serviceId, "Snapshot " + code,

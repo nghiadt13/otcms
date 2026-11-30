@@ -188,10 +188,19 @@ class T032AdminResourceMutationPostgresIntegrationTest {
         UUID auditId = jdbc.queryForObject("select id from audit_logs where actor_account_id=? and source='staff_resource_audits' and record_type='WORK_SHIFT' and action='CREATE_STAFF_SHIFT'", UUID.class, adminId);
         assertThrows(DataAccessException.class, () -> jdbc.update("update audit_logs set correlation_id='tampered' where id=?", auditId));
 
+        // A service with an upcoming live booking cannot be deactivated until the impact is resolved (409, nothing written)
+        mvc.perform(delete("/api/v1/admin/clinic-services/{serviceId}", serviceId)
+                        .with(actor(AccountRole.ADMIN, adminId)).with(csrf()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("SERVICE_DEACTIVATION_REQUIRES_IMPACT_CHECK"));
+        assertEquals(1, jdbc.queryForObject("select count(*) from appointments where service_id=? and status='CONFIRMED' and duration_minutes=30 and buffer_minutes=10", Integer.class, serviceId));
+        assertEquals(1, jdbc.queryForObject("select count(*) from clinic_services where id=? and active=true", Integer.class, serviceId));
+
+        // Once the admin cancels that booking, the service can be deactivated
+        jdbc.update("update appointments set status='CANCELLED' where id=?", bookingId);
         mvc.perform(delete("/api/v1/admin/clinic-services/{serviceId}", serviceId)
                         .with(actor(AccountRole.ADMIN, adminId)).with(csrf()))
                 .andExpect(status().isNoContent());
-        assertEquals(1, jdbc.queryForObject("select count(*) from appointments where service_id=? and status='CONFIRMED' and duration_minutes=30 and buffer_minutes=10", Integer.class, serviceId));
         assertEquals(1, jdbc.queryForObject("select count(*) from clinic_services where id=? and active=false", Integer.class, serviceId));
         assertEquals(1, jdbc.queryForObject("select count(*) from audit_logs where entity_id=? and source='service_audits' and action='CHANGE_SERVICE_STATUS'", Integer.class, serviceId));
 

@@ -75,9 +75,10 @@ public interface BillingRefundService {
     /**
      * {@code status} is REFUND_PENDING or REFUNDED; {@code amount} is the item's line total. {@code requestedAt} is set
      * while (or after) the admin's approval was asked for; {@code requestedByAccountId} and {@code requestNote} say by
-     * whom and why.
+     * whom and why. {@code refundNote} is the admin's note given when confirming (null until then or when left blank).
      */
     record Refund(UUID itemId, UUID invoiceId, String invoiceNumber, UUID patientId, String patientName,
             String description, BigDecimal amount, String status, String reason, Instant refundedAt,
-            UUID refundedByAccountId, Instant requestedAt, UUID requestedByAccountId, String requestNote) { }
+            UUID refundedByAccountId, Instant requestedAt, UUID requestedByAccountId, String requestNote,
+            String refundNote) { }
 }

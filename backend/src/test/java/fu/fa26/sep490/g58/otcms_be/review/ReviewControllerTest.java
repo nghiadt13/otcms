@@ -79,8 +79,8 @@ class ReviewControllerTest {
         var created = new MyReview(UUID.randomUUID(), UUID.randomUUID(), java.time.LocalDate.of(2026, 11, 1),
                 5, "A valid review", fu.fa26.sep490.g58.otcms_be.review.model.ReviewStatus.PENDING,
                 null, java.time.OffsetDateTime.now(), new Patient("Patient", "SELF"));
-        when(reviews.eligible(any())).thenReturn(new Items<>(List.of()));
-        when(reviews.mine(any())).thenReturn(new Items<>(List.of()));
+        when(reviews.eligible(any(), anyInt(), anyInt())).thenReturn(new PageItems<>(List.of(), 0, 3, 0, 0));
+        when(reviews.mine(any(), anyInt(), anyInt())).thenReturn(new PageItems<>(List.of(), 0, 3, 0, 0));
         when(reviews.submit(any(), any())).thenReturn(created);
         for (String path : List.of("/api/v1/me/reviews/eligible-visits", "/api/v1/me/reviews", "/api/v1/reviews")) {
             boolean submitting = path.equals("/api/v1/reviews");
@@ -92,8 +92,8 @@ class ReviewControllerTest {
                 else result.andExpect(status().isForbidden());
             }
         }
-        verify(reviews, times(1)).eligible(any());
-        verify(reviews, times(1)).mine(any());
+        verify(reviews, times(1)).eligible(any(), anyInt(), anyInt());
+        verify(reviews, times(1)).mine(any(), anyInt(), anyInt());
         verify(reviews, times(1)).submit(any(), any());
         verifyNoMoreInteractions(reviews);
     }
@@ -102,13 +102,13 @@ class ReviewControllerTest {
         var identity = authentication(new UsernamePasswordAuthenticationToken(
                 new AuthenticatedAccount(currentAccount, AccountRole.PATIENT, UUID.randomUUID()), null,
                 List.of(new SimpleGrantedAuthority("ROLE_PATIENT"))));
-        when(reviews.eligible(currentAccount)).thenReturn(new Items<>(List.of()));
-        when(reviews.mine(currentAccount)).thenReturn(new Items<>(List.of()));
+        when(reviews.eligible(currentAccount, 0, 3)).thenReturn(new PageItems<>(List.of(), 0, 3, 0, 0));
+        when(reviews.mine(currentAccount, 0, 3)).thenReturn(new PageItems<>(List.of(), 0, 3, 0, 0));
         for (String path : List.of("/api/v1/me/reviews/eligible-visits", "/api/v1/me/reviews"))
             mvc.perform(get(path).with(identity).param("accountId", otherAccount.toString()))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
-        verify(reviews).eligible(currentAccount);
-        verify(reviews).mine(currentAccount);
+        verify(reviews).eligible(currentAccount, 0, 3);
+        verify(reviews).mine(currentAccount, 0, 3);
         verifyNoMoreInteractions(reviews);
     }
     private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder patientRequest(String path) {
@@ -190,8 +190,8 @@ class ReviewControllerTest {
                         + "\",\"rating\":5,\"text\":\"A valid review\"}"))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.text").value("A valid review"))
                 .andExpect(jsonPath("$.content").doesNotExist()).andExpect(jsonPath("$.status").value("PENDING"));
-        when(reviews.eligible(any())).thenReturn(new Items<>(List.of()));
-        when(reviews.mine(any())).thenReturn(new Items<>(List.of(created)));
+        when(reviews.eligible(any(), anyInt(), anyInt())).thenReturn(new PageItems<>(List.of(), 0, 3, 0, 0));
+        when(reviews.mine(any(), anyInt(), anyInt())).thenReturn(new PageItems<>(List.of(created), 0, 3, 1, 1));
         mvc.perform(get("/api/v1/me/reviews/eligible-visits").with(actor(AccountRole.PATIENT))).andExpect(status().isOk());
         mvc.perform(get("/api/v1/me/reviews").with(actor(AccountRole.PATIENT))).andExpect(status().isOk());
         mvc.perform(get("/api/v1/admin/reviews/" + id).with(actor(AccountRole.ADMIN))).andExpect(status().isOk());

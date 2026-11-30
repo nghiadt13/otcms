@@ -126,6 +126,11 @@ export function RefundsManagement({
                           {item.requestNote ? `: ${item.requestNote}` : ""}
                         </p>
                       ) : null}
+                      {!isPending && item.refundNote ? (
+                        <p className="text-muted-foreground mt-1 text-xs">
+                          Ghi chú hoàn tiền: {item.refundNote}
+                        </p>
+                      ) : null}
                     </TableCell>
                     <TableCell>
                       {isPending ? (

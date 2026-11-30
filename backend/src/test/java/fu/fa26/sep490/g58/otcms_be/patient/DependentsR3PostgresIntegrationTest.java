@@ -284,15 +284,27 @@ class DependentsR3PostgresIntegrationTest {
     }
     @Test void dependentProfileEditKeepsMedicalHistoryAndItsVersion() throws Exception {
         UUID target = id(add(number, "CCCD", 201).get("profile"), "patientProfileId");
-        mvc.perform(put("/api/v1/patient-profiles/{id}/medical-history", target).with(actor(actor, "PATIENT")).with(csrf())
+        UUID doctor = doctorInCharge(target);
+        mvc.perform(put("/api/v1/patient-profiles/{id}/medical-history", target).with(actor(doctor, "DOCTOR")).with(csrf())
                 .contentType("application/json").content(historyBody(0))).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
         String edit = json.writeValueAsString(Map.of("fullName", name + " Edited", "dateOfBirth", "2000-01-02", "gender", "OTHER",
                 "phone", "0912345678", "address", " HN ", "nationalId", number, "identityDocumentType", "CCCD"));
         mvc.perform(put("/api/v1/me/dependents/{id}", target).with(actor(actor, "PATIENT")).with(csrf())
                 .contentType("application/json").content(edit)).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
         assertEquals("Tien su", jdbc.queryForObject("select conditions from patient_profiles where id=?", String.class, target));
-        mvc.perform(put("/api/v1/patient-profiles/{id}/medical-history", target).with(actor(actor, "PATIENT")).with(csrf())
+        mvc.perform(put("/api/v1/patient-profiles/{id}/medical-history", target).with(actor(doctor, "DOCTOR")).with(csrf())
                 .contentType("application/json").content(historyBody(1))).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(2));
+    }
+    /** Medical-history writes are Doctor-only and need current care: this doctor has an IN_PROGRESS assignment on an OPEN visit. */
+    UUID doctorInCharge(UUID patientProfile) {
+        UUID doctorAccount = account("DOCTOR"), doctor = UUID.randomUUID(), visit = UUID.randomUUID();
+        jdbc.update("insert into staff_profiles(is_doctor, id,account_id,display_name,photo_url,work_contact,specialties,qualifications,biography,consultation_information,publicly_visible,accepting_new_bookings,in_active_directory) "
+                + "values (true, ?,?,'KAN26 Care Doctor','','','','','','',true,true,true)", doctor, doctorAccount);
+        jdbc.update("insert into visits(id,patient_profile_id,source,arrived_at,checked_in_at,created_by_account_id,status) values (?,?,'WALK_IN',?,?,?,'OPEN')",
+                visit, patientProfile, Timestamp.from(NOW), Timestamp.from(NOW), receptionist);
+        jdbc.update("insert into visit_assignments(id,visit_id,doctor_profile_id,starts_at,ends_at,status) values (?,?,?,?,?,'IN_PROGRESS')",
+                UUID.randomUUID(), visit, doctor, Timestamp.from(NOW), Timestamp.from(NOW.plusSeconds(1800)));
+        return doctorAccount;
     }
     String historyBody(long version) throws Exception {
         return json.writeValueAsString(Map.of("conditions", "Tien su", "allergies", "", "procedures", "", "injuries", "",
@@ -305,7 +317,8 @@ class DependentsR3PostgresIntegrationTest {
         profile(null, name, number, "CCCD"); add(number, "CCCD", 409);
         name = "Nguyen An " + letters(); number = digits12();
         profile(null, name.replace("Nguyen", "Nguyễn"), number, "CCCD");
-        add(number, "CCCD", 201);
+        // Accents differ so the name does not match, but this national ID already belongs to that profile: rejected
+        add(number, "CCCD", 409);
     }
     @Test void selectorSelfFirstStableAndRevokedAbsent() throws Exception {
         var a = add(number, "CCCD", 201); UUID revoked = id(a, "linkId");
@@ -396,6 +409,10 @@ class DependentsR3PostgresIntegrationTest {
                 .andExpect(jsonPath("$.patientProfileId").value(target.toString())).andReturn();
         UUID appointment = UUID.fromString(json.readTree(booked.getResponse().getContentAsString()).get("id").asText());
         assertEquals(actor, jdbc.queryForObject("select created_by_account_id from appointments where id=?", UUID.class, appointment));
+        // Unlink is refused while an upcoming live booking exists (409 MSG-42); the booking must be resolved first
+        mvc.perform(delete("/api/v1/me/dependents/{id}", target).with(actor(actor, "PATIENT")).with(csrf()))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("MSG-42"));
+        jdbc.update("update appointments set status='CANCELLED' where id=?", appointment);
         mvc.perform(delete("/api/v1/me/dependents/{id}", target).with(actor(actor, "PATIENT")).with(csrf())).andExpect(status().isNoContent());
         mvc.perform(post("/api/v1/appointments").with(actor(actor, "PATIENT")).with(csrf()).contentType("application/json").content(booking))
                 .andExpect(status().isNotFound());
@@ -443,9 +460,10 @@ class DependentsR3PostgresIntegrationTest {
         jdbc.update("insert into " + schema + ".patient_caregivers(id,requester_account_id,dependent_patient_profile_id,confirming_account_id,state,requested_at,confirmed_at) values (?,?,?,?,'CONFIRMED',now(),now())", link, first, p, second);
         // Install later versions first, then resolve the new lower-number migration out of order.
         // V111 reads care_link_otp_challenges, which V049 creates, so it waits until V049 is applied.
+        // V154 reads medical_history_updated_at, which V111 adds, so it waits with V111.
         var migrationDirectory = java.nio.file.Files.createTempDirectory(java.nio.file.Path.of("target"), "kan26-later-");
         try (var paths = java.nio.file.Files.list(java.nio.file.Path.of("src/main/resources/db/migration"))) {
-            for (var migration : paths.filter(pth -> !pth.getFileName().toString().matches("V(049|111)__.*")).toList())
+            for (var migration : paths.filter(pth -> !pth.getFileName().toString().matches("V(049|111|154)__.*")).toList())
                 java.nio.file.Files.copy(migration, migrationDirectory.resolve(migration.getFileName()));
         }
         Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema)
@@ -453,7 +471,7 @@ class DependentsR3PostgresIntegrationTest {
         var migrated = Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema)
                 .outOfOrder(true).target("49").load().migrate();
         assertEquals(1, migrated.migrationsExecuted);
-        assertEquals(1, Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).outOfOrder(true).load().migrate().migrationsExecuted);
+        assertEquals(2, Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).outOfOrder(true).load().migrate().migrationsExecuted);
         assertNull(jdbc.queryForObject("select relationship from " + schema + ".patient_caregivers where id=?", String.class, link));
         assertNull(jdbc.queryForObject("select verified_at from " + schema + ".patient_caregivers where id=?", Timestamp.class, link));
         assertThrows(Exception.class, () -> jdbc.update("delete from " + schema + ".patient_caregivers where id=?", link));

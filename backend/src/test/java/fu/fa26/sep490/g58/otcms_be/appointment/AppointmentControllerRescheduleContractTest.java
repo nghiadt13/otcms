@@ -106,8 +106,8 @@ class AppointmentControllerRescheduleContractTest {
                 30, 5, NOW.plusSeconds(88500), null, null, NOW, NOW, "Dr A", "Consult",
                 BigDecimal.valueOf(200000), "Patient A", null);
         when(getAppointments.detail(accountId, AccountRole.PATIENT, appointmentId)).thenReturn(summary);
-        when(getAppointments.list(eq(accountId), eq(AccountRole.PATIENT), any(), eq(0), eq(20)))
-                .thenReturn(new AppointmentSearchPage(List.of(summary), 0, 20, 1, 1));
+        when(getAppointments.list(eq(accountId), eq(AccountRole.PATIENT), any(), eq(0), eq(3)))
+                .thenReturn(new AppointmentSearchPage(List.of(summary), 0, 3, 1, 1));
         when(billingStatus.paidStatus(List.of(appointmentId))).thenReturn(Map.of(appointmentId, true));
         when(rescheduleCounts.countPatientReschedules(appointmentId)).thenReturn(1);
         when(rescheduleCounts.countPatientReschedules(List.of(appointmentId))).thenReturn(Map.of(appointmentId, 1));

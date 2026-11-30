@@ -1,4 +1,4 @@
-﻿param([switch] $BackendInIntelliJ)
+﻿param([switch] $BackendInIntelliJ, [switch] $LocalOnly)
 
 $ErrorActionPreference = 'Stop'
 
@@ -46,7 +46,8 @@ function Wait-Http([string]$Url, [int]$Seconds, $Process = $null) {
 }
 
 try {
-    foreach ($path in @($product, $localEnv, $cloudflared)) {
+    $requiredPaths = if ($LocalOnly) { @($product, $localEnv) } else { @($product, $localEnv, $cloudflared) }
+    foreach ($path in $requiredPaths) {
         if (-not (Test-Path -LiteralPath $path)) { throw "Missing required file or folder: $path" }
     }
     # Thư mục node_modules có thể tồn tại nhưng rỗng/hỏng: kiểm tra đúng lệnh `next` và tự cài lại.
@@ -123,20 +124,24 @@ try {
     $cfLog = Join-Path $logDir 'cloudflare.err'
     $publicUrl = $null
     if ($BackendInIntelliJ) {
-        # Keep the current tunnel URL so it matches CORS settings already loaded by IntelliJ.
-        $cloudProcesses = @(Get-CimInstance Win32_Process -Filter "Name='cloudflared.exe'" -ErrorAction SilentlyContinue |
-            Where-Object { $_.CommandLine -match '--url[ =]+http://(localhost|127\.0\.0\.1):(3001|3100)' })
-        if (-not $cloudProcesses.Count) {
-            throw 'No existing Cloudflare tunnel to localhost:3001 was found. Start OTCMS normally once, then rerun with -BackendInIntelliJ.'
+        if (-not $LocalOnly) {
+            # Keep the current tunnel URL so it matches CORS settings already loaded by IntelliJ.
+            $cloudProcesses = @(Get-CimInstance Win32_Process -Filter "Name='cloudflared.exe'" -ErrorAction SilentlyContinue |
+                Where-Object { $_.CommandLine -match '--url[ =]+http://(localhost|127\.0\.0\.1):(3001|3100)' })
+            if (-not $cloudProcesses.Count) {
+                throw 'No existing Cloudflare tunnel to localhost:3001 was found. Start OTCMS normally once, then rerun with -BackendInIntelliJ.'
+            }
+            if (Test-Path -LiteralPath $cfLog) {
+                $match = Select-String -Path $cfLog -Pattern 'https://[a-z0-9-]+\.trycloudflare\.com' | Select-Object -First 1
+                if ($match) { $publicUrl = $match.Matches[0].Value }
+            }
+            if (-not $publicUrl) { throw "Could not read the existing tunnel URL from $cfLog." }
         }
-        if (Test-Path -LiteralPath $cfLog) {
-            $match = Select-String -Path $cfLog -Pattern 'https://[a-z0-9-]+\.trycloudflare\.com' | Select-Object -First 1
-            if ($match) { $publicUrl = $match.Matches[0].Value }
-        }
-        if (-not $publicUrl) { throw "Could not read the existing tunnel URL from $cfLog." }
         if (-not (Wait-Http 'http://localhost:8080/v3/api-docs' 5)) {
             throw 'Backend in IntelliJ is not responding on port 8080. Start its Spring Boot run configuration first.'
         }
+    } elseif ($LocalOnly) {
+        Write-Host 'LocalOnly mode: skipping Cloudflare tunnel.'
     } else {
         Write-Host 'Starting Cloudflare tunnel...'
         $cloudProcess = Start-Process -FilePath $cloudflared -ArgumentList @('tunnel', '--no-autoupdate', '--url', 'http://localhost:3001') `
@@ -153,6 +158,10 @@ try {
         if (-not $publicUrl) { throw "Cloudflare did not provide a URL. See $cfLog" }
     }
 
+    $originList = @('http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:3001', 'http://127.0.0.1:3001')
+    if ($publicUrl) { $originList += $publicUrl }
+    $originsValue = $originList -join ','
+
     $backend = @"
 `$ErrorActionPreference = 'Stop'
 foreach (`$line in Get-Content -LiteralPath '$localEnv' -Encoding UTF8) {
@@ -165,7 +174,7 @@ foreach (`$line in Get-Content -LiteralPath '$localEnv' -Encoding UTF8) {
 `$env:SPRING_DATASOURCE_USERNAME = `$env:OTCMS_DB_USERNAME
 `$env:SPRING_DATASOURCE_PASSWORD = `$env:OTCMS_DB_PASSWORD
 `$env:SERVER_PORT = '8080'
-`$origins = 'http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001,$publicUrl'
+`$origins = '$originsValue'
 `$env:APP_AUTH_PATIENT_ORIGINS = `$origins
 `$env:APP_AUTH_STAFF_ORIGINS = `$origins
 `$env:APP_AUTH_COOKIE_SECURE = 'false'
@@ -177,6 +186,7 @@ foreach (`$line in Get-Content -LiteralPath '$localEnv' -Encoding UTF8) {
 `$env:OTCMS_IMAGING_ORTHANC_BASE_URI = 'http://localhost:8042'
 `$env:OTCMS_IMAGING_ORTHANC_CONNECT_TIMEOUT = 'PT3S'
 `$env:OTCMS_IMAGING_ORTHANC_RESPONSE_TIMEOUT = 'PT30S'
+`$env:MAVEN_ARGS = '-Dmaven.test.skip=true'
 Set-Location '$product\backend'
 & .\mvnw.cmd spring-boot:run
 "@
@@ -197,21 +207,23 @@ Set-Location '$product\frontend'
     $frontendProcess = Start-LoggedPowerShell 'frontend' "$product\frontend" $frontend
     if (-not $BackendInIntelliJ) {
         Write-Host 'Waiting for backend...'
-        if (-not (Wait-Http 'http://localhost:8080/v3/api-docs' 120 $backendProcess)) { throw "Backend did not start. See $logDir\backend.log and backend.err" }
+        if (-not (Wait-Http 'http://localhost:8080/v3/api-docs' 180 $backendProcess)) { throw "Backend did not start. See $logDir\backend.log and backend.err" }
     }
     Write-Host 'Waiting for frontend...'
     if (-not (Wait-Http 'http://localhost:3001/otcms/login' 90 $frontendProcess)) { throw "Frontend did not start. See $logDir\frontend.log and frontend.err" }
-    Write-Host 'Checking Cloudflare...'
-    if (-not (Wait-Http "$publicUrl/otcms/login" 30)) { throw "Cloudflare URL did not respond. See $cfLog" }
+    if ($publicUrl) {
+        Write-Host 'Checking Cloudflare...'
+        if (-not (Wait-Http "$publicUrl/otcms/login" 30)) { throw "Cloudflare URL did not respond. See $cfLog" }
+    }
 
     Write-Host ''
     Write-Host 'OTCMS is ready.' -ForegroundColor Green
     Write-Host 'Database: otcms_dev'
     if ($BackendInIntelliJ) { Write-Host 'Backend:  IntelliJ on port 8080' }
     Write-Host 'Local:    http://localhost:3001/otcms/login'
-    Write-Host "Public:   $publicUrl/otcms/login"
+    if ($publicUrl) { Write-Host "Public:   $publicUrl/otcms/login" }
     Write-Host "Logs:     $logDir"
-    Write-Host 'Keep the public URL private. It changes whenever the tunnel restarts.'
+    if ($publicUrl) { Write-Host 'Keep the public URL private. It changes whenever the tunnel restarts.' }
 } catch {
     foreach ($processId in $started) { Stop-ProcessTree $processId }
     Write-Host "Could not start OTCMS: $($_.Exception.Message)" -ForegroundColor Red

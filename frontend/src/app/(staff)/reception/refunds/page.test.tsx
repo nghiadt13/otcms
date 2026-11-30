@@ -20,6 +20,7 @@ const refund = {
   requestedAt: null,
   requestedByAccountId: null,
   requestNote: null,
+  refundNote: null,
 };
 
 beforeEach(() => {

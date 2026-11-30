@@ -62,7 +62,7 @@ class BillingRefundControllerTest {
     private BillingRefundService.Refund refund(UUID itemId, String status) {
         return new BillingRefundService.Refund(itemId, UUID.randomUUID(), "INV-1", UUID.randomUUID(), "Patient",
                 "Consultation fee", BigDecimal.TEN, status, "Doctor on leave", null, null,
-                Instant.parse("2026-11-29T02:00:00Z"), UUID.randomUUID(), "At the desk");
+                Instant.parse("2026-11-29T02:00:00Z"), UUID.randomUUID(), "At the desk", null);
     }
 
     @Test void adminApprovesTheRefundAndHisAccountReachesTheService() throws Exception {

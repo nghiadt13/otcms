@@ -65,6 +65,8 @@ class DoctorCoreProductionWiringTest {
     private AnnotationConfigWebApplicationContext context;
     private final UUID visitId = UUID.randomUUID(), patientId = UUID.randomUUID(), doctorId = UUID.randomUUID();
     private final UUID accountId = UUID.randomUUID(), serviceId = UUID.randomUUID();
+    /** Luật mới: một lượt khám không đặt trùng dịch vụ còn hiệu lực, nên các đơn trong test dùng dịch vụ khác nhau. */
+    private final List<UUID> serviceIds = List.of(serviceId, UUID.randomUUID(), UUID.randomUUID());
     private final Map<UUID, ServiceOrderJpaEntity> orderRows = new LinkedHashMap<>();
     private final Map<UUID, ClinicalOrderingRoundJpaEntity> roundRows = new LinkedHashMap<>();
     private final Map<UUID, ClinicalServiceOrderExecutionPort.ImagingExecution> diagnosticRows = new LinkedHashMap<>();
@@ -87,6 +89,12 @@ class DoctorCoreProductionWiringTest {
                 new BigDecimal("250000"), 30, 0, false, true);
         catalogService.updateCatalogDetails("MRI", null, List.of());
         when(bean(ClinicServiceRepository.class).findById(serviceId)).thenReturn(Optional.of(catalogService));
+        for (UUID extra : serviceIds.subList(1, serviceIds.size())) {
+            var extraService = new ClinicServiceJpaEntity(extra, "Knee MRI " + extra, "", ClinicServiceType.IMAGING,
+                    new BigDecimal("250000"), 30, 0, false, true);
+            extraService.updateCatalogDetails("MRI", null, List.of());
+            when(bean(ClinicServiceRepository.class).findById(extra)).thenReturn(Optional.of(extraService));
+        }
         var orders = bean(ServiceOrderRepository.class);
         when(orders.save(any())).thenAnswer(call -> { assertInTransaction(); var row = (ServiceOrderJpaEntity) call.getArgument(0); orderRows.put(row.getId(), row); return row; });
         when(orders.findById(any())).thenAnswer(call -> Optional.ofNullable(orderRows.get(call.getArgument(0))));
@@ -157,9 +165,13 @@ class DoctorCoreProductionWiringTest {
     private long replayCount() { return records.size(); }
     private static String recordKey(Object scope, Object owner, Object key) { return scope + "|" + owner + "|" + key; }
     private static void assertInTransaction() { assertTrue(TransactionSynchronizationManager.isActualTransactionActive()); }
-    private ImagingRequestCommand command(String key, int count) {
-        return new ImagingRequestCommand(visitId, doctorId, key, Collections.nCopies(count,
-                new ImagingOrderRequest(serviceId, "Meniscal injury", "RIGHT_KNEE", "AP/lateral")), true);
+    private ImagingRequestCommand command(String key, int count) { return command(key, count, 0); }
+    private ImagingRequestCommand command(String key, int count, int firstService) {
+        var orders = new java.util.ArrayList<ImagingOrderRequest>();
+        for (int i = 0; i < count; i++) {
+            orders.add(new ImagingOrderRequest(serviceIds.get(firstService + i), "Meniscal injury", "RIGHT_KNEE", "AP/lateral"));
+        }
+        return new ImagingRequestCommand(visitId, doctorId, key, orders, true);
     }
 
     @Test void allProductionControllersAndRequiredAdaptersWireWithExactlyOneUc38Post() {
@@ -188,7 +200,7 @@ class DoctorCoreProductionWiringTest {
         assertTrue(replay.replayed()); assertEquals(created.round(), replay.round()); assertEquals(0, diagnosticRows.size());
         verify(bean(ClinicalServiceOrderExecutionPort.class), never()).assignImagingRoom(any(), any(), any(), any(), any(), any(), any());
         verifyNoInteractions(bean(ClinicServiceRepository.class));
-        service.submit(command("different-key", 1)); assertEquals(2, roundCount()); assertEquals(0, diagnosticRows.size());
+        service.submit(command("different-key", 1, 2)); assertEquals(2, roundCount()); assertEquals(0, diagnosticRows.size());
     }
 
     @Test void doctorSubmissionDoesNotDependOnDiagnosticAvailability() {
@@ -345,6 +357,7 @@ class DoctorCoreProductionWiringTest {
     @Import({ClinicalRoundWorkflowController.class, ClinicalRoundWorkflowServiceImpl.class, DiagnosticOrderStatusQueryServiceImpl.class,
             fu.fa26.sep490.g58.otcms_be.patient.service.impl.PatientClinicalIdentityQueryServiceImpl.class, ClinicalImagingRequestController.class, ClinicalExaminationController.class, AfterVisitAdviceController.class,
             ClinicalPastMedicalRecordsController.class, ClinicalPastMedicalRecordsServiceImpl.class,
+            ClinicalLaboratoryHistoryQueryServiceImpl.class, LaboratoryDraftServiceImpl.class,
             fu.fa26.sep490.g58.otcms_be.patient.integration.diagnostic.PatientDiagnosticHistoryAdapter.class,
             VisitPatientHistoryQueryServiceImpl.class, ClinicalExaminationHistoryQueryServiceImpl.class,
             ClinicalMedicalDocumentHistoryQueryServiceImpl.class, DiagnosticPatientHistoryQueryServiceImpl.class,
@@ -370,6 +383,8 @@ class DoctorCoreProductionWiringTest {
     static class ProductionConfiguration {
         /** Visit-owned exam queue move is a side-effect boundary here; the real adapter needs the queue repositories. */
         @Bean VisitConclusionPort visitConclusions() { return mock(VisitConclusionPort.class); }
+        /** Refund/void billing is a side-effect boundary here; the real adapter needs the billing ledger repositories. */
+        @Bean ClinicalOrderCancellationBillingPort cancellationBilling() { return mock(ClinicalOrderCancellationBillingPort.class); }
         @Bean fu.fa26.sep490.g58.otcms_be.visit.service.VisitReviewSourceService visitSources() {
             return mock(fu.fa26.sep490.g58.otcms_be.visit.service.VisitReviewSourceService.class);
         }

@@ -199,17 +199,21 @@ class CancelAppointmentT025PostgresIntegrationTest {
     }
 
     @Test
-    void patientCannotSelfCancelPaidAppointmentWhileAdminStillCan() throws Exception {
+    void patientCannotSelfCancelPaidAppointmentInsideTwoHoursWhileAdminStillCan() throws Exception {
         UUID invoiceId = UUID.randomUUID();
         jdbc.update("insert into invoices (id, invoice_number, patient_profile_id, appointment_id, source_type, "
                         + "source_fingerprint, status, created_by_account_id) values (?, ?, ?, ?, 'APPOINTMENT', ?, 'PAID', ?)",
                 invoiceId, "INV-T025-" + invoiceId.toString().substring(0, 8), patientProfile, appointment,
-                "fp-" + invoiceId, patientAccount);
+                java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                        .digest(("fp-" + invoiceId).getBytes(java.nio.charset.StandardCharsets.UTF_8))), patientAccount);
+        Instant soon = NOW.plusSeconds(60 * 60L);
+        jdbc.update("update appointments set start_time = ?, end_time = ? where id = ?",
+                Timestamp.from(soon), Timestamp.from(soon.plusSeconds(1800)), appointment);
 
         mvc.perform(post("/api/v1/appointments/{id}/cancel", appointment)
                         .with(actor(patientAccount, AccountType.PATIENT)).with(csrf())
                         .contentType("application/json").content("{}"))
-                .andExpect(status().isConflict())
+                .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.error.code").value("MSG-32"));
         assertEquals("CONFIRMED", jdbc.queryForObject("select status from appointments where id = ?", String.class, appointment));
 

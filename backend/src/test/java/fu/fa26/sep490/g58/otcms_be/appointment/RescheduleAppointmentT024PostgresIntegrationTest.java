@@ -142,13 +142,13 @@ class RescheduleAppointmentT024PostgresIntegrationTest {
     }
 
     @Test
-    void patientCannotRescheduleUnpaidBookingAndNothingIsWritten() throws Exception {
+    void patientCannotRescheduleBookingAndNothingIsWritten() throws Exception {
         mvc.perform(patch("/api/v1/appointments/{id}/reschedule", appointment)
                         .with(actor(patientAccount, AccountType.PATIENT)).with(csrf())
                         .header("X-Correlation-ID", CORRELATION).contentType("application/json")
                         .content("{\"startTime\":\"" + TARGET_START + "\"}"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error.code").value("MSG-32"));
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("MSG-50"));
         assertEquals(OLD_START, jdbc.queryForObject("select start_time from appointments where id = ?", Timestamp.class,
                 appointment).toInstant());
         assertEquals(0, jdbc.queryForObject("select count(*) from audit_logs where source = 'appointment_audits' and entity_id = ? "
@@ -156,7 +156,7 @@ class RescheduleAppointmentT024PostgresIntegrationTest {
     }
 
     @Test
-    void patientCanReschedulePaidBookingUpToTwoTimesWithoutCountingStaffReschedules() throws Exception {
+    void patientSelfRescheduleIsForbiddenAndStaffRescheduleDoesNotCountAgainstPatient() throws Exception {
         insertPaidInvoice(appointment, patientProfile, patientAccount);
         Instant thirdSlot = Instant.parse("2026-10-16T04:00:00Z");
 
@@ -169,63 +169,24 @@ class RescheduleAppointmentT024PostgresIntegrationTest {
                 .andExpect(jsonPath("$.patientRescheduleCount").value(0))
                 .andExpect(jsonPath("$.remainingReschedules").value(2));
 
-        // Same slot (current doctor + current startTime) is rejected with 400 MSG-31
+        // Patients may not reschedule their own booking, paid or not: 403 MSG-50 and nothing moves
         mvc.perform(patch("/api/v1/appointments/{id}/reschedule", appointment)
                         .with(actor(patientAccount, AccountType.PATIENT)).with(csrf())
                         .contentType("application/json")
-                        .content("{\"startTime\":\"" + TARGET_START + "\",\"doctorId\":\"" + doctorProfile + "\"}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("MSG-31"));
-
-        // Patient 1st reschedule (no reason required)
-        mvc.perform(patch("/api/v1/appointments/{id}/reschedule", appointment)
-                        .with(actor(patientAccount, AccountType.PATIENT)).with(csrf())
-                        .header("X-Correlation-ID", CORRELATION).contentType("application/json")
                         .content("{\"startTime\":\"" + OLD_START + "\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.examFeePaid").value(true))
-                .andExpect(jsonPath("$.patientRescheduleCount").value(1))
-                .andExpect(jsonPath("$.remainingReschedules").value(1))
-                .andExpect(jsonPath("$.maxPatientReschedules").value(2));
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("MSG-50"));
+        assertEquals(TARGET_START, jdbc.queryForObject("select start_time from appointments where id = ?", Timestamp.class,
+                appointment).toInstant());
 
-        // Patient 2nd reschedule (switch to another eligible doctor at same time)
-        replacementAccount = account("DOCTOR", "replacement-p");
-        replacementProfile = UUID.randomUUID();
-        jdbc.update("insert into staff_profiles (is_doctor, id, account_id, display_name, photo_url, work_contact, specialties, "
-                        + "qualifications, biography, consultation_information, publicly_visible, accepting_new_bookings, in_active_directory) "
-                        + "values (true, ?, ?, 'Replacement P', '', 'private', '', '', '', '', true, true, true)",
-                replacementProfile, replacementAccount);
-        jdbc.update("insert into doctor_services (doctor_profile_id, service_id, active) values (?, ?, true)",
-                replacementProfile, service);
-        jdbc.update("insert into work_shifts (id, staff_profile_id, starts_at, ends_at) values (?, ?, ?, ?)",
-                UUID.randomUUID(), replacementProfile, Timestamp.from(Instant.parse("2026-10-16T02:00:00Z")),
-                Timestamp.from(Instant.parse("2026-10-16T05:00:00Z")));
-
-        mvc.perform(patch("/api/v1/appointments/{id}/reschedule", appointment)
-                        .with(actor(patientAccount, AccountType.PATIENT)).with(csrf())
-                        .contentType("application/json")
-                        .content("{\"startTime\":\"" + OLD_START + "\",\"doctorId\":\"" + replacementProfile + "\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.doctorId").value(replacementProfile.toString()))
-                .andExpect(jsonPath("$.patientRescheduleCount").value(2))
-                .andExpect(jsonPath("$.remainingReschedules").value(0));
-
-        // Patient 3rd attempt blocked (409 MSG-32)
-        mvc.perform(patch("/api/v1/appointments/{id}/reschedule", appointment)
-                        .with(actor(patientAccount, AccountType.PATIENT)).with(csrf())
-                        .contentType("application/json")
-                        .content("{\"startTime\":\"" + thirdSlot + "\"}"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error.code").value("MSG-32"));
-
-        // Receptionist still has no 2-time limit
+        // Receptionist is not limited, and staff reschedules keep the patient counter at zero
         mvc.perform(patch("/api/v1/appointments/{id}/reschedule", appointment)
                         .with(actor(receptionistAccount, AccountType.RECEPTIONIST)).with(csrf())
                         .contentType("application/json")
                         .content("{\"startTime\":\"" + thirdSlot + "\",\"reason\":\"Staff override\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.patientRescheduleCount").value(2))
-                .andExpect(jsonPath("$.remainingReschedules").value(0));
+                .andExpect(jsonPath("$.patientRescheduleCount").value(0))
+                .andExpect(jsonPath("$.remainingReschedules").value(2));
     }
 
     @Test
@@ -256,7 +217,7 @@ class RescheduleAppointmentT024PostgresIntegrationTest {
         mvc.perform(patch("/api/v1/appointments/{id}/reschedule", appointment)
                         .with(actor(otherPatientAccount, AccountType.PATIENT)).with(csrf()).contentType("application/json")
                         .content("{\"startTime\":\"" + TARGET_START + "\"}"))
-                .andExpect(status().isNotFound()).andExpect(jsonPath("$.error.code").value("MSG-29"));
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("MSG-50"));
         mvc.perform(patch("/api/v1/appointments/{id}/reschedule", appointment)
                         .with(actor(receptionistAccount, AccountType.RECEPTIONIST)).with(csrf()).contentType("application/json")
                         .content("{\"startTime\":\"" + TARGET_START + "\",\"reason\":\" \"}"))

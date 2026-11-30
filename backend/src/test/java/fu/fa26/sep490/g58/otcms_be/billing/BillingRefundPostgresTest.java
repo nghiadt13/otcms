@@ -123,6 +123,8 @@ class BillingRefundPostgresTest extends HoldBillingTestSupport {
         assertEquals("REFUNDED", done.status());
         assertEquals("Hold Billing Patient", done.patientName());
         assertNotNull(done.refundedAt());
+        assertEquals("Paid back in cash at the desk", done.refundNote());
+        assertEquals("Paid back in cash at the desk", jdbc.queryForObject("select refund_note from invoice_items where id = ?", String.class, item));
         assertEquals(doctorAccountId, jdbc.queryForObject("select refunded_by_account_id from invoice_items where id = ?", UUID.class, item));
         assertEquals(1, jdbc.queryForObject("select count(*) from audit_logs where action = 'REFUND_CONFIRMED' "
                 + "and record_type = 'INVOICE_ITEM' and entity_id = ? and actor_account_id = ?", Integer.class, item, doctorAccountId));
@@ -175,6 +177,7 @@ class BillingRefundPostgresTest extends HoldBillingTestSupport {
         assertEquals("REFUNDED", done.status());
         assertEquals("REFUNDED", refundStatus(item));
         assertEquals(receptionistAccountId, done.requestedByAccountId());
+        assertEquals("Paid back in cash", done.refundNote());
         for (String action : List.of("REFUND_REQUESTED", "REFUND_REJECTED", "REFUND_CONFIRMED")) {
             assertTrue(jdbc.queryForObject("select count(*) from audit_logs where action = ? and record_type = 'INVOICE_ITEM' "
                     + "and entity_id = ?", Integer.class, action, item) >= 1, action);
