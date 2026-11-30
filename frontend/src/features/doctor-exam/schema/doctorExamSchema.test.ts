@@ -48,21 +48,28 @@ describe("luật hoàn thành ghi nhận khám (UC37, UC42)", () => {
     expect(validateForCompletion(FULL)).toEqual({});
   });
 
-  it("thiếu chấn thương hoặc hướng điều trị báo MSG-39 ở từng trường", () => {
+  it("thiếu trường chấn thương báo MSG-39 ở từng trường", () => {
     const errors = validateForCompletion({
       ...FULL,
       injurySide: "",
       injuryDescription: " ",
-      treatmentDirections: [],
     });
     expect(Object.keys(errors).sort()).toEqual([
       "injuryDescription",
       "injurySide",
-      "treatmentDirections",
     ]);
     expect(Object.values(errors)).toEqual(
-      Array(3).fill(formatAppMessage("MSG-39")),
+      Array(2).fill(formatAppMessage("MSG-39")),
     );
+  });
+
+  it("hướng điều trị là tùy chọn khi hoàn thành", () => {
+    expect(validateForCompletion({ ...FULL, treatmentDirections: [] })).toEqual(
+      {},
+    );
+    expect(
+      validateForCompletion({ ...FULL, treatmentDirections: undefined }),
+    ).toEqual({});
   });
 
   it("thiếu trường hoặc không có chẩn đoán chính bị báo từng trường", () => {

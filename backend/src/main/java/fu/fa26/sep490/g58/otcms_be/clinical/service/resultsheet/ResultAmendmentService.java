@@ -82,6 +82,10 @@ public class ResultAmendmentService {
         var now = clock.instant();
         if (request.examination() != null) amendExamination(exam, request.examination(), before, after, now);
         if (request.advice() != null) amendAdvice(exam, request.advice(), before, after, now);
+        if (request.examination() != null || request.advice() != null) {
+            ClinicalExamFieldRules.requireAdviceMatchesDirections(directionsOf(exam),
+                    exam.getHomeCareAdvice(), exam.getRehabilitationAdvice());
+        }
         examinations.saveAndFlush(exam);
         if (request.prescription() != null) amendPrescription(visitId, request.prescription(), before, after);
 
@@ -139,8 +143,10 @@ public class ResultAmendmentService {
 
     private void amendAdvice(ClinicalExaminationJpaEntity exam, AdviceRequest body, Map<String, Object> before,
             Map<String, Object> after, java.time.Instant now) {
+        // Lời dặn rỗng chỉ hợp lệ khi để xóa lời dặn đã có (ví dụ để bỏ chọn một hướng điều trị).
         if (blank(body.homeCareAdvice()) && blank(body.activityAdvice()) && blank(body.rehabilitationAdvice())
-                && blank(body.warningSigns()) && blank(body.followUpRecommendation()) && body.followUpDate() == null) {
+                && blank(body.warningSigns()) && blank(body.followUpRecommendation()) && body.followUpDate() == null
+                && !hasStoredAdvice(exam)) {
             throw error("MSG-39");
         }
         ClinicalFollowUpDateRule.requireNotPastWhenChanged(body.followUpDate(), exam.getFollowUpDate(), now);
@@ -156,6 +162,12 @@ public class ResultAmendmentService {
         }
         after.put("advice", adviceState(body.homeCareAdvice(), body.activityAdvice(), body.rehabilitationAdvice(),
                 body.warningSigns(), body.followUpRecommendation(), exam.getFollowUpIndicated(), exam.getFollowUpDate()));
+    }
+
+    private static boolean hasStoredAdvice(ClinicalExaminationJpaEntity exam) {
+        return !blank(exam.getHomeCareAdvice()) || !blank(exam.getActivityAdvice())
+                || !blank(exam.getRehabilitationAdvice()) || !blank(exam.getWarningSigns())
+                || !blank(exam.getFollowUpRecommendation()) || exam.getFollowUpDate() != null;
     }
 
     private void amendPrescription(UUID visitId, PrescriptionAmendment body, Map<String, Object> before, Map<String, Object> after) {

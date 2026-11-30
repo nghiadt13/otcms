@@ -16,7 +16,7 @@ class ResultSheetPdfRendererTest {
         try (var document = Loader.loadPDF(bytes)) {
             String text = new PDFTextStripper().getText(document);
             assertTrue(text.contains("Nguyễn Thị Ánh"), text);
-            assertTrue(text.contains("Lời dặn: Nghỉ ngơi và tái khám ?"), text);
+            assertTrue(text.contains("Nghỉ ngơi và tái khám ?"), text);
         }
     }
 
@@ -35,13 +35,41 @@ class ResultSheetPdfRendererTest {
         try (var document = Loader.loadPDF(bytes)) {
             String text = new PDFTextStripper().getText(document);
             assertTrue(document.getNumberOfPages() > 1);
-            assertTrue(text.contains("PHIẾU KẾT QUẢ KHÁM BỆNH"), text);
+            assertTrue(text.contains("PHIẾU KHÁM BỆNH"), text);
             assertTrue(text.contains("Nguyễn Thị Ánh"), text);
             assertTrue(text.contains("Đau khớp gối bên phải"), text);
-            assertTrue(text.contains("Xét nghiệm: —"), text);
-            assertTrue(text.contains("Mô tả chấn thương: Sưng gối"), text);
-            assertTrue(text.contains("Hướng điều trị: Chăm sóc tại nhà"), text);
+            assertTrue(text.contains("Xét nghiệm"), text);
+            assertTrue(text.contains("Mô tả chấn thương"), text);
+            assertTrue(text.contains("Sưng gối"), text);
+            assertTrue(text.contains("Hướng điều trị"), text);
+            assertTrue(text.contains("Chăm sóc tại nhà"), text);
             assertTrue(text.contains("Trần Thị Hương"), text);
+        }
+    }
+
+    @Test
+    void rendersLaboratoryTableWithEvaluationAndImagingSubHeading() throws Exception {
+        List<String> lines = List.of(
+                "II. CẬN LÂM SÀNG",
+                "A. Xét nghiệm",
+                "LAB|1|Hồng cầu (RBC)|4,8|T/L|4,2 – 5,8|Trong khoảng|0",
+                "LAB|2|Bạch cầu (WBC)|12,0|G/L|4,0 – 10,0|Cao|1",
+                "B. Chẩn đoán hình ảnh",
+                "MRI (Khớp gối trái): bình thường",
+                "Bác sĩ: Trần Thị Hương");
+
+        byte[] bytes = new ResultSheetPdfRenderer().render(new ResultSheetPdfRenderer.Snapshot("Nguyễn Thị Ánh", lines));
+        try (var document = Loader.loadPDF(bytes)) {
+            String text = new PDFTextStripper().getText(document);
+            assertTrue(text.contains("Chỉ số xét nghiệm"), text);
+            assertTrue(text.contains("Tham chiếu"), text);
+            assertTrue(text.contains("Đánh giá"), text);
+            assertTrue(text.contains("Hồng cầu (RBC)"), text);
+            assertTrue(text.contains("Bạch cầu (WBC)"), text);
+            assertTrue(text.contains("12,0"), text);
+            assertTrue(text.contains("Cao"), text);
+            assertTrue(text.contains("B. Chẩn đoán hình ảnh"), text);
+            assertTrue(text.contains("bình thường"), text);
         }
     }
 }

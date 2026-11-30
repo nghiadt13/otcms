@@ -1,6 +1,8 @@
 package fu.fa26.sep490.g58.otcms_be.clinical.service;
 
 import fu.fa26.sep490.g58.otcms_be.clinical.exception.ClinicalOperationException;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -10,8 +12,8 @@ import java.util.stream.Collectors;
 
 /**
  * Quy tắc cho trường khám chỉnh hình: chấn thương (UC-37, BR-39: vị trí, bên, cơ chế, mô tả) và hướng điều trị (UC-42, BR-40).
- * Bản nháp được lưu khi còn thiếu trường. Khi bác sĩ hoàn thành khám hoặc sửa kết quả thì vị trí, bên, cơ chế, mô tả
- * và hướng điều trị đều bắt buộc; vi phạm trả MSG-39.
+ * Bản nháp được lưu khi còn thiếu trường. Khi bác sĩ hoàn thành khám hoặc sửa kết quả thì vị trí, bên, cơ chế và mô tả
+ * bắt buộc; vi phạm trả MSG-39. Hướng điều trị là tùy chọn (đơn thuốc đã bắt buộc riêng); nếu chọn thì phải hợp lệ.
  */
 public final class ClinicalExamFieldRules {
     /** Mã bên chấn thương (cột injury_side, CHECK V136) và nhãn tiếng Việt theo thứ tự hiển thị trên form. */
@@ -40,8 +42,7 @@ public final class ClinicalExamFieldRules {
         String code = trimToNull(side);
         String cause = trimToNull(mechanism);
         String detail = trimToNull(description);
-        if (required && (site == null || !isSide(code) || cause == null || detail == null
-                || directions == null || directions.isEmpty())) {
+        if (required && (site == null || !isSide(code) || cause == null || detail == null)) {
             throw invalid();
         }
         if ((code != null && !isSide(code)) || tooLong(site, BODY_SITE_MAX)
@@ -52,6 +53,24 @@ public final class ClinicalExamFieldRules {
                 || new HashSet<>(directions).size() != directions.size())) {
             throw invalid();
         }
+    }
+
+    /**
+     * Lời dặn chăm sóc tại nhà và phục hồi chức năng chỉ hợp lệ khi bản khám đã chọn hướng điều trị tương ứng
+     * (HOME_CARE, PHYSICAL_THERAPY). Gọi khi lưu lời dặn, khi lưu hoặc sửa bản khám và khi sửa kết quả; vi phạm trả MSG-39.
+     */
+    public static void requireAdviceMatchesDirections(Collection<String> directions, String homeCareAdvice,
+            String rehabilitationAdvice) {
+        Collection<String> chosen = directions == null ? List.of() : directions;
+        if ((hasText(homeCareAdvice) && !chosen.contains("HOME_CARE"))
+                || (hasText(rehabilitationAdvice) && !chosen.contains("PHYSICAL_THERAPY"))) {
+            throw invalid();
+        }
+    }
+
+    /** Hướng điều trị lưu trong cột text[] dưới dạng danh sách; null khi chưa chọn. */
+    public static List<String> directionsOf(String[] directions) {
+        return directions == null ? null : Arrays.asList(directions);
     }
 
     /** Cắt khoảng trắng; chuỗi rỗng thành null. */
@@ -73,6 +92,10 @@ public final class ClinicalExamFieldRules {
     public static String directionText(List<String> directions) {
         if (directions == null || directions.isEmpty()) return "";
         return directions.stream().map(DIRECTION_LABELS::get).collect(Collectors.joining(", "));
+    }
+
+    private static boolean hasText(String text) {
+        return text != null && !text.isBlank();
     }
 
     private static boolean isSide(String side) {

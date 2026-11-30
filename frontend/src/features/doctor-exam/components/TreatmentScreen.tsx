@@ -54,6 +54,11 @@ export function TreatmentScreen() {
                 ? "Cần lưu ghi nhận khám (tab Khám bệnh) trước khi ghi lời dặn."
                 : undefined
             }
+            treatmentDirections={
+              noExamination
+                ? null
+                : (examination.data?.treatmentDirections ?? null)
+            }
             onSaved={advice.refresh}
           />
           <PrescriptionForm

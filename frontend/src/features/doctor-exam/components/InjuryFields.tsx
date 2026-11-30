@@ -26,6 +26,7 @@ export function InjuryFields({
   onSet,
   idPrefix = "",
   disabled = false,
+  lockedDirections = [],
 }: {
   input: ExaminationInput;
   errors: Partial<Record<ExaminationField, string>>;
@@ -36,6 +37,8 @@ export function InjuryFields({
   /** Tiền tố id để hai form trên cùng màn hình không trùng id. */
   idPrefix?: string;
   disabled?: boolean;
+  /** Hướng điều trị đang được lời dặn dùng đến: không cho bỏ chọn cho tới khi xóa lời dặn. */
+  lockedDirections?: readonly TreatmentDirection[];
 }) {
   const directions = input.treatmentDirections ?? [];
   const toggleDirection = (code: TreatmentDirection, checked: boolean) =>
@@ -108,21 +111,31 @@ export function InjuryFields({
       <fieldset disabled={disabled} className="space-y-2">
         <legend className="text-sm font-medium">Hướng điều trị</legend>
         <div className="grid gap-2 sm:grid-cols-2">
-          {TREATMENT_DIRECTIONS.map((direction) => (
-            <label
-              key={direction.value}
-              className="flex items-center gap-2 text-sm"
-            >
-              <Checkbox
-                disabled={disabled}
-                checked={directions.includes(direction.value)}
-                onCheckedChange={(checked) =>
-                  toggleDirection(direction.value, checked === true)
-                }
-              />
-              {direction.label}
-            </label>
-          ))}
+          {TREATMENT_DIRECTIONS.map((direction) => {
+            const checked = directions.includes(direction.value);
+            const locked =
+              checked && lockedDirections.includes(direction.value);
+            return (
+              <div key={direction.value} className="space-y-1">
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    disabled={disabled || locked}
+                    checked={checked}
+                    onCheckedChange={(next) =>
+                      toggleDirection(direction.value, next === true)
+                    }
+                  />
+                  {direction.label}
+                </label>
+                {locked ? (
+                  <p className="pl-6 text-xs text-muted-foreground">
+                    Đã có lời dặn tương ứng ở tab Điều trị; xóa lời dặn đó trước
+                    khi bỏ chọn.
+                  </p>
+                ) : null}
+              </div>
+            );
+          })}
         </div>
         <FieldError message={errors.treatmentDirections} />
       </fieldset>
