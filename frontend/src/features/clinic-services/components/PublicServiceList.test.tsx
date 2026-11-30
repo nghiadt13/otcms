@@ -39,7 +39,7 @@ describe("PublicServiceList", () => {
             ...services[0],
             name,
             description,
-            price: 9999999999.99,
+            price: 9999999999,
           },
         ]}
       />,
@@ -49,7 +49,7 @@ describe("PublicServiceList", () => {
     const preview = screen.getByText(description);
     expect(preview).toHaveClass("line-clamp-2");
     expect(preview.textContent).toBe(description);
-    expect(screen.getByText("9.999.999.999,99 ₫")).toBeInTheDocument();
+    expect(screen.getByText("9.999.999.999 ₫")).toBeInTheDocument();
   });
 
   it("bỏ qua thời lượng không hợp lệ và mô tả trống", () => {

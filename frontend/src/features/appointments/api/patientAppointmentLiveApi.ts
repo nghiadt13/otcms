@@ -9,6 +9,7 @@ import type { AppointmentStatus } from "@/lib/domain/clinicVisit";
 import type { RescheduleSlot } from "../components/RescheduleAppointmentDialog";
 import { vnIsoOf } from "../schema/bookingTime";
 import { isPatientCancellable } from "../schema/patientCancelWindow";
+import { effectiveAppointmentStatus } from "@/lib/domain/effectiveAppointmentStatus";
 import type {
   PatientAppointment,
   PatientAppointmentAction,
@@ -120,7 +121,12 @@ function toPatientAppointment(
   // Lịch đã bắt đầu mà chưa thanh toán được đóng như lịch đã hủy. Nếu đã trả,
   // giữ trạng thái để nhân viên xử lý nhưng không cho người bệnh thao tác tiếp.
   const status =
-    backendStatus === "BOOKED" && expired && !feePaid
+    effectiveAppointmentStatus(
+      dto.status,
+      dto.startTime,
+      dto.examFeePaid,
+      now,
+    ) === "CANCELLED"
       ? "CANCELLED"
       : backendStatus;
   return {
