@@ -108,6 +108,20 @@ export function listDoctorExamQueue(): Promise<{
   );
 }
 
+export function listDoctorVisitHistory(
+  search: string,
+  page: number,
+  signal: AbortSignal,
+  patientProfileId?: string,
+) {
+  const query = new URLSearchParams({ search, page: String(page) });
+  if (patientProfileId) query.set("patientProfileId", patientProfileId);
+  return apiRequest<{ items: DoctorExamQueueItem[]; hasMore: boolean }>(
+    `/api/v1/doctor/visit-history?${query}`,
+    { signal },
+  );
+}
+
 /** Bác sĩ đang trong ca, kèm phòng và số lượt chờ (A3). Danh sách rỗng thì không tạo được walk-in. */
 export function listOnShiftDoctors(): Promise<{ items: OnShiftDoctor[] }> {
   return apiRequest<{ items: OnShiftDoctor[] }>(

@@ -8,7 +8,7 @@ import {
   Stethoscope,
 } from "lucide-react";
 import type { SidebarNavGroupData } from "@/components/shell/SidebarNavGroup";
-import { DOCTOR_ROUTES } from "@/lib/routes/doctorRoutes";
+import { DOCTOR_ROUTES, doctorVisitHref } from "@/lib/routes/doctorRoutes";
 import type { DoctorScreenPart } from "./doctorNavigation";
 
 export type DoctorVisitNavItem = {
@@ -30,7 +30,7 @@ export type DoctorVisitNavItem = {
 //  - UC36 hoàn tất, phiếu kết quả UC39 và sửa kết quả UC38 là giai đoạn kết thúc lượt khám.
 // Sidebar chuyển sang danh sách này khi bác sĩ mở một lượt khám từ "Bệnh nhân hôm nay".
 // Khi dựng màn thật, tạo `visits/[visitId]/<section>/page.tsx` để thay trang chờ chung.
-export const doctorVisitNavItems: DoctorVisitNavItem[] = [
+const visitSections: DoctorVisitNavItem[] = [
   {
     title: "Tổng quan",
     section: "",
@@ -184,6 +184,27 @@ export const doctorVisitNavItems: DoctorVisitNavItem[] = [
   },
 ];
 
+const visitWorkflow = visitSections.filter((item) =>
+  ["examination", "treatment", "paraclinical", "closing"].includes(
+    item.section,
+  ),
+);
+
+export const doctorVisitNavItems = visitSections
+  .filter(
+    (item) => item.section === "examination" || !visitWorkflow.includes(item),
+  )
+  .map((item) =>
+    item.section === "examination"
+      ? {
+          ...item,
+          description:
+            "Ghi nhận khám, điều trị, cận lâm sàng và hoàn tất lượt khám.",
+          parts: visitWorkflow.flatMap((step) => step.parts),
+        }
+      : item,
+  );
+
 export function findVisitNavItem(
   section: string,
 ): DoctorVisitNavItem | undefined {
@@ -191,8 +212,7 @@ export function findVisitNavItem(
 }
 
 export function visitHref(visitId: string, section: string): string {
-  const base = `${DOCTOR_ROUTES.visits}/${encodeURIComponent(visitId)}`;
-  return section ? `${base}/${section}` : base;
+  return doctorVisitHref(visitId, section);
 }
 
 const VISIT_PATH = new RegExp(

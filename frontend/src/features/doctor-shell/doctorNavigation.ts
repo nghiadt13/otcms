@@ -3,6 +3,7 @@ import {
   CalendarDays,
   Clock3,
   DoorOpen,
+  History,
   LayoutDashboard,
   type LucideIcon,
   Stethoscope,
@@ -77,6 +78,13 @@ export const doctorNavGroups: DoctorNavGroup[] = [
             ucs: "UC35",
           },
         ],
+      },
+      {
+        title: "Lịch sử khám bệnh",
+        href: DOCTOR_ROUTES.visitHistory,
+        icon: History,
+        description: "Tra cứu các lượt khám đã hoàn tất và có kết quả.",
+        parts: [],
       },
       {
         title: "Lịch sử lịch hẹn",

@@ -132,10 +132,11 @@ describe("Bệnh nhân hôm nay: nhóm", () => {
       "Đỗ Thanh Bình",
       "Đang làm cận lâm sàng(1)",
       "Trần Thị Bích",
-      "Các lượt khác(2)",
-      "Phạm Thu Hà",
+      "Các lượt khác(1)",
     ].map(at);
 
+    expect(within(table).queryByText("Phạm Thu Hà")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Đã hoàn tất/ })).not.toBeInTheDocument();
     expect(sequence.every((index) => index >= 0)).toBe(true);
     expect([...sequence].sort((a, b) => a - b)).toEqual(sequence);
   });
@@ -145,7 +146,7 @@ describe("Bệnh nhân hôm nay: nhóm", () => {
     await screen.findByRole("table");
     expect(
       within(rowOf("Lê Quang Huy")).getByRole("link", { name: /Mở lượt khám/ }),
-    ).toHaveAttribute("href", "/doctor/visits/v-review/paraclinical");
+    ).toHaveAttribute("href", "/doctor/visits/v-review/examination#paraclinical");
     expect(
       within(rowOf("Nguyễn Văn An")).getByRole("link", { name: /Mở lượt khám/ }),
     ).toHaveAttribute("href", "/doctor/visits/v-wait");

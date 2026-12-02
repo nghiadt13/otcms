@@ -1,8 +1,11 @@
-import type { Metadata } from "next";
-import { ClosingScreen } from "@/features/doctor-exam/components/ClosingScreen";
+import { redirect } from "next/navigation";
+import { doctorVisitHref } from "@/lib/routes/doctorRoutes";
 
-export const metadata: Metadata = { title: "Hoàn tất lượt khám" };
-
-export default function DoctorClosingPage() {
-  return <ClosingScreen />;
+export default async function LegacySectionPage({
+  params,
+}: {
+  params: Promise<{ visitId: string }>;
+}) {
+  const { visitId } = await params;
+  redirect(doctorVisitHref(visitId, "closing"));
 }

@@ -36,21 +36,18 @@ describe("doctorVisitNavItems", () => {
     expect(new Set(sections).size).toBe(sections.length);
   });
 
-  it("gom các màn R3 thành 6 tab, mỗi tab có nhiều phần", () => {
+  it("gom các màn R3 thành 3 mục, mỗi tab có nhiều phần", () => {
     expect(doctorVisitNavItems.map((item) => item.section)).toEqual([
       "",
       "records",
       "examination",
-      "treatment",
-      "paraclinical",
-      "closing",
     ]);
     expect(doctorVisitNavItems.every((item) => item.parts.length >= 2)).toBe(
       true,
     );
   });
 
-  it("gom đủ 17 phần (màn hoặc UC của R3) trong 6 tab", () => {
+  it("gom đủ 17 phần (màn hoặc UC của R3) trong 3 mục", () => {
     const parts = doctorVisitNavItems.flatMap((item) => item.parts);
     expect(parts).toHaveLength(17);
   });
@@ -62,7 +59,14 @@ describe("buildVisitSidebarGroups", () => {
       g.items.map((i) => i.href),
     );
     expect(hrefs[0]).toBe("/doctor/visits/v1");
-    expect(hrefs).toContain("/doctor/visits/v1/treatment");
+    expect(hrefs).toEqual([
+      "/doctor/visits/v1",
+      "/doctor/visits/v1/records",
+      "/doctor/visits/v1/examination",
+    ]);
+    expect(visitHref("v1", "treatment")).toBe(
+      "/doctor/visits/v1/examination#treatment",
+    );
     expect(hrefs.every((href) => href.startsWith("/doctor/visits/v1"))).toBe(
       true,
     );
@@ -75,9 +79,9 @@ describe("findVisitBreadcrumb", () => {
       groupLabel: "Lượt khám",
       itemTitle: "Tổng quan",
     });
-    expect(findVisitBreadcrumb("/doctor/visits/v1/paraclinical")).toEqual({
+    expect(findVisitBreadcrumb("/doctor/visits/v1/examination")).toEqual({
       groupLabel: "Lượt khám",
-      itemTitle: "Cận lâm sàng",
+      itemTitle: "Khám bệnh",
     });
   });
 

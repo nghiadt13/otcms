@@ -36,8 +36,9 @@ export function TodayPatientsScreen() {
   const room = useDoctorRoomQueue();
   const [filter, setFilter] = useState<TodayFilter>("ALL");
   const [query, setQuery] = useState("");
-  const counts = countByStatus(data ?? []);
-  const rows = filterPatients(data ?? [], filter, query);
+  const activePatients = (data ?? []).filter((patient) => patient.status !== "COMPLETED");
+  const counts = countByStatus(activePatients);
+  const rows = filterPatients(activePatients, filter, query);
   const groups = groupTodayPatients(rows, {
     reviewReady: reviewReadyOrder(room.board?.reviewEntries ?? []),
     exam: queueOrder(room.board?.examEntries ?? []),
@@ -84,7 +85,7 @@ export function TodayPatientsScreen() {
           aria-label="Lọc theo trạng thái"
           className="flex flex-wrap gap-1.5"
         >
-          {TODAY_FILTERS.map((item) => (
+          {TODAY_FILTERS.filter((item) => item !== "COMPLETED").map((item) => (
             <Button
               key={item}
               size="sm"
@@ -126,12 +127,12 @@ export function TodayPatientsScreen() {
       ) : rows.length === 0 ? (
         <div className="rounded-lg border bg-card px-4 py-12 text-center">
           <p className="font-medium">
-            {data?.length
+            {activePatients.length
               ? "Không có bệnh nhân phù hợp"
               : "Hôm nay chưa có bệnh nhân"}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {data?.length
+            {activePatients.length
               ? "Thử đổi bộ lọc hoặc từ khóa tìm kiếm."
               : "Bệnh nhân được lễ tân tiếp nhận sẽ hiện ở đây."}
           </p>
@@ -139,7 +140,7 @@ export function TodayPatientsScreen() {
       ) : (
         <div>
           <p aria-live="polite" className="mb-2 text-sm text-muted-foreground">
-            Hiển thị {rows.length} / {data?.length ?? 0} bệnh nhân
+            Hiển thị {rows.length} / {activePatients.length} bệnh nhân
           </p>
           <TodayPatientTable
             groups={groups}

@@ -49,6 +49,16 @@ public class VisitExamQueueController {
         return noStore(request).body(reads.listForDoctorAccount(account));
     }
 
+    @GetMapping("/api/v1/doctor/visit-history")
+    @PreAuthorize("hasAuthority('ROLE_DOCTOR')")
+    public ResponseEntity<ExamQueueDtos.DoctorVisitHistoryPage> doctorVisitHistory(
+            @AuthenticationPrincipal AuthenticatedAccount account,
+            @RequestParam(defaultValue = "") String search, @RequestParam(defaultValue = "0") int page,
+            @RequestParam(required = false) UUID patientProfileId,
+            HttpServletRequest request) {
+        return noStore(request).body(reads.listDoctorVisitHistory(account, search, page, patientProfileId));
+    }
+
     @GetMapping("/api/v1/reception/on-shift-doctors")
     @PreAuthorize("hasAuthority('ROLE_RECEPTIONIST')")
     public ResponseEntity<ExamQueueDtos.OnShiftDoctorList> onShiftDoctors(HttpServletRequest request) {

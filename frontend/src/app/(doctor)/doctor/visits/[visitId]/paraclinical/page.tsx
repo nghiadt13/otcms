@@ -1,8 +1,11 @@
-import type { Metadata } from "next";
-import { ParaclinicalScreen } from "@/features/doctor-exam/components/ParaclinicalScreen";
+import { redirect } from "next/navigation";
+import { doctorVisitHref } from "@/lib/routes/doctorRoutes";
 
-export const metadata: Metadata = { title: "Cận lâm sàng" };
-
-export default function DoctorParaclinicalPage() {
-  return <ParaclinicalScreen />;
+export default async function LegacySectionPage({
+  params,
+}: {
+  params: Promise<{ visitId: string }>;
+}) {
+  const { visitId } = await params;
+  redirect(doctorVisitHref(visitId, "paraclinical"));
 }

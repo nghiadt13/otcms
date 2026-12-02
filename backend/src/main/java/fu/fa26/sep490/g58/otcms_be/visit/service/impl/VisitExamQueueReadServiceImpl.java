@@ -99,6 +99,26 @@ public class VisitExamQueueReadServiceImpl implements VisitExamQueueReadService 
     }
 
     @Override
+    public ExamQueueDtos.DoctorVisitHistoryPage listDoctorVisitHistory(AuthenticatedAccount actor, String search, int page,
+            UUID patientProfileId) {
+        if (actor == null || actor.accountRole() != AccountRole.DOCTOR || actor.accountId() == null
+                || !doctorAccounts.isActiveDoctorAccount(actor.accountId())) throw denied();
+        String term = search == null ? "" : search.strip();
+        if (term.length() > 100 || page < 0 || page > 100_000) throw new VisitOperationException("VALIDATION_FAILED");
+        UUID doctorProfileId = doctorProfiles.findDoctorProfileId(actor.accountId())
+                .orElseThrow(VisitExamQueueReadServiceImpl::denied);
+        var result = queue.findCompletedDoctorVisits(doctorProfileId, term, term.matches("[0-9]+"), patientProfileId,
+                org.springframework.data.domain.PageRequest.of(page, 20));
+        var rows = result.getContent();
+        var patientsById = patientsOf(rows);
+        var names = doctorNamesOf(rows);
+        var today = LocalDate.now(clock.withZone(booking.clinicTimeZone()));
+        return new ExamQueueDtos.DoctorVisitHistoryPage(rows.stream()
+                .map(row -> ExamQueueItemMapper.doctorItem(row, patientsById, names, today, List.of())).toList(),
+                result.hasNext());
+    }
+
+    @Override
     public ExamQueueDtos.OnShiftDoctorList onShiftDoctors(Instant now) {
         LocalDate today = now.atZone(booking.clinicTimeZone()).toLocalDate();
         Instant until = now.plusSeconds(1);

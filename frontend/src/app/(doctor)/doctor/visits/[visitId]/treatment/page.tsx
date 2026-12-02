@@ -1,8 +1,11 @@
-import type { Metadata } from "next";
-import { TreatmentScreen } from "@/features/doctor-exam/components/TreatmentScreen";
+import { redirect } from "next/navigation";
+import { doctorVisitHref } from "@/lib/routes/doctorRoutes";
 
-export const metadata: Metadata = { title: "Điều trị và đơn thuốc" };
-
-export default function DoctorTreatmentPage() {
-  return <TreatmentScreen />;
+export default async function LegacySectionPage({
+  params,
+}: {
+  params: Promise<{ visitId: string }>;
+}) {
+  const { visitId } = await params;
+  redirect(doctorVisitHref(visitId, "treatment"));
 }

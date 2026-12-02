@@ -4,6 +4,7 @@
 export const DOCTOR_ROUTES = {
   dashboard: "/doctor",
   todayPatients: "/doctor/today",
+  visitHistory: "/doctor/visit-history",
   appointmentHistory: "/doctor/appointments",
   visitProgress: "/doctor/visit-progress",
   /** Gốc workspace khám: `/doctor/visits/<visitId>[/<màn>]`. */
@@ -18,5 +19,12 @@ export const DOCTOR_ROUTES = {
 /** Đường dẫn một lượt khám trong workspace bác sĩ; `section` rỗng là tab tổng quan. */
 export function doctorVisitHref(visitId: string, section = ""): string {
   const base = `${DOCTOR_ROUTES.visits}/${encodeURIComponent(visitId)}`;
+  if (
+    section === "treatment" ||
+    section === "paraclinical" ||
+    section === "closing"
+  ) {
+    return `${base}/examination#${section}`;
+  }
   return section ? `${base}/${section}` : base;
 }

@@ -17,6 +17,8 @@ public interface VisitExamQueueReadService {
     /** A2 for the authenticated DOCTOR account; the profile is resolved here, and an inactive account is denied. */
     ExamQueueDtos.DoctorItemList listForDoctorAccount(AuthenticatedAccount actor);
 
+    ExamQueueDtos.DoctorVisitHistoryPage listDoctorVisitHistory(AuthenticatedAccount actor, String search, int page, UUID patientProfileId);
+
     /** A3: doctors whose shift covers {@code now}, with their WAITING count for today. */
     ExamQueueDtos.OnShiftDoctorList onShiftDoctors(Instant now);
 

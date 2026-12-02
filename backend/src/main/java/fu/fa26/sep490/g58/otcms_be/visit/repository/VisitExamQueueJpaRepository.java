@@ -46,6 +46,33 @@ public interface VisitExamQueueJpaRepository extends JpaRepository<QueueEntryJpa
     List<Object[]> findRowsForDoctorDay(@Param("doctorProfileId") UUID doctorProfileId,
             @Param("today") LocalDate today);
 
+    @Query(value = "with completed as (" + ROW_COLUMNS + """
+            and q.doctor_profile_id = :doctorProfileId
+              and (cast(:patientProfileId as uuid) is null or v.patient_profile_id = :patientProfileId)
+              and q.status = 'COMPLETED' and v.status = 'CLOSED'
+              and exists (select 1 from medical_documents d where d.visit_id = v.id
+                          and d.document_type = 'CLINIC_EXAMINATION_REPORT'
+                          and d.status = 'ACTIVE' and d.released_at is not null)
+              and (:search = '' or exists (
+                  select 1 from patient_profiles p where p.id = v.patient_profile_id
+                    and ((:byCitizenId = true and btrim(p.national_id) = :search)
+                      or (:byCitizenId = false and strpos(lower(p.full_name), lower(:search)) > 0))))
+            ), ranked as (
+                select completed.*, row_number() over (
+                    partition by patient_profile_id
+                    order by coalesce(finished_at, created_at) desc, visit_id desc
+                ) as patient_visit_rank
+                from completed
+            )
+            select * from ranked
+            where cast(:patientProfileId as uuid) is not null or patient_visit_rank = 1
+            order by coalesce(finished_at, created_at) desc, visit_id desc
+            """, nativeQuery = true)
+    org.springframework.data.domain.Slice<Object[]> findCompletedDoctorVisits(
+            @Param("doctorProfileId") UUID doctorProfileId, @Param("search") String search,
+            @Param("byCitizenId") boolean byCitizenId, @Param("patientProfileId") UUID patientProfileId,
+            org.springframework.data.domain.Pageable pageable);
+
     @Query(value = ROW_COLUMNS + "and q.visit_id = :visitId", nativeQuery = true)
     List<Object[]> findRowByVisitId(@Param("visitId") UUID visitId);
 

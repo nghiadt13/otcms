@@ -29,6 +29,8 @@ public final class ExamQueueDtos {
             List<fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalVisitOrderQueryService.Order> serviceOrders) {
     }
 
+    public record DoctorVisitHistoryPage(List<DoctorItem> items, boolean hasMore) { }
+
     public record DoctorItemList(List<DoctorItem> items) {
     }
 
