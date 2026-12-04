@@ -71,7 +71,9 @@ it("Doctor opens the same-origin viewer after the backend authorizes a scoped gr
     expiresAt: "2026-11-06T01:00:00Z",
   });
   show();
-  await userEvent.click(screen.getByRole("button", { name: "Mở ảnh DICOM" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Mở ảnh chụp chiếu" }),
+  );
   await waitFor(() => {
     expect(request).toHaveBeenCalledWith(
       "/api/v1/imaging/studies/study-ref/viewer-grants",
@@ -86,14 +88,16 @@ it("missing study shows empty state without launcher", () => {
   show({ ...order, imaging: { ...order.imaging!, studyRef: null } });
   expect(screen.getByText("Chưa có ca chụp để xem.")).toBeInTheDocument();
   expect(
-    screen.queryByRole("button", { name: "Mở ảnh DICOM" }),
+    screen.queryByRole("button", { name: "Mở ảnh chụp chiếu" }),
   ).not.toBeInTheDocument();
   expect(request).not.toHaveBeenCalled();
 });
 it("denied grant never reveals a viewer/archive link", async () => {
   request.mockRejectedValue(new Error("Denied"));
   show();
-  await userEvent.click(screen.getByRole("button", { name: "Mở ảnh DICOM" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Mở ảnh chụp chiếu" }),
+  );
   expect(await screen.findByRole("alert")).toBeInTheDocument();
   expect(screen.queryByRole("link")).not.toBeInTheDocument();
 });

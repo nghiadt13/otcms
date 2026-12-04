@@ -29,7 +29,7 @@ type ShiftWeekGridProps = {
   onRetry?: () => void;
   /** Lọc đang bật: đổi lời nhắc khi không có ca. */
   filtered: boolean;
-  onOpenShift: (shift: Shift) => void;
+  onOpenShift: (shift: Shift, period?: string) => void;
   onAddShift: (staffId: string, date: string) => void;
 };
 

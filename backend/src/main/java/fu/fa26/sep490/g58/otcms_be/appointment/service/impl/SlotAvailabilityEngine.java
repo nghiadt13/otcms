@@ -9,12 +9,11 @@ import fu.fa26.sep490.g58.otcms_be.appointment.model.SlotAvailabilityRequest;
 
 import fu.fa26.sep490.g58.otcms_be.appointment.exception.SlotAvailabilityException;
 import fu.fa26.sep490.g58.otcms_be.appointment.model.SlotServiceContext;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -56,21 +55,32 @@ public final class SlotAvailabilityEngine {
             List<AppointmentOccupancy> doctorAppointments = appointmentsByDoctor.getOrDefault(doctorId, List.of());
             List<CareOccupancy> doctorCare = careByDoctor.getOrDefault(doctorId, List.of());
             for (LocalDate date = window.fromInclusive(); !date.isAfter(window.toInclusive()); date = date.plusDays(1)) {
-                for (int minuteOfDay = 0; minuteOfDay < 1440; minuteOfDay += slotIntervalMinutes) {
-                    LocalDateTime localStart = date.atTime(LocalTime.of(minuteOfDay / 60, minuteOfDay % 60));
-                    for (ZoneOffset offset : clinicZone.getRules().getValidOffsets(localStart)) {
-                        Instant start = localStart.atOffset(offset).toInstant();
-                        Instant consultationEnd = start.plus(request.serviceContext().consultationDuration());
-                        Instant occupiedUntil = consultationEnd.plus(request.serviceContext().bufferDuration());
-                        AvailabilityInterval occupiedInterval = new AvailabilityInterval(start, occupiedUntil);
-                        if (!fitsShift(occupiedInterval, schedule.shifts())
-                                || conflictsAppointment(request.serviceContext(), doctorAppointments, occupiedInterval)
-                                || conflictsCare(request.serviceContext(), doctorCare, occupiedInterval)) {
-                            continue;
-                        }
-                        slots.add(new AvailableSlot(request.serviceContext().serviceId(), doctorId,
-                                start, consultationEnd, occupiedUntil));
+                Set<Instant> candidateStarts = new TreeSet<>();
+                for (AvailabilityInterval shift : schedule.shifts()) {
+                    if (!shift.bookingPublished()) continue;
+                    int cadenceMinutes = shift.slotDurationMinutes() > 0
+                            ? shift.slotDurationMinutes() : slotIntervalMinutes;
+                    Instant start = shift.slotCadenceAnchorAt();
+                    while (start.isBefore(shift.startsAt())) start = start.plus(Duration.ofMinutes(cadenceMinutes));
+                    while (start.isBefore(shift.endsAt())) {
+                        if (start.atZone(clinicZone).toLocalDate().equals(date)) candidateStarts.add(start);
+                        start = start.plus(Duration.ofMinutes(cadenceMinutes));
                     }
+                }
+                for (Instant start : candidateStarts) {
+                    AvailabilityInterval shift = shiftAt(start, schedule.shifts());
+                    if (shift == null) continue;
+                    Instant consultationEnd = start.plus(request.serviceContext().consultationDuration());
+                    Instant occupiedUntil = consultationEnd.plus(request.serviceContext().bufferDuration());
+                    Instant bookableUntil = shift.endsAt().minus(Duration.ofMinutes(shift.endBufferMinutes()));
+                    AvailabilityInterval occupiedInterval = new AvailabilityInterval(start, occupiedUntil);
+                    if (occupiedUntil.isAfter(bookableUntil)
+                            || schedule.unavailableIntervals().stream().anyMatch(blocked -> blocked.overlaps(occupiedInterval))
+                            || conflictsBlockedSlot(shift, occupiedInterval, slotIntervalMinutes)
+                            || conflictsAppointment(request.serviceContext(), doctorAppointments, occupiedInterval)
+                            || conflictsCare(request.serviceContext(), doctorCare, occupiedInterval)) continue;
+                    slots.add(new AvailableSlot(request.serviceContext().serviceId(), doctorId,
+                            start, consultationEnd, occupiedUntil, shift.shiftId(), shift.startsAt(), shift.endsAt()));
                 }
             }
         }
@@ -88,8 +98,20 @@ public final class SlotAvailabilityEngine {
         }
     }
 
-    private boolean fitsShift(AvailabilityInterval slot, List<AvailabilityInterval> shifts) {
-        return shifts.stream().anyMatch(shift -> shift.contains(slot));
+    private AvailabilityInterval shiftAt(Instant start, List<AvailabilityInterval> shifts) {
+        return shifts.stream().filter(AvailabilityInterval::bookingPublished)
+                .filter(shift -> !start.isBefore(shift.startsAt()) && start.isBefore(shift.endsAt()))
+                .findFirst().orElse(null);
+    }
+
+    private boolean conflictsBlockedSlot(AvailabilityInterval shift, AvailabilityInterval candidate,
+                                         int defaultSlotDurationMinutes) {
+        int duration = shift.slotDurationMinutes() > 0
+                ? shift.slotDurationMinutes() : defaultSlotDurationMinutes;
+        Duration blockedSlotLength = Duration.ofMinutes(duration);
+        return shift.blockedSlotStarts().stream().anyMatch(start ->
+                candidate.startsAt().isBefore(start.plus(blockedSlotLength))
+                        && candidate.endsAt().isAfter(start));
     }
 
     private boolean conflictsAppointment(SlotServiceContext context, List<AppointmentOccupancy> appointments,

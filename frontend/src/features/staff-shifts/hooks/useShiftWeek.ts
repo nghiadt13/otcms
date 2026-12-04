@@ -134,6 +134,8 @@ export function useShiftWeek() {
     setView: (next: ShiftView) => update({ view: next }),
     setAnchor: (iso: string) =>
       update({ date: iso === today ? undefined : iso }),
+    setWeekAnchor: (iso: string) =>
+      update({ date: iso === today ? undefined : iso, period: "week" }),
     setFilters: (patch: ShiftFilters) =>
       update({
         ...("staffId" in patch ? { staffId: patch.staffId } : {}),

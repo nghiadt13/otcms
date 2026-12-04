@@ -8,7 +8,13 @@ export type NotificationAction = "markRead";
  * Loại → đường dẫn màn do lớp ghép (app/) quyết, feature không biết route của khu khác.
  */
 export type NotificationRecordKind =
-  "APPOINTMENT" | "VISIT" | "VISIT_RESULT" | "PAYMENT" | "REVIEW";
+  | "APPOINTMENT"
+  | "VISIT"
+  | "VISIT_RESULT"
+  | "PAYMENT"
+  | "REVIEW"
+  | "SHIFT_REQUEST"
+  | "REFUND_REQUEST";
 
 export interface NotificationRelatedRecord {
   kind: NotificationRecordKind;

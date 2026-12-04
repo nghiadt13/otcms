@@ -36,15 +36,15 @@ beforeEach(() => {
 });
 
 describe("PatientPortalHeader", () => {
-  it("có logo về trang chủ, nút Đặt lịch khám và tên người đang đăng nhập", () => {
+  it("có logo về trang chủ, nav lịch hẹn và tên người đang đăng nhập", () => {
     render(<PatientPortalHeader />);
     expect(screen.getByRole("link", { name: "OTCMS" })).toHaveAttribute(
       "href",
       "/",
     );
-    expect(screen.getByRole("link", { name: "Đặt lịch khám" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Lịch hẹn" })).toHaveAttribute(
       "href",
-      "/portal/appointments/new",
+      "/portal/appointments",
     );
     expect(
       screen.getByRole("button", { name: "Tài khoản: Nguyễn Văn An" }),
@@ -52,42 +52,31 @@ describe("PatientPortalHeader", () => {
     expect(screen.getByText("Nguyễn Văn An")).toBeInTheDocument();
   });
 
-  it("ẩn nút Đặt lịch khám khi đang ở trang đặt lịch", () => {
-    pathname = "/portal/appointments/new";
+  it("đánh dấu mục Lịch hẹn khi đang ở trang lịch hẹn", () => {
+    pathname = "/portal/appointments";
+    render(<PatientPortalHeader />);
+    expect(screen.getByRole("link", { name: "Lịch hẹn" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("không đánh dấu lịch hẹn khi đang xem chi tiết lượt khám", () => {
+    pathname = "/portal/visits/vis-an-today";
+    render(<PatientPortalHeader />);
+    expect(screen.getByRole("link", { name: "Lịch hẹn" })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+
+  it("không thêm CTA đặt lịch vào header; điều hướng nằm trong nav", () => {
     render(<PatientPortalHeader />);
     expect(
       screen.queryByRole("link", { name: "Đặt lịch khám" }),
     ).not.toBeInTheDocument();
-  });
-
-  it("chi tiết lượt khám: nút Đặt lịch khám là outline, vì trang đã có nút chính riêng", () => {
-    pathname = "/portal/visits/vis-an-today";
-    render(<PatientPortalHeader />);
-    expect(screen.getByRole("link", { name: "Đặt lịch khám" })).not.toHaveClass(
-      "bg-primary",
-    );
-  });
-
-  it("form viết đánh giá và trang thông báo: nút Đặt lịch khám là outline, nút chính là của trang", () => {
-    for (const page of [
-      "/portal/reviews/new?visitId=vis-an-done",
-      "/portal/notifications",
-    ]) {
-      pathname = page.split("?")[0];
-      const { unmount } = render(<PatientPortalHeader />);
-      expect(
-        screen.getByRole("link", { name: "Đặt lịch khám" }),
-      ).not.toHaveClass("bg-primary");
-      unmount();
-    }
-  });
-
-  it("các trang khác (kể cả danh sách lượt khám): nút Đặt lịch khám là nút chính", () => {
-    pathname = "/portal/visits";
-    render(<PatientPortalHeader />);
-    expect(screen.getByRole("link", { name: "Đặt lịch khám" })).toHaveClass(
-      "bg-primary",
-    );
+    expect(
+      screen.getByRole("navigation", { name: "Điều hướng khám bệnh" }),
+    ).toBeInTheDocument();
   });
 
   it("chuông thông báo đi qua slot, đứng trước ô tài khoản", () => {

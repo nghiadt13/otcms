@@ -72,7 +72,7 @@ class NotificationPostgresIntegrationTest {
         assertEquals(2, jdbc.queryForObject("select count(*) from pg_indexes where schemaname=current_schema() "
                 + "and indexname in ('ix_notifications_recipient_created','ix_notifications_recipient_unread')", Integer.class));
         for (NotificationRelatedKind kind : NotificationRelatedKind.values()) notification(a, kind, UUID.randomUUID(), NOW);
-        assertEquals(5, inbox.unreadCount(patient).unreadCount());
+        assertEquals(NotificationRelatedKind.values().length, inbox.unreadCount(patient).unreadCount());
     }
     @Test void listIsScopedNewestFirstAndFiltersUnread() {
         UUID old = notification(a, null, null, NOW.minusSeconds(60));
@@ -575,8 +575,11 @@ class NotificationPostgresIntegrationTest {
     private void doctor(UUID id, UUID account) {
         jdbc.update("insert into staff_profiles(is_doctor, id,account_id,display_name,publicly_visible,accepting_new_bookings,in_active_directory) values (true, ?,?,'Notification test doctor',true,true,true)", id, account);
         jdbc.update("insert into doctor_services(doctor_profile_id,service_id,active) values (?,?,true)", id, serviceId);
-        jdbc.update("insert into work_shifts(id,staff_profile_id,starts_at,ends_at) values (?,?,?,?)", UUID.randomUUID(), id,
-                Timestamp.from(Instant.parse("2026-11-03T02:00:00Z")), Timestamp.from(Instant.parse("2026-11-03T05:00:00Z")));
+        Instant startsAt = Instant.parse("2026-11-03T02:00:00Z");
+        Instant endsAt = Instant.parse("2026-11-03T05:00:00Z");
+        jdbc.update("insert into work_shifts(id,staff_profile_id,starts_at,ends_at,booking_published_at) "
+                        + "values (?,?,?,?,?)", UUID.randomUUID(), id,
+                Timestamp.from(startsAt), Timestamp.from(endsAt), Timestamp.from(startsAt));
     }
     private void visit(UUID id, UUID target, String status) {
         jdbc.update("insert into visits(id,patient_profile_id,source,arrived_at,checked_in_at,created_by_account_id,status) values (?,?,'WALK_IN',?,?,?,?)",

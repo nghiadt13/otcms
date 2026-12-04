@@ -47,7 +47,13 @@ public interface VisitExamQueueService {
      */
     ExamQueueTicket reassignDoctor(UUID visitId, UUID newDoctorProfileId, Instant now);
 
+    /** Transfer an uncalled waiting row to the room chosen by the duty-transfer coordinator. */
+    void transferWaitingForDuty(UUID visitId, UUID sourceDoctorId, UUID targetDoctorId, UUID targetRoomId);
+
     Optional<ExamQueueEntry> find(UUID visitId);
+
+    /** Whether this exam entry has already been called or started, including a later return to waiting. */
+    boolean hasBeenCalledOrStarted(UUID visitId);
 
     /** Service id of the walk-in fee while the row is PENDING_PAYMENT; empty otherwise. */
     Optional<UUID> requiredFeeServiceId(UUID visitId);

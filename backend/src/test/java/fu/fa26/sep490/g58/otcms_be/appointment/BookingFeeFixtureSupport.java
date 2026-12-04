@@ -71,9 +71,10 @@ abstract class BookingFeeFixtureSupport {
             jdbc.update("insert into doctor_services (doctor_profile_id, service_id, active) values (?, ?, true)",
                     doctorProfile, service);
         }
-        jdbc.update("insert into work_shifts (id, staff_profile_id, starts_at, ends_at) values (?, ?, ?, ?)",
+        jdbc.update("insert into work_shifts (id, staff_profile_id, starts_at, ends_at, booking_published_at) "
+                        + "values (?, ?, ?, ?, ?)",
                 UUID.randomUUID(), doctorProfile, Timestamp.from(Instant.parse("2026-10-16T02:00:00Z")),
-                Timestamp.from(Instant.parse("2026-10-16T05:00:00Z")));
+                Timestamp.from(Instant.parse("2026-10-16T05:00:00Z")), Timestamp.from(NOW));
     }
 
     @AfterEach

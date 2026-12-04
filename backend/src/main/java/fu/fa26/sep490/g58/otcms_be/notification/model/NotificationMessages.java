@@ -23,6 +23,13 @@ public final class NotificationMessages {
     public static final String FOLLOW_UP_REMINDER = "FOLLOW_UP_REMINDER";
     public static final String FOLLOW_UP_OVERDUE = "FOLLOW_UP_OVERDUE";
     public static final String RESULT_SHEET_NEW_VERSION = "RESULT_SHEET_NEW_VERSION";
+    public static final String SHIFT_UNAVAILABILITY_SUBMITTED = "SHIFT_UNAVAILABILITY_SUBMITTED";
+    public static final String SHIFT_UNAVAILABILITY_WITHDRAWN = "SHIFT_UNAVAILABILITY_WITHDRAWN";
+    public static final String SHIFT_UNAVAILABILITY_APPROVED = "SHIFT_UNAVAILABILITY_APPROVED";
+    public static final String SHIFT_UNAVAILABILITY_REJECTED = "SHIFT_UNAVAILABILITY_REJECTED";
+    public static final String REFUND_APPROVAL_SUBMITTED = "REFUND_APPROVAL_SUBMITTED";
+    public static final String REFUND_APPROVAL_APPROVED = "REFUND_APPROVAL_APPROVED";
+    public static final String REFUND_APPROVAL_REJECTED = "REFUND_APPROVAL_REJECTED";
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd/MM/uuuu 'lúc' HH:mm",
             Locale.forLanguageTag("vi-VN")).withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
 
@@ -121,6 +128,40 @@ public final class NotificationMessages {
         return new NotificationMessage(RESULT_SHEET_NEW_VERSION, "Phiếu kết quả có phiên bản mới",
                 "Phiếu kết quả khám ngày " + DATE.format(visitAt) + " của " + patientName
                 + " đã có phiên bản mới. Vui lòng xem lại.", NotificationRelatedKind.VISIT, visitId);
+    }
+    public static NotificationMessage shiftUnavailabilitySubmitted(UUID requestId) {
+        return request(SHIFT_UNAVAILABILITY_SUBMITTED, "Có yêu cầu báo bận mới",
+                "Có yêu cầu báo bận của nhân viên đang chờ xử lý.", NotificationRelatedKind.SHIFT_REQUEST, requestId);
+    }
+    public static NotificationMessage shiftUnavailabilityWithdrawn(UUID requestId) {
+        return request(SHIFT_UNAVAILABILITY_WITHDRAWN, "Yêu cầu báo bận đã được rút",
+                "Một yêu cầu báo bận của nhân viên đã được rút.", NotificationRelatedKind.SHIFT_REQUEST, requestId);
+    }
+    public static NotificationMessage shiftUnavailabilityApproved(UUID requestId) {
+        return request(SHIFT_UNAVAILABILITY_APPROVED, "Yêu cầu báo bận đã được duyệt",
+                "Yêu cầu báo bận của bạn đã được duyệt.", NotificationRelatedKind.SHIFT_REQUEST, requestId);
+    }
+    public static NotificationMessage shiftUnavailabilityRejected(UUID requestId) {
+        return request(SHIFT_UNAVAILABILITY_REJECTED, "Yêu cầu báo bận bị từ chối",
+                "Yêu cầu báo bận của bạn bị từ chối. Mở yêu cầu để xem thông tin xử lý.",
+                NotificationRelatedKind.SHIFT_REQUEST, requestId);
+    }
+    public static NotificationMessage refundApprovalSubmitted(UUID requestId) {
+        return request(REFUND_APPROVAL_SUBMITTED, "Có yêu cầu duyệt hoàn tiền mới",
+                "Có yêu cầu hoàn tiền đang chờ xử lý.", NotificationRelatedKind.REFUND_REQUEST, requestId);
+    }
+    public static NotificationMessage refundApprovalApproved(UUID requestId) {
+        return request(REFUND_APPROVAL_APPROVED, "Yêu cầu hoàn tiền đã được duyệt",
+                "Yêu cầu hoàn tiền của bạn đã được duyệt.", NotificationRelatedKind.REFUND_REQUEST, requestId);
+    }
+    public static NotificationMessage refundApprovalRejected(UUID requestId) {
+        return request(REFUND_APPROVAL_REJECTED, "Yêu cầu hoàn tiền bị từ chối",
+                "Yêu cầu hoàn tiền của bạn bị từ chối. Mở yêu cầu để xem thông tin xử lý.",
+                NotificationRelatedKind.REFUND_REQUEST, requestId);
+    }
+    private static NotificationMessage request(String type, String title, String content,
+            NotificationRelatedKind kind, UUID id) {
+        return new NotificationMessage(type, title, content, kind, id);
     }
     private static NotificationMessage appointment(String type, String title, String content, UUID id) {
         return new NotificationMessage(type, title, content, NotificationRelatedKind.APPOINTMENT, id);

@@ -11,6 +11,7 @@ import {
 const LIVE_SECTIONS: ReceptionSection[] = [
   "",
   "patients",
+  "care-links",
   "appointments",
   "queues",
   "visits",
@@ -19,6 +20,11 @@ const LIVE_SECTIONS: ReceptionSection[] = [
   "payment-history",
   "refunds",
   "rooms",
+  "results",
+  "services",
+  "notifications",
+  "account",
+  "shift-requests",
 ];
 const ALL_SECTIONS = receptionNavigation.map((item) => item.section);
 const MOCK_SECTIONS = ALL_SECTIONS.filter(

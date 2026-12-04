@@ -3,6 +3,7 @@ package fu.fa26.sep490.g58.otcms_be.appointment.repository;
 import fu.fa26.sep490.g58.otcms_be.appointment.mapper.AppointmentRowMapper;
 import fu.fa26.sep490.g58.otcms_be.appointment.model.entity.AppointmentJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.appointment.model.AppointmentOccupancy;
+import fu.fa26.sep490.g58.otcms_be.appointment.model.DoctorBookingOccupancy;
 import fu.fa26.sep490.g58.otcms_be.appointment.model.AvailabilityInterval;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -28,6 +29,18 @@ public interface AppointmentOccupancyRepository extends JpaRepository<Appointmen
             order by a.start_time, a.id
             """, nativeQuery = true)
     List<Object[]> findProtectedBookingIntervals(@Param("doctorId") UUID doctorId, @Param("now") Instant now);
+
+    @Query(value = """
+            select a.id, a.start_time, a.occupied_until, a.status from appointments a
+            where a.doctor_profile_id = :doctorId and a.start_time < :toExclusive
+              and a.occupied_until > :fromInclusive
+              and (a.status in ('CONFIRMED', 'CHECKED_IN')
+                   or (a.status = 'AWAITING_PAYMENT' and a.payment_deadline > :now))
+            order by a.start_time, a.id
+            """, nativeQuery = true)
+    List<Object[]> findProtectedBookingIntervalsOverlapping(@Param("doctorId") UUID doctorId,
+            @Param("fromInclusive") Instant fromInclusive, @Param("toExclusive") Instant toExclusive,
+            @Param("now") Instant now);
 
     @Query(value = """
             select count(*) from appointments a where a.doctor_profile_id = :doctorId
@@ -70,6 +83,31 @@ public interface AppointmentOccupancyRepository extends JpaRepository<Appointmen
     List<Object[]> findOccupancyRows(@Param("doctorIds") Collection<UUID> doctorIds,
             @Param("fromInclusive") Timestamp fromInclusive, @Param("toExclusive") Timestamp toExclusive,
             @Param("excludedAppointmentId") UUID excludedAppointmentId, @Param("now") Instant now);
+
+    @Query(value = """
+            select start_time, occupied_until, status
+            from appointments
+            where doctor_profile_id = :doctorId
+              and (status in ('CONFIRMED', 'CHECKED_IN', 'IN_PROGRESS', 'COMPLETED')
+                   or (status = 'AWAITING_PAYMENT' and payment_deadline > :now))
+              and start_time < :toExclusive and occupied_until > :fromInclusive
+            order by start_time, id
+            """, nativeQuery = true)
+    List<Object[]> findSlotViewRows(@Param("doctorId") UUID doctorId,
+            @Param("fromInclusive") Timestamp fromInclusive, @Param("toExclusive") Timestamp toExclusive,
+            @Param("now") Instant now);
+
+    default List<DoctorBookingOccupancy> findBookingOccupanciesForShift(UUID doctorId, Instant fromInclusive,
+            Instant toExclusive, Instant now) {
+        if (doctorId == null || fromInclusive == null || toExclusive == null || now == null
+                || !fromInclusive.isBefore(toExclusive)) {
+            throw new IllegalArgumentException("Doctor and positive shift interval are required");
+        }
+        return findSlotViewRows(doctorId, Timestamp.from(fromInclusive), Timestamp.from(toExclusive), now).stream()
+                .map(row -> new DoctorBookingOccupancy(AppointmentRowMapper.instant(row[0]),
+                        AppointmentRowMapper.instant(row[1]), (String) row[2]))
+                .toList();
+    }
 
     default List<AppointmentOccupancy> findOccupiedIntervals(Collection<UUID> doctorProfileIds,
             Instant fromInclusive, Instant toExclusive, UUID excludedAppointmentId, Instant now) {

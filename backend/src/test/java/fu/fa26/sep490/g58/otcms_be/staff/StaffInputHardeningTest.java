@@ -45,6 +45,7 @@ import fu.fa26.sep490.g58.otcms_be.staff.service.DoctorProfileIdentityQueryServi
 import fu.fa26.sep490.g58.otcms_be.staff.service.DoctorScheduleService;
 import fu.fa26.sep490.g58.otcms_be.staff.service.ManageDoctorResourcesService;
 import fu.fa26.sep490.g58.otcms_be.staff.service.ProvisionDoctorProfileService;
+import fu.fa26.sep490.g58.otcms_be.staff.service.ShiftBatchService;
 import fu.fa26.sep490.g58.otcms_be.staff.service.StaffProfileAdminService;
 import fu.fa26.sep490.g58.otcms_be.staff.service.StaffShiftAdminService;
 import fu.fa26.sep490.g58.otcms_be.staff.service.impl.DoctorScheduleServiceImpl;
@@ -96,7 +97,7 @@ class StaffInputHardeningTest {
                                 mock(DoctorProfileMapper.class), resources),
                         new OwnDoctorIntroductionController(introduction),
                         new StaffProfileAdminController(profiles),
-                        new StaffShiftAdminController(shifts),
+                        new StaffShiftAdminController(shifts, mock(ShiftBatchService.class)),
                         new StaffShiftSelfController(shifts))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setControllerAdvice(new StaffInputExceptionHandler(), new StaffProfileExceptionHandler(),

@@ -118,8 +118,7 @@ public class RescheduleAppointmentServiceImpl implements RescheduleAppointmentSe
             throw new AppointmentBookingException("BOOKING_TIME_IN_PAST");
         }
         LocalDateTime clinicStart = LocalDateTime.ofInstant(start, properties.clinicTimeZone());
-        if (clinicStart.getSecond() != 0 || clinicStart.getNano() != 0
-                || clinicStart.getMinute() % properties.slotIntervalMinutes() != 0) {
+        if (clinicStart.getSecond() != 0 || clinicStart.getNano() != 0) {
             throw new AppointmentBookingException("VALIDATION_FAILED");
         }
         LocalDate today = LocalDate.ofInstant(now, properties.clinicTimeZone());
@@ -139,6 +138,8 @@ public class RescheduleAppointmentServiceImpl implements RescheduleAppointmentSe
         var requested = new SlotAvailabilityRequest(Set.of(doctorId), targetDate, targetDate,
                 SlotServiceContext.snapshot(current.serviceId(), current.durationMinutes(), current.bufferMinutes(),
                         current.id(), current.patientProfileId()));
+        slotEngine.lockShiftForBooking(doctorId, start,
+                start.plusSeconds((current.durationMinutes() + (long) current.bufferMinutes()) * 60L));
         var slot = slotEngine.generate(requested).stream().filter(candidate -> candidate.doctorProfileId().equals(doctorId) && candidate.startTime().equals(start))
                 .findFirst().orElseThrow(() -> new AppointmentBookingException("DOCTOR_NOT_ELIGIBLE"));
         var changed = appointments.reschedule(current, doctorId, slot.startTime(), slot.endTime(), command.actorAccountId(),

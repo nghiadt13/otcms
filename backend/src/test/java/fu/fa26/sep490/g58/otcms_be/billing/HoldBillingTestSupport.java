@@ -98,6 +98,8 @@ abstract class HoldBillingTestSupport {
     void removeFixture() {
         for (UUID invoiceId : jdbc.queryForList("select id from invoices where patient_profile_id = ?",
                 UUID.class, patientProfileId)) {
+            jdbc.update("delete from admin_requests where invoice_item_id in "
+                    + "(select id from invoice_items where invoice_id = ?)", invoiceId);
             jdbc.update("delete from invoice_items where invoice_id = ?", invoiceId);
             jdbc.update("delete from payment_attempts where invoice_id = ?", invoiceId);
             jdbc.update("delete from invoices where id = ?", invoiceId);

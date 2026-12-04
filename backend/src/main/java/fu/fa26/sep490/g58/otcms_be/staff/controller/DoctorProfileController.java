@@ -6,6 +6,7 @@ import fu.fa26.sep490.g58.otcms_be.staff.model.dto.request.DoctorProfileRequest;
 import fu.fa26.sep490.g58.otcms_be.staff.model.dto.request.DoctorIntervalRequest;
 import fu.fa26.sep490.g58.otcms_be.staff.model.dto.request.DoctorDirectoryStateRequest;
 import fu.fa26.sep490.g58.otcms_be.staff.model.dto.request.DoctorMutationImpactRequest;
+import fu.fa26.sep490.g58.otcms_be.staff.model.dto.request.ShiftSlotMutationRequest;
 import fu.fa26.sep490.g58.otcms_be.common.model.AdminMutationImpact;
 import fu.fa26.sep490.g58.otcms_be.staff.model.dto.response.DoctorAdminResponse;
 import fu.fa26.sep490.g58.otcms_be.staff.model.dto.response.DoctorItems;
@@ -87,7 +88,7 @@ public class DoctorProfileController {
             @PathVariable UUID doctorProfileId, @Valid @RequestBody DoctorIntervalRequest request,
             @AuthenticationPrincipal AuthenticatedAccount actor, HttpServletRequest http) {
         var result = manageResources.createShift(doctorProfileId, request.getStartsAt(), request.getEndsAt(), request.getRoomId(),
-                actor, CorrelationIdFilter.current(http));
+                request.getShiftTemplateId(), actor, CorrelationIdFilter.current(http));
         return ResponseEntity.status(HttpStatus.CREATED).body(result);
     }
 
@@ -106,7 +107,35 @@ public class DoctorProfileController {
             @Valid @RequestBody DoctorIntervalRequest request,
             @AuthenticationPrincipal AuthenticatedAccount actor, HttpServletRequest http) {
         return manageResources.updateShift(doctorProfileId, shiftId, request.getStartsAt(), request.getEndsAt(), request.getRoomId(),
-                actor, CorrelationIdFilter.current(http));
+                request.getShiftTemplateId(), actor, CorrelationIdFilter.current(http));
+    }
+
+    @PostMapping("/api/v1/admin/doctors/{doctorProfileId}/shifts/{shiftId}/publish")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public fu.fa26.sep490.g58.otcms_be.staff.model.dto.response.DoctorIntervalResponse publishShift(
+            @PathVariable UUID doctorProfileId, @PathVariable UUID shiftId,
+            @AuthenticationPrincipal AuthenticatedAccount actor, HttpServletRequest http) {
+        return manageResources.publishShift(doctorProfileId, shiftId, actor, CorrelationIdFilter.current(http));
+    }
+
+    @PostMapping("/api/v1/admin/doctors/{doctorProfileId}/shifts/{shiftId}/slots/lock")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void lockShiftSlot(@PathVariable UUID doctorProfileId, @PathVariable UUID shiftId,
+            @Valid @RequestBody ShiftSlotMutationRequest request,
+            @AuthenticationPrincipal AuthenticatedAccount actor, HttpServletRequest http) {
+        manageResources.lockSlot(doctorProfileId, shiftId, request.startTime(), actor,
+                CorrelationIdFilter.current(http));
+    }
+
+    @DeleteMapping("/api/v1/admin/doctors/{doctorProfileId}/shifts/{shiftId}/slots/lock")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unlockShiftSlot(@PathVariable UUID doctorProfileId, @PathVariable UUID shiftId,
+            @Valid @RequestBody ShiftSlotMutationRequest request,
+            @AuthenticationPrincipal AuthenticatedAccount actor, HttpServletRequest http) {
+        manageResources.unlockSlot(doctorProfileId, shiftId, request.startTime(), actor,
+                CorrelationIdFilter.current(http));
     }
 
     @PatchMapping("/api/v1/admin/doctors/{doctorProfileId}/directory-state")

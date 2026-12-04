@@ -106,8 +106,7 @@ public class CreateFollowUpAppointmentServiceImpl implements CreateFollowUpAppoi
         Instant start = command.startTime().toInstant();
         LocalDateTime clinicStart = LocalDateTime.ofInstant(start, properties.clinicTimeZone());
         if (start.isBefore(now)) throw new AppointmentBookingException("BOOKING_TIME_IN_PAST");
-        if (clinicStart.getSecond() != 0 || clinicStart.getNano() != 0
-                || clinicStart.getMinute() % properties.slotIntervalMinutes() != 0) {
+        if (clinicStart.getSecond() != 0 || clinicStart.getNano() != 0) {
             throw new AppointmentBookingException("VALIDATION_FAILED");
         }
         LocalDate startDate = clinicStart.toLocalDate();
@@ -133,6 +132,8 @@ public class CreateFollowUpAppointmentServiceImpl implements CreateFollowUpAppoi
             if (!eligible || !assignments.findActiveDoctorProfileIds(service.serviceId()).contains(command.doctorId())) {
                 throw new AppointmentBookingException("DOCTOR_NOT_ELIGIBLE");
             }
+            slots.lockShiftForBooking(command.doctorId(), start,
+                    start.plusSeconds((duration + (long) buffer) * 60L));
             slot = slots.generate(new SlotAvailabilityRequest(Set.of(command.doctorId()), startDate, startDate,
                     SlotServiceContext.current(service.serviceId(), service.consultationDuration(), service.bufferDuration())))
                     .stream().filter(candidate -> candidate.startTime().equals(start)).findFirst()

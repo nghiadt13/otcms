@@ -27,7 +27,7 @@ beforeEach(() => {
   });
 });
 
-it("keeps the demo banner on a demo-only screen when enabled", () => {
+it("renders shell content without adding a demo banner", () => {
   mocks.path = "/reception/notifications";
   vi.stubEnv("NODE_ENV", "production");
   vi.stubEnv("NEXT_PUBLIC_RECEPTION_DEMO", "true");
@@ -37,9 +37,10 @@ it("keeps the demo banner on a demo-only screen when enabled", () => {
         <p>Demo screen</p>
       </ReceptionShell>,
     );
+    expect(screen.getByText("Demo screen")).toBeInTheDocument();
     expect(
-      screen.getByText(/Bản xem thử giao diện · dữ liệu mẫu/),
-    ).toBeInTheDocument();
+      screen.queryByText(/Bản xem thử giao diện · dữ liệu mẫu/),
+    ).not.toBeInTheDocument();
   } finally {
     vi.unstubAllEnvs();
   }

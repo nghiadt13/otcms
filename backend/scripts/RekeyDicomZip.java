@@ -32,10 +32,19 @@ public final class RekeyDicomZip {
 
         Path input = Path.of(args[0]).toAbsolutePath().normalize();
         Path output = Path.of(args[1]).toAbsolutePath().normalize();
-        String patientId = required(args[2], "PatientID");
-        String patientIssuer = required(args[3], "PatientIssuer");
-        String accessionNumber = required(args[4], "AccessionNumber");
-        String accessionIssuer = required(args[5], "AccessionIssuerLocalNamespace");
+        String patientId = args[2].trim();
+        String patientIssuer = args[3].trim();
+        String accessionNumber = args[4].trim();
+        String accessionIssuer = args[5].trim();
+        // All four blank = UID-only mode: patient and accession tags stay as they are in the source study.
+        boolean writeIdentity = !(patientId.isEmpty() && patientIssuer.isEmpty()
+                && accessionNumber.isEmpty() && accessionIssuer.isEmpty());
+        if (writeIdentity) {
+            required(patientId, "PatientID");
+            required(patientIssuer, "PatientIssuer");
+            required(accessionNumber, "AccessionNumber");
+            required(accessionIssuer, "AccessionIssuerLocalNamespace");
+        }
         String patientName = args[6].trim();
         String birthDate = args[7].trim();
         String sex = args[8].trim().toUpperCase(Locale.ROOT);
@@ -115,12 +124,14 @@ public final class RekeyDicomZip {
                 String newSopUid;
                 do { newSopUid = newUid(); } while (!newSopUids.add(newSopUid));
 
-                dataset.setString(Tag.PatientID, VR.LO, patientId);
-                dataset.setString(Tag.IssuerOfPatientID, VR.LO, patientIssuer);
-                dataset.setString(Tag.AccessionNumber, VR.SH, accessionNumber);
-                Attributes accessionIssuerItem = new Attributes();
-                accessionIssuerItem.setString(Tag.LocalNamespaceEntityID, VR.UT, accessionIssuer);
-                dataset.newSequence(Tag.IssuerOfAccessionNumberSequence, 1).add(accessionIssuerItem);
+                if (writeIdentity) {
+                    dataset.setString(Tag.PatientID, VR.LO, patientId);
+                    dataset.setString(Tag.IssuerOfPatientID, VR.LO, patientIssuer);
+                    dataset.setString(Tag.AccessionNumber, VR.SH, accessionNumber);
+                    Attributes accessionIssuerItem = new Attributes();
+                    accessionIssuerItem.setString(Tag.LocalNamespaceEntityID, VR.UT, accessionIssuer);
+                    dataset.newSequence(Tag.IssuerOfAccessionNumberSequence, 1).add(accessionIssuerItem);
+                }
                 dataset.setString(Tag.StudyInstanceUID, VR.UI, newStudyUid);
                 dataset.setString(Tag.SeriesInstanceUID, VR.UI, newSeriesUid);
                 dataset.setString(Tag.SOPInstanceUID, VR.UI, newSopUid);
@@ -149,7 +160,9 @@ public final class RekeyDicomZip {
         System.out.println("DICOM instances: " + dicomCount);
         System.out.println("Series UIDs re-keyed: " + seriesUidMap.size());
         System.out.println("Study and SOP instance UIDs re-keyed.");
-        System.out.println("DICOM patient and accession identities were written to every instance.");
+        System.out.println(writeIdentity
+                ? "DICOM patient and accession identities were written to every instance."
+                : "UID-only mode: patient and accession tags were left unchanged.");
     }
 
     private static String required(String value, String name) {

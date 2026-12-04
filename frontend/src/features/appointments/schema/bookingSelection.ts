@@ -20,6 +20,7 @@ export interface BookingSelection {
   date: string | null;
   /** ISO +07:00 */
   startAt: string | null;
+  shiftId: string | null;
   /** null khi bệnh nhân chưa chọn bác sĩ. */
   doctor: DoctorRef | null;
 }
@@ -29,6 +30,7 @@ export const EMPTY_BOOKING_SELECTION: BookingSelection = {
   serviceId: null,
   date: null,
   startAt: null,
+  shiftId: null,
   doctor: null,
 };
 
@@ -66,6 +68,7 @@ export type BookingSelectionAction =
   | { type: "selectService"; serviceId: string }
   | { type: "selectDate"; date: string }
   | { type: "selectTime"; startAt: string }
+  | { type: "selectShift"; shiftId: string }
   | { type: "selectDoctor"; doctor: DoctorRef | null }
   | { type: "reopen"; step: BookingStepKey };
 
@@ -83,10 +86,11 @@ function reopenStep(
         serviceId: null,
         date: null,
         startAt: null,
+        shiftId: null,
         doctor: null,
       };
     case "date":
-      return { ...state, date: null, startAt: null };
+      return { ...state, date: null, startAt: null, shiftId: null };
     case "time":
       return { ...state, startAt: null };
   }
@@ -105,18 +109,22 @@ export function bookingSelectionReducer(
         serviceId: action.serviceId,
         date: null,
         startAt: null,
+        shiftId: null,
         doctor: null,
       };
     case "selectDate":
-      return { ...state, date: action.date, startAt: null };
+      return { ...state, date: action.date, startAt: null, shiftId: null };
     case "selectTime":
       return { ...state, startAt: action.startAt };
+    case "selectShift":
+      return { ...state, shiftId: action.shiftId, startAt: null };
     case "selectDoctor":
       return {
         ...state,
         doctor: action.doctor,
         date: action.doctor ? state.date : null,
         startAt: null,
+        shiftId: null,
       };
     case "reopen":
       return reopenStep(state, action.step);

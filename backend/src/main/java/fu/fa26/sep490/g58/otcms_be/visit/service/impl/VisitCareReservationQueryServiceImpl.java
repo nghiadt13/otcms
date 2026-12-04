@@ -32,7 +32,7 @@ public class VisitCareReservationQueryServiceImpl implements VisitCareReservatio
         List<UUID> doctorIds = doctorProfileIds.stream().distinct().sorted().toList();
         return assignments.findActiveCareReservationRows(doctorIds, Timestamp.from(fromInclusive), Timestamp.from(toExclusive))
                 .stream().map(row -> new CareReservation((UUID) row[0], (UUID) row[1], (UUID) row[2],
-                        (UUID) row[3], toInstant(row[4]), toInstant(row[5])))
+                        (UUID) row[3], toInstant(row[4]), toInstant(row[5]), (UUID) row[6]))
                 .toList();
     }
 

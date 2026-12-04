@@ -484,6 +484,8 @@ describe("QueueScreen (hàng chờ theo phòng, UC-32/UC-33)", () => {
       }
       if (path === "/api/v1/exam-queue") return { items: queue };
       if (path === "/api/v1/queue/rooms/room-101?stage=EXAM") return roomRows;
+      if (path === "/api/v1/queue/rooms/room-101?stage=RESULT_REVIEW")
+        return resultRows;
       throw new Error(`Unexpected request ${path}`);
     });
     mount();

@@ -1,5 +1,6 @@
 import { OwnerShell } from "@/features/owner-shell/components/OwnerShell";
 import { OwnerAccess } from "@/features/owner-administrators/components/OwnerAccess";
+import { OwnerNotificationBell } from "../OwnerNotificationBell";
 export default function OwnerLayout({
   children,
 }: {
@@ -7,7 +8,9 @@ export default function OwnerLayout({
 }) {
   return (
     <OwnerAccess>
-      <OwnerShell>{children}</OwnerShell>
+      <OwnerShell notificationSlot={<OwnerNotificationBell />}>
+        {children}
+      </OwnerShell>
     </OwnerAccess>
   );
 }

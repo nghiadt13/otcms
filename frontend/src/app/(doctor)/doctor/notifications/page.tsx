@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { NotificationListManagement } from "@/features/notifications/components/NotificationListManagement";
+import { DoctorNotificationsClient } from "./DoctorNotificationsClient";
 
 export const metadata: Metadata = { title: "Hộp thư thông báo" };
 
 export default function DoctorNotificationsPage() {
-  return <NotificationListManagement />;
+  return <DoctorNotificationsClient />;
 }

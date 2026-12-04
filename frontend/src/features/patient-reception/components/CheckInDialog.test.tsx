@@ -90,6 +90,45 @@ const walkInEntry = {
   finishedAt: null,
 };
 
+const walkInAvailabilitySlot = (
+  doctorId = "doc-1",
+  doctorDisplayName = "BS Nguyễn An",
+) => ({
+  serviceId: "svc-kham",
+  doctorId,
+  doctorDisplayName,
+  startTime: "2026-12-02T10:00:00+07:00",
+  endTime: "2026-12-02T10:30:00+07:00",
+  occupiedUntil: "2026-12-02T10:30:00+07:00",
+  shiftId: "shift-1",
+  shiftStartsAt: "2026-12-02T08:00:00+07:00",
+  shiftEndsAt: "2026-12-02T12:00:00+07:00",
+});
+
+async function chooseWalkInSlot(
+  user: ReturnType<typeof userEvent.setup>,
+  doctorId = "doc-1",
+) {
+  await user.selectOptions(
+    await screen.findByLabelText("Dịch vụ khám"),
+    "svc-kham",
+  );
+  const doctor = await screen.findByLabelText("Bác sĩ còn slot hôm nay");
+  await waitFor(() =>
+    expect(
+      within(doctor).getByRole("option", {
+        name: doctorId === "doc-2" ? /BS Bình/ : /BS Nguyễn An/,
+      }),
+    ).toBeInTheDocument(),
+  );
+  await user.selectOptions(doctor, doctorId);
+  await user.selectOptions(screen.getByLabelText("Ca đã công bố"), "shift-1");
+  await user.selectOptions(
+    screen.getByLabelText("Slot trống"),
+    "2026-12-02T10:00:00+07:00|shift-1",
+  );
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   appointments = [];
@@ -150,19 +189,6 @@ beforeEach(() => {
         amount: 250000,
         items: [],
       };
-    if (path === "/api/v1/reception/walk-in-suggestions")
-      return {
-        items: [
-          {
-            doctorProfileId: "doc-1",
-            doctorName: "BS Nguyễn An",
-            roomId: "room-101",
-            roomCode: "101",
-            roomLabel: "Phòng 101",
-            waitingCount: 2,
-          },
-        ],
-      };
     if (path === "/api/v1/staff/clinic-services")
       return {
         items: [
@@ -182,6 +208,8 @@ beforeEach(() => {
           },
         ],
       };
+    if (path.startsWith("/api/v1/staff/appointments/availability?"))
+      return { slots: [walkInAvailabilitySlot()] };
     if (path === "/api/v1/visits/walk-ins" && method === "POST")
       return walkInVisit;
     if (path === "/api/v1/visits/v-walk/invoices" && method === "POST")
@@ -386,44 +414,39 @@ describe("CheckInDialog (tiếp nhận tại quầy)", () => {
       new ApiError(409, { errorCode: "PATIENT_HAS_OPEN_VISIT" }),
       "Bệnh nhân đã có lượt khám đang mở. Vui lòng vào mục Tiến trình lượt khám để tìm và tiếp tục xử lý lượt khám hiện tại.",
     ],
-  ])("hiển thị hướng dẫn khi check-in lịch hẹn bị từ chối (%s)", async (error, message) => {
-    const user = userEvent.setup();
-    feePaid = true;
-    appointments = [appointment({ examFeePaid: true })];
-    const base = request.getMockImplementation()!;
-    request.mockImplementation(async (path: string, init?: RequestInit) => {
-      if (path === "/api/v1/appointments/apt-1/check-in")
-        throw error;
-      return base(path, init);
-    });
-    renderDialog({ appointmentId: "apt-1" });
+  ])(
+    "hiển thị hướng dẫn khi check-in lịch hẹn bị từ chối (%s)",
+    async (error, message) => {
+      const user = userEvent.setup();
+      feePaid = true;
+      appointments = [appointment({ examFeePaid: true })];
+      const base = request.getMockImplementation()!;
+      request.mockImplementation(async (path: string, init?: RequestInit) => {
+        if (path === "/api/v1/appointments/apt-1/check-in") throw error;
+        return base(path, init);
+      });
+      renderDialog({ appointmentId: "apt-1" });
 
-    await user.click(
-      await screen.findByRole("button", { name: "Xác minh hồ sơ bệnh nhân" }),
-    );
-    await user.click(
-      await screen.findByRole("button", { name: "Check-in lịch hẹn" }),
-    );
+      await user.click(
+        await screen.findByRole("button", { name: "Xác minh hồ sơ bệnh nhân" }),
+      );
+      await user.click(
+        await screen.findByRole("button", { name: "Check-in lịch hẹn" }),
+      );
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(message);
-    expect(toast.success).not.toHaveBeenCalled();
-  });
+      expect(await screen.findByRole("alert")).toHaveTextContent(message);
+      expect(toast.success).not.toHaveBeenCalled();
+    },
+  );
 
-  it("walk-in: chọn bác sĩ và dịch vụ, thu phí tại quầy, rồi hiện số thứ tự", async () => {
+  it("walk-in: chọn dịch vụ, bác sĩ, ca và slot còn trống rồi thu phí", async () => {
     const user = userEvent.setup();
     renderDialog();
 
     await user.click(
       await screen.findByRole("button", { name: "Xác minh hồ sơ bệnh nhân" }),
     );
-    const doctor = await screen.findByLabelText("Bác sĩ đang trong ca");
-    await waitFor(() =>
-      expect(
-        within(doctor).getByRole("option", { name: /BS Nguyễn An/ }),
-      ).toBeInTheDocument(),
-    );
-    await user.selectOptions(doctor, "doc-1");
-    await user.selectOptions(screen.getByLabelText("Dịch vụ khám"), "svc-kham");
+    await chooseWalkInSlot(user);
     await user.click(
       screen.getByRole("button", { name: "Tạo lượt khám trực tiếp" }),
     );
@@ -452,6 +475,8 @@ describe("CheckInDialog (tiếp nhận tại quầy)", () => {
         body: JSON.stringify({
           patientProfileId: "pat-1",
           doctorProfileId: "doc-1",
+          shiftId: "shift-1",
+          startTime: "2026-12-02T10:00:00+07:00",
           serviceId: "svc-kham",
         }),
       }),
@@ -486,57 +511,42 @@ describe("CheckInDialog (tiếp nhận tại quầy)", () => {
       new ApiError(503, { errorCode: "DEPENDENCY_UNAVAILABLE" }),
       formatAppMessage("MSG-04"),
     ],
-  ])("walk-in hiển thị đúng thông báo khi API trả lỗi %s", async (error, message) => {
+  ])(
+    "walk-in hiển thị đúng thông báo khi API trả lỗi %s",
+    async (error, message) => {
+      const user = userEvent.setup();
+      const base = request.getMockImplementation()!;
+      request.mockImplementation(async (path: string, init?: RequestInit) => {
+        if (path === "/api/v1/visits/walk-ins" && init?.method === "POST") {
+          throw error;
+        }
+        return base(path, init);
+      });
+      renderDialog();
+
+      await user.click(
+        screen.getByRole("button", { name: "Xác minh hồ sơ bệnh nhân" }),
+      );
+      await chooseWalkInSlot(user);
+      await user.click(
+        screen.getByRole("button", { name: "Tạo lượt khám trực tiếp" }),
+      );
+
+      expect(await screen.findByText(message)).toHaveAttribute("role", "alert");
+      expect(screen.queryByRole("dialog", { name: "Thu phí khám" })).toBeNull();
+      expect(toast.success).not.toHaveBeenCalled();
+    },
+  );
+
+  it("walk-in cho chọn bác sĩ có slot thuộc ca đã công bố", async () => {
     const user = userEvent.setup();
     const base = request.getMockImplementation()!;
     request.mockImplementation(async (path: string, init?: RequestInit) => {
-      if (path === "/api/v1/visits/walk-ins" && init?.method === "POST") {
-        throw error;
-      }
-      return base(path, init);
-    });
-    renderDialog();
-
-    await user.click(
-      screen.getByRole("button", { name: "Xác minh hồ sơ bệnh nhân" }),
-    );
-    const service = await screen.findByLabelText("Dịch vụ khám");
-    await waitFor(() =>
-      expect(within(service).getByRole("option", { name: /Khám/ })).toBeInTheDocument(),
-    );
-    await user.selectOptions(service, "svc-kham");
-    await user.click(
-      screen.getByRole("button", { name: "Tạo lượt khám trực tiếp" }),
-    );
-
-    expect(await screen.findByText(message)).toHaveAttribute("role", "alert");
-    expect(screen.queryByRole("dialog", { name: "Thu phí khám" })).toBeNull();
-    expect(toast.success).not.toHaveBeenCalled();
-  });
-
-  it("walk-in chọn sẵn gợi ý đầu, hiện số chờ và cho đổi bác sĩ", async () => {
-    const user = userEvent.setup();
-    const base = request.getMockImplementation()!;
-    request.mockImplementation(async (path: string, init?: RequestInit) => {
-      if (path === "/api/v1/reception/walk-in-suggestions")
+      if (path.startsWith("/api/v1/staff/appointments/availability?"))
         return {
-          items: [
-            {
-              roomId: "r1",
-              roomCode: "101",
-              roomLabel: "Phòng 101",
-              doctorProfileId: "doc-1",
-              doctorName: "BS Nguyễn An",
-              waitingCount: 2,
-            },
-            {
-              roomId: "r2",
-              roomCode: "102",
-              roomLabel: "Phòng 102",
-              doctorProfileId: "doc-2",
-              doctorName: "BS Bình",
-              waitingCount: 5,
-            },
+          slots: [
+            walkInAvailabilitySlot(),
+            walkInAvailabilitySlot("doc-2", "BS Bình"),
           ],
         };
       return base(path, init);
@@ -545,13 +555,7 @@ describe("CheckInDialog (tiếp nhận tại quầy)", () => {
     await user.click(
       screen.getByRole("button", { name: "Xác minh hồ sơ bệnh nhân" }),
     );
-    const doctor = await screen.findByLabelText("Bác sĩ đang trong ca");
-    await waitFor(() => expect(doctor).toHaveValue("doc-1"));
-    expect(
-      within(doctor).getByRole("option", { name: /Phòng 101 · 2 đang chờ/ }),
-    ).toBeInTheDocument();
-    await user.selectOptions(doctor, "doc-2");
-    await user.selectOptions(screen.getByLabelText("Dịch vụ khám"), "svc-kham");
+    await chooseWalkInSlot(user, "doc-2");
     await user.click(
       screen.getByRole("button", { name: "Tạo lượt khám trực tiếp" }),
     );
@@ -582,14 +586,7 @@ describe("CheckInDialog (tiếp nhận tại quầy)", () => {
     await user.click(
       await screen.findByRole("button", { name: "Xác minh hồ sơ bệnh nhân" }),
     );
-    const doctor = await screen.findByLabelText("Bác sĩ đang trong ca");
-    await waitFor(() =>
-      expect(
-        within(doctor).getByRole("option", { name: /BS Nguyễn An/ }),
-      ).toBeInTheDocument(),
-    );
-    await user.selectOptions(doctor, "doc-1");
-    await user.selectOptions(screen.getByLabelText("Dịch vụ khám"), "svc-kham");
+    await chooseWalkInSlot(user);
     await user.click(
       screen.getByRole("button", { name: "Tạo lượt khám trực tiếp" }),
     );
@@ -617,8 +614,8 @@ describe("CheckInDialog (tiếp nhận tại quầy)", () => {
     const user = userEvent.setup();
     const base = request.getMockImplementation()!;
     request.mockImplementation(async (path: string, init?: RequestInit) => {
-      if (path === "/api/v1/reception/walk-in-suggestions")
-        return { items: [] };
+      if (path.startsWith("/api/v1/staff/appointments/availability?"))
+        return { slots: [] };
       return base(path, init);
     });
     renderDialog();
@@ -626,9 +623,13 @@ describe("CheckInDialog (tiếp nhận tại quầy)", () => {
     await user.click(
       await screen.findByRole("button", { name: "Xác minh hồ sơ bệnh nhân" }),
     );
+    await user.selectOptions(
+      await screen.findByLabelText("Dịch vụ khám"),
+      "svc-kham",
+    );
     expect(
       await screen.findByText(
-        "Không thể hoàn tất yêu cầu. Vui lòng thử lại sau hoặc bắt đầu lại.",
+        "Hôm nay không còn slot trống trong ca đã công bố cho dịch vụ này.",
       ),
     ).toBeInTheDocument();
     expect(

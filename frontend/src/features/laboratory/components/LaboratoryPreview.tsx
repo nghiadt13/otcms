@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   Activity,
@@ -228,9 +228,11 @@ function Navigation({
 export function LaboratoryPreview({
   initialScreen = "Tổng quan",
   orderId,
+  notificationsContent,
 }: {
   initialScreen?: Screen;
   orderId?: string;
+  notificationsContent?: ReactNode;
 }) {
   const router = useRouter();
   const [exitOpen, setExitOpen] = useState(false);
@@ -296,6 +298,8 @@ export function LaboratoryPreview({
                 </div>
                 {screen === "Lịch làm việc" ? (
                   <LaboratorySchedule />
+                ) : screen === "Thông báo" && notificationsContent ? (
+                  notificationsContent
                 ) : (
                   <LaboratoryLiveInfo
                     key={screen}

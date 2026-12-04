@@ -89,7 +89,8 @@ public class GetAppointmentAvailabilityServiceImpl implements GetAppointmentAvai
                 .map(slot -> {
                     var provider = eligibleProviders.get(slot.doctorProfileId());
                     return new AppointmentAvailabilitySlot(slot.serviceId(), slot.doctorProfileId(),
-                            provider.displayName(), slot.startTime(), slot.endTime(), slot.occupiedUntil());
+                            provider.displayName(), slot.startTime(), slot.endTime(), slot.occupiedUntil(),
+                            slot.shiftId(), slot.shiftStartsAt(), slot.shiftEndsAt());
                 }).toList();
     }
 

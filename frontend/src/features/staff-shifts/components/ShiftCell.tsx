@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ROLE_LABELS } from "@/lib/domain/clinicRoles";
 import { cn } from "@/lib/utils";
 import type { Shift } from "../types/shift";
+import { shiftDisplayPeriods } from "../utils/shiftPresentation";
 import { dayMonthYear } from "../utils/shiftWeekRange";
 
 type ShiftCellProps = {
@@ -20,12 +21,12 @@ type ShiftCellProps = {
   /** Ô đang giữ điểm Tab của lưới (roving tabindex). */
   active: boolean;
   onActivate: (row: number, col: number) => void;
-  onOpenShift: (shift: Shift) => void;
+  onOpenShift: (shift: Shift, period?: string) => void;
   onAddShift: (staffId: string, date: string) => void;
 };
 
 const gridChip =
-  "w-full min-w-0 flex-col items-start gap-0 rounded-md bg-secondary px-2 py-1.5 text-left whitespace-normal text-secondary-foreground hover:bg-muted";
+  "h-auto w-full min-w-0 flex-col items-start gap-0 rounded-md bg-secondary px-2 py-1.5 text-left whitespace-normal text-secondary-foreground hover:bg-muted";
 
 /** Một ô lưới: 0..n chip ca xếp chồng, ô trống là một nút thêm ca. */
 function ShiftCellView({
@@ -76,15 +77,15 @@ function ShiftCellView({
 
   return (
     <div className="flex flex-col gap-1">
-      {shifts.map((shift, index) => (
+      {shifts.flatMap((shift) => shiftDisplayPeriods(shift).map((period) => ({ shift, period }))).map(({ shift, period }, index) => (
         <Button
-          key={shift.id}
+          key={`${shift.id}:${period.label}:${period.start}`}
           variant="ghost"
           {...primaryProps(index === 0)}
-          aria-label={`Ca ${shift.startTime}–${shift.endTime} tại ${shift.roomName} của ${shift.staffName}. ${
+          aria-label={`${shift.substitute ? "Trực thay, " : ""}${period.label}, ${period.start}–${period.end} tại ${shift.roomName} của ${shift.staffName}. ${
             shift.allowedActions.includes("edit") ? "Sửa ca" : "Xem ca"
           }`}
-          onClick={() => onOpenShift(shift)}
+          onClick={() => onOpenShift(shift, period.label)}
           className={cn(
             gridChip,
             shift.allowedActions.includes("edit")
@@ -92,8 +93,11 @@ function ShiftCellView({
               : "bg-muted text-muted-foreground",
           )}
         >
-          <span className="text-xs font-medium tabular-nums">
-            {shift.startTime}–{shift.endTime}
+          {shift.substitute ? (
+            <span className="text-xs font-medium">Trực thay</span>
+          ) : null}
+          <span className="text-sm font-semibold">
+            {period.label}
           </span>
           <span className="w-full truncate text-xs">{shift.roomName}</span>
           <span className="w-full truncate text-xs text-muted-foreground">

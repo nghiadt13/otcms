@@ -34,7 +34,9 @@ public class DoctorScheduleServiceImpl implements DoctorScheduleService {
         }
         DoctorProfile profile = profiles.findByAccountIdAndDoctorTrue(accountId).map(DoctorProfileMapper::toModel)
                 .orElseThrow(() -> new DoctorProfileException("DOCTOR_PROFILE_NOT_FOUND"));
-        return forProfile(profile.id(), from, to);
+        return forProfile(profile.id(), from, to).stream()
+                .filter(shift -> "ACTIVE".equals(shift.segmentStatus()))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -44,7 +46,8 @@ public class DoctorScheduleServiceImpl implements DoctorScheduleService {
             throw new DoctorProfileException("DOCTOR_PROFILE_NOT_FOUND");
         }
         return shifts.findInRange(doctorProfileId, from, to).stream()
-                .map(shift -> new DoctorWorkShift(shift.id(), shift.doctorProfileId(), shift.startsAt(), shift.endsAt(), shift.roomId()))
+                .map(shift -> new DoctorWorkShift(shift.id(), shift.doctorProfileId(), shift.startsAt(), shift.endsAt(),
+                        shift.roomId(), shift.shiftTemplateId(), shift.bookingPublished(), shift.originShiftId(), shift.segmentStatus(), shift.isSubstitute()))
                 .toList();
     }
 

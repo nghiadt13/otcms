@@ -129,7 +129,11 @@ function findRoom(id: string): Room {
 /** Lấy dịch vụ theo id; sai loại hoặc không tồn tại → 400 MSG-62 trên `serviceIds`. */
 function resolveServices(ids: string[], type: ServiceCategory) {
   const refs = ids.map((id) => MOCK_SERVICES.find((s) => s.id === id));
-  if (ids.length === 0 || refs.some((s) => !s || s.category !== type))
+  if (
+    ids.length === 0 ||
+    (type === "IMAGING" && ids.length > 1) ||
+    refs.some((s) => !s || s.category !== type)
+  )
     mockFail(400, "MSG-62", undefined, [
       { field: "serviceIds", code: "MSG-62" },
     ]);
@@ -282,6 +286,10 @@ export async function updateRoom(
   }
   await mockDelay();
   const room = findRoom(id);
+  const nextName = input.name?.trim() ?? room.name;
+  if (room.status !== "UNAVAILABLE" && nextName !== room.name)
+    mockFail(400, "MSG-62");
+  room.name = nextName;
   room.supportedServices =
     room.type === "RECEPTION"
       ? []

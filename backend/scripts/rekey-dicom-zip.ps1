@@ -3,10 +3,19 @@ param(
     [Parameter(Mandatory = $true)]
     [string] $InputZip,
 
-    [Parameter(Mandatory = $true)]
     [string] $OutputZip,
 
     [string] $RequestId,
+
+    # Batch mode: one ZIP per imaging request currently assigned to the signed-in technician.
+    [switch] $AllAssigned,
+
+    # Batch output folder; defaults to the folder of InputZip.
+    [string] $OutputDirectory,
+
+    # Only regenerate Study/Series/SOP UIDs; patient and accession tags are left as in InputZip.
+    # Needs no sign-in or RequestId. Use only when the backend runs with OTCMS_IMAGING_IDENTITY_SKIP_VERIFICATION=true.
+    [switch] $UidOnly,
 
     [string] $BackendBaseUrl = $env:OTCMS_API_BASE_URL,
 
@@ -36,8 +45,11 @@ param(
 # Rewrites a demo DICOM ZIP using the identity assigned to an authorized imaging order.
 # RequestId accepts a full UUID or an unambiguous CD-XXXXXXXX display code from assigned work.
 # For online generation, the API base URL is read from frontend/.env.local when not set in the environment.
+# -AllAssigned writes <InputZip name>-CD-XXXXXXXX.zip into OutputDirectory for every assigned request,
+# so no RequestId or CD code has to be typed per order. Existing outputs are skipped, never overwritten.
 # If no explicit access token is supplied, the script signs in to the target backend using
 # a runtime credential prompt and immediately uses the fresh session token.
+# Every ZIP carries the identity of one request and fresh Study/Series/SOP UIDs, so upload each ZIP once.
 
 $ErrorActionPreference = 'Stop'
 
@@ -46,10 +58,36 @@ $repositoryDirectory = [System.IO.Path]::GetFullPath((Join-Path $backendDirector
 $mavenWrapper = Join-Path $backendDirectory 'mvnw.cmd'
 $javaSource = Join-Path $PSScriptRoot 'RekeyDicomZip.java'
 $resolvedInput = (Resolve-Path -LiteralPath $InputZip).Path
-$resolvedOutput = [System.IO.Path]::GetFullPath($OutputZip)
 
 $hasRequestId = -not [string]::IsNullOrWhiteSpace($RequestId)
-if ($hasRequestId) {
+$batchMode = $AllAssigned.IsPresent
+if ($batchMode -and $hasRequestId) {
+    throw 'Use either -RequestId (one ZIP) or -AllAssigned (one ZIP per assigned request), not both.'
+}
+if ($UidOnly -and ($batchMode -or $hasRequestId -or $PatientId -or $PatientIssuer -or $AccessionNumber -or $AccessionIssuerLocalNamespace)) {
+    throw '-UidOnly cannot be combined with -RequestId, -AllAssigned or identity fields.'
+}
+if (-not $batchMode -and [string]::IsNullOrWhiteSpace($OutputZip)) {
+    throw 'OutputZip is required unless -AllAssigned is used.'
+}
+
+# Windows PowerShell drops empty-string arguments to native commands; a single space stands for "blank".
+function Get-NativeArg([string] $value) {
+    if ([string]::IsNullOrWhiteSpace($value)) { ' ' } else { $value.Trim() }
+}
+
+function Get-ShortCode([string] $id) {
+    'CD-' + $id.Replace('-', '').Substring(0, 8).ToUpperInvariant()
+}
+
+# Each job pairs a request (or $null for manual identity) with the output path of its ZIP.
+$jobs = [System.Collections.Generic.List[object]]::new()
+$baseUrl = $null
+$headers = $null
+
+if ($UidOnly) {
+    $jobs.Add([pscustomobject]@{ RequestId = $null; Output = [System.IO.Path]::GetFullPath($OutputZip) })
+} elseif ($hasRequestId -or $batchMode) {
     if ([string]::IsNullOrWhiteSpace($BackendBaseUrl)) {
         $frontendEnvPath = Join-Path $repositoryDirectory 'frontend/.env.local'
         if (Test-Path -LiteralPath $frontendEnvPath -PathType Leaf) {
@@ -115,57 +153,82 @@ if ($hasRequestId) {
     $AccessToken = $tokenMatch.Value
 
     $baseUrl = $BackendBaseUrl.TrimEnd('/')
-    $shortCode = [System.Text.RegularExpressions.Regex]::Match(
-        $RequestId.Trim(),
-        '^(?i:CD)-(?<prefix>[0-9A-F]{8})$'
-    )
-    if ($shortCode.Success) {
-        $requestedPrefix = $shortCode.Groups['prefix'].Value.ToUpperInvariant()
-        $headers = @{ Authorization = "Bearer $AccessToken" }
-        $matches = [System.Collections.Generic.List[string]]::new()
-        $page = 0
-        $pageCount = 1
-        while ($page -lt $pageCount) {
-            $workUrl = "$baseUrl/api/v1/imaging-requests/assigned-upload-work?page=$page&size=100"
-            $workPage = Invoke-RestMethod -Method Get -Uri $workUrl -Headers $headers
-            foreach ($item in $workPage.items) {
-                $candidateId = [string] $item.requestId
-                $candidatePrefix = $candidateId.Replace('-', '').Substring(0, 8).ToUpperInvariant()
-                if ($candidatePrefix -eq $requestedPrefix) { $matches.Add($candidateId) }
-            }
-            $page++
-            $pageCount = [Math]::Max(1, [Math]::Ceiling([double] $workPage.totalElements / [Math]::Max(1, [int] $workPage.size)))
-        }
+    $headers = @{ Authorization = "Bearer $AccessToken" }
 
-        if ($matches.Count -eq 0) {
-            throw "No assigned imaging request matches $RequestId. Use the code from the assigned-upload-work list or the full UUID."
+    # Every request assigned to this technician, across all pages. The list also contains requests whose
+    # result is already available; the DICOM identity endpoint only serves PENDING and IN_PROGRESS ones.
+    $assignedIds = [System.Collections.Generic.List[string]]::new()
+    $uploadableIds = [System.Collections.Generic.List[string]]::new()
+    $page = 0
+    $pageCount = 1
+    while ($page -lt $pageCount) {
+        $workPage = Invoke-RestMethod -Method Get -Headers $headers `
+            -Uri "$baseUrl/api/v1/imaging-requests/assigned-upload-work?page=$page&size=100"
+        foreach ($item in $workPage.items) {
+            $assignedIds.Add([string] $item.requestId)
+            if ([string] $item.status -in @('PENDING', 'IN_PROGRESS')) { $uploadableIds.Add([string] $item.requestId) }
         }
-        if ($matches.Count -gt 1) {
-            throw "The short request code $RequestId is ambiguous for this technician. Use the full request UUID."
-        }
-        $RequestId = $matches[0]
+        $page++
+        $pageCount = [Math]::Max(1, [Math]::Ceiling([double] $workPage.totalElements / [Math]::Max(1, [int] $workPage.size)))
     }
 
-    $identityUrl = "$baseUrl/api/v1/imaging/requests/$RequestId/dicom-identity"
-    $identity = Invoke-RestMethod -Method Get -Uri $identityUrl -Headers @{ Authorization = "Bearer $AccessToken" }
-    $PatientId = [string] $identity.patientId
-    $PatientIssuer = [string] $identity.patientIssuer
-    $AccessionNumber = [string] $identity.accessionNumber
-    $AccessionIssuerLocalNamespace = [string] $identity.accessionIssuerLocalNamespace
+    if ($batchMode) {
+        if ($uploadableIds.Count -eq 0) {
+            throw 'No imaging request awaiting upload (PENDING or IN_PROGRESS) is assigned to this technician.'
+        }
+        $notUploadable = $assignedIds.Count - $uploadableIds.Count
+        if ($notUploadable -gt 0) {
+            Write-Host "Ignoring $notUploadable assigned request(s) that already have a result or are not awaiting upload."
+        }
+        $outputRoot = if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
+            Split-Path -Parent $resolvedInput
+        } else {
+            [System.IO.Path]::GetFullPath($OutputDirectory)
+        }
+        $inputBaseName = [System.IO.Path]::GetFileNameWithoutExtension($resolvedInput)
+        foreach ($id in $uploadableIds) {
+            $jobs.Add([pscustomobject]@{
+                RequestId = $id
+                Output    = Join-Path $outputRoot ("$inputBaseName-$(Get-ShortCode $id).zip")
+            })
+        }
+    } else {
+        $shortCode = [System.Text.RegularExpressions.Regex]::Match(
+            $RequestId.Trim(),
+            '^(?i:CD)-(?<prefix>[0-9A-F]{8})$'
+        )
+        if ($shortCode.Success) {
+            $requestedCode = "CD-$($shortCode.Groups['prefix'].Value.ToUpperInvariant())"
+            $candidates = @($assignedIds | Where-Object { (Get-ShortCode $_) -eq $requestedCode })
+            if ($candidates.Count -eq 0) {
+                throw "No assigned imaging request matches $RequestId. Use the code from the assigned-upload-work list or the full UUID."
+            }
+            if ($candidates.Count -gt 1) {
+                throw "The short request code $RequestId is ambiguous for this technician. Use the full request UUID."
+            }
+            $RequestId = $candidates[0]
+        }
+        $jobs.Add([pscustomobject]@{ RequestId = $RequestId; Output = [System.IO.Path]::GetFullPath($OutputZip) })
+    }
 } elseif (
     [string]::IsNullOrWhiteSpace($PatientId) -or
     [string]::IsNullOrWhiteSpace($PatientIssuer) -or
     [string]::IsNullOrWhiteSpace($AccessionNumber) -or
     [string]::IsNullOrWhiteSpace($AccessionIssuerLocalNamespace)
 ) {
-    throw 'Supply RequestId for automatic identity lookup, or all four manual DICOM identity fields.'
+    throw 'Supply RequestId (or -AllAssigned) for automatic identity lookup, or all four manual DICOM identity fields.'
+} else {
+    $jobs.Add([pscustomobject]@{ RequestId = $null; Output = [System.IO.Path]::GetFullPath($OutputZip) })
 }
 
-if ([string]::Equals($resolvedInput, $resolvedOutput, [StringComparison]::OrdinalIgnoreCase)) {
-    throw 'InputZip and OutputZip must be different files; the source archive is preserved.'
-}
-if (Test-Path -LiteralPath $resolvedOutput) {
-    throw "Output already exists: $resolvedOutput"
+foreach ($job in $jobs) {
+    if ([string]::Equals($resolvedInput, $job.Output, [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'InputZip and OutputZip must be different files; the source archive is preserved.'
+    }
+    # A single explicit output must be new; in batch mode an existing file is kept and skipped.
+    if (-not $batchMode -and (Test-Path -LiteralPath $job.Output)) {
+        throw "Output already exists: $($job.Output)"
+    }
 }
 if (-not (Test-Path -LiteralPath $mavenWrapper -PathType Leaf)) {
     throw "Maven wrapper was not found: $mavenWrapper"
@@ -213,21 +276,56 @@ try {
     $optionalPatientName = if ([string]::IsNullOrWhiteSpace($PatientName)) { ' ' } else { $PatientName.Trim() }
     $optionalBirthDate = if ([string]::IsNullOrWhiteSpace($PatientBirthDate)) { ' ' } else { $PatientBirthDate.Trim() }
     $optionalSex = if ([string]::IsNullOrWhiteSpace($PatientSex)) { ' ' } else { $PatientSex.Trim() }
-    & $java.Source -cp $helperClasspath 'RekeyDicomZip' `
-        $resolvedInput `
-        $resolvedOutput `
-        $PatientId.Trim() `
-        $PatientIssuer.Trim() `
-        $AccessionNumber.Trim() `
-        $AccessionIssuerLocalNamespace.Trim() `
-        $optionalPatientName `
-        $optionalBirthDate `
-        $optionalSex
-    if ($LASTEXITCODE -ne 0) {
-        throw 'DICOM ZIP re-keying failed; the input archive was not modified.'
+
+    $created = 0
+    $skipped = 0
+    $failed = [System.Collections.Generic.List[string]]::new()
+    foreach ($job in $jobs) {
+        $label = if ($job.RequestId) { Get-ShortCode $job.RequestId } elseif ($UidOnly) { 'uid-only' } else { 'manual identity' }
+        if ($batchMode -and (Test-Path -LiteralPath $job.Output)) {
+            Write-Host "[$label] skipped, output already exists: $($job.Output)"
+            $skipped++
+            continue
+        }
+        try {
+            if ($job.RequestId) {
+                $identity = Invoke-RestMethod -Method Get -Headers $headers `
+                    -Uri "$baseUrl/api/v1/imaging/requests/$($job.RequestId)/dicom-identity"
+                $PatientId = [string] $identity.patientId
+                $PatientIssuer = [string] $identity.patientIssuer
+                $AccessionNumber = [string] $identity.accessionNumber
+                $AccessionIssuerLocalNamespace = [string] $identity.accessionIssuerLocalNamespace
+            }
+            & $java.Source -cp $helperClasspath 'RekeyDicomZip' `
+                $resolvedInput `
+                $job.Output `
+                (Get-NativeArg $PatientId) `
+                (Get-NativeArg $PatientIssuer) `
+                (Get-NativeArg $AccessionNumber) `
+                (Get-NativeArg $AccessionIssuerLocalNamespace) `
+                $optionalPatientName `
+                $optionalBirthDate `
+                $optionalSex
+            if ($LASTEXITCODE -ne 0) {
+                throw 'DICOM ZIP re-keying failed; the input archive was not modified.'
+            }
+            if ($job.RequestId) {
+                Write-Host "[$label] DICOM identity loaded from assigned imaging request $($job.RequestId)."
+            }
+            $created++
+        } catch {
+            if (-not $batchMode) { throw }
+            Write-Warning "[$label] $($_.Exception.Message)"
+            $failed.Add($label)
+        }
     }
-    if ($hasRequestId) {
-        Write-Host "DICOM identity loaded from assigned imaging request $RequestId."
+
+    if ($batchMode) {
+        Write-Host "Batch finished: $created created, $skipped skipped, $($failed.Count) failed."
+        Write-Host 'Each ZIP only matches the request in its file name; upload it to that request.'
+        if ($failed.Count -gt 0) {
+            throw "Failed requests: $($failed -join ', ')"
+        }
     }
 } finally {
     $resolvedTempRoot = [System.IO.Path]::GetFullPath($tempRoot).TrimEnd('\') + '\'

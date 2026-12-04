@@ -19,5 +19,6 @@ export type ServiceWriteRequest = Omit<ServiceCatalogDetail, "id" | "active">;
 export type ServiceUpdateRequest = ServiceWriteRequest;
 export type ServiceCatalogQuery = PageQuery & {
   q?: string;
+  type?: ServiceType;
   status?: "ACTIVE" | "DISCONTINUED";
 };

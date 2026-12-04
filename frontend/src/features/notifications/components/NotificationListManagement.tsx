@@ -28,11 +28,19 @@ import {
 } from "../hooks/useUnreadNotificationCount";
 import type { NotificationItem } from "../types/notification";
 import { NotificationDetailSheet } from "./NotificationDetailSheet";
+import {
+  adminRecordHref,
+  type NotificationRecordHrefResolver,
+} from "../utils/notificationRecordLinks";
 
 type ViewFilter = "all" | "unread";
 
 /** Trang /admin/notifications: hộp thư thông báo cá nhân của Admin (UC63). */
-export function NotificationListManagement() {
+export function NotificationListManagement({
+  resolveRecordHref = adminRecordHref,
+}: {
+  resolveRecordHref?: NotificationRecordHrefResolver;
+} = {}) {
   const list = useNotificationList();
   const {
     data,
@@ -182,6 +190,7 @@ export function NotificationListManagement() {
         open={sheetOpen}
         onOpenChange={handleSheetOpenChange}
         onMarkedRead={handleMarkedRead}
+        resolveRecordHref={resolveRecordHref}
       />
     </div>
   );

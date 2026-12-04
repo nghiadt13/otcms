@@ -9,15 +9,41 @@ public class DoctorWorkShift {
     private final UUID roomId;
     private final Instant startsAt;
     private final Instant endsAt;
+    private final UUID shiftTemplateId;
+    private final boolean bookingPublished;
+    private final UUID originShiftId;
+    private final String segmentStatus;
+    private final boolean substitute;
     public DoctorWorkShift(UUID id, UUID doctorProfileId, Instant startsAt, Instant endsAt) {
         this(id, doctorProfileId, startsAt, endsAt, null);
     }
     public DoctorWorkShift(UUID id, UUID doctorProfileId, Instant startsAt, Instant endsAt, UUID roomId) {
+        this(id, doctorProfileId, startsAt, endsAt, roomId, null);
+    }
+    public DoctorWorkShift(UUID id, UUID doctorProfileId, Instant startsAt, Instant endsAt, UUID roomId,
+            UUID shiftTemplateId) {
+        this(id, doctorProfileId, startsAt, endsAt, roomId, shiftTemplateId, true);
+    }
+    public DoctorWorkShift(UUID id, UUID doctorProfileId, Instant startsAt, Instant endsAt, UUID roomId,
+            UUID shiftTemplateId, boolean bookingPublished) {
+        this(id, doctorProfileId, startsAt, endsAt, roomId, shiftTemplateId, bookingPublished, id, "ACTIVE");
+    }
+    public DoctorWorkShift(UUID id, UUID doctorProfileId, Instant startsAt, Instant endsAt, UUID roomId,
+            UUID shiftTemplateId, boolean bookingPublished, UUID originShiftId, String segmentStatus) {
+        this(id, doctorProfileId, startsAt, endsAt, roomId, shiftTemplateId, bookingPublished, originShiftId, segmentStatus, false);
+    }
+    public DoctorWorkShift(UUID id, UUID doctorProfileId, Instant startsAt, Instant endsAt, UUID roomId,
+            UUID shiftTemplateId, boolean bookingPublished, UUID originShiftId, String segmentStatus, boolean substitute) {
         this.id = id;
         this.doctorProfileId = doctorProfileId;
         this.roomId = roomId;
         this.startsAt = startsAt;
         this.endsAt = endsAt;
+        this.shiftTemplateId = shiftTemplateId;
+        this.bookingPublished = bookingPublished;
+        this.originShiftId = originShiftId;
+        this.segmentStatus = segmentStatus;
+        this.substitute = substitute;
     }
     public UUID getId() { return id; }
     public UUID id() { return id; }
@@ -29,4 +55,9 @@ public class DoctorWorkShift {
     public Instant startsAt() { return startsAt; }
     public Instant getEndsAt() { return endsAt; }
     public Instant endsAt() { return endsAt; }
+    public UUID shiftTemplateId() { return shiftTemplateId; }
+    public boolean bookingPublished() { return bookingPublished; }
+    public UUID originShiftId() { return originShiftId; }
+    public String segmentStatus() { return segmentStatus; }
+    public boolean substitute() { return substitute; }
 }

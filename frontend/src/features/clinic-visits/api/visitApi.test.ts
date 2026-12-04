@@ -6,8 +6,7 @@ import { getVisitProgress, listVisits } from "./visitApi";
 const request = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/client", () => ({ apiRequest: request }));
 
-// Hợp đồng lớp API của lượt khám: danh sách đọc GET /api/v1/me/visits rồi lọc và chia trang ở máy; tiến độ
-// là API thật, khóa đường dẫn và lỗi đi nguyên từ BE.
+// Hợp đồng lớp API của lượt khám: backend lọc và phân trang; client chỉ ánh xạ dòng sang summary.
 
 const item = (
   patch: Pick<VisitListItem, "visitId" | "status"> & Partial<VisitListItem>,
@@ -63,15 +62,24 @@ const ids = (page: { items: { id: string }[] }) =>
 
 beforeEach(() => {
   request.mockReset();
-  request.mockResolvedValue(rows());
+  request.mockResolvedValue({
+    items: rows(),
+    page: 0,
+    size: 10,
+    totalItems: 6,
+    totalPages: 1,
+  });
 });
 
 describe("listVisits (API thật)", () => {
-  it("gọi GET /api/v1/me/visits và giữ thứ tự BE", async () => {
+  it("gọi endpoint có phân trang và giữ thứ tự BE", async () => {
     const page = await listVisits({ when: "recent", page: 0, size: 10 });
-    expect(request).toHaveBeenCalledWith("/api/v1/me/visits", {
-      signal: undefined,
-    });
+    expect(request).toHaveBeenCalledWith(
+      "/api/v1/me/visits/pages?when=recent&page=0&size=10",
+      {
+        signal: undefined,
+      },
+    );
     expect(ids(page)).toEqual([
       "vis-1",
       "vis-2",
@@ -88,22 +96,25 @@ describe("listVisits (API thật)", () => {
     });
   });
 
-  it("đang diễn ra chỉ gồm Chờ khám, Đang khám, Chờ kết luận", async () => {
-    const page = await listVisits({ when: "active", page: 0, size: 10 });
-    expect(ids(page)).toEqual(["vis-1", "vis-2", "vis-4"]);
+  it("gửi bộ lọc đang diễn ra để backend áp dụng", async () => {
+    await listVisits({ when: "active", page: 0, size: 10 });
+    expect(request).toHaveBeenCalledWith(
+      "/api/v1/me/visits/pages?when=active&page=0&size=10",
+      { signal: undefined },
+    );
   });
 
-  it("lọc theo hồ sơ đã gắn qua patientId", async () => {
-    const page = await listVisits({
+  it("gửi patientId của hồ sơ đã gắn để backend lọc", async () => {
+    await listVisits({
       when: "recent",
       patientId: "p-child",
       page: 0,
       size: 10,
     });
-    expect(ids(page)).toEqual(["vis-2", "vis-4"]);
-    expect(
-      page.items.every((visit) => visit.patient.relationship === "CHILD"),
-    ).toBe(true);
+    expect(request).toHaveBeenCalledWith(
+      "/api/v1/me/visits/pages?when=recent&patientId=p-child&page=0&size=10",
+      { signal: undefined },
+    );
   });
 
   it("đổi dòng BE thành lượt; quan hệ cũ là null thì giữ null", async () => {
@@ -125,7 +136,14 @@ describe("listVisits (API thật)", () => {
     });
   });
 
-  it("chia trang: đúng cỡ, đúng số trang và tổng; trang vượt quá thì rỗng", async () => {
+  it("giữ nguyên metadata trang do backend trả về", async () => {
+    request.mockResolvedValueOnce({
+      items: rows().slice(4),
+      page: 1,
+      size: 4,
+      totalItems: 6,
+      totalPages: 2,
+    });
     const second = await listVisits({ when: "recent", page: 1, size: 4 });
     expect(ids(second)).toEqual(["vis-5", "vis-6"]);
     expect(second).toMatchObject({
@@ -135,12 +153,25 @@ describe("listVisits (API thật)", () => {
       totalPages: 2,
     });
 
+    request.mockResolvedValueOnce({
+      items: [],
+      page: 5,
+      size: 4,
+      totalItems: 6,
+      totalPages: 2,
+    });
     const beyond = await listVisits({ when: "recent", page: 5, size: 4 });
-    expect(beyond.items).toEqual([]);
+    expect(beyond).toMatchObject({ items: [], page: 5, totalItems: 6 });
   });
 
   it("không có lượt nào thì trang rỗng, không lỗi", async () => {
-    request.mockResolvedValueOnce([]);
+    request.mockResolvedValueOnce({
+      items: [],
+      page: 0,
+      size: 10,
+      totalItems: 0,
+      totalPages: 0,
+    });
     const page = await listVisits({ when: "active", page: 0, size: 10 });
     expect(page).toMatchObject({ items: [], totalItems: 0, totalPages: 0 });
   });
@@ -148,9 +179,10 @@ describe("listVisits (API thật)", () => {
   it("chuyển tín hiệu hủy, và lỗi của BE đi nguyên", async () => {
     const controller = new AbortController();
     await listVisits({ when: "recent", page: 0, size: 10 }, controller.signal);
-    expect(request).toHaveBeenCalledWith("/api/v1/me/visits", {
-      signal: controller.signal,
-    });
+    expect(request).toHaveBeenCalledWith(
+      "/api/v1/me/visits/pages?when=recent&page=0&size=10",
+      { signal: controller.signal },
+    );
 
     request.mockRejectedValueOnce(new ApiError(500, { code: "MSG-04" }));
     await expect(

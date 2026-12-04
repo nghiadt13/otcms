@@ -16,6 +16,7 @@ public class AppointmentBookingProperties {
     private final int checkInEarlyMinutes;
     private final int checkInLateGraceMinutes;
     private final int slotIntervalMinutes;
+    private final int defaultEndBufferMinutes;
     private final ZoneId clinicTimeZone;
     private final PublicRateLimit publicRateLimit;
     private final int paymentHoldMinutes;
@@ -29,14 +30,24 @@ public class AppointmentBookingProperties {
             int paymentHoldMinutes, long paymentHoldSweepMs, boolean paymentHoldSweepEnabled) {
         this(maxHorizonDays, patientChangeDeadlineMinutes, checkInEarlyMinutes, checkInLateGraceMinutes,
                 slotIntervalMinutes, clinicTimeZone, publicRateLimit, paymentHoldMinutes, paymentHoldSweepMs,
-                paymentHoldSweepEnabled, 600_000L, true);
+                paymentHoldSweepEnabled, 600_000L, true, 0);
+    }
+    public AppointmentBookingProperties(int maxHorizonDays, int patientChangeDeadlineMinutes, int checkInEarlyMinutes,
+            int checkInLateGraceMinutes, int slotIntervalMinutes, ZoneId clinicTimeZone, PublicRateLimit publicRateLimit,
+            @DefaultValue("15") int paymentHoldMinutes, @DefaultValue("30000") long paymentHoldSweepMs,
+            @DefaultValue("true") boolean paymentHoldSweepEnabled,
+            @DefaultValue("600000") long noShowSweepMs, @DefaultValue("true") boolean noShowSweepEnabled) {
+        this(maxHorizonDays, patientChangeDeadlineMinutes, checkInEarlyMinutes, checkInLateGraceMinutes,
+                slotIntervalMinutes, clinicTimeZone, publicRateLimit, paymentHoldMinutes, paymentHoldSweepMs,
+                paymentHoldSweepEnabled, noShowSweepMs, noShowSweepEnabled, 0);
     }
     @ConstructorBinding
     public AppointmentBookingProperties(int maxHorizonDays, int patientChangeDeadlineMinutes, int checkInEarlyMinutes,
             int checkInLateGraceMinutes, int slotIntervalMinutes, ZoneId clinicTimeZone, PublicRateLimit publicRateLimit,
             @DefaultValue("15") int paymentHoldMinutes, @DefaultValue("30000") long paymentHoldSweepMs,
             @DefaultValue("true") boolean paymentHoldSweepEnabled,
-            @DefaultValue("600000") long noShowSweepMs, @DefaultValue("true") boolean noShowSweepEnabled) {
+            @DefaultValue("600000") long noShowSweepMs, @DefaultValue("true") boolean noShowSweepEnabled,
+            @DefaultValue("0") int defaultEndBufferMinutes) {
         if (maxHorizonDays < 1) {
             throw new IllegalArgumentException("appointment.booking.max-horizon-days must be positive");
         }
@@ -47,6 +58,7 @@ public class AppointmentBookingProperties {
             throw new IllegalArgumentException(
                     "appointment.booking.slot-interval-minutes must be positive and divide 1440");
         }
+        requireNonNegative(defaultEndBufferMinutes, "default-end-buffer-minutes");
         if (clinicTimeZone == null) {
             throw new IllegalArgumentException("appointment.booking.clinic-time-zone is required");
         }
@@ -72,6 +84,7 @@ public class AppointmentBookingProperties {
         this.checkInEarlyMinutes = checkInEarlyMinutes;
         this.checkInLateGraceMinutes = checkInLateGraceMinutes;
         this.slotIntervalMinutes = slotIntervalMinutes;
+        this.defaultEndBufferMinutes = defaultEndBufferMinutes;
         this.clinicTimeZone = clinicTimeZone;
         this.publicRateLimit = publicRateLimit;
     }
@@ -85,6 +98,8 @@ public class AppointmentBookingProperties {
     public int checkInLateGraceMinutes() { return checkInLateGraceMinutes; }
     public int getSlotIntervalMinutes() { return slotIntervalMinutes; }
     public int slotIntervalMinutes() { return slotIntervalMinutes; }
+    public int getDefaultEndBufferMinutes() { return defaultEndBufferMinutes; }
+    public int defaultEndBufferMinutes() { return defaultEndBufferMinutes; }
     public ZoneId getClinicTimeZone() { return clinicTimeZone; }
     public ZoneId clinicTimeZone() { return clinicTimeZone; }
     public PublicRateLimit getPublicRateLimit() { return publicRateLimit; }

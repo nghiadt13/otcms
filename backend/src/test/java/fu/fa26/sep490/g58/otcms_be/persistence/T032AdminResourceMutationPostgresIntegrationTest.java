@@ -153,8 +153,9 @@ class T032AdminResourceMutationPostgresIntegrationTest {
     @Test
     void adminMutationsReturnImpactConflictsAndWriteOnlySuccessfulOwnerAudits() throws Exception {
         createFixtures();
-        jdbc.update("insert into work_shifts (id,staff_profile_id,starts_at,ends_at) values (?,?,?,?)",
-                shiftId, doctorId, timestamp(resourceStart), timestamp(resourceStart.plus(Duration.ofHours(2))));
+        jdbc.update("insert into work_shifts (id,staff_profile_id,starts_at,ends_at,booking_published_at) values (?,?,?,?,?)",
+                shiftId, doctorId, timestamp(resourceStart), timestamp(resourceStart.plus(Duration.ofHours(2))),
+                timestamp(resourceStart));
         UUID bookingId = UUID.randomUUID(); appointmentIds.add(bookingId);
         jdbc.update("insert into appointments (id,patient_profile_id,service_id,doctor_profile_id,status,booking_source,purpose,start_time,end_time,duration_minutes,buffer_minutes,created_by_account_id) " +
                         "values (?, ?, ?, ?, 'CONFIRMED', 'RECEPTIONIST_ASSISTED', 't032 fixture', ?, ?, 30, 10, ?)",
@@ -253,8 +254,9 @@ class T032AdminResourceMutationPostgresIntegrationTest {
 
         });
 
-        jdbc.update("insert into work_shifts (id,staff_profile_id,starts_at,ends_at) values (?,?,?,?)",
-                shiftId, doctorId, timestamp(resourceStart), timestamp(resourceStart.plus(Duration.ofHours(2))));
+        jdbc.update("insert into work_shifts (id,staff_profile_id,starts_at,ends_at,booking_published_at) values (?,?,?,?,?)",
+                shiftId, doctorId, timestamp(resourceStart), timestamp(resourceStart.plus(Duration.ofHours(2))),
+                timestamp(resourceStart));
         mvc.perform(delete("/api/v1/admin/doctors/{doctorId}/shifts/{shiftId}", doctorId, shiftId)
                         .with(actor(AccountRole.ADMIN, adminId)).with(csrf()))
                 .andExpect(status().isConflict())
@@ -280,8 +282,9 @@ class T032AdminResourceMutationPostgresIntegrationTest {
     @Test
     void mutationWaitsForGuardThenRechecksNewBookingAndRejectsWithoutWrites() throws Exception {
         createFixtures();
-        jdbc.update("insert into work_shifts (id,staff_profile_id,starts_at,ends_at) values (?,?,?,?)",
-                shiftId, doctorId, timestamp(resourceStart), timestamp(resourceStart.plus(Duration.ofHours(2))));
+        jdbc.update("insert into work_shifts (id,staff_profile_id,starts_at,ends_at,booking_published_at) values (?,?,?,?,?)",
+                shiftId, doctorId, timestamp(resourceStart), timestamp(resourceStart.plus(Duration.ofHours(2))),
+                timestamp(resourceStart));
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
         CountDownLatch guardHeld = new CountDownLatch(1);
         CountDownLatch releaseWriter = new CountDownLatch(1);

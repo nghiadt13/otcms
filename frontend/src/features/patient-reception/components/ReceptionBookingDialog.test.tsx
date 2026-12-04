@@ -21,6 +21,9 @@ const slot = {
   startTime: "2026-11-12T09:00:00+07:00",
   endTime: "2026-11-12T09:15:00+07:00",
   occupiedUntil: "2026-11-12T09:15:00+07:00",
+  shiftId: "shift-1",
+  shiftStartsAt: "2026-11-12T08:00:00+07:00",
+  shiftEndsAt: "2026-11-12T12:00:00+07:00",
 };
 
 beforeEach(() => {
@@ -74,7 +77,11 @@ describe("ReceptionBookingDialog (đặt lịch hộ)", () => {
       await screen.findByRole("button", { name: /Nguyễn Minh Anh/ }),
     );
     await user.selectOptions(screen.getByLabelText("Dịch vụ khám"), "svc-kham");
-    const slotSelect = await screen.findByLabelText("Khung giờ còn trống");
+    const doctorSelect = await screen.findByLabelText("Bác sĩ");
+    await user.selectOptions(doctorSelect, "doc-1");
+    const shiftSelect = screen.getByLabelText("Ca đã công bố");
+    await user.selectOptions(shiftSelect, "shift-1");
+    const slotSelect = screen.getByLabelText("Khung giờ còn trống");
     await waitFor(() =>
       expect(
         within(slotSelect).getByRole("option", {
@@ -99,6 +106,7 @@ describe("ReceptionBookingDialog (đặt lịch hộ)", () => {
           patientProfileId: "pat-1",
           serviceId: "svc-kham",
           doctorId: "doc-1",
+          shiftId: "shift-1",
           startTime: slot.startTime,
           purpose: "Khám nội",
         }),

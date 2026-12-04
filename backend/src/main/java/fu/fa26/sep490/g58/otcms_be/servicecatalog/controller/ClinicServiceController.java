@@ -61,6 +61,7 @@ public class ClinicServiceController {
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ServicePageResponse adminCatalogPage(@RequestParam(defaultValue = "") String q,
             @RequestParam(required = false) Boolean active,
+            @RequestParam(required = false) ClinicServiceType type,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         if (page < 0 || size < 1 || size > 100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
@@ -68,7 +69,7 @@ public class ClinicServiceController {
         if (q != null && q.trim().length() > 200) {
             throw new fu.fa26.sep490.g58.otcms_be.servicecatalog.exception.ClinicServiceException("VALIDATION_FAILED");
         }
-        var result = catalog.adminCatalogPage(q, active,
+        var result = catalog.adminCatalogPage(q, active, type,
                 PageRequest.of(page, size, Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id"))));
         return new ServicePageResponse(result.getContent().stream().map(mapper::toResponse).toList(),
                 result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());

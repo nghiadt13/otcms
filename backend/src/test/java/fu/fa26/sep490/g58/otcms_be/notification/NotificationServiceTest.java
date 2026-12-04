@@ -33,15 +33,36 @@ class NotificationServiceTest {
         when(repo.findByRecipientAccountId(eq(actor.accountId()), any())).thenAnswer(invocation ->
                 new PageImpl<>(List.of(n), invocation.getArgument(1), 1));
         when(resolver.kind()).thenReturn(NotificationRelatedKind.VISIT);
-        when(resolver.available(actor, n.getRelatedId())).thenReturn(true);
+        when(resolver.available(eq(actor), anyCollection())).thenReturn(Set.of(n.getRelatedId()));
         var page = service.list(actor, false, 0, 10);
         assertEquals(List.of("markRead"), page.items().getFirst().allowedActions());
         assertTrue(page.items().getFirst().relatedRecord().available());
         var captor = org.mockito.ArgumentCaptor.forClass(Pageable.class);
         verify(repo).findByRecipientAccountId(eq(actor.accountId()), captor.capture());
         assertEquals(Sort.Direction.DESC, captor.getValue().getSort().getOrderFor("createdAt").getDirection());
-        when(resolver.available(actor, n.getRelatedId())).thenReturn(false);
+        when(resolver.available(eq(actor), anyCollection())).thenReturn(Set.of());
         assertFalse(service.list(actor, false, 0, 10).items().getFirst().relatedRecord().available());
+    }
+    @Test void requestLinksAreBatchAuthorizedOncePerPage() {
+        UUID availableRequest = UUID.randomUUID();
+        UUID foreignRequest = UUID.randomUUID();
+        var first = NotificationJpaEntity.create(actor.accountId(), new NotificationMessage("SHIFT", "Title", "Content",
+                NotificationRelatedKind.SHIFT_REQUEST, availableRequest), now.minusSeconds(30));
+        var second = NotificationJpaEntity.create(actor.accountId(), new NotificationMessage("SHIFT", "Title", "Content",
+                NotificationRelatedKind.SHIFT_REQUEST, foreignRequest), now.minusSeconds(20));
+        when(repo.findByRecipientAccountId(eq(actor.accountId()), any())).thenAnswer(invocation ->
+                new PageImpl<>(List.of(first, second), invocation.getArgument(1), 2));
+        when(resolver.kind()).thenReturn(NotificationRelatedKind.SHIFT_REQUEST);
+        when(resolver.available(eq(actor), anyCollection())).thenReturn(Set.of(availableRequest));
+
+        var page = service.list(actor, false, 0, 10);
+
+        assertTrue(page.items().get(0).relatedRecord().available());
+        assertFalse(page.items().get(1).relatedRecord().available());
+        var requestIds = org.mockito.ArgumentCaptor.forClass(Collection.class);
+        verify(resolver).available(eq(actor), requestIds.capture());
+        assertEquals(Set.of(availableRequest, foreignRequest), new HashSet<>((Collection<UUID>) requestIds.getValue()));
+        verify(resolver, never()).available(eq(actor), any(UUID.class));
     }
     @Test void unreadQueryAndCountAreScoped() {
         when(repo.findByRecipientAccountIdAndReadAtIsNull(eq(actor.accountId()), any()))
@@ -79,6 +100,29 @@ class NotificationServiceTest {
         verify(repo).saveAndFlush(captured.capture()); assertEquals(actor.accountId(), captured.getValue().getRecipientAccountId());
         assertEquals(NotificationRelatedKind.REVIEW, captured.getValue().getRelatedKind());
         verify(recipients, never()).activeAccounts(AccountRole.OWNER);
+    }
+    @Test void publisherDeduplicatesRoleFanoutPerRecipientAndSkipsInactiveRequesters() {
+        var recipients = mock(NotificationRecipientDirectory.class);
+        var publisher = new NotificationPublisherImpl(repo, recipients, clock);
+        var message = new NotificationMessage("SHIFT_UNAVAILABILITY_SUBMITTED", "Title", "Content",
+                NotificationRelatedKind.SHIFT_REQUEST, UUID.randomUUID());
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        when(recipients.activeAccounts(AccountRole.ADMIN)).thenReturn(List.of(first, second));
+        when(repo.insertIfAbsent(any(), any(), any(), any(), any(), any(), any(), any(), anyString()))
+                .thenReturn(1, 0);
+
+        assertEquals(1, publisher.publishToRoleOnce(AccountRole.ADMIN, message, "admin-request:req:SUBMITTED"));
+
+        var keys = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(repo, times(2)).insertIfAbsent(any(), any(), any(), any(), any(), any(), any(), any(), keys.capture());
+        assertEquals(Set.of("admin-request:req:SUBMITTED:" + first, "admin-request:req:SUBMITTED:" + second),
+                new HashSet<>(keys.getAllValues()));
+        verify(recipients, never()).active(any());
+
+        when(recipients.active(first)).thenReturn(false);
+        assertFalse(publisher.publishOnce(first, message, "admin-request:req:APPROVED"));
+        verify(recipients).active(first);
     }
     @Test void existingErrorResponseJsonRemainsBackwardCompatible() {
         var mapper = tools.jackson.databind.json.JsonMapper.builder().build();

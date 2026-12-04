@@ -292,6 +292,11 @@ public class ImagingDicomStudyValidator {
 
     private ImagingVerificationStatus verifyIdentity(DicomInstanceMetadata file,
             ImagingAssignedWork assignedWork, List<String> evidence) {
+        if (identityMappings.isSkipVerification()) {
+            // Demo switch: the study is still parsed and structurally validated, only the owner match is waived.
+            evidence.add("IDENTITY_CHECK_SKIPPED");
+            return ImagingVerificationStatus.CONFIRMED_MATCH;
+        }
         boolean unknown = false;
         if (file.patientId == null) { evidence.add("PATIENT_ID_MISSING"); unknown = true; }
         if (file.patientIssuer == null) { evidence.add("PATIENT_ISSUER_MISSING"); unknown = true; }

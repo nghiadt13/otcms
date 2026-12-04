@@ -106,11 +106,15 @@ class VisitInputHardeningTest {
     }
 
     @Test void walkInRejectsBadBodiesAndBadIdempotencyKeys() throws Exception {
-        UUID a = UUID.randomUUID(), b = UUID.randomUUID(), c = UUID.randomUUID();
-        String valid = "{\"patientProfileId\":\"" + a + "\",\"doctorProfileId\":\"" + b + "\",\"serviceId\":\"" + c + "\"}";
+        UUID a = UUID.randomUUID(), b = UUID.randomUUID(), c = UUID.randomUUID(), shift = UUID.randomUUID();
+        String valid = "{\"patientProfileId\":\"" + a + "\",\"doctorProfileId\":\"" + b
+                + "\",\"serviceId\":\"" + c + "\",\"shiftId\":\"" + shift
+                + "\",\"startTime\":\"2026-12-10T09:00:00+07:00\"}";
         for (String body : List.of("{", "[]", "{}", "{\"patientProfileId\":\"not-a-uuid\",\"doctorProfileId\":\"" + b
-                        + "\",\"serviceId\":\"" + c + "\"}",
-                "{\"patientProfileId\":\"" + a + "\",\"doctorProfileId\":null,\"serviceId\":\"" + c + "\"}",
+                        + "\",\"serviceId\":\"" + c + "\",\"shiftId\":\"" + shift
+                        + "\",\"startTime\":\"2026-12-10T09:00:00+07:00\"}",
+                "{\"patientProfileId\":\"" + a + "\",\"doctorProfileId\":null,\"serviceId\":\"" + c
+                        + "\",\"shiftId\":\"" + shift + "\",\"startTime\":\"2026-12-10T09:00:00+07:00\"}",
                 valid.substring(0, valid.length() - 1) + ",\"unexpected\":1}")) {
             expect400(json(post("/api/v1/visits/walk-ins"), body, AccountRole.RECEPTIONIST).header("Idempotency-Key", "k1"),
                     "VALIDATION_FAILED");

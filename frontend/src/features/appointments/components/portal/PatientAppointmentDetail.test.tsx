@@ -162,7 +162,9 @@ describe("PatientAppointmentDetail: lịch đã thanh toán (Lan)", () => {
       screen.queryByRole("button", { name: "Đổi lịch hẹn" }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByText(/Nếu hủy lịch, phí khám đã thanh toán sẽ không được hoàn lại/),
+      screen.getByText(
+        /Nếu hủy lịch, phí khám đã thanh toán sẽ không được hoàn lại/,
+      ),
     ).toBeInTheDocument();
   });
 
@@ -397,6 +399,9 @@ describe("PatientAppointmentDetail: quét QR tại quầy", () => {
 
     await user.click(
       await screen.findByRole("button", { name: "Quét QR tại quầy" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Nhập mã QR thủ công" }),
     );
     await user.type(screen.getByLabelText("Mã QR"), "qr-proof-1");
     await user.click(screen.getByRole("button", { name: "Xác nhận mã QR" }));

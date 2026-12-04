@@ -17,13 +17,18 @@ import java.util.UUID;
     private final UUID linkedAppointmentId;
     private final Instant startsAt;
     private final Instant endsAt;
+    private final UUID visitId;
     public CareReservation(UUID assignmentId, UUID doctorProfileId, UUID patientProfileId, UUID linkedAppointmentId, Instant startsAt, Instant endsAt) {
+        this(assignmentId, doctorProfileId, patientProfileId, linkedAppointmentId, startsAt, endsAt, null);
+    }
+    public CareReservation(UUID assignmentId, UUID doctorProfileId, UUID patientProfileId, UUID linkedAppointmentId, Instant startsAt, Instant endsAt, UUID visitId) {
         this.assignmentId = assignmentId;
         this.doctorProfileId = doctorProfileId;
         this.patientProfileId = patientProfileId;
         this.linkedAppointmentId = linkedAppointmentId;
         this.startsAt = startsAt;
         this.endsAt = endsAt;
+        this.visitId = visitId;
     }
     public UUID getAssignmentId() { return assignmentId; }
     public UUID assignmentId() { return assignmentId; }
@@ -37,5 +42,6 @@ import java.util.UUID;
     public Instant startsAt() { return startsAt; }
     public Instant getEndsAt() { return endsAt; }
     public Instant endsAt() { return endsAt; }
+    public UUID visitId() { return visitId; }
 }
 }

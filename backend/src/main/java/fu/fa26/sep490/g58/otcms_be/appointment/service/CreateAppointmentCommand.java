@@ -10,15 +10,21 @@ public class CreateAppointmentCommand {
     private final UUID patientProfileId;
     private final UUID serviceId;
     private final UUID doctorProfileId;
+    private final UUID shiftId;
     private final OffsetDateTime startTime;
     private final String purpose;
     private final String correlationId;
     public CreateAppointmentCommand(UUID actorAccountId, Actor actor, UUID patientProfileId, UUID serviceId, UUID doctorProfileId, OffsetDateTime startTime, String purpose, String correlationId) {
+        this(actorAccountId, actor, patientProfileId, serviceId, doctorProfileId, null, startTime, purpose, correlationId);
+    }
+    public CreateAppointmentCommand(UUID actorAccountId, Actor actor, UUID patientProfileId, UUID serviceId,
+            UUID doctorProfileId, UUID shiftId, OffsetDateTime startTime, String purpose, String correlationId) {
         this.actorAccountId = actorAccountId;
         this.actor = actor;
         this.patientProfileId = patientProfileId;
         this.serviceId = serviceId;
         this.doctorProfileId = doctorProfileId;
+        this.shiftId = shiftId;
         this.startTime = startTime;
         this.purpose = purpose;
         this.correlationId = correlationId;
@@ -33,6 +39,8 @@ public class CreateAppointmentCommand {
     public UUID serviceId() { return serviceId; }
     public UUID getDoctorProfileId() { return doctorProfileId; }
     public UUID doctorProfileId() { return doctorProfileId; }
+    public UUID getShiftId() { return shiftId; }
+    public UUID shiftId() { return shiftId; }
     public OffsetDateTime getStartTime() { return startTime; }
     public OffsetDateTime startTime() { return startTime; }
     public String getPurpose() { return purpose; }

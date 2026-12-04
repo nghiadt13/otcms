@@ -76,9 +76,10 @@ class RescheduleAppointmentT024PostgresIntegrationTest {
                         + "values (true, ?, ?, 'T024 Doctor', '', 'private', '', '', '', '', true, true, true)", doctorProfile, doctorAccount);
         jdbc.update("insert into doctor_services (doctor_profile_id, service_id, active) values (?, ?, true)",
                 doctorProfile, service);
-        jdbc.update("insert into work_shifts (id, staff_profile_id, starts_at, ends_at) values (?, ?, ?, ?)",
+        jdbc.update("insert into work_shifts (id, staff_profile_id, starts_at, ends_at, booking_published_at) "
+                        + "values (?, ?, ?, ?, ?)",
                 UUID.randomUUID(), doctorProfile, Timestamp.from(Instant.parse("2026-10-16T02:00:00Z")),
-                Timestamp.from(Instant.parse("2026-10-16T05:00:00Z")));
+                Timestamp.from(Instant.parse("2026-10-16T05:00:00Z")), Timestamp.from(Instant.parse("2026-10-16T02:00:00Z")));
         appointment = insertAppointment(patientProfile, patientAccount, OLD_START, "T024 private purpose");
     }
 
@@ -129,8 +130,10 @@ class RescheduleAppointmentT024PostgresIntegrationTest {
                         + "qualifications, biography, consultation_information, publicly_visible, accepting_new_bookings, in_active_directory) "
                         + "values (true, ?, ?, 'Replacement', '', 'private', '', '', '', '', true, true, true)", replacementProfile, replacementAccount);
         jdbc.update("insert into doctor_services (doctor_profile_id, service_id, active) values (?, ?, true)", replacementProfile, service);
-        jdbc.update("insert into work_shifts (id, staff_profile_id, starts_at, ends_at) values (?, ?, ?, ?)", UUID.randomUUID(), replacementProfile,
-                Timestamp.from(Instant.parse("2026-10-16T02:00:00Z")), Timestamp.from(Instant.parse("2026-10-16T05:00:00Z")));
+        jdbc.update("insert into work_shifts (id, staff_profile_id, starts_at, ends_at, booking_published_at) "
+                        + "values (?, ?, ?, ?, ?)", UUID.randomUUID(), replacementProfile,
+                Timestamp.from(Instant.parse("2026-10-16T02:00:00Z")), Timestamp.from(Instant.parse("2026-10-16T05:00:00Z")),
+                Timestamp.from(Instant.parse("2026-10-16T02:00:00Z")));
         mvc.perform(patch("/api/v1/appointments/{id}/reschedule", appointment)
                         .with(actor(receptionistAccount, AccountType.RECEPTIONIST)).with(csrf()).contentType("application/json")
                         .content("{\"startTime\":\"" + TARGET_START + "\",\"doctorId\":\"" + replacementProfile + "\",\"reason\":\"Doctor unavailable\"}"))

@@ -16,6 +16,7 @@ import {
   type ShiftFormValues,
 } from "../schema/shiftFieldRules";
 import type { Shift, StaffOption } from "../types/shift";
+import type { ShiftTemplate } from "../api/shiftTemplateApi";
 import { StaffPickerCombobox } from "./StaffPickerCombobox";
 
 export type RoomChoice = {
@@ -34,11 +35,15 @@ type ShiftFormFieldsProps = {
   optionsError: string | null;
   onRetryOptions: () => void;
   roomChoices: RoomChoice[];
+  templates: ShiftTemplate[];
+  templatesLoading: boolean;
+  templatesError: string | null;
   suggestedCategory: RoomType | null;
   disabled: boolean;
   onChange: (patch: Partial<ShiftFormValues>) => void;
   onStaffChange: (staffId: string | undefined) => void;
   onRoomChange: (roomId: string) => void;
+  onTemplateChange: (templateId: string) => void;
 };
 
 /** Các ô của dialog thêm/sửa ca; không giữ state, form cha quản lý. */
@@ -52,17 +57,43 @@ export function ShiftFormFields({
   optionsError,
   onRetryOptions,
   roomChoices,
+  templates,
+  templatesLoading,
+  templatesError,
   suggestedCategory,
   disabled,
   onChange,
   onStaffChange,
   onRoomChange,
+  onTemplateChange,
 }: ShiftFormFieldsProps) {
   const err = (field: keyof ShiftFormValues) =>
     errors[field] ? describeShiftFieldError(field, errors[field]) : null;
 
   return (
     <div className="grid gap-4">
+      <div className="grid gap-1.5">
+        <Label htmlFor="shift-template">Mẫu ca</Label>
+        <NativeSelect
+          id="shift-template"
+          className="w-full"
+          value={values.templateId ?? ""}
+          disabled={disabled || templatesLoading}
+          onChange={(event) => onTemplateChange(event.target.value)}
+        >
+          <option value="">Tùy chỉnh giờ</option>
+          {templates.map((template) => (
+            <option key={template.id} value={template.id}
+              disabled={!template.active && template.id !== editing?.templateId}>
+              {template.displayName} ({template.startsAtLocal.slice(0, 5)}–{template.endsAtLocal.slice(0, 5)})
+              {!template.active ? " · Đã ngừng" : ""}
+            </option>
+          ))}
+        </NativeSelect>
+        {templatesLoading ? <p className="text-xs text-muted-foreground">Đang tải mẫu ca…</p> : null}
+        {templatesError ? <p role="alert" className="text-xs text-destructive">{templatesError}</p> : null}
+      </div>
+
       <div className="grid gap-1.5">
         <Label htmlFor="shift-staff">Nhân viên</Label>
         {editing ? (

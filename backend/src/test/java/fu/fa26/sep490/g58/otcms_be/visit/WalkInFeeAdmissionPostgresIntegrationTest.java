@@ -15,6 +15,8 @@ import fu.fa26.sep490.g58.otcms_be.support.LocalPostgresTest;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -51,6 +53,8 @@ class WalkInFeeAdmissionPostgresIntegrationTest {
     private UUID feeService;
     private UUID otherFeeService;
     private UUID freeService;
+    private UUID shiftId;
+    private Instant walkInStart;
 
     @BeforeEach
     void setUp() {
@@ -71,10 +75,14 @@ class WalkInFeeAdmissionPostgresIntegrationTest {
                     doctorProfile, serviceId);
         }
         // On shift around now: the walk-in check uses the real clock.
-        Instant now = Instant.now();
-        jdbc.update("insert into work_shifts (id, staff_profile_id, starts_at, ends_at) values (?, ?, ?, ?)",
-                UUID.randomUUID(), doctorProfile, Timestamp.from(now.minusSeconds(3600)),
-                Timestamp.from(now.plusSeconds(8 * 3600L)));
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        shiftId = UUID.randomUUID();
+        Instant shiftStartsAt = now.minusSeconds(3600);
+        walkInStart = now.plusSeconds(900);
+        jdbc.update("insert into work_shifts (id, staff_profile_id, starts_at, ends_at, booking_published_at) "
+                        + "values (?, ?, ?, ?, ?)",
+                shiftId, doctorProfile, Timestamp.from(shiftStartsAt),
+                Timestamp.from(now.plusSeconds(8 * 3600L)), Timestamp.from(shiftStartsAt));
     }
 
     @Test
@@ -185,7 +193,7 @@ class WalkInFeeAdmissionPostgresIntegrationTest {
 
         mvc.perform(createWalkIn("wf-off-shift", patientProfile, doctorProfile, feeService))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error.code").value("DOCTOR_NOT_ON_SHIFT"));
+                .andExpect(jsonPath("$.error.code").value("SLOT_UNAVAILABLE"));
         assertEquals(0, jdbc.queryForObject("select count(*) from visits where created_by_account_id = ?",
                 Integer.class, receptionist));
     }
@@ -206,7 +214,8 @@ class WalkInFeeAdmissionPostgresIntegrationTest {
 
     private MockHttpServletRequestBuilder createWalkIn(String key, UUID patient, UUID doctor, UUID serviceId) {
         String json = "{\"patientProfileId\":\"" + patient + "\",\"doctorProfileId\":\"" + doctor
-                + "\",\"serviceId\":\"" + serviceId + "\"}";
+                + "\",\"serviceId\":\"" + serviceId + "\",\"shiftId\":\"" + shiftId
+                + "\",\"startTime\":\"" + OffsetDateTime.ofInstant(walkInStart, java.time.ZoneOffset.UTC) + "\"}";
         return post("/api/v1/visits/walk-ins").with(actor(receptionist, AccountType.RECEPTIONIST)).with(csrf())
                 .header("Idempotency-Key", key).header("X-Correlation-ID", CORRELATION)
                 .contentType("application/json").content(json);
@@ -288,6 +297,8 @@ class WalkInFeeAdmissionPostgresIntegrationTest {
 
             jdbc.update("delete from queue_entries where stage = 'EXAM' and (visit_id in (" + ownVisits
                     + ") or doctor_profile_id = ?)", receptionist, doctorProfile);
+
+            jdbc.update("delete from visit_assignments where visit_id in (" + ownVisits + ")", receptionist);
 
             jdbc.update("delete from audit_logs where source = 'visit_audits' and record_label in (select id::text from (" + ownVisits + ") fixture_visits)", receptionist);
             jdbc.update("delete from visits where created_by_account_id = ?", receptionist);

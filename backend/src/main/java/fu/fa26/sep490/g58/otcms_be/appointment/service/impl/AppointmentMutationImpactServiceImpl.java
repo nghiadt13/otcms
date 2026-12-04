@@ -38,6 +38,18 @@ public class AppointmentMutationImpactServiceImpl implements AppointmentMutation
 
     @Override
     @Transactional(readOnly = true)
+    public List<OccupiedBookingInterval> findProtectedBookingIntervals(UUID doctorId, Instant fromInclusive,
+            Instant toExclusive) {
+        if (doctorId == null || fromInclusive == null || toExclusive == null || !fromInclusive.isBefore(toExclusive)) {
+            throw new IllegalArgumentException("Doctor and positive booking interval are required");
+        }
+        return occupancy.findProtectedBookingIntervalsOverlapping(doctorId, fromInclusive, toExclusive, clock.instant())
+                .stream().map(row -> new OccupiedBookingInterval(UUID.fromString(row[0].toString()), toInstant(row[1]),
+                        toInstant(row[2]), (String) row[3])).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public long countBookingsForAssignment(UUID doctorId, UUID serviceId) {
         return occupancy.countBookingsForAssignment(doctorId, serviceId, clock.instant());
     }

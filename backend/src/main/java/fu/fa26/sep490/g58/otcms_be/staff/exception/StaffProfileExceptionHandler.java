@@ -4,6 +4,8 @@ import fu.fa26.sep490.g58.otcms_be.common.api.ErrorResponse;
 import fu.fa26.sep490.g58.otcms_be.staff.controller.StaffProfileAdminController;
 import fu.fa26.sep490.g58.otcms_be.staff.controller.StaffShiftAdminController;
 import fu.fa26.sep490.g58.otcms_be.staff.controller.StaffShiftSelfController;
+import fu.fa26.sep490.g58.otcms_be.staff.controller.StaffUnavailabilitySelfController;
+import fu.fa26.sep490.g58.otcms_be.staff.controller.AdminShiftUnavailabilityController;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,15 +17,20 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 @RestControllerAdvice(assignableTypes = {
         StaffProfileAdminController.class,
         StaffShiftAdminController.class,
-        StaffShiftSelfController.class
+        StaffShiftSelfController.class,
+        StaffUnavailabilitySelfController.class,
+        AdminShiftUnavailabilityController.class
 })
 public class StaffProfileExceptionHandler {
     @ExceptionHandler(StaffProfileException.class)
     public ResponseEntity<ErrorResponse> handle(StaffProfileException ex) {
         HttpStatus status = switch (ex.getMessage()) {
             case "STAFF_PROFILE_NOT_FOUND" -> HttpStatus.NOT_FOUND;
+            case "ACCESS_DENIED", "STAFF_UNAVAILABILITY_REQUEST_FORBIDDEN" -> HttpStatus.FORBIDDEN;
+            case "STAFF_UNAVAILABILITY_REQUEST_NOT_FOUND" -> HttpStatus.NOT_FOUND;
             case "STAFF_ACCOUNT_UNAVAILABLE", "STAFF_PROFILE_CONFLICT", "DOCTOR_HAS_FUTURE_APPOINTMENTS",
-                    "STAFF_SHIFT_CONFLICT", "STAFF_SHIFT_NOT_EDITABLE" -> HttpStatus.CONFLICT;
+                    "STAFF_SHIFT_CONFLICT", "STAFF_SHIFT_NOT_EDITABLE", "STAFF_UNAVAILABILITY_REQUEST_CONFLICT",
+                    "STAFF_UNAVAILABILITY_REQUEST_VERSION_CONFLICT", "STAFF_UNAVAILABILITY_IMPACT_CONFLICT" -> HttpStatus.CONFLICT;
             default -> HttpStatus.BAD_REQUEST;
         };
         return ResponseEntity.status(status).body(ErrorResponse.of(msgCodeFor(ex.getMessage()),
@@ -50,6 +57,7 @@ public class StaffProfileExceptionHandler {
             case "STAFF_SHIFT_CONFLICT" -> "MSG-35";
             case "STAFF_SHIFT_NOT_EDITABLE" -> "MSG-33";
             case "STAFF_SHIFT_REQUEST_INVALID" -> "MSG-34";
+            case "STAFF_UNAVAILABILITY_REQUEST_INVALID" -> "MSG-34";
             case "VALIDATION_FAILED" -> "MSG-22";
             default -> "MSG-04";
         };

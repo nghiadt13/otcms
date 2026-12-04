@@ -112,8 +112,9 @@ class DoctorProfileT011PostgresIntegrationTest {
             jdbc.update("insert into clinic_services(id,name,duration_minutes,buffer_minutes,online_bookable,active) "
                     + "values (?,'KAN25 Public Availability',30,5,true,true)", serviceId);
             jdbc.update("insert into doctor_services(doctor_profile_id,service_id,active) values (?,?,true)", profileId, serviceId);
-            jdbc.update("insert into work_shifts(id,staff_profile_id,starts_at,ends_at) values (?,?,?,?)",
-                    UUID.randomUUID(), profileId, java.sql.Timestamp.from(starts), java.sql.Timestamp.from(starts.plusSeconds(7200)));
+            jdbc.update("insert into work_shifts(id,staff_profile_id,starts_at,ends_at,booking_published_at) values (?,?,?,?,?)",
+                    UUID.randomUUID(), profileId, java.sql.Timestamp.from(starts),
+                    java.sql.Timestamp.from(starts.plusSeconds(7200)), java.sql.Timestamp.from(clock.instant()));
             mvc.perform(get("/api/v1/doctors/{id}", profileId)).andExpect(status().isOk())
                     .andExpect(jsonPath("$.availability.length()").value(7))
                     .andExpect(jsonPath("$.availability[0].date").value(today.toString()))

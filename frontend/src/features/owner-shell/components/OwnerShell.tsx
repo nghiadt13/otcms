@@ -3,7 +3,15 @@ import { useState, type ReactNode } from "react";
 import { OtcmsBrandMark } from "@/components/brand/OtcmsBrandMark";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChartColumn, ShieldCheck, LogOut, Wallet } from "lucide-react";
+import {
+  Bell,
+  CalendarClock,
+  ChartColumn,
+  HandCoins,
+  ShieldCheck,
+  LogOut,
+  Wallet,
+} from "lucide-react";
 import {
   SidebarProvider,
   Sidebar,
@@ -21,18 +29,32 @@ import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { CurrentDateTime } from "@/components/shell/CurrentDateTime";
 import { signOut } from "@/lib/auth/authSession";
+import { OWNER_ROUTES } from "@/lib/routes/ownerRoutes";
 
 const NAV_ITEMS = [
   {
-    href: "/owner/dashboard",
+    href: OWNER_ROUTES.dashboard,
     label: "Tổng quan kinh doanh",
     icon: ChartColumn,
   },
-  { href: "/owner/finance", label: "Tài chính", icon: Wallet },
-  { href: "/owner/accounts", label: "Tài khoản Admin", icon: ShieldCheck },
+  { href: OWNER_ROUTES.finance, label: "Tài chính", icon: Wallet },
+  { href: OWNER_ROUTES.accounts, label: "Tài khoản Admin", icon: ShieldCheck },
+  {
+    href: OWNER_ROUTES.shiftUnavailabilityRequests,
+    label: "Yêu cầu báo bận",
+    icon: CalendarClock,
+  },
+  { href: OWNER_ROUTES.refunds, label: "Chờ hoàn tiền", icon: HandCoins },
+  { href: OWNER_ROUTES.notifications, label: "Thông báo", icon: Bell },
 ];
 
-export function OwnerShell({ children }: { children: ReactNode }) {
+export function OwnerShell({
+  children,
+  notificationSlot,
+}: {
+  children: ReactNode;
+  notificationSlot?: ReactNode;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const current = NAV_ITEMS.find((item) => pathname.startsWith(item.href));
@@ -46,7 +68,7 @@ export function OwnerShell({ children }: { children: ReactNode }) {
             <SidebarMenuItem>
               <SidebarMenuButton
                 size="lg"
-                render={<Link href="/owner/dashboard" />}
+                render={<Link href={OWNER_ROUTES.dashboard} />}
                 tooltip="OTCMS Chủ phòng khám"
               >
                 <OtcmsBrandMark className="size-8" />
@@ -114,6 +136,7 @@ export function OwnerShell({ children }: { children: ReactNode }) {
           <div className="ml-auto hidden md:block">
             <CurrentDateTime />
           </div>
+          {notificationSlot}
         </header>
         <main className="min-w-0 flex-1 p-4 md:p-6">{children}</main>
       </SidebarInset>

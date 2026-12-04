@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LaboratoryPreview } from "@/features/laboratory/components/LaboratoryPreview";
+import { LaboratoryNotificationsClient } from "./LaboratoryNotificationsClient";
 
 export const metadata: Metadata = { title: "Xét nghiệm | OTCMS" };
 
@@ -21,6 +22,7 @@ export default async function LaboratoryPage({
   return (
     <LaboratoryPreview
       initialScreen={screens[view as keyof typeof screens] ?? "Tổng quan"}
+      notificationsContent={<LaboratoryNotificationsClient />}
     />
   );
 }

@@ -3,6 +3,7 @@ package fu.fa26.sep490.g58.otcms_be.visit.repository;
 import fu.fa26.sep490.g58.otcms_be.visit.model.entity.ClinicVisitJpaEntity;
 import java.util.UUID;
 import java.util.Optional;
+import java.util.List;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -12,6 +13,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.transaction.annotation.Propagation;
 
 public interface ClinicVisitJpaRepository extends JpaRepository<ClinicVisitJpaEntity, UUID> {
+    List<ClinicVisitJpaEntity> findByOriginatingAppointmentId(UUID appointmentId);
     boolean existsByPatientProfileIdAndStatus(UUID patientProfileId, String status);
 
     @Query("""

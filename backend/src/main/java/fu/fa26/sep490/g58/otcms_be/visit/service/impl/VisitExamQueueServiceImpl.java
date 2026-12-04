@@ -19,6 +19,9 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,15 +38,24 @@ public class VisitExamQueueServiceImpl implements VisitExamQueueService {
     private final DoctorProfileIdentityQueryService doctorProfiles;
     private final VisitRoomJpaRepository rooms;
     private final AppointmentBookingProperties booking;
+    private final EntityManager entityManager;
 
+    @Autowired
     public VisitExamQueueServiceImpl(VisitExamQueueJpaRepository queue, DoctorScheduleService schedules,
             DoctorProfileIdentityQueryService doctorProfiles, VisitRoomJpaRepository rooms,
-            AppointmentBookingProperties booking) {
+            AppointmentBookingProperties booking, EntityManager entityManager) {
         this.queue = queue;
         this.schedules = schedules;
         this.doctorProfiles = doctorProfiles;
         this.rooms = rooms;
         this.booking = booking;
+        this.entityManager = entityManager;
+    }
+
+    public VisitExamQueueServiceImpl(VisitExamQueueJpaRepository queue, DoctorScheduleService schedules,
+            DoctorProfileIdentityQueryService doctorProfiles, VisitRoomJpaRepository rooms,
+            AppointmentBookingProperties booking) {
+        this(queue, schedules, doctorProfiles, rooms, booking, null);
     }
 
     @Override
@@ -174,9 +186,31 @@ public class VisitExamQueueServiceImpl implements VisitExamQueueService {
     }
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void transferWaitingForDuty(UUID visitId, UUID sourceDoctorId, UUID targetDoctorId, UUID targetRoomId) {
+        QueueEntryJpaEntity row = queue.lockExamByVisitId(visitId).orElseThrow(VisitExamQueueServiceImpl::conflict);
+        // The preview may have loaded this row into the persistence context before another
+        // transaction called the patient. Reload after acquiring the write lock.
+        if (entityManager != null) entityManager.refresh(row, LockModeType.PESSIMISTIC_WRITE);
+        if (row.getExamStatus() != VisitExamStatus.WAITING || !sourceDoctorId.equals(row.getDoctorProfileId())
+                || row.getCalledAt() != null || row.getStartedAt() != null
+                || sourceDoctorId.equals(targetDoctorId) || targetRoomId == null) {
+            throw conflict();
+        }
+        row.reassign(targetDoctorId, targetRoomId, nextQueueNumber(targetDoctorId, row.getClinicDate()));
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Optional<ExamQueueEntry> find(UUID visitId) {
         return queue.findExamByVisitId(visitId).map(VisitExamQueueServiceImpl::entry);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasBeenCalledOrStarted(UUID visitId) {
+        return queue.findExamByVisitId(visitId)
+                .map(row -> row.getCalledAt() != null || row.getStartedAt() != null).orElse(false);
     }
 
     @Override

@@ -1,6 +1,10 @@
 package fu.fa26.sep490.g58.otcms_be.visit.service.impl;
 
 import fu.fa26.sep490.g58.otcms_be.auth.service.ReceptionistAccountAccessService;
+import fu.fa26.sep490.g58.otcms_be.appointment.model.SlotAvailabilityRequest;
+import fu.fa26.sep490.g58.otcms_be.appointment.model.SlotServiceContext;
+import fu.fa26.sep490.g58.otcms_be.appointment.service.GenerateAvailableSlotsService;
+import fu.fa26.sep490.g58.otcms_be.config.AppointmentBookingProperties;
 import fu.fa26.sep490.g58.otcms_be.idempotency.model.IdempotencyScope;
 import fu.fa26.sep490.g58.otcms_be.idempotency.service.IdempotencyService;
 import fu.fa26.sep490.g58.otcms_be.common.security.AccountRole;
@@ -9,18 +13,18 @@ import fu.fa26.sep490.g58.otcms_be.servicecatalog.exception.ClinicServiceExcepti
 import fu.fa26.sep490.g58.otcms_be.servicecatalog.model.ClinicService;
 import fu.fa26.sep490.g58.otcms_be.servicecatalog.model.ClinicServiceType;
 import fu.fa26.sep490.g58.otcms_be.servicecatalog.service.GetClinicServiceCatalogService;
-import fu.fa26.sep490.g58.otcms_be.staff.exception.DoctorProfileException;
-import fu.fa26.sep490.g58.otcms_be.staff.model.DoctorWorkShift;
+import fu.fa26.sep490.g58.otcms_be.servicecatalog.service.ClinicServiceBookingQueryService;
 import fu.fa26.sep490.g58.otcms_be.staff.service.DoctorProfileIdentityQueryService;
-import fu.fa26.sep490.g58.otcms_be.staff.service.DoctorScheduleService;
 import fu.fa26.sep490.g58.otcms_be.visit.exception.VisitOperationException;
 import fu.fa26.sep490.g58.otcms_be.visit.model.CreatedWalkInVisit;
 import fu.fa26.sep490.g58.otcms_be.visit.model.ExamQueueEntry;
 import fu.fa26.sep490.g58.otcms_be.visit.model.entity.ClinicVisitJpaEntity;
+import fu.fa26.sep490.g58.otcms_be.visit.model.entity.VisitCareAssignmentJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.visit.model.entity.QueueEntryJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.visit.model.entity.VisitRoomJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.visit.repository.ClinicVisitJpaRepository;
 import fu.fa26.sep490.g58.otcms_be.visit.repository.VisitRoomJpaRepository;
+import fu.fa26.sep490.g58.otcms_be.visit.repository.VisitCareAssignmentRepository;
 import fu.fa26.sep490.g58.otcms_be.visit.repository.WalkInReceptionQueueEntryJpaRepository;
 import fu.fa26.sep490.g58.otcms_be.visit.service.CreateWalkInVisitCommand;
 import fu.fa26.sep490.g58.otcms_be.visit.service.CreateWalkInVisitService;
@@ -30,7 +34,9 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
@@ -51,18 +57,22 @@ public class CreateWalkInVisitServiceImpl implements CreateWalkInVisitService {
     private final VisitAuditRecorder audit;
     private final ReceptionistAccountAccessService receptionists;
     private final VisitExamQueueService examQueue;
-    private final DoctorScheduleService schedules;
     private final DoctorProfileIdentityQueryService doctorProfiles;
+    private final VisitCareAssignmentRepository careAssignments;
+    private final ClinicServiceBookingQueryService bookingServices;
+    private final GenerateAvailableSlotsService slotEngine;
+    private final AppointmentBookingProperties bookingProperties;
     private final GetClinicServiceCatalogService catalog;
     private final VisitRoomJpaRepository rooms;
     private final Clock clock;
 
     public CreateWalkInVisitServiceImpl(CoordinationGuardService coordinationGuard, ClinicVisitJpaRepository visits,
             IdempotencyService idempotency, WalkInReceptionQueueEntryJpaRepository queueEntries, VisitAuditRecorder audit,
-            ReceptionistAccountAccessService receptionists,
-            VisitExamQueueService examQueue, DoctorScheduleService schedules,
-            DoctorProfileIdentityQueryService doctorProfiles, GetClinicServiceCatalogService catalog,
-            VisitRoomJpaRepository rooms, Clock clock) {
+            ReceptionistAccountAccessService receptionists, VisitExamQueueService examQueue,
+            DoctorProfileIdentityQueryService doctorProfiles,
+            VisitCareAssignmentRepository careAssignments, ClinicServiceBookingQueryService bookingServices,
+            GenerateAvailableSlotsService slotEngine, AppointmentBookingProperties bookingProperties,
+            GetClinicServiceCatalogService catalog, VisitRoomJpaRepository rooms, Clock clock) {
         this.coordinationGuard = coordinationGuard;
         this.visits = visits;
         this.idempotency = idempotency;
@@ -70,8 +80,11 @@ public class CreateWalkInVisitServiceImpl implements CreateWalkInVisitService {
         this.audit = audit;
         this.receptionists = receptionists;
         this.examQueue = examQueue;
-        this.schedules = schedules;
         this.doctorProfiles = doctorProfiles;
+        this.careAssignments = careAssignments;
+        this.bookingServices = bookingServices;
+        this.slotEngine = slotEngine;
+        this.bookingProperties = bookingProperties;
         this.catalog = catalog;
         this.rooms = rooms;
         this.clock = clock;
@@ -110,7 +123,7 @@ public class CreateWalkInVisitServiceImpl implements CreateWalkInVisitService {
         }
 
         Instant arrivedAt = clock.instant();
-        requireDoctorOnShift(command.doctorProfileId(), arrivedAt);
+        SlotReservation reservation = requireAvailableSlot(command, arrivedAt);
         BigDecimal fee = requireExaminationFee(command.serviceId());
 
         UUID visitId = UUID.randomUUID();
@@ -132,6 +145,12 @@ public class CreateWalkInVisitServiceImpl implements CreateWalkInVisitService {
         audit.walkInCreated(command.actorAccountId(), visitId, arrivedAt, command.correlationId());
         QueueEntryJpaEntity entry = queueEntries.saveAndFlush(QueueEntryJpaEntity.reception(visitId, arrivedAt, arrivedAt));
         audit.queueEntered(visitId, entry.getId(), command.actorAccountId(), command.correlationId());
+        UUID assignmentId = UUID.randomUUID();
+        careAssignments.saveAndFlush(VisitCareAssignmentJpaEntity.reservedWalkInSlot(assignmentId, visitId,
+                command.doctorProfileId(), reservation.durationMinutes(), reservation.startTime(),
+                reservation.occupiedUntil(), arrivedAt));
+        audit.careAssignment(visitId, assignmentId, command.actorAccountId(), "RESERVED", "WALK_IN_SLOT",
+                null, reservation.occupiedUntil(), arrivedAt, command.correlationId());
         // A fee walk-in waits unnumbered until billing reports the fee paid; a free one is numbered at once.
         if (fee.signum() > 0) {
             examQueue.createPendingPayment(visitId, command.doctorProfileId(), command.serviceId(), arrivedAt);
@@ -155,16 +174,50 @@ public class CreateWalkInVisitServiceImpl implements CreateWalkInVisitService {
                 visit.getArrivedAt(), entry.examStatus(), entry.queueNumber(), doctorName, roomLabel, fee);
     }
 
-    /** DOCTOR_NOT_ON_SHIFT (MSG-04) when no shift covers now. An unknown doctor profile is treated the same way. */
-    private void requireDoctorOnShift(UUID doctorProfileId, Instant now) {
-        List<DoctorWorkShift> shifts;
-        try {
-            shifts = schedules.forProfile(doctorProfileId, now, now.plusSeconds(1));
-        } catch (DoctorProfileException unknownDoctor) {
-            shifts = List.of();
+    private SlotReservation requireAvailableSlot(CreateWalkInVisitCommand command, Instant now) {
+        if (command.shiftId() == null || command.startTime() == null) {
+            throw new VisitOperationException("SLOT_UNAVAILABLE");
         }
-        if (shifts.isEmpty()) {
-            throw new VisitOperationException("DOCTOR_NOT_ON_SHIFT");
+        ClinicServiceBookingQueryService.BookableService service;
+        try {
+            service = bookingServices.findActiveService(command.serviceId(),
+                    ClinicServiceBookingQueryService.BookingAudience.RECEPTIONIST);
+        } catch (RuntimeException unavailable) {
+            throw new VisitOperationException("VALIDATION_FAILED", unavailable);
+        }
+        int duration = wholeMinutes(service.consultationDuration(), false);
+        int buffer = wholeMinutes(service.bufferDuration(), true);
+        Instant startsAt = command.startTime().toInstant();
+        LocalDate date = LocalDate.ofInstant(startsAt, bookingProperties.clinicTimeZone());
+        LocalDate today = LocalDate.ofInstant(now, bookingProperties.clinicTimeZone());
+        if (!date.equals(today)) throw new VisitOperationException("BOOKING_WINDOW_VIOLATION");
+        Instant occupiedUntil = startsAt.plusSeconds((duration + (long) buffer) * 60L);
+        try {
+            slotEngine.lockShiftForBooking(command.doctorProfileId(), startsAt, occupiedUntil);
+            var slot = slotEngine.generate(new SlotAvailabilityRequest(java.util.Set.of(command.doctorProfileId()),
+                            date, date, SlotServiceContext.current(command.serviceId(), service.consultationDuration(),
+                            service.bufferDuration()))).stream()
+                    .filter(candidate -> startsAt.equals(candidate.startTime()))
+                    .filter(candidate -> command.shiftId().equals(candidate.shiftId()))
+                    .findFirst()
+                    .orElseThrow(() -> new VisitOperationException("SLOT_UNAVAILABLE"));
+        return new SlotReservation(slot.startTime(), slot.occupiedUntil(), duration);
+        } catch (VisitOperationException exception) {
+            throw exception;
+        } catch (RuntimeException exception) {
+            throw new VisitOperationException("SLOT_UNAVAILABLE", exception);
+        }
+    }
+
+    private static int wholeMinutes(Duration duration, boolean allowZero) {
+        if (duration == null || duration.isNegative() || (!allowZero && duration.isZero())
+                || duration.getNano() != 0 || duration.getSeconds() % 60 != 0) {
+            throw new VisitOperationException("VALIDATION_FAILED");
+        }
+        try {
+            return Math.toIntExact(duration.toMinutes());
+        } catch (ArithmeticException exception) {
+            throw new VisitOperationException("VALIDATION_FAILED", exception);
         }
     }
 
@@ -185,7 +238,8 @@ public class CreateWalkInVisitServiceImpl implements CreateWalkInVisitService {
     private static void validate(CreateWalkInVisitCommand command) {
         if (command == null || command.actorAccountId() == null || command.actorRole() == null
                 || command.patientProfileId() == null || command.doctorProfileId() == null
-                || command.serviceId() == null || command.idempotencyKey() == null
+                || command.serviceId() == null || command.shiftId() == null || command.startTime() == null
+                || command.idempotencyKey() == null
                 || command.idempotencyKey().isBlank() || command.idempotencyKey().trim().length() > 128
                 || command.correlationId() == null || command.correlationId().isBlank()
                 || command.correlationId().length() > 128) {
@@ -194,10 +248,11 @@ public class CreateWalkInVisitServiceImpl implements CreateWalkInVisitService {
     }
 
     private static String fingerprint(CreateWalkInVisitCommand command) {
-        String canonicalRequest = "visit-walk-in-v2\n" + command.actorAccountId() + "\n"
+        String canonicalRequest = "visit-walk-in-v3\n" + command.actorAccountId() + "\n"
                 + command.patientProfileId() + "\n"
                 + (command.priorAppointmentId() == null ? "" : command.priorAppointmentId().toString()) + "\n"
-                + command.doctorProfileId() + "\n" + command.serviceId();
+                + command.doctorProfileId() + "\n" + command.serviceId() + "\n" + command.shiftId() + "\n"
+                + command.startTime().toInstant();
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                     .digest(canonicalRequest.getBytes(StandardCharsets.UTF_8)));
@@ -218,4 +273,6 @@ public class CreateWalkInVisitServiceImpl implements CreateWalkInVisitService {
         }
         return false;
     }
+
+    private record SlotReservation(Instant startTime, Instant occupiedUntil, int durationMinutes) { }
 }

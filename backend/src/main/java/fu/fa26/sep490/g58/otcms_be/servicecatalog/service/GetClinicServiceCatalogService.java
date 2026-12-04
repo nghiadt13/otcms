@@ -10,7 +10,7 @@ public interface GetClinicServiceCatalogService {
     record ImagingQueueService(java.util.UUID serviceId, ClinicServiceType type, String modality, boolean active) { }
     java.util.Map<java.util.UUID, ImagingQueueService> imagingQueueServices(java.util.Collection<java.util.UUID> serviceIds);
     List<ClinicService> adminCatalog();
-    Page<ClinicService> adminCatalogPage(String query, Boolean active, Pageable pageable);
+    Page<ClinicService> adminCatalogPage(String query, Boolean active, ClinicServiceType type, Pageable pageable);
     List<ClinicService> publicCatalog();
     List<ClinicService> staffCatalog();
     List<ClinicService> roomOptions(ClinicServiceType type, boolean includeInactive);

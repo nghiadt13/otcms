@@ -4,21 +4,26 @@ import fu.fa26.sep490.g58.otcms_be.auth.service.StaffAccountDirectory;
 import fu.fa26.sep490.g58.otcms_be.auth.validation.TextSafety;
 import fu.fa26.sep490.g58.otcms_be.common.service.CoordinationGuardService;
 import fu.fa26.sep490.g58.otcms_be.staff.exception.StaffProfileException;
+import fu.fa26.sep490.g58.otcms_be.staff.exception.ShiftTemplateException;
 import fu.fa26.sep490.g58.otcms_be.staff.model.dto.request.StaffShiftRequest;
 import fu.fa26.sep490.g58.otcms_be.staff.model.dto.response.StaffShiftResponse;
 import fu.fa26.sep490.g58.otcms_be.staff.model.dto.response.StaffShiftStaffOption;
 import fu.fa26.sep490.g58.otcms_be.staff.repository.StaffShiftAdminRepository;
 import fu.fa26.sep490.g58.otcms_be.staff.service.StaffShiftAdminService;
+import fu.fa26.sep490.g58.otcms_be.staff.service.ShiftTemplateService;
+import fu.fa26.sep490.g58.otcms_be.staff.service.ManageDoctorResourcesService;
 import fu.fa26.sep490.g58.otcms_be.staff.model.entity.DoctorWorkShiftJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.visit.model.VisitRoom;
 import fu.fa26.sep490.g58.otcms_be.visit.service.ManageVisitRoomService;
 import java.time.Instant;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -32,11 +37,27 @@ public class StaffShiftAdminServiceImpl implements StaffShiftAdminService {
     private final StaffAccountDirectory accounts;
     private final ManageVisitRoomService rooms;
     private final CoordinationGuardService guard;
+    private final ShiftTemplateService templates;
+    private final ManageDoctorResourcesService doctorResources;
+
+    @Autowired
+    public StaffShiftAdminServiceImpl(StaffShiftAdminRepository shifts,
+            StaffAccountDirectory accounts, ManageVisitRoomService rooms,
+            CoordinationGuardService guard, ShiftTemplateService templates,
+            ManageDoctorResourcesService doctorResources) {
+        this.shifts = shifts; this.accounts = accounts; this.rooms = rooms; this.guard = guard; this.templates = templates;
+        this.doctorResources = doctorResources;
+    }
 
     public StaffShiftAdminServiceImpl(StaffShiftAdminRepository shifts,
             StaffAccountDirectory accounts, ManageVisitRoomService rooms,
-            CoordinationGuardService guard) {
-        this.shifts = shifts; this.accounts = accounts; this.rooms = rooms; this.guard = guard;
+            CoordinationGuardService guard, ShiftTemplateService templates) {
+        this(shifts, accounts, rooms, guard, templates, null);
+    }
+
+    public StaffShiftAdminServiceImpl(StaffShiftAdminRepository shifts,
+            StaffAccountDirectory accounts, ManageVisitRoomService rooms, CoordinationGuardService guard) {
+        this(shifts, accounts, rooms, guard, null, null);
     }
 
     @Transactional(readOnly = true)
@@ -56,7 +77,9 @@ public class StaffShiftAdminServiceImpl implements StaffShiftAdminService {
         validateRange(from, to);
         var profile = shifts.findActiveStaffOption(accountId).orElseThrow(this::missing);
         if (!profile.getAccountType().equals(role)) throw this.missing();
-        return list(from, to, profile.getId(), role, null);
+        return list(from, to, profile.getId(), role, null).stream()
+                .filter(shift -> "ACTIVE".equals(shift.segmentStatus()))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -73,13 +96,19 @@ public class StaffShiftAdminServiceImpl implements StaffShiftAdminService {
     @Transactional
     @Override
     public StaffShiftResponse create(StaffShiftRequest request) {
-        validate(request, true);
+        if (request != null && request.date() == null) throw invalid();
+        validate(request, true, null);
         guard.acquire();
+        ShiftTemplateService.AssignmentSnapshot template = resolveTemplate(request == null ? null : request.shiftTemplateId(), false);
+        request = applyTemplate(request, template);
+        validate(request, true, template);
         UUID id = UUID.randomUUID();
-        Instant startsAt = at(request.date(), request.startTime());
-        Instant endsAt = at(request.date(), request.endTime());
+        Instant startsAt = template == null ? at(request.date(), request.startTime()) : template.startsAt(request.date(), CLINIC_ZONE);
+        Instant endsAt = template == null ? at(request.date(), request.endTime()) : template.endsAt(request.date(), CLINIC_ZONE);
         ensureNoOverlap(request.staffId(), request.roomId(), startsAt, endsAt, null);
-        shifts.save(new DoctorWorkShiftJpaEntity(id, request.staffId(), startsAt, endsAt, request.roomId()));
+        shifts.save(new DoctorWorkShiftJpaEntity(id, request.staffId(), startsAt, endsAt, request.roomId(),
+                template == null ? null : template.id(), template == null ? null : template.slotDurationMinutes(),
+                template == null ? null : template.endBufferMinutes()));
         return one(id);
     }
 
@@ -87,18 +116,26 @@ public class StaffShiftAdminServiceImpl implements StaffShiftAdminService {
     @Override
     public StaffShiftResponse update(UUID id, StaffShiftRequest request) {
         if (request == null) throw invalid();
+        guard.acquire();
         Existing existing = existing(id);
         if (!existing.startsAt().isAfter(Instant.now())) throw new StaffProfileException("STAFF_SHIFT_NOT_EDITABLE");
+        boolean keepExistingTemplate = request.shiftTemplateId() != null
+                && request.shiftTemplateId().equals(existing.shiftTemplateId());
+        ShiftTemplateService.AssignmentSnapshot template = keepExistingTemplate
+                ? null : resolveTemplate(request.shiftTemplateId(), false);
         UUID staffId = existing.staffId();
         if (request.staffId() != null && !request.staffId().equals(staffId)) throw invalid();
-        request = new StaffShiftRequest(staffId, request.roomId(), request.date(), request.startTime(), request.endTime());
-        validate(request, false);
-        guard.acquire();
-        Instant startsAt = at(request.date(), request.startTime());
-        Instant endsAt = at(request.date(), request.endTime());
+        request = applyTemplate(new StaffShiftRequest(staffId, request.roomId(), request.date(), request.startTime(),
+                request.endTime(), request.shiftTemplateId()), template);
+        validate(request, false, template);
+        Instant startsAt = template == null ? at(request.date(), request.startTime()) : template.startsAt(request.date(), CLINIC_ZONE);
+        Instant endsAt = template == null ? at(request.date(), request.endTime()) : template.endsAt(request.date(), CLINIC_ZONE);
         ensureNoOverlap(staffId, request.roomId(), startsAt, endsAt, id);
         var shift = shifts.findNonDoctorShift(id).orElseThrow(this::missing);
-        shift.updateInterval(startsAt, endsAt, request.roomId());
+        shift.updateInterval(startsAt, endsAt, request.roomId(),
+                keepExistingTemplate ? existing.shiftTemplateId() : template == null ? null : template.id(),
+                keepExistingTemplate ? existing.slotDurationMinutesSnapshot() : template == null ? null : template.slotDurationMinutes(),
+                keepExistingTemplate ? existing.endBufferMinutesSnapshot() : template == null ? null : template.endBufferMinutes());
         shifts.save(shift);
         return one(id);
     }
@@ -112,14 +149,167 @@ public class StaffShiftAdminServiceImpl implements StaffShiftAdminService {
         shifts.delete(shifts.findNonDoctorShift(id).orElseThrow(this::missing));
     }
 
-    private void validate(StaffShiftRequest r, boolean needsStaff) {
+    @Transactional
+    @Override
+    public void restoreDutySlot(UUID shiftId) {
+        guard.acquire();
+        var shift = shifts.findById(shiftId).orElseThrow(this::missing);
+        Instant now = Instant.now();
+        if (!"CANCELLED".equals(shift.segmentStatus()) || !shift.endsAt().isAfter(now))
+            throw new StaffProfileException("STAFF_SHIFT_NOT_EDITABLE");
+        UUID accountId = shifts.findActiveStaffAccount(shift.doctorProfileId())
+                .map(StaffShiftAdminRepository.StaffAccountRow::getAccountId).orElseThrow(this::missing);
+        accounts.activeStaff(accountId).orElseThrow(() -> new StaffProfileException("STAFF_ACCOUNT_UNAVAILABLE"));
+        if (shift.roomId() != null && !rooms.get(shift.roomId()).active()) throw invalid();
+        Instant start = shift.startsAt().isBefore(now) ? now : shift.startsAt();
+        ensureNoOverlap(shift.doctorProfileId(), shift.roomId(), start, shift.endsAt(), shift.id());
+        if (start.equals(shift.startsAt())) {
+            shift.restore();
+            shifts.saveAndFlush(shift);
+        } else {
+            var restored = shift.copySegment(UUID.randomUUID(), shift.doctorProfileId(), start, shift.endsAt(),
+                    shift.slotCadenceAnchorAt());
+            restored.restore();
+            shift.updateInterval(shift.startsAt(), start, shift.roomId(), shift.shiftTemplateId(),
+                    shift.slotDurationMinutesSnapshot(), shift.endBufferMinutesSnapshot());
+            shifts.saveAndFlush(shift);
+            shifts.saveAndFlush(restored);
+        }
+    }
+
+    @Transactional
+    @Override
+    public void cancelDutySlot(UUID shiftId, Instant startsAt, Instant endsAt,
+            fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount actor, String correlationId) {
+        guard.acquire();
+        var found = shifts.findNonDoctorShift(shiftId);
+        if (found.isEmpty()) {
+            if (doctorResources == null) throw missing();
+            doctorResources.cancelDutySlot(shiftId == null ? null : ownerId(shiftId), shiftId,
+                    startsAt, endsAt, actor, correlationId);
+            return;
+        }
+        mutateNonDoctorSlot(shiftId, startsAt, endsAt, null);
+    }
+
+    @Transactional
+    @Override
+    public void reassignDutySlot(UUID shiftId, Instant startsAt, Instant endsAt, UUID targetStaffId,
+            fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount actor, String correlationId) {
+        guard.acquire();
+        var found = shifts.findNonDoctorShift(shiftId);
+        if (found.isEmpty()) {
+            if (doctorResources == null) throw missing();
+            doctorResources.reassignDutySlot(ownerId(shiftId), shiftId, startsAt, endsAt, targetStaffId, actor,
+                    correlationId);
+            return;
+        }
+        if (targetStaffId == null || targetStaffId.equals(found.get().doctorProfileId())) throw invalid();
+        var accountId = shifts.findActiveStaffAccount(targetStaffId).map(
+                StaffShiftAdminRepository.StaffAccountRow::getAccountId).orElseThrow(this::missing);
+        var targetAccount = accounts.activeStaff(accountId)
+                .orElseThrow(() -> new StaffProfileException("STAFF_ACCOUNT_UNAVAILABLE"));
+        String sourceRole = shifts.findShiftRow(shiftId).map(StaffShiftAdminRepository.ShiftRow::getAccountType)
+                .orElseThrow(this::missing);
+        if (!sourceRole.equals(targetAccount.role().name())) throw invalid();
+        mutateNonDoctorSlot(shiftId, startsAt, endsAt, targetStaffId);
+    }
+
+    @Transactional
+    @Override
+    public fu.fa26.sep490.g58.otcms_be.staff.model.dto.response.DutyTransferPreview previewDutyTransfer(
+            UUID shiftId, Instant startsAt, Instant endsAt, UUID targetStaffId,
+            fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount actor, String correlationId) {
+        if (doctorResources == null || shifts.findNonDoctorShift(shiftId).isPresent()) throw invalid();
+        return doctorResources.previewDutyTransfer(ownerId(shiftId), shiftId, startsAt, endsAt, targetStaffId,
+                actor, correlationId);
+    }
+
+    private void mutateNonDoctorSlot(UUID shiftId, Instant startsAt, Instant endsAt,
+            UUID targetStaffId) {
+        guard.acquire();
+        DoctorWorkShiftJpaEntity shift = shifts.findNonDoctorShift(shiftId).orElseThrow(this::missing);
+        Instant effectiveStart = requireDutySlot(shift, startsAt, endsAt);
+        List<IntervalPart> remaining = new java.util.ArrayList<>();
+        if (shift.startsAt().isBefore(effectiveStart))
+            remaining.add(new IntervalPart(shift.startsAt(), effectiveStart));
+        if (endsAt.isBefore(shift.endsAt())) remaining.add(new IntervalPart(endsAt, shift.endsAt()));
+
+        if (remaining.isEmpty()) {
+            if (targetStaffId == null) {
+                shift.cancel(effectiveStart);
+                shifts.saveAndFlush(shift);
+            } else {
+                ensureNoOverlap(targetStaffId, shift.roomId(), effectiveStart, endsAt, shift.id());
+                shift.reassignTo(targetStaffId);
+                shifts.saveAndFlush(shift);
+            }
+            return;
+        }
+
+        Instant cadenceAnchor = shift.slotCadenceAnchorAt() == null ? shift.startsAt() : shift.slotCadenceAnchorAt();
+        var cancelled = targetStaffId == null
+                ? shift.copySegment(UUID.randomUUID(), shift.doctorProfileId(), effectiveStart, endsAt,
+                        cadenceAnchor) : null;
+        if (cancelled != null) cancelled.cancel(effectiveStart);
+        IntervalPart first = remaining.get(0);
+        shift.updateInterval(first.startsAt(), first.endsAt(), shift.roomId(), shift.shiftTemplateId(),
+                shift.slotDurationMinutesSnapshot(), shift.endBufferMinutesSnapshot(), cadenceAnchor);
+        shifts.saveAndFlush(shift);
+        for (int i = 1; i < remaining.size(); i++) {
+            IntervalPart part = remaining.get(i);
+            var remainder = shift.copySegment(UUID.randomUUID(), shift.doctorProfileId(),
+                    part.startsAt(), part.endsAt(), shift.slotCadenceAnchorAt());
+            shifts.saveAndFlush(remainder);
+        }
+        if (cancelled != null) shifts.saveAndFlush(cancelled);
+        if (targetStaffId != null) {
+            ensureNoOverlap(targetStaffId, shift.roomId(), effectiveStart, endsAt, null);
+            var reassigned = new DoctorWorkShiftJpaEntity(UUID.randomUUID(), targetStaffId, effectiveStart, endsAt,
+                    shift.roomId());
+            reassigned.markSubstitute();
+            shifts.saveAndFlush(reassigned);
+        }
+    }
+
+    private Instant requireDutySlot(DoctorWorkShiftJpaEntity shift, Instant startsAt, Instant endsAt) {
+        Instant now = Instant.now();
+        if (startsAt == null || endsAt == null || !endsAt.isAfter(now)
+                || startsAt.isBefore(shift.startsAt()) || endsAt.isAfter(shift.endsAt()))
+            throw new StaffProfileException("STAFF_SHIFT_NOT_EDITABLE");
+        Duration offset = Duration.between(shift.startsAt(), startsAt);
+        Instant expectedEnd = startsAt.plus(Duration.ofHours(1));
+        if (expectedEnd.isAfter(shift.endsAt())) expectedEnd = shift.endsAt();
+        if (offset.isNegative() || !offset.minusHours(offset.toHours()).isZero() || !expectedEnd.equals(endsAt)) throw invalid();
+        return startsAt.isBefore(now) ? now : startsAt;
+    }
+
+    private UUID ownerId(UUID shiftId) {
+        return shifts.findById(shiftId).map(DoctorWorkShiftJpaEntity::doctorProfileId).orElseThrow(this::missing);
+    }
+
+    private record IntervalPart(Instant startsAt, Instant endsAt) { }
+
+    private void validate(StaffShiftRequest r, boolean needsStaff, ShiftTemplateService.AssignmentSnapshot template) {
+        boolean templateSelected = r != null && r.shiftTemplateId() != null;
         if (r == null || (needsStaff && r.staffId() == null) || r.roomId() == null || r.date() == null
-                || r.startTime() == null || r.endTime() == null || !r.startTime().isBefore(r.endTime())
+                || r.startTime() == null || r.endTime() == null
                 || r.date().isBefore(LocalDate.now(CLINIC_ZONE))
                 || r.date().isAfter(LocalDate.now(CLINIC_ZONE).plusDays(MAX_DAYS_AHEAD))
-                || !onQuarterHour(r.startTime()) || !onQuarterHour(r.endTime())) throw invalid();
-        long minutes = java.time.Duration.between(r.startTime(), r.endTime()).toMinutes();
-        if (minutes < MIN_SHIFT_MINUTES || minutes > MAX_SHIFT_MINUTES) throw invalid();
+                || (!templateSelected && (!r.startTime().isBefore(r.endTime())
+                        || !onQuarterHour(r.startTime()) || !onQuarterHour(r.endTime())))) throw invalid();
+        // The pre-resolution create validation has the selected template ID but not its end-day offset yet.
+        // Validate duration after resolving the template, when its actual start/end instants are available.
+        long minutes;
+        if (template != null) {
+            minutes = java.time.Duration.between(template.startsAt(r.date(), CLINIC_ZONE),
+                    template.endsAt(r.date(), CLINIC_ZONE)).toMinutes();
+        } else if (!templateSelected) {
+            minutes = java.time.Duration.between(r.startTime(), r.endTime()).toMinutes();
+        } else {
+            minutes = -1;
+        }
+        if (minutes != -1 && (minutes < MIN_SHIFT_MINUTES || minutes > MAX_SHIFT_MINUTES)) throw invalid();
         if (r.staffId() != null) {
             UUID accountId = shifts.findActiveStaffAccount(r.staffId()).map(
                     StaffShiftAdminRepository.StaffAccountRow::getAccountId).orElseThrow(this::missing);
@@ -149,7 +339,8 @@ public class StaffShiftAdminServiceImpl implements StaffShiftAdminService {
 
     private Existing existing(UUID id) {
         var found = shifts.findNonDoctorShift(id).orElseThrow(this::missing);
-        return new Existing(found.doctorProfileId(), found.startsAt());
+        return new Existing(found.doctorProfileId(), found.startsAt(), found.shiftTemplateId(),
+                found.slotDurationMinutesSnapshot(), found.endBufferMinutesSnapshot());
     }
 
     private StaffShiftResponse response(StaffShiftAdminRepository.ShiftRow row) {
@@ -157,13 +348,32 @@ public class StaffShiftAdminServiceImpl implements StaffShiftAdminService {
         Instant end = row.getEndsAt();
         String dbRole = row.getAccountType();
         String role = dbRole.equals("DOCTOR") ? "ORTHOPEDIC_DOCTOR" : dbRole;
-        List<String> actions = start.atZone(CLINIC_ZONE).isAfter(Instant.now().atZone(CLINIC_ZONE))
+        List<String> actions = !"CANCELLED".equals(row.getSegmentStatus())
+                && start.atZone(CLINIC_ZONE).isAfter(Instant.now().atZone(CLINIC_ZONE))
                 ? List.of("edit", "delete") : List.of("view");
         return new StaffShiftResponse(row.getId().toString(), start.atZone(CLINIC_ZONE).toLocalDate().toString(),
                 start.atZone(CLINIC_ZONE).toLocalTime().toString().substring(0,5),
                 end.atZone(CLINIC_ZONE).toLocalTime().toString().substring(0,5),
                 row.getStaffProfileId().toString(), row.getDisplayName(), role,
-                row.getRoomId().toString(), row.getDisplayLabel(), row.getRoomType(), actions);
+                row.getRoomId().toString(), row.getDisplayLabel(), row.getRoomType(), actions,
+                row.getShiftTemplateId() == null ? null : row.getShiftTemplateId().toString(),
+                Boolean.TRUE.equals(row.getIsSubstitute()),
+                row.getOriginShiftId() == null ? row.getId().toString() : row.getOriginShiftId().toString(),
+                row.getSegmentStatus() == null ? "ACTIVE" : row.getSegmentStatus(), start, end);
+    }
+
+    private ShiftTemplateService.AssignmentSnapshot resolveTemplate(UUID templateId, boolean includeInactive) {
+        if (templateId == null) return null;
+        if (templates == null) throw new ShiftTemplateException(ShiftTemplateException.Reason.NOT_FOUND);
+        return templates.findForAssignment(templateId, includeInactive)
+                .orElseThrow(() -> new ShiftTemplateException(ShiftTemplateException.Reason.NOT_FOUND));
+    }
+
+    private StaffShiftRequest applyTemplate(StaffShiftRequest request,
+            ShiftTemplateService.AssignmentSnapshot template) {
+        if (request == null || template == null) return request;
+        return new StaffShiftRequest(request.staffId(), request.roomId(), request.date(),
+                template.startsAtLocal(), template.endsAtLocal(), request.shiftTemplateId());
     }
 
     private static boolean onQuarterHour(LocalTime time) {
@@ -177,5 +387,6 @@ public class StaffShiftAdminServiceImpl implements StaffShiftAdminService {
     }
     private StaffProfileException invalid() { return new StaffProfileException("STAFF_SHIFT_REQUEST_INVALID"); }
     private StaffProfileException missing() { return new StaffProfileException("STAFF_PROFILE_NOT_FOUND"); }
-    private record Existing(UUID staffId, Instant startsAt) { }
+    private record Existing(UUID staffId, Instant startsAt, UUID shiftTemplateId,
+            Integer slotDurationMinutesSnapshot, Integer endBufferMinutesSnapshot) { }
 }

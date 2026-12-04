@@ -116,6 +116,7 @@ export async function createAppointment(
         patientProfileId: body.patientId,
         serviceId: body.serviceId,
         doctorId,
+        shiftId: body.shiftId,
         startTime: body.startAt,
         purpose: body.purpose?.trim() || service.name,
       }),

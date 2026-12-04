@@ -1,6 +1,10 @@
 package fu.fa26.sep490.g58.otcms_be.visit;
 
 import fu.fa26.sep490.g58.otcms_be.visit.service.impl.VisitAuditRecorder;
+import fu.fa26.sep490.g58.otcms_be.appointment.model.AvailableSlot;
+import fu.fa26.sep490.g58.otcms_be.appointment.model.SlotAvailabilityRequest;
+import fu.fa26.sep490.g58.otcms_be.appointment.service.GenerateAvailableSlotsService;
+import fu.fa26.sep490.g58.otcms_be.config.AppointmentBookingProperties;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -25,10 +29,8 @@ import fu.fa26.sep490.g58.otcms_be.servicecatalog.exception.ClinicServiceExcepti
 import fu.fa26.sep490.g58.otcms_be.servicecatalog.model.ClinicService;
 import fu.fa26.sep490.g58.otcms_be.servicecatalog.model.ClinicServiceType;
 import fu.fa26.sep490.g58.otcms_be.servicecatalog.service.GetClinicServiceCatalogService;
-import fu.fa26.sep490.g58.otcms_be.staff.exception.DoctorProfileException;
-import fu.fa26.sep490.g58.otcms_be.staff.model.DoctorWorkShift;
+import fu.fa26.sep490.g58.otcms_be.servicecatalog.service.ClinicServiceBookingQueryService;
 import fu.fa26.sep490.g58.otcms_be.staff.service.DoctorProfileIdentityQueryService;
-import fu.fa26.sep490.g58.otcms_be.staff.service.DoctorScheduleService;
 import fu.fa26.sep490.g58.otcms_be.visit.exception.VisitOperationException;
 import fu.fa26.sep490.g58.otcms_be.visit.model.ExamQueueEntry;
 import fu.fa26.sep490.g58.otcms_be.visit.model.VisitExamStatus;
@@ -38,6 +40,8 @@ import fu.fa26.sep490.g58.otcms_be.visit.model.entity.QueueEntryJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.visit.repository.ClinicVisitJpaRepository;
 import fu.fa26.sep490.g58.otcms_be.visit.repository.VisitRoomJpaRepository;
 import fu.fa26.sep490.g58.otcms_be.visit.repository.WalkInReceptionQueueEntryJpaRepository;
+import fu.fa26.sep490.g58.otcms_be.visit.repository.VisitCareAssignmentRepository;
+import fu.fa26.sep490.g58.otcms_be.visit.model.entity.VisitCareAssignmentJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.visit.service.CreateWalkInVisitCommand;
 import fu.fa26.sep490.g58.otcms_be.visit.service.VisitExamQueueService;
 import fu.fa26.sep490.g58.otcms_be.visit.service.impl.CreateWalkInVisitServiceImpl;
@@ -47,6 +51,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.ZoneId;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -64,6 +70,11 @@ class CreateWalkInVisitT043Test {
     private static final UUID OTHER_DOCTOR = UUID.fromString("66666666-7777-4888-8999-aaaaaaaaaaaa");
     private static final UUID SERVICE = UUID.fromString("9a9a9a9a-bbbb-4ccc-8ddd-eeeeeeeeeeee");
     private static final UUID ROOM = UUID.fromString("12121212-3434-4565-8787-909090909090");
+    private static final UUID SHIFT = UUID.fromString("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee");
+    private static final Instant SLOT_START = ARRIVAL;
+    private static final Instant SLOT_END = ARRIVAL.plusSeconds(1800);
+    private static final Instant SHIFT_START = ARRIVAL.minusSeconds(3600);
+    private static final Instant SHIFT_END = ARRIVAL.plusSeconds(3600);
 
     private final CoordinationGuardService guard = mock(CoordinationGuardService.class);
     private final ClinicVisitJpaRepository visits = mock(ClinicVisitJpaRepository.class);
@@ -71,8 +82,11 @@ class CreateWalkInVisitT043Test {
     private final VisitAuditRecorder audits = mock(VisitAuditRecorder.class);
     private final WalkInReceptionQueueEntryJpaRepository queueEntries = mock(WalkInReceptionQueueEntryJpaRepository.class);
     private final VisitExamQueueService examQueue = mock(VisitExamQueueService.class);
-    private final DoctorScheduleService schedules = mock(DoctorScheduleService.class);
     private final DoctorProfileIdentityQueryService doctorProfiles = mock(DoctorProfileIdentityQueryService.class);
+    private final VisitCareAssignmentRepository careAssignments = mock(VisitCareAssignmentRepository.class);
+    private final ClinicServiceBookingQueryService bookingServices = mock(ClinicServiceBookingQueryService.class);
+    private final GenerateAvailableSlotsService slotEngine = mock(GenerateAvailableSlotsService.class);
+    private final AppointmentBookingProperties bookingProperties = mock(AppointmentBookingProperties.class);
     private final GetClinicServiceCatalogService catalog = mock(GetClinicServiceCatalogService.class);
     private final VisitRoomJpaRepository rooms = mock(VisitRoomJpaRepository.class);
     private final fu.fa26.sep490.g58.otcms_be.auth.service.ReceptionistAccountAccessService receptionists = mock(fu.fa26.sep490.g58.otcms_be.auth.service.ReceptionistAccountAccessService.class);
@@ -81,15 +95,21 @@ class CreateWalkInVisitT043Test {
     @BeforeEach
     void setUp() {
         service = new CreateWalkInVisitServiceImpl(guard, visits, idempotency, queueEntries, audits, receptionists,
-                examQueue, schedules, doctorProfiles, catalog, rooms, Clock.fixed(ARRIVAL, ZoneOffset.UTC));
-        when(schedules.forProfile(eq(DOCTOR), any(), any())).thenReturn(List.of(
-                new DoctorWorkShift(UUID.randomUUID(), DOCTOR, ARRIVAL.minusSeconds(3600), ARRIVAL.plusSeconds(3600),
-                        ROOM)));
+                examQueue, doctorProfiles, careAssignments, bookingServices, slotEngine, bookingProperties,
+                catalog, rooms, Clock.fixed(ARRIVAL, ZoneOffset.UTC));
+        when(bookingProperties.clinicTimeZone()).thenReturn(ZoneId.of("Asia/Ho_Chi_Minh"));
+        when(bookingServices.findActiveService(SERVICE, ClinicServiceBookingQueryService.BookingAudience.RECEPTIONIST))
+                .thenReturn(new ClinicServiceBookingQueryService.BookableService(SERVICE, "Kham tong quat",
+                        Duration.ofMinutes(30), Duration.ZERO, false));
+        when(slotEngine.generate(any(SlotAvailabilityRequest.class))).thenReturn(List.of(
+                new AvailableSlot(SERVICE, DOCTOR, SLOT_START, SLOT_END, SLOT_END, SHIFT, SHIFT_START, SHIFT_END)));
         when(catalog.getService(SERVICE)).thenReturn(examination(new BigDecimal("250000.00")));
         when(doctorProfiles.findDoctorNames(anyCollection())).thenReturn(Map.of(DOCTOR, "Dr Test"));
         when(visits.saveAndFlush(any(ClinicVisitJpaEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(receptionists.isActiveReceptionistAccount(ACTOR)).thenReturn(true);
         when(queueEntries.saveAndFlush(any(QueueEntryJpaEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(careAssignments.saveAndFlush(any(VisitCareAssignmentJpaEntity.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
         when(idempotency.record(eq(IdempotencyScope.WALK_IN_VISIT), eq(ACTOR), eq("key-1"), anyString(), any()))
                 .thenReturn(true);
     }
@@ -114,10 +134,16 @@ class CreateWalkInVisitT043Test {
         assertEquals(ARRIVAL, visitCaptor.getValue().getArrivedAt());
         assertEquals(ARRIVAL, visitCaptor.getValue().getCheckedInAt());
         verify(queueEntries).saveAndFlush(any(QueueEntryJpaEntity.class));
+        ArgumentCaptor<VisitCareAssignmentJpaEntity> assignmentCaptor = ArgumentCaptor.forClass(VisitCareAssignmentJpaEntity.class);
+        verify(careAssignments).saveAndFlush(assignmentCaptor.capture());
+        assertEquals("RESERVED", assignmentCaptor.getValue().getStatus());
+        assertEquals("WALK_IN_SLOT", assignmentCaptor.getValue().getStepCode());
+        assertEquals(SLOT_START, assignmentCaptor.getValue().getStartsAt());
+        assertEquals(SLOT_END, assignmentCaptor.getValue().getExpectedEnd());
         verify(audits).walkInCreated(eq(ACTOR), any(), eq(ARRIVAL), eq("correlation-1"));
         verify(audits).queueEntered(any(), any(), eq(ACTOR), eq("correlation-1"));
         verify(idempotency).record(IdempotencyScope.WALK_IN_VISIT, ACTOR, "key-1",
-                fingerprint(priorAppointmentId, DOCTOR, SERVICE), visitCaptor.getValue().getId());
+                fingerprint(priorAppointmentId, DOCTOR, SERVICE, SHIFT, SLOT_START), visitCaptor.getValue().getId());
         verify(examQueue).createPendingPayment(any(), eq(DOCTOR), eq(SERVICE), eq(ARRIVAL));
         verify(examQueue, never()).enqueueWaiting(any(), any(), any(), any());
         var order = inOrder(guard, idempotency, receptionists, visits);
@@ -137,7 +163,7 @@ class CreateWalkInVisitT043Test {
         assertEquals("PATIENT_HAS_OPEN_VISIT", failure.code());
         verify(visits, never()).saveAndFlush(any());
         verify(idempotency, never()).record(any(), any(), any(), any(), any());
-        verifyNoInteractions(audits, queueEntries, examQueue);
+        verifyNoInteractions(audits, queueEntries, careAssignments, examQueue);
     }
 
     @Test
@@ -161,7 +187,7 @@ class CreateWalkInVisitT043Test {
     @Test
     void exactReplayReturnsTheExistingVisitAfterAcquiringGuardAndWritesNothing() {
         when(idempotency.find(IdempotencyScope.WALK_IN_VISIT, ACTOR, "key-1"))
-                .thenReturn(Optional.of(new IdempotencyReplay(fingerprint(null, DOCTOR, SERVICE), VISIT, ARRIVAL)));
+                .thenReturn(Optional.of(new IdempotencyReplay(fingerprint(null, DOCTOR, SERVICE, SHIFT, SLOT_START), VISIT, ARRIVAL)));
         when(visits.findById(VISIT)).thenReturn(Optional.of(ClinicVisitJpaEntity.walkIn(VISIT, PATIENT, null, ACTOR, ARRIVAL)));
         when(examQueue.find(VISIT)).thenReturn(Optional.of(entry(VisitExamStatus.WAITING, 3, ROOM)));
         VisitRoomJpaEntity roomOfShift = room("Phong kham 1");
@@ -174,7 +200,7 @@ class CreateWalkInVisitT043Test {
         assertEquals(3, result.queueNumber());
         assertEquals("Phong kham 1", result.roomLabel());
         verify(guard).acquire();
-        verifyNoInteractions(schedules);
+        verifyNoInteractions(slotEngine, careAssignments);
         verify(visits, never()).existsByPatientProfileIdAndStatus(any(), any());
         verify(idempotency, never()).record(any(), any(), any(), any(), any());
         verify(visits, never()).saveAndFlush(any());
@@ -200,7 +226,7 @@ class CreateWalkInVisitT043Test {
     @Test
     void sameKeyWithAnotherDoctorIsAConflict() {
         when(idempotency.find(IdempotencyScope.WALK_IN_VISIT, ACTOR, "key-1"))
-                .thenReturn(Optional.of(new IdempotencyReplay(fingerprint(null, DOCTOR, SERVICE), VISIT, ARRIVAL)));
+                .thenReturn(Optional.of(new IdempotencyReplay(fingerprint(null, DOCTOR, SERVICE, SHIFT, SLOT_START), VISIT, ARRIVAL)));
 
         var failure = assertThrows(VisitOperationException.class,
                 () -> service.create(command(null, OTHER_DOCTOR, SERVICE)));
@@ -212,7 +238,7 @@ class CreateWalkInVisitT043Test {
     @Test
     void rejectsNonReceptionistBeforeDatabaseGuard() {
         var request = new CreateWalkInVisitCommand(ACTOR, AccountRole.PATIENT, PATIENT, null, DOCTOR, SERVICE,
-                "key-1", "correlation-1");
+                SHIFT, OffsetDateTime.parse("2026-10-18T22:00:00+07:00"), "key-1", "correlation-1");
 
         var failure = assertThrows(VisitOperationException.class, () -> service.create(request));
 
@@ -221,27 +247,27 @@ class CreateWalkInVisitT043Test {
     }
 
     @Test
-    void doctorOffShiftIsRejectedBeforeAnyWrite() {
+    void unavailableOrUnpublishedSlotIsRejectedBeforeAnyWrite() {
         when(idempotency.find(IdempotencyScope.WALK_IN_VISIT, ACTOR, "key-1")).thenReturn(Optional.empty());
-        when(schedules.forProfile(eq(DOCTOR), any(), any())).thenReturn(List.of());
+        when(slotEngine.generate(any(SlotAvailabilityRequest.class))).thenReturn(List.of());
 
         var failure = assertThrows(VisitOperationException.class, () -> service.create(command(null, DOCTOR, SERVICE)));
 
-        assertEquals("DOCTOR_NOT_ON_SHIFT", failure.code());
+        assertEquals("SLOT_UNAVAILABLE", failure.code());
         verify(guard).acquire();
-        verifyNoInteractions(audits, queueEntries, examQueue);
+        verifyNoInteractions(audits, queueEntries, careAssignments, examQueue);
         verify(visits, never()).saveAndFlush(any());
     }
 
     @Test
-    void unknownDoctorProfileIsReportedAsNotOnShift() {
+    void submittedShiftMustOwnTheRegeneratedSlot() {
         when(idempotency.find(IdempotencyScope.WALK_IN_VISIT, ACTOR, "key-1")).thenReturn(Optional.empty());
-        when(schedules.forProfile(eq(DOCTOR), any(), any()))
-                .thenThrow(new DoctorProfileException("DOCTOR_PROFILE_NOT_FOUND"));
+        when(slotEngine.generate(any(SlotAvailabilityRequest.class))).thenReturn(List.of(
+                new AvailableSlot(SERVICE, DOCTOR, SLOT_START, SLOT_END, SLOT_END, UUID.randomUUID(), SHIFT_START, SHIFT_END)));
 
         var failure = assertThrows(VisitOperationException.class, () -> service.create(command(null, DOCTOR, SERVICE)));
 
-        assertEquals("DOCTOR_NOT_ON_SHIFT", failure.code());
+        assertEquals("SLOT_UNAVAILABLE", failure.code());
         verifyNoInteractions(examQueue);
         verify(visits, never()).saveAndFlush(any());
     }
@@ -271,7 +297,8 @@ class CreateWalkInVisitT043Test {
 
     private static CreateWalkInVisitCommand command(UUID priorAppointmentId, UUID doctorProfileId, UUID serviceId) {
         return new CreateWalkInVisitCommand(ACTOR, AccountRole.RECEPTIONIST, PATIENT, priorAppointmentId,
-                doctorProfileId, serviceId, "key-1", "correlation-1");
+                doctorProfileId, serviceId, SHIFT, OffsetDateTime.parse("2026-10-18T22:00:00+07:00"),
+                "key-1", "correlation-1");
     }
 
     private static ClinicService examination(BigDecimal price) {
@@ -290,10 +317,12 @@ class CreateWalkInVisitT043Test {
         return room;
     }
 
-    /** Same canonical form as CreateWalkInVisitServiceImpl (version v2: doctor and service are part of the request). */
-    private static String fingerprint(UUID priorAppointmentId, UUID doctorProfileId, UUID serviceId) {
-        String canonical = "visit-walk-in-v2\n" + ACTOR + "\n" + PATIENT + "\n"
-                + (priorAppointmentId == null ? "" : priorAppointmentId) + "\n" + doctorProfileId + "\n" + serviceId;
+    /** Same canonical form as CreateWalkInVisitServiceImpl. */
+    private static String fingerprint(UUID priorAppointmentId, UUID doctorProfileId, UUID serviceId,
+            UUID shiftId, Instant startTime) {
+        String canonical = "visit-walk-in-v3\n" + ACTOR + "\n" + PATIENT + "\n"
+                + (priorAppointmentId == null ? "" : priorAppointmentId) + "\n" + doctorProfileId + "\n"
+                + serviceId + "\n" + shiftId + "\n" + startTime;
         try {
             return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
                     .digest(canonical.getBytes(java.nio.charset.StandardCharsets.UTF_8)));

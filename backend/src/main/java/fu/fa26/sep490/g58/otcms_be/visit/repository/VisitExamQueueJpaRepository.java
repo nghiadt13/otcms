@@ -2,11 +2,14 @@ package fu.fa26.sep490.g58.otcms_be.visit.repository;
 
 import fu.fa26.sep490.g58.otcms_be.visit.model.entity.QueueEntryJpaEntity;
 import java.time.LocalDate;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.repository.query.Param;
 
 /**
@@ -35,11 +38,12 @@ public interface VisitExamQueueJpaRepository extends JpaRepository<QueueEntryJpa
     @Query(value = ROW_COLUMNS + "and q.clinic_date = :clinicDate", nativeQuery = true)
     List<Object[]> findRowsForClinicDate(@Param("clinicDate") LocalDate clinicDate);
 
-    /** Doctor's day: today's rows and visits awaiting conclusion within seven days of first check-in. */
+    /** Doctor's day plus unfinished, already called examinations and recent visits awaiting conclusion. */
     @Query(value = ROW_COLUMNS + """
             and q.doctor_profile_id = :doctorProfileId
               and q.status not in ('PENDING_PAYMENT', 'CANCELLED')
               and (q.clinic_date = :today
+                   or (q.status in ('CALLED', 'IN_EXAMINATION') and v.status = 'OPEN')
                    or (q.status = 'AWAITING_CONCLUSION' and v.status = 'OPEN'
                        and q.clinic_date between cast(:today as date) - 6 and :today))
             """, nativeQuery = true)
@@ -76,9 +80,30 @@ public interface VisitExamQueueJpaRepository extends JpaRepository<QueueEntryJpa
     @Query(value = ROW_COLUMNS + "and q.visit_id = :visitId", nativeQuery = true)
     List<Object[]> findRowByVisitId(@Param("visitId") UUID visitId);
 
+    interface OngoingDutyVisit {
+        UUID getVisitId();
+        UUID getAppointmentId();
+        Instant getStartsAt();
+    }
+
+    @Query(value = """
+            select v.id as visitId, v.originating_appointment_id as appointmentId,
+                   coalesce(q.started_at, q.called_at, q.queued_at) as startsAt
+            from queue_entries q join visits v on v.id = q.visit_id
+            where q.stage = 'EXAM' and q.doctor_profile_id = :doctorId and v.status = 'OPEN'
+              and q.status in ('CALLED', 'IN_EXAMINATION')
+              and coalesce(q.started_at, q.called_at, q.queued_at) < :endsAt
+            """, nativeQuery = true)
+    List<OngoingDutyVisit> findOngoingDutyVisits(@Param("doctorId") UUID doctorId,
+            @Param("endsAt") Instant endsAt);
+
     /** The visit's exam row (at most one: uq_queue_entries_exam_visit). */
     @Query("select e from QueueEntryJpaEntity e where e.stage = 'EXAM' and e.visitId = :visitId")
     Optional<QueueEntryJpaEntity> findExamByVisitId(@Param("visitId") UUID visitId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from QueueEntryJpaEntity e where e.stage = 'EXAM' and e.visitId = :visitId")
+    Optional<QueueEntryJpaEntity> lockExamByVisitId(@Param("visitId") UUID visitId);
 
     @Query("select count(e) > 0 from QueueEntryJpaEntity e where e.stage = 'EXAM' and e.visitId = :visitId")
     boolean existsExamByVisitId(@Param("visitId") UUID visitId);

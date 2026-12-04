@@ -276,5 +276,15 @@ class ClinicContentPostgresIntegrationTest {
             }
             delegate.publishToRole(role, message);
         }
+        @Override
+        public boolean publishOnce(UUID recipient, fu.fa26.sep490.g58.otcms_be.notification.model.NotificationMessage message,
+                String dedupeKey) {
+            return delegate.publishOnce(recipient, message, dedupeKey);
+        }
+        @Override
+        public int publishToRoleOnce(fu.fa26.sep490.g58.otcms_be.common.security.AccountRole role,
+                fu.fa26.sep490.g58.otcms_be.notification.model.NotificationMessage message, String eventKey) {
+            return delegate.publishToRoleOnce(role, message, eventKey);
+        }
     }
 }

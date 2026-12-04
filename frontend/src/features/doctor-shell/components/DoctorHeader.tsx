@@ -8,6 +8,7 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { NotificationBell } from "@/features/notifications/components/NotificationBell";
 import { DOCTOR_ROUTES } from "@/lib/routes/doctorRoutes";
+import { doctorRecordHref } from "@/features/notifications/utils/notificationRecordLinks";
 import { findActiveBreadcrumb } from "../doctorNavigation";
 import { findVisitBreadcrumb } from "../doctorVisitNavigation";
 
@@ -56,7 +57,10 @@ export function DoctorHeader({ extra }: { extra?: ReactNode }) {
         {extra}
         <CurrentDateTime />
         <Separator orientation="vertical" className="h-4" />
-        <NotificationBell allNotificationsHref={DOCTOR_ROUTES.notifications} />
+        <NotificationBell
+          allNotificationsHref={DOCTOR_ROUTES.notifications}
+          resolveRecordHref={doctorRecordHref}
+        />
       </div>
     </header>
   );

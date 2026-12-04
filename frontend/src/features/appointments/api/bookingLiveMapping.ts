@@ -21,6 +21,9 @@ export interface AvailabilitySlotDto {
   doctorDisplayName: string;
   /** Instant UTC, ví dụ 2026-10-29T01:00:00Z */
   startTime: string;
+  shiftId?: string;
+  shiftStartsAt?: string;
+  shiftEndsAt?: string;
 }
 
 /** Giá lấy thẳng từ `price` của backend; mô tả ngắn là hướng dẫn đặt lịch. */
@@ -43,25 +46,46 @@ export function groupSlotsByDay(
   from: string,
   to: string,
 ): OpenDay[] {
-  const byStart = new Map<string, Map<string, DoctorRef>>();
+  const byStart = new Map<
+    string,
+    {
+      shiftId?: string;
+      shiftStartsAt?: string;
+      shiftEndsAt?: string;
+      doctors: Map<string, DoctorRef>;
+    }
+  >();
   for (const slot of slots) {
     const startAt = vnIsoOf(new Date(slot.startTime));
-    const doctors = byStart.get(startAt) ?? new Map<string, DoctorRef>();
-    doctors.set(slot.doctorId, {
+    const key = `${startAt}|${slot.shiftId ?? ""}`;
+    const group = byStart.get(key) ?? {
+      shiftId: slot.shiftId,
+      shiftStartsAt: slot.shiftStartsAt,
+      shiftEndsAt: slot.shiftEndsAt,
+      doctors: new Map<string, DoctorRef>(),
+    };
+    group.doctors.set(slot.doctorId, {
       id: slot.doctorId,
       fullName: slot.doctorDisplayName,
     });
-    byStart.set(startAt, doctors);
+    byStart.set(key, group);
   }
 
   const days: OpenDay[] = [];
   for (let date = from; date <= to; date = addDays(date, 1)) {
     const times: OpenTime[] = [...byStart.entries()]
-      .filter(([startAt]) => dateOfStart(startAt) === date)
+      .filter(([key]) => dateOfStart(key.slice(0, key.indexOf("|"))) === date)
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([startAt, doctors]) => ({
-        startAt,
-        doctors: [...doctors.values()].sort((a, b) =>
+      .map(([key, group]) => ({
+        startAt: key.slice(0, key.indexOf("|")),
+        shiftId: group.shiftId,
+        shiftStartsAt: group.shiftStartsAt
+          ? vnIsoOf(new Date(group.shiftStartsAt))
+          : undefined,
+        shiftEndsAt: group.shiftEndsAt
+          ? vnIsoOf(new Date(group.shiftEndsAt))
+          : undefined,
+        doctors: [...group.doctors.values()].sort((a, b) =>
           a.fullName.localeCompare(b.fullName, "vi"),
         ),
       }));

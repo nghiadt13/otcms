@@ -30,6 +30,7 @@ export function listAdminServices(
   return apiRequest<PageResponse<AdminService>>(
     `/api/v1/admin/clinic-services/page${toQueryString({
       q: query.q,
+      type: query.type,
       active,
       page: query.page ?? 0,
       size: query.size ?? 10,

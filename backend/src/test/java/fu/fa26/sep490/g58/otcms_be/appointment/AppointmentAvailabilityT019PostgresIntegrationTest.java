@@ -78,8 +78,10 @@ class AppointmentAvailabilityT019PostgresIntegrationTest {
                             + "qualifications, biography, consultation_information, publicly_visible, accepting_new_bookings, in_active_directory) "
                             + "values (true, ?, ?, ?, '', 'private-contact', '', '', '', '', ?, ?, true)",
                     doctorId, accountId, "T019 Doctor " + index, visible, accepting);
-            jdbc.update("insert into work_shifts (id, staff_profile_id, starts_at, ends_at) values (?, ?, ?, ?)",
-                    UUID.randomUUID(), doctorId, Timestamp.from(shiftStart()), Timestamp.from(shiftEnd()));
+            jdbc.update("insert into work_shifts (id, staff_profile_id, starts_at, ends_at, booking_published_at) "
+                            + "values (?, ?, ?, ?, ?)",
+                    UUID.randomUUID(), doctorId, Timestamp.from(shiftStart()), Timestamp.from(shiftEnd()),
+                    Timestamp.from(shiftStart()));
             if (index < 3) {
                 jdbc.update("insert into doctor_services (doctor_profile_id, service_id, active) values (?, ?, true)",
                         doctorId, serviceId);
