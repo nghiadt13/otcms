@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { ReceptionProvider } from "./ReceptionProvider";
 import { AppointmentScreen } from "./AppointmentScreen";
@@ -12,9 +12,7 @@ vi.mock("../api/receptionLiveApi", () => ({
   listReceptionAppointments: vi.fn(),
 }));
 
-const today = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Asia/Ho_Chi_Minh",
-}).format(new Date());
+const today = "2026-10-24";
 const appointment = (over: object) => ({
   id: "11111111-aaaa-bbbb-cccc-000000000001",
   patientProfileId: "22222222-aaaa-bbbb-cccc-000000000001",
@@ -40,6 +38,8 @@ function mount() {
 
 describe("reception appointment list (live API)", () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-24T08:00:00+07:00"));
     vi.mocked(listReceptionAppointments).mockResolvedValue({
       items: [
         appointment({}),
@@ -56,6 +56,8 @@ describe("reception appointment list (live API)", () => {
       totalPages: 1,
     });
   });
+
+  afterEach(() => vi.useRealTimers());
 
   it("asks the API for today's appointments and shows patient name, doctor and status", async () => {
     mount();

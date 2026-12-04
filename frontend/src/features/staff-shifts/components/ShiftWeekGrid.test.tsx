@@ -94,17 +94,18 @@ describe("ShiftWeekGrid", () => {
       shift({ id: "sh-am" }),
     ]);
     const chips = screen.getAllByRole("button", {
-      name: /^Ca \d{2}:\d{2}–\d{2}:\d{2}/,
+      name: /^Ca (sáng|chiều)/,
     });
     expect(chips).toHaveLength(2);
-    expect(within(chips[0]).getByText("08:00–12:00")).toBeInTheDocument();
-    expect(within(chips[1]).getByText("13:30–17:30")).toBeInTheDocument();
+    expect(within(chips[0]).getByText("Ca sáng")).toBeInTheDocument();
+    expect(within(chips[1]).getByText("Ca chiều")).toBeInTheDocument();
     expect(
       screen.queryByText(/Chưa có ca nào trong tuần này/),
     ).not.toBeInTheDocument();
     await userEvent.click(chips[0]);
     expect(onOpenShift).toHaveBeenCalledWith(
       expect.objectContaining({ id: "sh-am" }),
+      "Ca sáng",
     );
   });
 

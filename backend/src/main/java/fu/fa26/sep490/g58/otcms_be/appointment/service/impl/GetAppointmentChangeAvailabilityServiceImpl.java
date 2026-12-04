@@ -153,7 +153,8 @@ public class GetAppointmentChangeAvailabilityServiceImpl implements GetAppointme
         return slots.stream().filter(slot -> doctors.contains(slot.doctorProfileId()))
                 .map(slot -> new AppointmentAvailabilitySlot(appointment.serviceId(), slot.doctorProfileId(),
                         names.getOrDefault(slot.doctorProfileId(), fallbackName),
-                        slot.startTime(), slot.endTime(), slot.occupiedUntil()))
+                        slot.startTime(), slot.endTime(), slot.occupiedUntil(), slot.shiftId(),
+                        slot.shiftStartsAt(), slot.shiftEndsAt()))
                 .toList();
     }
 

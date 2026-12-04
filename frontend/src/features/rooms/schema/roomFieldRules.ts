@@ -11,7 +11,10 @@ export type RoomFormValues = {
 
 /** "NAME_FORMAT": tên sai định dạng mã phòng của BE (thông báo riêng, xem ROOM_NAME_FORMAT_TEXT). */
 export type RoomFormErrors = Partial<
-  Record<"name" | "type" | "serviceIds", MsgCode | "NAME_FORMAT">
+  Record<
+    "name" | "type" | "serviceIds",
+    MsgCode | "NAME_FORMAT" | "IMAGING_SERVICE_LIMIT"
+  >
 >;
 
 export const ROOM_NAME_FORMAT_TEXT =
@@ -26,7 +29,7 @@ const ROOM_CODE_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N}_-]{0,63}$/u;
 
 /**
  * Kiểm tra form phòng. Ô bắt buộc trống (tên, loại, dịch vụ) dùng MSG-62 dưới ô.
- * Khi sửa, tên và loại chỉ đọc nên không kiểm tra.
+ * Khi sửa, tên được kiểm tra nếu phòng tạm ngưng; loại luôn chỉ đọc.
  */
 export function validateRoomForm(
   values: RoomFormValues,
@@ -38,9 +41,15 @@ export function validateRoomForm(
     else if (!ROOM_CODE_PATTERN.test(roomCodeFromLabel(values.name)))
       errors.name = "NAME_FORMAT";
     if (!values.type) errors.type = "MSG-62";
+  } else {
+    if (!values.name.trim()) errors.name = "MSG-62";
+    else if (!ROOM_CODE_PATTERN.test(roomCodeFromLabel(values.name)))
+      errors.name = "NAME_FORMAT";
   }
   if (values.type !== "RECEPTION" && values.serviceIds.length === 0)
     errors.serviceIds = "MSG-62";
+  else if (values.type === "IMAGING" && values.serviceIds.length > 1)
+    errors.serviceIds = "IMAGING_SERVICE_LIMIT";
   return errors;
 }
 

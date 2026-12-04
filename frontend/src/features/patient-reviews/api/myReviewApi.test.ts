@@ -12,10 +12,14 @@ it("uses authenticated endpoints and forwards review payload", async () => {
   await submitReview(body, signal);
   expect(request).toHaveBeenNthCalledWith(
     1,
-    "/api/v1/me/reviews/eligible-visits",
+    "/api/v1/me/reviews/eligible-visits?page=0&size=3",
     { signal },
   );
-  expect(request).toHaveBeenNthCalledWith(2, "/api/v1/me/reviews", { signal });
+  expect(request).toHaveBeenNthCalledWith(
+    2,
+    "/api/v1/me/reviews?page=0&size=3",
+    { signal },
+  );
   expect(request).toHaveBeenNthCalledWith(3, "/api/v1/reviews", {
     method: "POST",
     body: JSON.stringify(body),

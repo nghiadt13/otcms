@@ -31,6 +31,26 @@ public interface AppointmentReassignmentRepository extends JpaRepository<Appoint
     int updateDoctor(@Param("id") UUID id, @Param("newDoctor") UUID newDoctor,
             @Param("updated") Timestamp updated);
 
+    @Query(value = """
+            select id, patient_profile_id, service_id, visit_id, start_time, end_time, occupied_until,
+                   status, duration_minutes, buffer_minutes
+            from appointments
+            where doctor_profile_id = :doctorId and start_time < :endsAt and occupied_until > :startsAt
+              and (status in ('CONFIRMED', 'CHECKED_IN', 'IN_PROGRESS')
+                   or (status = 'AWAITING_PAYMENT' and payment_deadline > :now))
+            order by start_time, id
+            """, nativeQuery = true)
+    List<Object[]> findDutyTransferCandidates(@Param("doctorId") UUID doctorId,
+            @Param("startsAt") Instant startsAt, @Param("endsAt") Instant endsAt, @Param("now") Instant now);
+
+    @Modifying
+    @Query(value = """
+            update appointments set doctor_profile_id = :newDoctor, updated_at = :updated
+            where id = :id and doctor_profile_id = :oldDoctor and status in ('CONFIRMED', 'CHECKED_IN')
+            """, nativeQuery = true)
+    int updateDoctorForDutyTransfer(@Param("id") UUID id, @Param("oldDoctor") UUID oldDoctor,
+            @Param("newDoctor") UUID newDoctor, @Param("updated") Timestamp updated);
+
     @Query(value = "select account_type from accounts where id = :actor", nativeQuery = true)
     String findAccountType(@Param("actor") UUID actor);
 

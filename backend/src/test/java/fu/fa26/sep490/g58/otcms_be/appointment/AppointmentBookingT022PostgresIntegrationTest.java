@@ -52,18 +52,21 @@ class AppointmentBookingT022PostgresIntegrationTest {
     private UUID patientAccount;
     private UUID receptionistAccount;
     private UUID otherPatientAccount;
+    private UUID adminAccount;
     private UUID doctorAccount;
     private UUID patientProfile;
     private UUID otherPatientProfile;
     private UUID unlinkedPatientProfile;
     private UUID doctorProfile;
     private UUID service;
+    private UUID shiftId;
 
     @BeforeEach
     void setUp() {
         patientAccount = account("PATIENT", "patient");
         receptionistAccount = account("RECEPTIONIST", "receptionist");
         otherPatientAccount = account("PATIENT", "other-patient");
+        adminAccount = account("ADMIN", "admin");
         doctorAccount = account("DOCTOR", "doctor");
         patientProfile = patient(patientAccount, "T022 Patient");
         otherPatientProfile = patient(otherPatientAccount, "T022 Other Patient");
@@ -77,14 +80,16 @@ class AppointmentBookingT022PostgresIntegrationTest {
                         + "values (true, ?, ?, 'T022 Doctor', '', 'private', '', '', '', '', true, true, true)", doctorProfile, doctorAccount);
         jdbc.update("insert into doctor_services (doctor_profile_id, service_id, active) values (?, ?, true)",
                 doctorProfile, service);
-        jdbc.update("insert into work_shifts (id, staff_profile_id, starts_at, ends_at) values (?, ?, ?, ?)",
-                UUID.randomUUID(), doctorProfile, Timestamp.from(Instant.parse("2026-10-16T02:00:00Z")),
-                Timestamp.from(Instant.parse("2026-10-16T05:00:00Z")));
+        shiftId = UUID.randomUUID();
+        jdbc.update("insert into work_shifts (id, staff_profile_id, starts_at, ends_at, booking_published_at) "
+                        + "values (?, ?, ?, ?, ?)",
+                shiftId, doctorProfile, Timestamp.from(Instant.parse("2026-10-16T02:00:00Z")),
+                Timestamp.from(Instant.parse("2026-10-16T05:00:00Z")), Timestamp.from(Instant.parse("2026-10-16T02:00:00Z")));
     }
 
     @AfterEach
     void cleanUp() {
-        if (service == null && patientAccount == null && receptionistAccount == null
+        if (service == null && patientAccount == null && receptionistAccount == null && adminAccount == null
                 && otherPatientAccount == null && doctorAccount == null) return;
         new TransactionTemplate(transactionManager).executeWithoutResult(transaction -> {
             String originalAuditTriggerMode = jdbc.queryForObject("select tgenabled::text from pg_trigger "
@@ -92,6 +97,8 @@ class AppointmentBookingT022PostgresIntegrationTest {
                     String.class);
             jdbc.execute("alter table audit_logs disable trigger tr_audit_logs_immutable");
             if (service != null) {
+                if (shiftId != null) jdbc.update("delete from audit_logs where source = 'staff_resource_audits' and entity_id = ?",
+                        shiftId);
                 jdbc.update("delete from audit_logs where source = 'appointment_audits' and entity_id in "
                                 + "(select id from appointments where service_id = ? and created_by_account_id in (?, ?, ?))",
                         service, patientAccount, otherPatientAccount, receptionistAccount);
@@ -110,6 +117,7 @@ class AppointmentBookingT022PostgresIntegrationTest {
             if (patientAccount != null) jdbc.update("delete from accounts where id = ?", patientAccount);
             if (receptionistAccount != null) jdbc.update("delete from accounts where id = ?", receptionistAccount);
             if (otherPatientAccount != null) jdbc.update("delete from accounts where id = ?", otherPatientAccount);
+            if (adminAccount != null) jdbc.update("delete from accounts where id = ?", adminAccount);
             if (doctorAccount != null) jdbc.update("delete from accounts where id = ?", doctorAccount);
             switch (originalAuditTriggerMode) {
                 case "D" -> jdbc.execute("alter table audit_logs disable trigger tr_audit_logs_immutable");
@@ -205,6 +213,40 @@ class AppointmentBookingT022PostgresIntegrationTest {
     }
 
     @Test
+    void concurrentAppointmentAndSlotLockCannotBothSucceed() throws Exception {
+        var executor = Executors.newFixedThreadPool(2);
+        var start = new CountDownLatch(1);
+        try {
+            var booking = executor.submit(() -> postAtBarrier(start, patientAccount));
+            var lock = executor.submit(() -> lockAtBarrier(start));
+            start.countDown();
+            MvcResult bookingResult = booking.get(15, TimeUnit.SECONDS);
+            MvcResult lockResult = lock.get(15, TimeUnit.SECONDS);
+
+            boolean bookingCreated = bookingResult.getResponse().getStatus() == 201;
+            boolean slotLocked = lockResult.getResponse().getStatus() == 204;
+            org.junit.jupiter.api.Assertions.assertTrue(bookingCreated ^ slotLocked,
+                    "Exactly one of booking or locking the same slot must succeed");
+            int appointmentCount = jdbc.queryForObject(
+                    "select count(*) from appointments where service_id = ? and start_time = ? and status = 'CONFIRMED'",
+                    Integer.class, service, Timestamp.from(SLOT));
+            boolean shiftHasLockedSlots = Boolean.TRUE.equals(jdbc.queryForObject(
+                    "select blocked_slot_starts <> '[]'::jsonb from work_shifts where id = ?", Boolean.class, shiftId));
+            org.junit.jupiter.api.Assertions.assertEquals(bookingCreated ? 1 : 0, appointmentCount);
+            org.junit.jupiter.api.Assertions.assertEquals(slotLocked, shiftHasLockedSlots);
+        } finally {
+            executor.shutdownNow();
+            try {
+                org.junit.jupiter.api.Assertions.assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS),
+                        "Concurrent test workers should stop before fixture cleanup");
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Interrupted while stopping concurrent test workers", exception);
+            }
+        }
+    }
+
+    @Test
     void auditInsertFailureRollsBackAppointmentInsert() throws Exception {
         jdbc.execute("create function t022_reject_audit_insert() returns trigger language plpgsql as $$ "
                 + "begin raise exception 'T022 forced audit insert failure'; end; $$");
@@ -246,6 +288,18 @@ class AppointmentBookingT022PostgresIntegrationTest {
             if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Concurrent test start timed out");
             return mvc.perform(post("/api/v1/appointments").with(actor(accountId, AccountType.PATIENT)).with(csrf())
                             .contentType("application/json").content(request(null, "Routine visit", null, null)))
+                    .andReturn();
+        } catch (Exception exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+
+    private MvcResult lockAtBarrier(CountDownLatch start) {
+        try {
+            if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Concurrent test start timed out");
+            return mvc.perform(post("/api/v1/admin/doctors/{doctorId}/shifts/{shiftId}/slots/lock", doctorProfile, shiftId)
+                            .with(actor(adminAccount, AccountType.ADMIN)).with(csrf())
+                            .contentType("application/json").content("{\"startTime\":\"" + SLOT + "\"}"))
                     .andReturn();
         } catch (Exception exception) {
             throw new IllegalStateException(exception);

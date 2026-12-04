@@ -107,6 +107,9 @@ public class ManageVisitRoomServiceImpl implements ManageVisitRoomService {
         try {
             VisitRoomJpaEntity current = requireRoomForUpdate(roomId);
             String normalizedLabel = displayLabel == null ? current.getDisplayLabel() : normalizeLabel(displayLabel);
+            if (current.isActive() && !current.getDisplayLabel().equals(normalizedLabel)) {
+                throw new VisitOperationException("VALIDATION_FAILED");
+            }
             String normalizedDescription = description == null
                     ? current.getDescription() : normalizeDescription(description);
             VisitRoomType roomType = parseType(current.getType());
@@ -255,6 +258,7 @@ public class ManageVisitRoomServiceImpl implements ManageVisitRoomService {
 
     private Set<UUID> validateServices(List<UUID> serviceIds, ClinicServiceType type, Set<UUID> retainedIds) {
         if (serviceIds == null || serviceIds.isEmpty() || serviceIds.size() > 32
+                || (type == ClinicServiceType.IMAGING && serviceIds.size() > 1)
                 || serviceIds.stream().anyMatch(java.util.Objects::isNull)) {
             throw new VisitOperationException("VALIDATION_FAILED");
         }

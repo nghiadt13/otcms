@@ -8,23 +8,28 @@ import {
   EXAM_QUEUE_STATUS_LABELS,
   EXAM_QUEUE_STATUS_TONE,
 } from "@/lib/domain/clinicVisit";
-import { formatAppMessage, messageFromError } from "@/lib/messages/appMessages";
+import { messageFromError } from "@/lib/messages/appMessages";
 import {
   createReceptionWalkIn,
   listExaminationServices,
-  listWalkInSuggestions,
   type ExaminationService,
   type ReceptionWalkIn,
-  type WalkInSuggestion,
 } from "../api/receptionWalkInLiveApi";
-import { checkInErrorText, queuedFeedbackText } from "../schema/receptionMessages";
+import {
+  getStaffAppointmentAvailability,
+  type ReceptionAvailabilitySlot,
+} from "../api/receptionLiveApi";
+import {
+  checkInErrorText,
+  queuedFeedbackText,
+} from "../schema/receptionMessages";
 import { money, SelectField } from "./ReceptionUi";
 import { WalkInFeeStep } from "./WalkInFeeStep";
 import { PaymentReceiptDialog } from "./PaymentReceiptDialog";
 
 /**
- * Tạo lượt khám trực tiếp: chọn bác sĩ đang trong ca và dịch vụ khám. Dịch vụ có giá thì lễ tân thu
- * phí tại quầy ngay; lượt được cấp số thứ tự khi thu xong (hoặc ngay nếu dịch vụ miễn phí).
+ * Tạo lượt walk-in trên một slot còn trống thuộc ca đã công bố. Slot được giữ trong cùng giao dịch
+ * với visit để không thể bị đặt đồng thời qua luồng online/lễ tân.
  */
 export function WalkInVisitForm({
   patientProfileId,
@@ -33,11 +38,15 @@ export function WalkInVisitForm({
   patientProfileId: string;
   priorAppointmentId?: string;
 }) {
-  const [doctors, setDoctors] = useState<WalkInSuggestion[]>([]);
   const [services, setServices] = useState<ExaminationService[]>([]);
+  const [slots, setSlots] = useState<ReceptionAvailabilitySlot[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  const [availabilityReload, setAvailabilityReload] = useState(0);
   const [loadError, setLoadError] = useState("");
   const [doctorId, setDoctorId] = useState("");
+  const [shiftId, setShiftId] = useState("");
+  const [slotKey, setSlotKey] = useState("");
   const [serviceId, setServiceId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -52,11 +61,9 @@ export function WalkInVisitForm({
 
   useEffect(() => {
     let active = true;
-    Promise.all([listWalkInSuggestions(), listExaminationServices()])
-      .then(([doctorPage, serviceList]) => {
+    listExaminationServices()
+      .then((serviceList) => {
         if (!active) return;
-        setDoctors(doctorPage.items);
-        setDoctorId(doctorPage.items[0]?.doctorProfileId ?? "");
         setServices(serviceList);
         setLoaded(true);
       })
@@ -70,9 +77,53 @@ export function WalkInVisitForm({
     };
   }, []);
 
-  const noDoctorOnShift = loaded && !loadError && doctors.length === 0;
+  useEffect(() => {
+    if (!serviceId) return;
+    let active = true;
+    const today = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Ho_Chi_Minh",
+    }).format(new Date());
+    getStaffAppointmentAvailability({ serviceId, from: today, to: today })
+      .then(({ slots: available }) => {
+        if (!active) return;
+        setSlots(available);
+        setAvailabilityLoading(false);
+        setDoctorId(available[0]?.doctorId ?? "");
+        setShiftId("");
+        setSlotKey("");
+      })
+      .catch((cause) => {
+        if (active) {
+          setAvailabilityLoading(false);
+          setError(messageFromError(cause));
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [serviceId, availabilityReload]);
+
+  const doctors = [
+    ...new Map(
+      slots.map((slot) => [slot.doctorId, slot.doctorDisplayName]),
+    ).entries(),
+  ];
+  const doctorSlots = slots.filter((slot) => slot.doctorId === doctorId);
+  const shifts = [
+    ...new Map(doctorSlots.map((slot) => [slot.shiftId, slot])).entries(),
+  ];
+  const shiftSlots = doctorSlots.filter((slot) => slot.shiftId === shiftId);
+  const selectedSlot = shiftSlots.find(
+    (slot) => slotKey === `${slot.startTime}|${slot.shiftId}`,
+  );
+  const noDoctorOnShift =
+    loaded &&
+    serviceId !== "" &&
+    !availabilityLoading &&
+    !loadError &&
+    slots.length === 0;
   const canSubmit =
-    !busy && doctorId !== "" && serviceId !== "" && !noDoctorOnShift;
+    !busy && doctorId !== "" && serviceId !== "" && selectedSlot !== undefined;
 
   async function submit() {
     if (!canSubmit) return;
@@ -83,6 +134,8 @@ export function WalkInVisitForm({
       priorAppointmentId ?? "",
       doctorId,
       serviceId,
+      selectedSlot?.shiftId ?? "",
+      selectedSlot?.startTime ?? "",
     ].join("|");
     const key =
       keyRef.current?.fingerprint === fingerprint
@@ -94,12 +147,16 @@ export function WalkInVisitForm({
         patientProfileId,
         priorAppointmentId,
         doctorProfileId: doctorId,
+        shiftId: selectedSlot!.shiftId,
+        startTime: selectedSlot!.startTime,
         serviceId,
         idempotencyKey: key,
       });
       keyRef.current = null;
-      setDoctorId("");
-      setServiceId("");
+      setSlotKey("");
+      setSlots([]);
+      setAvailabilityLoading(true);
+      setAvailabilityReload((value) => value + 1);
       if (visit.examStatus === "WAITING") {
         toast.success(queuedFeedbackText(visit.queueNumber, visit.roomLabel));
       } else {
@@ -125,32 +182,84 @@ export function WalkInVisitForm({
       )}
       {noDoctorOnShift && (
         <p role="alert" className="text-sm text-destructive">
-          {formatAppMessage("MSG-04")}
+          Hôm nay không còn slot trống trong ca đã công bố cho dịch vụ này.
         </p>
       )}
       <SelectField
-        label="Bác sĩ đang trong ca"
-        value={doctorId}
-        onChange={setDoctorId}
-        disabled={!loaded || noDoctorOnShift || busy}
-        options={[
-          { value: "", label: "Chọn bác sĩ" },
-          ...doctors.map((doctor) => ({
-            value: doctor.doctorProfileId,
-            label: `${doctor.doctorName} · ${doctor.roomLabel ?? "Chưa có phòng"} · ${doctor.waitingCount} đang chờ`,
-          })),
-        ]}
-      />
-      <SelectField
         label="Dịch vụ khám"
         value={serviceId}
-        onChange={setServiceId}
+        onChange={(value) => {
+          setServiceId(value);
+          setAvailabilityLoading(Boolean(value));
+          setSlots([]);
+          setDoctorId("");
+          setShiftId("");
+          setSlotKey("");
+          setError("");
+        }}
         disabled={!loaded || busy}
         options={[
           { value: "", label: "Chọn dịch vụ" },
           ...services.map((service) => ({
             value: service.id,
             label: `${service.name} · ${money(service.price)}`,
+          })),
+        ]}
+      />
+      <SelectField
+        label="Bác sĩ còn slot hôm nay"
+        value={doctorId}
+        onChange={(value) => {
+          setDoctorId(value);
+          setShiftId("");
+          setSlotKey("");
+        }}
+        disabled={
+          !loaded ||
+          !serviceId ||
+          availabilityLoading ||
+          noDoctorOnShift ||
+          busy
+        }
+        options={[
+          { value: "", label: "Chọn bác sĩ" },
+          ...doctors.map(([id, name]) => ({ value: id, label: name })),
+        ]}
+      />
+      <SelectField
+        label="Ca đã công bố"
+        value={shiftId}
+        onChange={(value) => {
+          setShiftId(value);
+          setSlotKey("");
+        }}
+        disabled={!loaded || shifts.length === 0 || busy}
+        options={[
+          { value: "", label: shifts.length ? "Chọn ca" : "Chọn bác sĩ trước" },
+          ...shifts.map(([id, slot]) => ({
+            value: id,
+            label: `Ca ${new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(slot.shiftStartsAt))}–${new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(slot.shiftEndsAt))}`,
+          })),
+        ]}
+      />
+      <SelectField
+        label="Slot trống"
+        value={slotKey}
+        onChange={setSlotKey}
+        disabled={!loaded || shiftSlots.length === 0 || busy}
+        options={[
+          {
+            value: "",
+            label: shiftSlots.length ? "Chọn giờ khám" : "Chọn ca trước",
+          },
+          ...shiftSlots.map((slot) => ({
+            value: `${slot.startTime}|${slot.shiftId}`,
+            label: new Intl.DateTimeFormat("vi-VN", {
+              timeZone: "Asia/Ho_Chi_Minh",
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: false,
+            }).format(new Date(slot.startTime)),
           })),
         ]}
       />

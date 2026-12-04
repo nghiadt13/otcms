@@ -1,5 +1,9 @@
 import { resetShiftMockStore } from "../api/shiftApi.testSupport";
 vi.mock("../api/shiftApi", () => import("../api/shiftApi.testSupport"));
+vi.mock("../api/shiftTemplateApi", () => ({
+  listShiftTemplates: vi.fn(async () => ({ items: [] })),
+  updateShiftTemplate: vi.fn(),
+}));
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -119,9 +123,11 @@ describe("ShiftFormDialog", () => {
     await userEvent.click(screen.getByRole("combobox", { name: "Nhân viên" }));
     await userEvent.click(await screen.findByText("Lê Quang Bình"));
     expect(
-      screen.getByText(/Gợi ý theo vai trò: phòng chẩn đoán hình ảnh/),
+      screen.getByText(
+        /Đã lọc danh sách theo vai trò: phòng chẩn đoán hình ảnh/,
+      ),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText("Phòng")).toHaveValue("rm-cdha1");
+    expect(screen.getByLabelText("Phòng hoặc quầy")).toHaveValue("rm-cdha1");
 
     await userEvent.type(screen.getByLabelText("Bắt đầu"), "13:00");
     await userEvent.type(screen.getByLabelText("Kết thúc"), "16:00");
@@ -153,7 +159,10 @@ describe("ShiftFormDialog", () => {
     const handlers = setup({ staffId: "st-bs1", date: tomorrow });
     await userEvent.type(screen.getByLabelText("Bắt đầu"), "09:00");
     await userEvent.type(screen.getByLabelText("Kết thúc"), "11:00");
-    await userEvent.selectOptions(screen.getByLabelText("Phòng"), "rm-k1");
+    await userEvent.selectOptions(
+      screen.getByLabelText("Phòng hoặc quầy"),
+      "rm-k1",
+    );
     await userEvent.click(screen.getByRole("button", { name: "Lưu ca" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(vi.mocked(toast.error).mock.calls[0][0]).toMatch(/trùng/);

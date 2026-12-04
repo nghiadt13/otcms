@@ -26,6 +26,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.mockito.ArgumentCaptor;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 
 class VisitExamQueueServiceImplTest {
     private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
@@ -152,6 +154,19 @@ class VisitExamQueueServiceImplTest {
         existingRow(row);
         service.startExamination(VISIT, DOCTOR, NOW.plusSeconds(1));
         assertEquals(VisitExamStatus.IN_EXAMINATION, row.getExamStatus());
+    }
+
+    @Test
+    void dutyTransferRefreshesLockedRowAndRejectsConcurrentCall() {
+        EntityManager manager = mock(EntityManager.class);
+        var transferService = new VisitExamQueueServiceImpl(queue, schedules, doctorProfiles, rooms, booking, manager);
+        var row = waitingRow(1);
+        when(queue.lockExamByVisitId(VISIT)).thenReturn(Optional.of(row));
+        doAnswer(invocation -> { row.call(NOW); return null; })
+                .when(manager).refresh(row, LockModeType.PESSIMISTIC_WRITE);
+        assertConflict(() -> transferService.transferWaitingForDuty(VISIT, DOCTOR, OTHER_DOCTOR, ROOM));
+        assertEquals(DOCTOR, row.getDoctorProfileId());
+        verify(queue, never()).findMaxQueueNumber(any(), any());
     }
 
     @Test

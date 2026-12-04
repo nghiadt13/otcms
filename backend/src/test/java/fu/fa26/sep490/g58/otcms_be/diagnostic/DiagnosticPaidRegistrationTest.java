@@ -44,15 +44,17 @@ class DiagnosticPaidRegistrationTest {
     final VisitRoomJpaRepository roomRows = mock(VisitRoomJpaRepository.class);
     final VisitRoomJpaRepository.ImagingQueueRoomRow room = mock(VisitRoomJpaRepository.ImagingQueueRoomRow.class);
     final StaffRoomAssignmentRepository shifts = mock(StaffRoomAssignmentRepository.class);
+    final DoctorWorkShiftRepository workShiftRows = mock(DoctorWorkShiftRepository.class);
     final StaffAccountDirectory directory = mock(StaffAccountDirectory.class);
     final GetClinicServiceCatalogService services = mock(GetClinicServiceCatalogService.class);
     final Clock clock = Clock.fixed(Instant.parse("2026-11-07T03:00:00Z"), ZoneOffset.UTC);
     final StaffRoomAssignmentQueryService staff = new StaffRoomAssignmentQueryServiceImpl(directory, shifts,
-            mock(DoctorWorkShiftRepository.class));
+            workShiftRows, mock(fu.fa26.sep490.g58.otcms_be.adminrequest.service.AdminRequestService.class));
     final ImagingRoomQueueServiceImpl rooms = new ImagingRoomQueueServiceImpl(roomRows, staff, services, clock);
     final UUID order = UUID.randomUUID(), visit = UUID.randomUUID(), patient = UUID.randomUUID(), doctor = UUID.randomUUID(),
             account = UUID.randomUUID(), serviceId = UUID.randomUUID(), roomId = UUID.randomUUID(), otherRoom = UUID.randomUUID(),
             technician = UUID.randomUUID(), otherTechnician = UUID.randomUUID(), offShift = UUID.randomUUID();
+    final UUID technicianProfile = UUID.randomUUID();
     final RegisterImagingOrder command = new RegisterImagingOrder(order, visit, patient, doctor, serviceId, roomId, "KNEE", "Pain");
     final DiagnosticImagingRequestRegistrationImpl registration = new DiagnosticImagingRequestRegistrationImpl(requests, identities, accounts, visits, catalog, orders, rooms);
     final Map<UUID, Row> rows = new LinkedHashMap<>();
@@ -76,8 +78,8 @@ class DiagnosticPaidRegistrationTest {
         when(directory.activeStaff(technician)).thenReturn(Optional.of(active));
         when(directory.activeStaff(otherTechnician)).thenReturn(Optional.of(new StaffAccountDirectory.Entry(otherTechnician, "other", "Other", AccountType.IMAGING_TECHNICIAN)));
         when(directory.activeStaff(offShift)).thenReturn(Optional.of(new StaffAccountDirectory.Entry(offShift, "off", "Off", AccountType.IMAGING_TECHNICIAN)));
-        when(shifts.findCurrentAssignments(any(), eq(clock.instant()))).thenReturn(List.of(new StaffRoomAssignmentRepository.Assignment(roomId, technician)));
-        when(shifts.hasActiveAssignment(technician, roomId, clock.instant())).thenReturn(true);
+        when(shifts.findCurrentAssignments(any(), eq(clock.instant()))).thenReturn(List.of(new StaffRoomAssignmentRepository.Assignment(roomId, technician, technicianProfile)));
+        when(workShiftRows.findActiveStaffProfileIds(technician, roomId, clock.instant())).thenReturn(List.of(technicianProfile));
         when(shifts.hasActiveAssignment(otherTechnician, otherRoom, clock.instant())).thenReturn(true);
         when(requests.find(any())).thenAnswer(call -> Optional.ofNullable(rows.get(call.getArgument(0)))
                 .map(ImagingExecutionTestFixtures::execution));
@@ -190,7 +192,7 @@ class DiagnosticPaidRegistrationTest {
         assertEquals(1, visible.size()); assertEquals(roomId, visible.getFirst().roomId()); assertEquals(DiagnosticRequestStatus.PENDING, visible.getFirst().status());
         assertTrue(status.listTechnicianUploadWork(DiagnosticActor.user(otherTechnician, AccountRole.IMAGING_TECHNICIAN), null, 0, 20).items().isEmpty());
         assertTrue(status.listTechnicianUploadWork(DiagnosticActor.user(offShift, AccountRole.IMAGING_TECHNICIAN), null, 0, 20).items().isEmpty());
-        when(shifts.hasActiveAssignment(technician, roomId, clock.instant())).thenReturn(false);
+        when(workShiftRows.findActiveStaffProfileIds(technician, roomId, clock.instant())).thenReturn(List.of());
         assertTrue(status.listTechnicianUploadWork(assigned, null, 0, 20).items().isEmpty());
     }
 }

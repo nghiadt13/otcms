@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ReceptionProvider } from "./ReceptionProvider";
 import { ReceptionScreen } from "./ReceptionScreen";
-import { resetReceptionMock, loadReception } from "../api/receptionApi";
+import { resetReceptionMock } from "../api/receptionApi";
 import { createReceptionSeed } from "../api/receptionSeed";
 
 const navigation = vi.hoisted(() => ({ query: "" }));
@@ -117,24 +117,34 @@ beforeEach(() => {
   navigation.query = "";
   resetReceptionMock(createReceptionSeed("2026-10-24"));
 });
-function mount(section: Parameters<typeof ReceptionScreen>[0]["section"]) {
+function mount(
+  section: Parameters<typeof ReceptionScreen>[0]["section"],
+  notificationsComponent?: Parameters<
+    typeof ReceptionScreen
+  >[0]["notificationsComponent"],
+) {
   return render(
     <ReceptionProvider>
-      <ReceptionScreen section={section} />
+      <ReceptionScreen
+        section={section}
+        notificationsComponent={notificationsComponent}
+      />
     </ReceptionProvider>,
   );
 }
 
+function NotificationsStub() {
+  return <h1>Thông báo</h1>;
+}
+
 describe("receptionist screens with real mock adapter", () => {
-  it("ở production không có cờ demo, màn còn dữ liệu giả bị khoá", async () => {
+  it("renders the notifications screen supplied by route composition", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("NEXT_PUBLIC_RECEPTION_DEMO", "");
     try {
-      mount("notifications");
+      mount("notifications", NotificationsStub);
       expect(
-        await screen.findByRole("heading", {
-          name: "Khu vực lễ tân chưa được kích hoạt",
-        }),
+        await screen.findByRole("heading", { name: "Thông báo" }),
       ).toBeInTheDocument();
     } finally {
       vi.unstubAllEnvs();
@@ -153,7 +163,7 @@ describe("receptionist screens with real mock adapter", () => {
     expect(await screen.findByText("Nguyễn Minh Anh")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Mở hồ sơ" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("Chưa cung cấp")).toBeInTheDocument();
+    expect(within(dialog).getAllByText("Chưa cung cấp")).toHaveLength(2);
     expect(
       within(dialog).queryByText(/dị ứng|tiền sử/i),
     ).not.toBeInTheDocument();
@@ -192,13 +202,8 @@ describe("receptionist screens with real mock adapter", () => {
     expect(within(receipt).getByText("Phí khám")).toBeInTheDocument();
     expect(within(receipt).queryByRole("textbox")).not.toBeInTheDocument();
   });
-  it("marks notifications read only through the adapter", async () => {
-    mount("notifications");
-    await screen.findByRole("heading", { name: "Thông báo" });
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Đọc thông báo" })[0],
-    );
-    await screen.findByRole("dialog");
-    expect((await loadReception()).notices[0].read).toBe(true);
+  it("leaves notifications empty when route composition omits the screen", () => {
+    const { container } = mount("notifications");
+    expect(container).toBeEmptyDOMElement();
   });
 });

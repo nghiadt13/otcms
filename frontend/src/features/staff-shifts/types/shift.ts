@@ -11,6 +11,9 @@ export interface Shift {
   /** "08:00" */
   startTime: string;
   endTime: string;
+  /** Instant đầy đủ từ API để thao tác chính xác với đoạn bắt đầu giữa khung. */
+  startsAt?: string;
+  endsAt?: string;
   staffId: string;
   staffName: string;
   role: StaffRole;
@@ -18,6 +21,40 @@ export interface Shift {
   roomName: string;
   roomCategory: RoomType;
   allowedActions: ShiftAction[];
+  templateId?: string | null;
+  templateName?: string;
+  /** Doctor appointment slots accept bookings only after an admin publishes the shift. */
+  bookingPublished?: boolean;
+  substitute?: boolean;
+  originShiftId?: string | null;
+  segmentStatus?: "ACTIVE" | "CANCELLED";
+  segmented?: boolean;
+  /** Các bản ghi gốc được giữ riêng để thao tác đúng đoạn ca. */
+  segments?: Shift[];
+}
+
+export type DoctorShiftSlotStatus =
+  | "AVAILABLE"
+  | "BOOKED"
+  | "RESERVED"
+  | "BLOCKED"
+  | "PAST"
+  | "UNPUBLISHED";
+
+export interface DoctorShiftSlots {
+  shiftId: string;
+  doctorProfileId: string;
+  bookingPublished: boolean;
+  counts: {
+    total: number;
+    available: number;
+    booked: number;
+    reserved: number;
+    blocked: number;
+    past: number;
+    unpublished: number;
+  };
+  slots: { startTime: string; endTime: string; status: DoctorShiftSlotStatus }[];
 }
 
 export interface ShiftListQuery {
@@ -36,6 +73,23 @@ export interface ShiftInput {
   startTime: string;
   endTime: string;
   roomId: string;
+  templateId?: string | null;
+  endDayOffset?: number;
+}
+export interface ShiftBatchInput {
+  items: ShiftInput[];
+}
+export interface ShiftBatchItemResult {
+  index: number;
+  staffId: string;
+  date: string;
+  shiftId: string;
+  outcome: "CREATED" | "DUPLICATE";
+}
+export interface ShiftBatchResponse {
+  items: ShiftBatchItemResult[];
+  createdCount: number;
+  duplicateCount: number;
 }
 export type ShiftUpdateInput = Omit<ShiftInput, "staffId">;
 

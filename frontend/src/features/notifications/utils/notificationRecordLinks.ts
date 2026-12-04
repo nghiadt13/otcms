@@ -1,4 +1,6 @@
 import { ADMIN_ROUTES } from "@/lib/routes/adminRoutes";
+import { DOCTOR_ROUTES } from "@/lib/routes/doctorRoutes";
+import { OWNER_ROUTES } from "@/lib/routes/ownerRoutes";
 import type {
   NotificationRecordKind,
   NotificationRelatedRecord,
@@ -11,6 +13,8 @@ export const RECORD_LABELS: Record<NotificationRecordKind, string> = {
   VISIT_RESULT: "Kết quả khám",
   PAYMENT: "Thanh toán",
   REVIEW: "Đánh giá",
+  SHIFT_REQUEST: "Yêu cầu báo bận",
+  REFUND_REQUEST: "Yêu cầu hoàn tiền",
 };
 
 /** Bản ghi liên quan → đường dẫn màn; null nghĩa là không mở được (ẩn nút Mở). */
@@ -20,4 +24,29 @@ export type NotificationRecordHrefResolver = (
 
 /** Mặc định cho khu admin (giữ hành vi cũ): chỉ lịch hẹn có màn đích. */
 export const adminRecordHref: NotificationRecordHrefResolver = (record) =>
-  record.kind === "APPOINTMENT" ? ADMIN_ROUTES.appointments : null;
+  !record.available
+    ? null
+    : record.kind === "APPOINTMENT"
+      ? ADMIN_ROUTES.appointments
+      : record.kind === "SHIFT_REQUEST"
+        ? ADMIN_ROUTES.shiftUnavailabilityRequests
+        : record.kind === "REFUND_REQUEST"
+          ? ADMIN_ROUTES.refunds
+          : null;
+
+export const doctorRecordHref: NotificationRecordHrefResolver = (record) => {
+  if (!record.available) return null;
+  if (record.kind === "SHIFT_REQUEST") return DOCTOR_ROUTES.shiftRequests;
+  if (record.kind === "APPOINTMENT") return DOCTOR_ROUTES.appointmentHistory;
+  if (record.kind === "VISIT" || record.kind === "VISIT_RESULT")
+    return DOCTOR_ROUTES.visitProgress;
+  return null;
+};
+
+export const ownerRecordHref: NotificationRecordHrefResolver = (record) => {
+  if (!record.available) return null;
+  if (record.kind === "SHIFT_REQUEST")
+    return OWNER_ROUTES.shiftUnavailabilityRequests;
+  if (record.kind === "REFUND_REQUEST") return OWNER_ROUTES.refunds;
+  return null;
+};

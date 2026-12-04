@@ -1,5 +1,6 @@
 import {
   Bell,
+  CalendarClock,
   CalendarDays,
   ClipboardList,
   CreditCard,
@@ -46,6 +47,13 @@ export const receptionNavigation = [
     description: "Đặt lịch và sắp xếp bác sĩ thay thế khi vắng ca.",
     icon: CalendarDays,
     group: "Tiếp nhận",
+  },
+  {
+    section: "shift-requests",
+    title: "Báo nghỉ / báo bận",
+    description: "Gửi yêu cầu và theo dõi quyết định của quản trị viên.",
+    icon: CalendarClock,
+    group: "Cá nhân",
   },
   {
     section: "queues",
@@ -151,6 +159,7 @@ const LIVE_RECEPTION_SECTIONS: ReadonlySet<ReceptionSection> =
     "services",
     "notifications",
     "account",
+    "shift-requests",
   ]);
 
 export function isLiveReceptionSection(section: ReceptionSection): boolean {

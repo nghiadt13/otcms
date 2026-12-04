@@ -196,7 +196,7 @@ public class AppointmentBookingController {
             default -> throw new AppointmentBookingException("ACCESS_DENIED");
         };
         CreatedAppointment created = createAppointment.create(new CreateAppointmentCommand(account.accountId(), actor,
-                body.getPatientProfileId(), body.getServiceId(), body.getDoctorId(), body.getStartTime(),
+                body.getPatientProfileId(), body.getServiceId(), body.getDoctorId(), body.getShiftId(), body.getStartTime(),
                 body.getPurpose(), CorrelationIdFilter.current(request)));
         URI location = URI.create("/api/v1/appointments/" + created.id());
         return ResponseEntity.created(location).header(CorrelationIdFilter.HEADER,

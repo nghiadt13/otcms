@@ -1,6 +1,7 @@
 package fu.fa26.sep490.g58.otcms_be.servicecatalog.repository;
 
 import fu.fa26.sep490.g58.otcms_be.servicecatalog.model.entity.ClinicServiceJpaEntity;
+import fu.fa26.sep490.g58.otcms_be.servicecatalog.model.ClinicServiceType;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -16,9 +17,10 @@ public interface ClinicServiceRepository extends JpaRepository<ClinicServiceJpaE
             select service from ClinicServiceJpaEntity service
             where (:query = '' or lower(service.name) like lower(concat('%', :query, '%')))
               and (:active is null or service.active = :active)
+              and (:type is null or service.type = :type)
             """)
     Page<ClinicServiceJpaEntity> searchAdminCatalog(@Param("query") String query,
-            @Param("active") Boolean active, Pageable pageable);
+            @Param("active") Boolean active, @Param("type") ClinicServiceType type, Pageable pageable);
     interface ImagingQueueServiceRow {
         java.util.UUID getId();
         fu.fa26.sep490.g58.otcms_be.servicecatalog.model.ClinicServiceType getType();

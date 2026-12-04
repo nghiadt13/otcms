@@ -25,6 +25,7 @@ const picked: BookingSelection = {
   serviceId: "svc-kham-tq",
   date: "2026-10-27",
   startAt: "2026-10-27T10:00:00+07:00",
+  shiftId: null,
   doctor: HA,
 };
 

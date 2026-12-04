@@ -18,6 +18,10 @@ import { useUnreadNotificationCount } from "../hooks/useUnreadNotificationCount"
 import type { NotificationItem } from "../types/notification";
 import { NotificationDetailSheet } from "./NotificationDetailSheet";
 import { RecentNotificationsList } from "./RecentNotificationsList";
+import {
+  adminRecordHref,
+  type NotificationRecordHrefResolver,
+} from "../utils/notificationRecordLinks";
 
 const RECENT_COUNT = 5;
 
@@ -37,8 +41,10 @@ function RecentPanel({
  */
 export function NotificationBell({
   allNotificationsHref = ADMIN_ROUTES.notifications,
+  resolveRecordHref = adminRecordHref,
 }: {
   allNotificationsHref?: string;
+  resolveRecordHref?: NotificationRecordHrefResolver;
 }) {
   const unreadCount = useUnreadNotificationCount();
   const [popoverOpen, setPopoverOpen] = useState(false);
@@ -90,6 +96,7 @@ export function NotificationBell({
         open={sheetOpen}
         onOpenChange={setSheetOpen}
         onMarkedRead={setSelected}
+        resolveRecordHref={resolveRecordHref}
       />
     </>
   );

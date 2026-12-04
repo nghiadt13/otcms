@@ -35,6 +35,12 @@ export interface BookableService {
 export interface OpenTime {
   /** ISO +07:00 */
   startAt: string;
+  /** Work shift that owns this slot; absent only in old mock fixtures. */
+  shiftId?: string;
+  /** ISO +07:00 */
+  shiftStartsAt?: string;
+  /** ISO +07:00 */
+  shiftEndsAt?: string;
   doctors: DoctorRef[];
 }
 
@@ -73,6 +79,8 @@ export interface CreateAppointmentRequest {
   startAt: string;
   /** null = phòng khám sắp xếp bác sĩ (BE gán một bác sĩ có ca giờ đó, UC21 N1.3). */
   doctorId: string | null;
+  /** Published work shift selected with the slot. */
+  shiftId?: string;
   /** Lý do khám, bệnh nhân nhập ở bước xác nhận (BE bắt buộc, tối đa 1000 ký tự). */
   purpose?: string;
   /**

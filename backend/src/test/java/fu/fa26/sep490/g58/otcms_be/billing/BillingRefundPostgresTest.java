@@ -43,6 +43,8 @@ class BillingRefundPostgresTest extends HoldBillingTestSupport {
     @Autowired BillingRefundService refunds;
     @Autowired BillingQueryService billingQuery;
     @Autowired ApplicationEvents events;
+    private UUID phase7AdminRecipient;
+    private UUID phase7OwnerRecipient;
 
     private final UUID visitId = UUID.randomUUID();
     private final UUID orderId = UUID.randomUUID();
@@ -68,6 +70,11 @@ class BillingRefundPostgresTest extends HoldBillingTestSupport {
 
     @AfterEach
     void removeOrderFixture() {
+        if (phase7AdminRecipient != null || phase7OwnerRecipient != null) {
+            jdbc.update("delete from notifications where recipient_account_id in (?, ?)",
+                    phase7AdminRecipient, phase7OwnerRecipient);
+            jdbc.update("delete from accounts where id in (?, ?)", phase7AdminRecipient, phase7OwnerRecipient);
+        }
         jdbc.update("update invoice_items set service_order_id = null where service_order_id = ?", orderId);
         jdbc.update("delete from service_orders where id = ?", orderId);
         jdbc.update("delete from service_order_rounds where visit_id = ?", visitId);
@@ -138,6 +145,8 @@ class BillingRefundPostgresTest extends HoldBillingTestSupport {
 
     @Test
     void receptionistRequestsAdminRejectsThenRequestsAgainAndAdminApprovesWithEveryStepAudited() throws Exception {
+        phase7AdminRecipient = createActiveAccount("ADMIN");
+        phase7OwnerRecipient = createActiveAccount("OWNER");
         UUID item = paidFeeItem();
         refunds.requestRefund(item, "Doctor on leave");
 
@@ -150,8 +159,18 @@ class BillingRefundPostgresTest extends HoldBillingTestSupport {
                         .contentType("application/json").content("{\"note\":\"Patient waits at the desk\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REFUND_PENDING"))
                 .andExpect(jsonPath("$.requestNote").value("Patient waits at the desk"));
+        UUID firstRequestId = jdbc.queryForObject("select id from admin_requests where request_type='REFUND_APPROVAL' "
+                + "and invoice_item_id=? and status='PENDING'", UUID.class, item);
+        assertEquals(1, refundNotificationCount("REFUND_APPROVAL_SUBMITTED", phase7AdminRecipient, firstRequestId));
+        assertEquals(1, refundNotificationCount("REFUND_APPROVAL_SUBMITTED", phase7OwnerRecipient, firstRequestId));
+        assertEquals(0, refundNotificationCount("REFUND_APPROVAL_SUBMITTED", receptionistAccountId, firstRequestId));
+        assertEquals(0, jdbc.queryForObject("select count(*) from notifications where related_id=? "
+                + "and content like '%Patient waits at the desk%'", Integer.class, firstRequestId),
+                "Notification text must not expose the refund request note");
         assertEquals(receptionistAccountId, jdbc.queryForObject(
-                "select refund_requested_by_account_id from invoice_items where id = ?", UUID.class, item));
+                "select requested_by_account_id from admin_requests where request_type = 'REFUND_APPROVAL' "
+                        + "and invoice_item_id = ? and status = 'PENDING'", UUID.class, item));
+        assertNull(jdbc.queryForObject("select refund_requested_at from invoice_items where id = ?", Timestamp.class, item));
         // A request already waiting cannot be sent twice.
         mockMvc.perform(post("/api/v1/invoice-items/{id}/refund-request", item).with(as(receptionist)).with(csrf())
                 .contentType("application/json").content("{}")).andExpect(status().isConflict());
@@ -168,6 +187,12 @@ class BillingRefundPostgresTest extends HoldBillingTestSupport {
                         .contentType("application/json").content("{\"reason\":\"Not owed\"}")).andExpect(status().isOk());
         assertEquals("REFUND_PENDING", refundStatus(item));
         assertNull(jdbc.queryForObject("select refund_requested_at from invoice_items where id = ?", Timestamp.class, item));
+        assertEquals(1, jdbc.queryForObject("select count(*) from admin_requests where request_type = 'REFUND_APPROVAL' "
+                + "and invoice_item_id = ? and status = 'REJECTED'", Integer.class, item));
+        assertEquals(1, refundNotificationCount("REFUND_APPROVAL_REJECTED", receptionistAccountId, firstRequestId));
+        assertEquals(0, refundNotificationCount("REFUND_APPROVAL_REJECTED", phase7AdminRecipient, firstRequestId));
+        assertEquals(0, jdbc.queryForObject("select count(*) from notifications where related_id=? "
+                + "and content like '%Not owed%'", Integer.class, firstRequestId));
         assertEquals("MSG-42", assertThrows(BillingException.class,
                 () -> refunds.rejectRefundRequest(item, "Again", admin())).code());
 
@@ -178,12 +203,97 @@ class BillingRefundPostgresTest extends HoldBillingTestSupport {
         assertEquals("REFUNDED", refundStatus(item));
         assertEquals(receptionistAccountId, done.requestedByAccountId());
         assertEquals("Paid back in cash", done.refundNote());
+        assertEquals(1, jdbc.queryForObject("select count(*) from admin_requests where request_type = 'REFUND_APPROVAL' "
+                + "and invoice_item_id = ? and status = 'APPROVED'", Integer.class, item));
+        UUID approvedRequestId = jdbc.queryForObject("select id from admin_requests where request_type='REFUND_APPROVAL' "
+                + "and invoice_item_id=? and status='APPROVED'", UUID.class, item);
+        assertEquals(1, refundNotificationCount("REFUND_APPROVAL_APPROVED", receptionistAccountId, approvedRequestId));
+        assertEquals(0, refundNotificationCount("REFUND_APPROVAL_APPROVED", phase7AdminRecipient, approvedRequestId));
+        assertEquals(0, jdbc.queryForObject("select count(*) from notifications where related_id=? "
+                + "and content like '%Paid back in cash%'", Integer.class, approvedRequestId));
         for (String action : List.of("REFUND_REQUESTED", "REFUND_REJECTED", "REFUND_CONFIRMED")) {
             assertTrue(jdbc.queryForObject("select count(*) from audit_logs where action = ? and record_type = 'INVOICE_ITEM' "
                     + "and entity_id = ?", Integer.class, action, item) >= 1, action);
         }
         assertEquals(2, jdbc.queryForObject("select count(*) from audit_logs where action = 'REFUND_REQUESTED' "
                 + "and entity_id = ? and actor_account_id = ?", Integer.class, item, receptionistAccountId));
+    }
+
+    @Test
+    void refundRequestNotificationFailureRollsBackRequestAndAudit() {
+        phase7AdminRecipient = createActiveAccount("ADMIN");
+        phase7OwnerRecipient = createActiveAccount("OWNER");
+        UUID item = paidFeeItem();
+        refunds.requestRefund(item, "Refund due to cancelled service");
+        jdbc.execute("create function phase7_reject_refund_notification() returns trigger language plpgsql as $$ "
+                + "begin if new.type = 'REFUND_APPROVAL_SUBMITTED' then "
+                + "raise exception 'phase7 refund notification failure'; end if; return new; end; $$");
+        jdbc.execute("create trigger phase7_reject_refund_notification before insert on notifications "
+                + "for each row execute function phase7_reject_refund_notification()");
+
+        try {
+            RuntimeException failure = assertThrows(RuntimeException.class,
+                    () -> refunds.requestRefundApproval(item, "Private refund request note", receptionist));
+            assertTrue(causeContains(failure, "phase7 refund notification failure"));
+            assertRefundApprovalRequestRolledBack(item, phase7AdminRecipient);
+        } finally {
+            jdbc.execute("drop trigger if exists phase7_reject_refund_notification on notifications");
+            jdbc.execute("drop function if exists phase7_reject_refund_notification()");
+        }
+    }
+
+    @Test
+    void refundRequestAuditFailureRollsBackRequestBeforeNotificationDelivery() {
+        phase7AdminRecipient = createActiveAccount("ADMIN");
+        phase7OwnerRecipient = createActiveAccount("OWNER");
+        UUID item = paidFeeItem();
+        refunds.requestRefund(item, "Refund due to cancelled service");
+        jdbc.execute("create function phase7_reject_refund_audit() returns trigger language plpgsql as $$ "
+                + "begin if new.action = 'REFUND_REQUESTED' then "
+                + "raise exception 'phase7 refund audit failure'; end if; return new; end; $$");
+        jdbc.execute("create trigger phase7_reject_refund_audit before insert on audit_logs "
+                + "for each row execute function phase7_reject_refund_audit()");
+
+        try {
+            RuntimeException failure = assertThrows(RuntimeException.class,
+                    () -> refunds.requestRefundApproval(item, "Private refund request note", receptionist));
+            assertTrue(causeContains(failure, "phase7 refund audit failure"));
+            assertRefundApprovalRequestRolledBack(item, phase7AdminRecipient);
+        } finally {
+            jdbc.execute("drop trigger if exists phase7_reject_refund_audit on audit_logs");
+            jdbc.execute("drop function if exists phase7_reject_refund_audit()");
+        }
+    }
+
+    private void assertRefundApprovalRequestRolledBack(UUID item, UUID adminRecipient) {
+        assertEquals("REFUND_PENDING", refundStatus(item), "The owed refund outcome remains unchanged");
+        assertEquals(0, jdbc.queryForObject("select count(*) from admin_requests where invoice_item_id=? "
+                + "and request_type='REFUND_APPROVAL'", Integer.class, item));
+        assertEquals(0, jdbc.queryForObject("select count(*) from audit_logs where entity_id=? "
+                + "and action='REFUND_REQUESTED' and actor_account_id=?", Integer.class, item,
+                receptionistAccountId));
+        assertEquals(0, jdbc.queryForObject("select count(*) from notifications where recipient_account_id=? "
+                + "and type='REFUND_APPROVAL_SUBMITTED'", Integer.class, adminRecipient));
+    }
+
+    private static boolean causeContains(Throwable failure, String text) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause.getMessage() != null && cause.getMessage().contains(text)) return true;
+        }
+        return false;
+    }
+
+    private UUID createActiveAccount(String type) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("insert into accounts (id, normalized_email, account_type, status, password_hash, created_at, updated_at) "
+                        + "values (?, ?, ?, 'ACTIVE', 'integration-test', now(), now())",
+                id, "phase7-" + type.toLowerCase() + "-" + id + "@example.test", type);
+        return id;
+    }
+
+    private int refundNotificationCount(String type, UUID recipient, UUID requestId) {
+        return jdbc.queryForObject("select count(*) from notifications where type=? and recipient_account_id=? "
+                + "and related_kind='REFUND_REQUEST' and related_id=?", Integer.class, type, recipient, requestId);
     }
 
     @Test

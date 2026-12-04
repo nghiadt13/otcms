@@ -12,6 +12,7 @@ public class CreateAppointmentRequest extends StrictRequestBody {
     private UUID patientProfileId;
     @NotNull private UUID serviceId;
     @NotNull private UUID doctorId;
+    private UUID shiftId;
     @NotNull private OffsetDateTime startTime;
     @NotBlank @Size(max = 1002) private String purpose;
 
@@ -21,6 +22,8 @@ public class CreateAppointmentRequest extends StrictRequestBody {
     public void setServiceId(JsonNode serviceId) { this.serviceId = strictUuid(serviceId); }
     public UUID getDoctorId() { return doctorId; }
     public void setDoctorId(JsonNode doctorId) { this.doctorId = strictUuid(doctorId); }
+    public UUID getShiftId() { return shiftId; }
+    public void setShiftId(JsonNode shiftId) { this.shiftId = strictUuid(shiftId); }
     public OffsetDateTime getStartTime() { return startTime; }
     public void setStartTime(JsonNode startTime) { this.startTime = AppointmentRequestBounds.parse(() -> strictOffsetDateTime(startTime)); }
     public String getPurpose() { return purpose; }

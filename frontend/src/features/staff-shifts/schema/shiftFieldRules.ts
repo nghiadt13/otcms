@@ -10,6 +10,7 @@ export interface ShiftFormValues {
   startTime: string;
   endTime: string;
   roomId: string;
+  templateId: string | null;
 }
 
 export type ShiftFormField = keyof ShiftFormValues;
@@ -28,6 +29,7 @@ const REQUIRED_TEXT: Record<ShiftFormField, string> = {
   startTime: "Nhập giờ bắt đầu.",
   endTime: "Nhập giờ kết thúc.",
   roomId: "Chọn phòng.",
+  templateId: "Chọn mẫu ca hợp lệ.",
 };
 
 const INVALID_TEXT: Record<ShiftFormField, string> = {
@@ -36,6 +38,7 @@ const INVALID_TEXT: Record<ShiftFormField, string> = {
   startTime: `Giờ bắt đầu chưa hợp lệ, chọn theo bước ${SHIFT_STEP_MINUTES} phút.`,
   endTime: `Giờ kết thúc phải sau giờ bắt đầu, theo bước ${SHIFT_STEP_MINUTES} phút; ca dài từ ${SHIFT_MIN_MINUTES} phút đến ${SHIFT_MAX_MINUTES / 60} giờ.`,
   roomId: "Chọn phòng đang sẵn sàng.",
+  templateId: "Chọn mẫu ca đang sử dụng.",
 };
 
 /** Câu hiển thị dưới ô cho một mã lỗi của trường (từ validator hoặc `fieldErrors` của BE). */
@@ -58,7 +61,7 @@ export function timeToMinutes(value: string): number {
 export function validateShiftForm(
   values: ShiftFormValues,
   today: string,
-  options: { requireStaff: boolean },
+  options: { requireStaff: boolean; templateSelected?: boolean },
 ): ShiftFormErrors {
   const errors: ShiftFormErrors = {};
   if (options.requireStaff && !values.staffId) errors.staffId = "MSG-12";
@@ -69,11 +72,11 @@ export function validateShiftForm(
     values.date > addDaysIso(today, SHIFT_MAX_DAYS_AHEAD)
   )
     errors.date = "MSG-34";
-  if (!values.startTime) errors.startTime = "MSG-12";
-  if (!values.endTime) errors.endTime = "MSG-12";
+  if (!options.templateSelected && !values.startTime) errors.startTime = "MSG-12";
+  if (!options.templateSelected && !values.endTime) errors.endTime = "MSG-12";
   if (!values.roomId) errors.roomId = "MSG-12";
 
-  if (!errors.startTime && !errors.endTime) {
+  if (!options.templateSelected && !errors.startTime && !errors.endTime) {
     const start = timeToMinutes(values.startTime);
     const end = timeToMinutes(values.endTime);
     if (Number.isNaN(start) || start % SHIFT_STEP_MINUTES !== 0)

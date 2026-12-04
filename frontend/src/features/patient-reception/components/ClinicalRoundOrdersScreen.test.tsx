@@ -24,27 +24,34 @@ const roomB = {
   roomCode: "CDHA-02",
   displayLabel: "Phòng MRI",
 };
-const invoice = () => ({
-  id: "invoice",
-  invoiceNumber: "OTC-1",
-  status: paid === 500000 ? "PAID" : "OPEN",
-  totalAmount: 500000,
-  paidAmount: paid,
-  outstandingBalance: 500000 - paid,
+const paymentItems = () => ({
+  visitId: "visit",
+  payable: true,
+  blockedReason: null,
+  resumableAttempt: null,
+  resumableItemIds: [],
   items: [
     {
-      id: "xray",
-      status: paid >= 150000 ? "PAID" : "PENDING",
-      lineNumber: 1,
-      description: "X-quang",
+      itemId: "xray",
+      serviceOrderId: "o1",
+      serviceName: "X-quang",
+      serviceType: "IMAGING",
+      roundNumber: 2,
+      quantity: 1,
+      unitPrice: 150000,
       lineTotal: 150000,
+      status: paid >= 150000 ? "PAID" : "PENDING",
     },
     {
-      id: "mri",
-      status: paid >= 500000 ? "PAID" : "PENDING",
-      lineNumber: 2,
-      description: "MRI",
+      itemId: "mri",
+      serviceOrderId: "o2",
+      serviceName: "MRI",
+      serviceType: "IMAGING",
+      roundNumber: 2,
+      quantity: 1,
+      unitPrice: 350000,
       lineTotal: 350000,
+      status: paid >= 500000 ? "PAID" : "PENDING",
     },
   ],
 });
@@ -106,20 +113,32 @@ beforeEach(() => {
           items,
         })),
       };
-    if (
-      path === "/api/v1/clinical-ordering-rounds/round/invoices" ||
-      path === "/api/v1/invoices/invoice"
-    )
-      return invoice();
-    if (path.endsWith("/counter-payments")) {
+    if (path === "/api/v1/visits/visit/clinical-order-payment-items")
+      return paymentItems();
+    if (path === "/api/v1/visits/visit/clinical-order-counter-payments") {
       const body = JSON.parse(String(init?.body));
       expect(body.method).toBe("CASH");
-      paid += body.itemIds.reduce(
-        (sum: number, id: string) => sum + (id === "xray" ? 150000 : 350000),
-        0,
-      );
+      paid = body.itemIds.includes("mri") ? 500000 : 0;
       return { id: "payment" };
     }
+    if (path === "/api/v1/payments/payment/receipt")
+      return {
+        id: "payment",
+        receiptNumber: "RC-1",
+        invoiceId: "visit",
+        invoiceNumber: "Lượt khám visit",
+        invoiceNumbers: [],
+        patientProfileId: "patient",
+        patientName: "Patient A",
+        amount: 500000,
+        currency: "VND",
+        method: "CASH",
+        channel: "COUNTER",
+        confirmedAt: "2026-11-06T10:00:00Z",
+        receivedByName: null,
+        providerTransactionReference: null,
+        items: [],
+      };
     if (path.endsWith("/imaging-dispatch")) {
       dispatched = true;
       return { diagnosticRequestIds: ["o1r", "o2r"] };
@@ -136,59 +155,61 @@ function mount() {
 }
 it("loads rounds and disables dispatch until full canonical payment, then dispatch persists on reload", async () => {
   const view = mount();
-  await screen.findByText("Patient A · Đợt #2");
+  await screen.findByRole("heading", { level: 2, name: "Patient A" });
   expect(screen.getAllByText("Chờ thanh toán").length).toBeGreaterThan(0);
-  expect(screen.getByRole("button", { name: "Gửi KTV" })).toBeDisabled();
-  await userEvent.click(screen.getByRole("button", { name: "Thanh toán" }));
-  let dialog = await screen.findByRole("dialog", {
-    name: "Thanh toán đợt chỉ định",
+  expect(
+    screen.queryByRole("button", { name: "Gửi tất cả chỉ định (2)" }),
+  ).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Thu tiền" }));
+  const dialog = await screen.findByRole("dialog", {
+    name: "Thanh toán tổng chỉ định",
   });
   expect(request).toHaveBeenCalledWith(
-    "/api/v1/clinical-ordering-rounds/round/invoices",
-    { method: "POST" },
+    "/api/v1/visits/visit/clinical-order-payment-items",
+    { signal: undefined },
   );
-  await userEvent.click(within(dialog).getByRole("checkbox", { name: /MRI/ }));
+  expect(
+    within(dialog).getByRole("checkbox", { name: /X-quang/ }),
+  ).toBeChecked();
+  expect(within(dialog).getByRole("checkbox", { name: /MRI/ })).toBeChecked();
   await userEvent.click(
     within(dialog).getByRole("checkbox", { name: /Đã nhận tiền/ }),
   );
   await userEvent.click(
     within(dialog).getByRole("button", { name: "Xác nhận thu tiền" }),
   );
+  expect(request).toHaveBeenCalledWith(
+    "/api/v1/visits/visit/clinical-order-counter-payments",
+    expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ itemIds: ["xray", "mri"], method: "CASH" }),
+    }),
+  );
+  const receipt = await screen.findByRole("dialog", {
+    name: "Biên lai thu tiền",
+  });
+  expect(within(receipt).getByText("RC-1")).toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
   await waitFor(() =>
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
   );
-  expect(request).toHaveBeenCalledWith(
-    "/api/v1/invoices/invoice/counter-payments",
-    expect.objectContaining({
-      body: JSON.stringify({ itemIds: ["xray"], method: "CASH" }),
-    }),
-  );
-  expect(screen.getByRole("button", { name: "Gửi KTV" })).toBeDisabled();
-  await userEvent.click(screen.getByRole("button", { name: "Thanh toán" }));
-  dialog = await screen.findByRole("dialog", {
-    name: "Thanh toán đợt chỉ định",
-  });
-  expect(
-    within(dialog).getByRole("checkbox", { name: /X-quang/ }),
-  ).toHaveAttribute("aria-disabled", "true");
-  await userEvent.click(
-    within(dialog).getByRole("checkbox", { name: /Đã nhận tiền/ }),
-  );
-  await userEvent.click(
-    within(dialog).getByRole("button", { name: "Xác nhận thu tiền" }),
-  );
   await waitFor(() =>
-    expect(screen.getByRole("button", { name: "Gửi KTV" })).toBeEnabled(),
+    expect(
+      screen.getByRole("button", { name: "Gửi tất cả chỉ định (2)" }),
+    ).toBeEnabled(),
   );
-  expect(request).toHaveBeenCalledWith(
-    "/api/v1/invoices/invoice/counter-payments",
-    expect.objectContaining({
-      body: JSON.stringify({ itemIds: ["mri"], method: "CASH" }),
+  await userEvent.click(
+    screen.getByRole("button", { name: "Gửi tất cả chỉ định (2)" }),
+  );
+  const confirmation = await screen.findByRole("dialog", {
+    name: "Xác nhận điều phối cận lâm sàng",
+  });
+  await userEvent.click(
+    within(confirmation).getByRole("button", {
+      name: "Xác nhận gửi 2 chỉ định",
     }),
   );
-  expect(screen.getByText("Đã thanh toán")).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "Gửi KTV" }));
-  await screen.findByText("Đã gửi KTV");
+  expect(await screen.findAllByText("Đã điều phối")).not.toHaveLength(0);
   expect(request).toHaveBeenCalledWith(
     "/api/v1/reception/clinical-ordering-rounds/round/imaging-dispatch",
     {
@@ -203,15 +224,17 @@ it("loads rounds and disables dispatch until full canonical payment, then dispat
   );
   view.unmount();
   mount();
-  await screen.findByText("Đã gửi KTV");
-  expect(screen.getByRole("button", { name: "Gửi KTV" })).toBeDisabled();
+  expect(await screen.findAllByText("Đã điều phối")).not.toHaveLength(0);
+  expect(
+    screen.queryByRole("button", { name: "Gửi tất cả chỉ định (2)" }),
+  ).not.toBeInTheDocument();
 });
 it("shows queue errors with retry instead of inventing empty data", async () => {
   request.mockRejectedValueOnce(new Error("unavailable"));
   mount();
   await screen.findByRole("alert");
   await userEvent.click(screen.getByRole("button", { name: "Tải lại" }));
-  await screen.findByText("Patient A · Đợt #2");
+  await screen.findByRole("heading", { level: 2, name: "Patient A" });
 });
 
 it("preselects a single room per order and persists assigned room labels after dispatch", async () => {
@@ -224,29 +247,46 @@ it("preselects a single room per order and persists assigned room labels after d
   expect(
     screen.getByRole("combobox", { name: "Phòng thực hiện · MRI" }),
   ).toHaveValue("room-b");
-  await userEvent.click(screen.getByRole("button", { name: "Gửi KTV" }));
-  await screen.findByText("Đã gửi KTV · Phòng: Phòng X-quang");
-  expect(screen.getByText("Đã gửi KTV · Phòng: Phòng MRI")).toBeInTheDocument();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Gửi tất cả chỉ định (2)" }),
+  );
+  const confirmation = await screen.findByRole("dialog", {
+    name: "Xác nhận điều phối cận lâm sàng",
+  });
+  await userEvent.click(
+    within(confirmation).getByRole("button", {
+      name: "Xác nhận gửi 2 chỉ định",
+    }),
+  );
+  await screen.findByText("Phòng: Phòng X-quang");
+  expect(screen.getByText("Phòng: Phòng MRI")).toBeInTheDocument();
   expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
 });
 it("requires explicit selection with multiple eligible rooms", async () => {
   paid = 500000;
   roomOptions.o1 = [roomA, roomB];
+  roomOptions.o2 = [roomA, roomB];
   mount();
   const select = await screen.findByRole("combobox", {
-    name: "Phòng thực hiện · X-quang",
+    name: "Phòng chẩn đoán hình ảnh cho tất cả chỉ định",
   });
   expect(select).toHaveValue("");
-  expect(screen.getByRole("button", { name: "Gửi KTV" })).toBeDisabled();
+  expect(
+    screen.getByRole("button", { name: "Gửi tất cả chỉ định (2)" }),
+  ).toBeDisabled();
   await userEvent.selectOptions(select, "room-b");
-  expect(screen.getByRole("button", { name: "Gửi KTV" })).toBeEnabled();
+  expect(
+    screen.getByRole("button", { name: "Gửi tất cả chỉ định (2)" }),
+  ).toBeEnabled();
 });
 it("blocks dispatch when one paid order has no eligible room or Technician", async () => {
   paid = 500000;
   roomOptions.o1 = [];
   mount();
-  await screen.findByText("Không có phòng hoặc kỹ thuật viên phù hợp");
-  expect(screen.getByRole("button", { name: "Gửi KTV" })).toBeDisabled();
+  await screen.findByText("Không có phòng phù hợp để điều phối.");
+  expect(
+    screen.getByRole("button", { name: "Gửi tất cả chỉ định (2)" }),
+  ).toBeDisabled();
   expect(
     request.mock.calls.some(([path]) =>
       String(path).endsWith("/imaging-dispatch"),
@@ -264,6 +304,6 @@ it("fails closed when the room-options endpoint fails", async () => {
   mount();
   await screen.findByRole("alert");
   expect(
-    screen.queryByRole("button", { name: "Gửi KTV" }),
+    screen.queryByRole("button", { name: "Gửi tất cả chỉ định (2)" }),
   ).not.toBeInTheDocument();
 });

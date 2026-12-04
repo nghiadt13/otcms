@@ -35,4 +35,26 @@ class NotificationMessagesTest {
         assertTrue(message.content().contains("4/5")); assertTrue(message.content().contains("02/11/2026 lúc 01:30"));
         assertFalse(message.content().contains("bác sĩ")); assertFalse(message.content().contains("null"));
     }
+
+    @Test void requestMessagesLinkToTheirRequestAndDoNotExposeReasonsOrResolutionNotes() {
+        var shiftSubmitted = NotificationMessages.shiftUnavailabilitySubmitted(ID);
+        var shiftApproved = NotificationMessages.shiftUnavailabilityApproved(ID);
+        var shiftRejected = NotificationMessages.shiftUnavailabilityRejected(ID);
+        var refundSubmitted = NotificationMessages.refundApprovalSubmitted(ID);
+        var refundApproved = NotificationMessages.refundApprovalApproved(ID);
+        var refundRejected = NotificationMessages.refundApprovalRejected(ID);
+
+        for (NotificationMessage message : Stream.of(shiftSubmitted, shiftApproved, shiftRejected,
+                refundSubmitted, refundApproved, refundRejected).toList()) {
+            assertEquals(ID, message.relatedId());
+            assertTrue(message.title().length() <= 160);
+            assertTrue(message.content().length() <= 1000);
+            assertFalse(message.content().contains("Có việc cá nhân"));
+            assertFalse(message.content().contains("Đã điều phối"));
+        }
+        assertEquals(NotificationRelatedKind.SHIFT_REQUEST, shiftSubmitted.relatedKind());
+        assertEquals(NotificationRelatedKind.REFUND_REQUEST, refundSubmitted.relatedKind());
+        assertEquals(NotificationMessages.SHIFT_UNAVAILABILITY_REJECTED, shiftRejected.type());
+        assertEquals(NotificationMessages.REFUND_APPROVAL_REJECTED, refundRejected.type());
+    }
 }

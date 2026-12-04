@@ -43,6 +43,8 @@ export function createReceptionWalkIn(input: {
   patientProfileId: string;
   priorAppointmentId?: string;
   doctorProfileId: string;
+  shiftId: string;
+  startTime: string;
   serviceId: string;
   idempotencyKey: string;
 }) {
@@ -53,6 +55,8 @@ export function createReceptionWalkIn(input: {
       patientProfileId: input.patientProfileId,
       priorAppointmentId: input.priorAppointmentId,
       doctorProfileId: input.doctorProfileId,
+      shiftId: input.shiftId,
+      startTime: input.startTime,
       serviceId: input.serviceId,
     }),
   });

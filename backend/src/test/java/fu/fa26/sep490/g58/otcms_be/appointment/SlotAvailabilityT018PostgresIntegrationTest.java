@@ -10,12 +10,18 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 
 import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.Clock;
+import java.time.ZoneId;
 import java.util.Set;
 import java.util.UUID;
 
@@ -24,7 +30,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
 @LocalPostgresTest
+@Import(SlotAvailabilityT018PostgresIntegrationTest.FixedClockConfiguration.class)
 class SlotAvailabilityT018PostgresIntegrationTest {
+    private static final Instant NOW = Instant.parse("2026-10-14T00:00:00Z");
     @Autowired JdbcTemplate jdbc;
     @Autowired GenerateAvailableSlotsService generateSlots;
     @Autowired PlatformTransactionManager transactionManager;
@@ -90,8 +98,10 @@ class SlotAvailabilityT018PostgresIntegrationTest {
                         + "values (true, ?, ?, 'T018 Doctor', '', '', '', '')", doctorId, doctorAccountId);
         jdbc.update("insert into doctor_services (doctor_profile_id, service_id, active) values (?, ?, true)",
                 doctorId, serviceId);
-        jdbc.update("insert into work_shifts (id, staff_profile_id, starts_at, ends_at) values (?, ?, ?, ?)",
-                shiftId, doctorId, Timestamp.from(dayStart), Timestamp.from(dayStart.plus(Duration.ofHours(4))));
+        jdbc.update("insert into work_shifts (id, staff_profile_id, starts_at, ends_at, booking_published_at) "
+                        + "values (?, ?, ?, ?, ?)",
+                shiftId, doctorId, Timestamp.from(dayStart), Timestamp.from(dayStart.plus(Duration.ofHours(4))),
+                Timestamp.from(Instant.parse("2026-10-01T00:00:00Z")));
         jdbc.update("insert into appointments (id, patient_profile_id, service_id, doctor_profile_id, status, booking_source, purpose, "
                         + "start_time, end_time, duration_minutes, buffer_minutes, created_by_account_id) "
                         + "values (?, ?, ?, ?, 'CONFIRMED', 'PATIENT_ONLINE', 'T018 test', ?, ?, 60, 15, ?)",
@@ -125,5 +135,11 @@ class SlotAvailabilityT018PostgresIntegrationTest {
         jdbc.update("delete from staff_profiles where id = ?", doctorId);
         jdbc.update("delete from accounts where id = ?", receptionistAccountId);
         jdbc.update("delete from accounts where id = ?", doctorAccountId);
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class FixedClockConfiguration {
+        @Primary
+        @Bean Clock availabilityClock() { return Clock.fixed(NOW, ZoneId.of("UTC")); }
     }
 }

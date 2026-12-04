@@ -128,6 +128,55 @@ describe("RoomManagement", () => {
     ).toBeInTheDocument();
   });
 
+  it("cho đổi tên phòng tạm ngưng", async () => {
+    render(<RoomManagement />);
+    await screen.findByText("P101");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Sửa phòng P107" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    const name = within(dialog).getByLabelText("Tên hoặc mã phòng");
+    expect(name).toBeEnabled();
+    await userEvent.clear(name);
+    await userEvent.type(name, "P107-SUA");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Lưu thay đổi" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(await screen.findByText("P107-SUA")).toBeInTheDocument();
+  });
+
+  it("phòng chẩn đoán hình ảnh chỉ chọn một dịch vụ và sửa được dữ liệu cũ", async () => {
+    render(<RoomManagement />);
+    await screen.findByText("P101");
+    await search("CĐHA-01");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Sửa phòng CĐHA-01" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    const xray = await within(dialog).findByRole("radio", {
+      name: "X-quang",
+    });
+    const ct = within(dialog).getByRole("radio", { name: "CT" });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Lưu thay đổi" }),
+    );
+    expect(
+      within(dialog).getByText(/chỉ được gắn một dịch vụ/),
+    ).toBeInTheDocument();
+    await userEvent.click(xray);
+    expect(xray).toBeChecked();
+    expect(ct).not.toBeChecked();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Lưu thay đổi" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+  });
+
   it("Switch mở xác nhận và chỉ đổi sau khi xác nhận", async () => {
     render(<RoomManagement />);
     await screen.findByText("P101");

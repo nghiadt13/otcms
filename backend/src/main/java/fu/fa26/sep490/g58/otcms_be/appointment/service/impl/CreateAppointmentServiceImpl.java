@@ -109,8 +109,7 @@ public class CreateAppointmentServiceImpl implements CreateAppointmentService {
         LocalDateTime clinicStart = LocalDateTime.ofInstant(command.startTime().toInstant(), properties.clinicTimeZone());
         Instant start = command.startTime().toInstant();
         if (start.isBefore(now)) throw new AppointmentBookingException("BOOKING_TIME_IN_PAST");
-        if (clinicStart.getSecond() != 0 || clinicStart.getNano() != 0
-                || clinicStart.getMinute() % properties.slotIntervalMinutes() != 0) {
+        if (clinicStart.getSecond() != 0 || clinicStart.getNano() != 0) {
             throw new AppointmentBookingException("VALIDATION_FAILED");
         }
         LocalDate startDate = clinicStart.toLocalDate();
@@ -144,10 +143,15 @@ public class CreateAppointmentServiceImpl implements CreateAppointmentService {
 
         var candidateRequest = new SlotAvailabilityRequest(Set.of(command.doctorProfileId()), startDate, startDate,
                 SlotServiceContext.current(service.serviceId(), service.consultationDuration(), service.bufferDuration()));
+        slotEngine.lockShiftForBooking(command.doctorProfileId(), start,
+                start.plusSeconds((durationMinutes + (long) bufferMinutes) * 60L));
         var availableSlot = slotEngine.generate(candidateRequest).stream()
                 .filter(slot -> slot.startTime().equals(start))
                 .findFirst()
                 .orElseThrow(() -> new AppointmentBookingException("SLOT_UNAVAILABLE"));
+        if (command.shiftId() != null && !command.shiftId().equals(availableSlot.shiftId())) {
+            throw new AppointmentBookingException("SLOT_UNAVAILABLE");
+        }
 
         AppointmentBooking booking = new AppointmentBooking(UUID.randomUUID(), patientProfileId, service.serviceId(),
                 command.doctorProfileId(), command.actor() == CreateAppointmentCommand.Actor.PATIENT

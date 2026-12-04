@@ -138,6 +138,9 @@ export type ReceptionAvailabilitySlot = {
   startTime: string;
   endTime: string;
   occupiedUntil: string;
+  shiftId: string;
+  shiftStartsAt: string;
+  shiftEndsAt: string;
 };
 
 export type ReceptionArrival = {
@@ -267,6 +270,7 @@ export function createReceptionAppointment(input: {
   patientProfileId: string;
   serviceId: string;
   doctorId: string;
+  shiftId?: string;
   startTime: string;
   purpose: string;
 }) {

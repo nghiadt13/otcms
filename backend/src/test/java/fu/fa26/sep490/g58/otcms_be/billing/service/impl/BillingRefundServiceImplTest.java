@@ -11,6 +11,11 @@ import fu.fa26.sep490.g58.otcms_be.billing.model.entity.InvoiceJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.billing.repository.BillingReadRepository;
 import fu.fa26.sep490.g58.otcms_be.billing.repository.InvoiceItemRepository;
 import fu.fa26.sep490.g58.otcms_be.billing.repository.InvoiceRepository;
+import fu.fa26.sep490.g58.otcms_be.adminrequest.model.AdminRequestDraft;
+import fu.fa26.sep490.g58.otcms_be.adminrequest.model.AdminRequestStatus;
+import fu.fa26.sep490.g58.otcms_be.adminrequest.model.AdminRequestType;
+import fu.fa26.sep490.g58.otcms_be.adminrequest.model.AdminRequestView;
+import fu.fa26.sep490.g58.otcms_be.adminrequest.service.AdminRequestService;
 import fu.fa26.sep490.g58.otcms_be.common.audit.AuditEntry;
 import fu.fa26.sep490.g58.otcms_be.common.audit.AuditLogWriter;
 import fu.fa26.sep490.g58.otcms_be.common.security.AccountRole;
@@ -40,12 +45,13 @@ class BillingRefundServiceImplTest {
     private final InvoiceSettlementSupport settlement = mock(InvoiceSettlementSupport.class);
     private final BillingReadRepository reads = mock(BillingReadRepository.class);
     private final PatientClinicalIdentityQueryService identities = mock(PatientClinicalIdentityQueryService.class);
+    private final AdminRequestService adminRequests = mock(AdminRequestService.class);
     private final AuditLogWriter audit = mock(AuditLogWriter.class);
     private final InvoiceJpaEntity invoice = mock(InvoiceJpaEntity.class);
     private final InvoiceItemJpaEntity item = mock(InvoiceItemJpaEntity.class);
     private final InvoiceItemSnapshot snapshot = mock(InvoiceItemSnapshot.class);
     private final BillingRefundServiceImpl service = new BillingRefundServiceImpl(items,
-            mock(InvoiceRepository.class), settlement, reads, identities, audit, mock(NotificationPublisher.class),
+            mock(InvoiceRepository.class), settlement, reads, adminRequests, identities, audit, mock(NotificationPublisher.class),
             mock(PlatformTransactionManager.class), Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
@@ -68,7 +74,7 @@ class BillingRefundServiceImplTest {
 
     @Test
     void receptionistListsPendingRefundsButDoctorIsRefused() {
-        when(reads.refunds(eq(InvoiceItemStatus.REFUND_PENDING_VALUE), any(PageRequest.class)))
+        when(reads.requestedRefunds(eq(InvoiceItemStatus.REFUND_PENDING_VALUE), anyCollection(), anyBoolean(), any(PageRequest.class)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
         var page = service.listRefunds(staff(AccountRole.RECEPTIONIST), "PENDING", 0, 20);
         assertEquals(0, page.totalItems());
@@ -107,19 +113,24 @@ class BillingRefundServiceImplTest {
     void receptionistRequestsApprovalOfAnOwedRefundAndTheRequestIsAudited() {
         stubOwedItem();
         var receptionist = staff(AccountRole.RECEPTIONIST);
+        AdminRequestView request = refundRequest(AdminRequestStatus.PENDING, receptionist.accountId());
+        when(adminRequests.create(any(AdminRequestDraft.class))).thenReturn(request);
         service.requestRefundApproval(itemId, "Patient is at the desk", receptionist);
-        verify(item).markRefundRequested(NOW, receptionist.accountId(), "Patient is at the desk");
+        verify(adminRequests).create(argThat(draft -> draft.type() == AdminRequestType.REFUND_APPROVAL
+                && itemId.equals(draft.invoiceItemId()) && receptionist.accountId().equals(draft.requestedByAccountId())
+                && "Patient is at the desk".equals(draft.requestNote())));
         verify(item, never()).confirmRefund(any(), any(), any());
-        verify(audit).record(argThat(entry -> "REFUND_REQUESTED".equals(entry.action())));
+        verify(audit).recordIfAbsent(argThat(entry -> "REFUND_REQUESTED".equals(entry.action())));
     }
 
     @Test
     void aRequestAlreadyWaitingCannotBeSentAgain() {
         stubOwedItem();
-        when(item.getRefundRequestedAt()).thenReturn(NOW);
+        when(adminRequests.pendingRefundApproval(itemId)).thenReturn(Optional.of(refundRequest(
+                AdminRequestStatus.PENDING, UUID.randomUUID())));
         assertEquals("MSG-42", assertThrows(BillingException.class,
                 () -> service.requestRefundApproval(itemId, null, staff(AccountRole.RECEPTIONIST))).code());
-        verify(item, never()).markRefundRequested(any(), any(), any());
+        verify(adminRequests, never()).create(any());
         verifyNoInteractions(audit);
     }
 
@@ -134,28 +145,33 @@ class BillingRefundServiceImplTest {
     @Test
     void adminRejectsAWaitingRequestWithAReasonAndTheItemIsOwedAgain() {
         stubOwedItem();
-        when(item.getRefundRequestedAt()).thenReturn(NOW);
-        service.rejectRefundRequest(itemId, "Not a clinic fault", staff(AccountRole.ADMIN));
-        verify(item).clearRefundRequest();
+        UUID requesterId = UUID.randomUUID();
+        AdminRequestView pending = refundRequest(AdminRequestStatus.PENDING, requesterId);
+        var admin = staff(AccountRole.ADMIN);
+        when(adminRequests.pendingRefundApproval(itemId)).thenReturn(Optional.of(pending));
+        when(adminRequests.resolve(eq(pending.id()), eq(pending.version()), eq(AdminRequestStatus.REJECTED),
+                eq(admin.accountId()), eq("Not a clinic fault"), any(Instant.class)))
+                .thenReturn(rejectedRequest(pending, requesterId, admin.accountId()));
+        service.rejectRefundRequest(itemId, "Not a clinic fault", admin);
+        verify(adminRequests).resolve(any(), anyLong(), eq(AdminRequestStatus.REJECTED), any(), eq("Not a clinic fault"), any());
+        verify(item, never()).clearRefundRequest();
         verify(item, never()).confirmRefund(any(), any(), any());
-        verify(audit).record(argThat(entry -> "REFUND_REJECTED".equals(entry.action())));
+        verify(audit).recordIfAbsent(argThat(entry -> "REFUND_REJECTED".equals(entry.action())));
     }
 
     @Test
     void rejectionAuditStillNamesTheRequesterItRefuses() {
         stubOwedItem();
-        when(item.getRefundRequestedAt()).thenReturn(NOW);
         UUID requesterId = UUID.randomUUID();
-        var requester = new AtomicReference<>(requesterId);
-        when(item.getRefundRequestedByAccountId()).thenAnswer(call -> requester.get());
-        // The entity drops the request when it is cleared; the audit row has to be written while it still names the requester.
-        doAnswer(call -> {
-            requester.set(null);
-            return null;
-        }).when(item).clearRefundRequest();
-        service.rejectRefundRequest(itemId, "Not a clinic fault", staff(AccountRole.ADMIN));
+        AdminRequestView pending = refundRequest(AdminRequestStatus.PENDING, requesterId);
+        var admin = staff(AccountRole.ADMIN);
+        when(adminRequests.pendingRefundApproval(itemId)).thenReturn(Optional.of(pending));
+        when(adminRequests.resolve(eq(pending.id()), eq(pending.version()), eq(AdminRequestStatus.REJECTED),
+                eq(admin.accountId()), eq("Not a clinic fault"), any(Instant.class)))
+                .thenReturn(rejectedRequest(pending, requesterId, admin.accountId()));
+        service.rejectRefundRequest(itemId, "Not a clinic fault", admin);
         var entry = ArgumentCaptor.forClass(AuditEntry.class);
-        verify(audit).record(entry.capture());
+        verify(audit).recordIfAbsent(entry.capture());
         assertEquals("REFUND_REJECTED", entry.getValue().action());
         assertEquals(requesterId.toString(), entry.getValue().metadata().get("requestedByAccountId"));
     }
@@ -167,7 +183,7 @@ class BillingRefundServiceImplTest {
                 () -> service.rejectRefundRequest(itemId, "No", staff(AccountRole.ADMIN))).code());
         assertEquals("ACCESS_DENIED", assertThrows(BillingException.class,
                 () -> service.rejectRefundRequest(itemId, "No", staff(AccountRole.RECEPTIONIST))).code());
-        verify(item, never()).clearRefundRequest();
+        verify(adminRequests, never()).resolve(any(), anyLong(), any(), any(), any(), any());
     }
 
     private void stubOwedItem() {
@@ -177,6 +193,17 @@ class BillingRefundServiceImplTest {
         when(item.getQuantity()).thenReturn(1);
         when(invoice.getInvoiceNumber()).thenReturn("INV-1");
         when(invoice.getPatientProfileId()).thenReturn(patientId);
+    }
+
+    private AdminRequestView refundRequest(AdminRequestStatus status, UUID requesterId) {
+        return new AdminRequestView(UUID.randomUUID(), AdminRequestType.REFUND_APPROVAL, requesterId, status,
+                "request note", itemId, null, null, null, NOW, null, null, null, 0);
+    }
+
+    private AdminRequestView rejectedRequest(AdminRequestView pending, UUID requesterId, UUID adminId) {
+        return new AdminRequestView(pending.id(), pending.type(), requesterId, AdminRequestStatus.REJECTED,
+                pending.requestNote(), itemId, null, null, null, pending.createdAt(), adminId, NOW,
+                "Not a clinic fault", pending.version() + 1);
     }
 
     private void stubLockedItem(InvoiceItemStatus status) {

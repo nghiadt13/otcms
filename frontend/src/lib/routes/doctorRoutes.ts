@@ -14,6 +14,7 @@ export const DOCTOR_ROUTES = {
   rooms: "/doctor/rooms",
   account: "/doctor/account",
   notifications: "/doctor/notifications",
+  shiftRequests: "/doctor/shift-requests",
 } as const;
 
 /** Đường dẫn một lượt khám trong workspace bác sĩ; `section` rỗng là tab tổng quan. */

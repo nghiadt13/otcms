@@ -88,6 +88,20 @@ class ImagingDicomStudyValidatorTest {
     }
 
     @Test
+    void skipVerificationConfirmsStudyWithoutOwnerMatchButKeepsStructuralChecks() throws Exception {
+        ImagingIdentityProperties skipping = identityMappings(OTHER_PATIENT, REQUEST);
+        skipping.setSkipVerification(true);
+        ImagingDicomStudyValidator validator = validator(skipping);
+
+        var result = validator.validate("application/dicom", -1,
+                new ByteArrayInputStream(dicom("DX", STUDY_UID, SERIES_UID, sopUid(3), false)), WORK);
+
+        assertEquals(ImagingVerificationStatus.CONFIRMED_MATCH, result.verificationStatus());
+        assertEquals(List.of("IDENTITY_CHECK_SKIPPED"), result.evidenceCodes());
+        assertInvalid(validator, new byte[] {1, 2, 3}, "application/dicom", "DICOM_PARSE_ERROR");
+    }
+
+    @Test
     void rejectsMultipleStudiesAndRepeatedInstanceUids() throws Exception {
         ImagingDicomStudyValidator validator = validator(new ImagingIdentityProperties());
         byte[] multipleStudies = zip(List.of(

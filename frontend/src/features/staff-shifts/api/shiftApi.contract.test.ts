@@ -25,6 +25,16 @@ const shift = {
   roomCategory: "EXAMINATION",
   allowedActions: ["edit", "delete"],
 };
+it("requests a doctor duty-transfer preview using the same interval and recipient as confirmation", async () => {
+  const preview = { canConfirm: false, items: [{ appointmentId: "a", startsAt: "2028-11-01T01:00:00Z", endsAt: "2028-11-01T01:30:00Z", disposition: "BLOCKED", reason: "Không đủ điều kiện" }] };
+  request.mockResolvedValue(preview);
+  const api = await import("./shiftApi");
+  const controller = new AbortController();
+  expect(await api.previewDutySlotReassignment("shift", "start", "end", "target", controller.signal)).toEqual(preview);
+  expect(request).toHaveBeenCalledWith("/api/v1/admin/staff-shifts/shift/slots/reassign-preview", {
+    method: "POST", body: JSON.stringify({ startsAt: "start", endsAt: "end", targetStaffId: "target" }), signal: controller.signal,
+  });
+});
 it("creates and deletes staff shifts through the merged staff controller, not the doctor endpoint", async () => {
   request.mockImplementation(async (path, init) =>
     path.endsWith("staff-options")
@@ -38,12 +48,13 @@ it("creates and deletes staff shifts through the merged staff controller, not th
         : { items: [] },
   );
   const api = await import("./shiftApi");
-  expect(await api.createShift(input)).toEqual(shift);
+  expect(await api.createShift(input)).toEqual({ ...shift, templateId: null });
   await api.deleteShift("shift");
   expect(
     request.mock.calls.some(
       ([p, i]) =>
-        p === "/api/v1/admin/staff-shifts" && i?.body === JSON.stringify(input),
+        p === "/api/v1/admin/staff-shifts" &&
+        i?.body === JSON.stringify({ ...input, shiftTemplateId: null }),
     ),
   ).toBe(true);
   expect(request).toHaveBeenLastCalledWith("/api/v1/admin/staff-shifts/shift", {
@@ -125,4 +136,70 @@ it("includes active doctors even when the generic staff profile list is empty", 
     fullName: "Doctor directory",
     role: "ORTHOPEDIC_DOCTOR",
   });
+});
+
+it("submits multi-day assignments through the atomic bulk endpoint", async () => {
+  const response = { items: [], createdCount: 2, duplicateCount: 0 };
+  request.mockResolvedValue(response);
+  const api = await import("./shiftApi");
+  expect(
+    await api.createShiftBatch({
+      items: [
+        { ...input, templateId: "template-1" },
+        { ...input, date: "2028-11-02", templateId: "template-1" },
+      ],
+    }),
+  ).toEqual(response);
+  expect(request).toHaveBeenCalledWith("/api/v1/admin/staff-shifts/bulk", {
+    method: "POST",
+    body: JSON.stringify({
+      items: [
+        { ...input, shiftTemplateId: "template-1" },
+        { ...input, date: "2028-11-02", shiftTemplateId: "template-1" },
+      ],
+    }),
+  });
+});
+
+it("submits week copy with source and destination Mondays", async () => {
+  const response = { items: [], createdCount: 1, duplicateCount: 0 };
+  request.mockResolvedValue(response);
+  const api = await import("./shiftApi");
+  expect(await api.copyShiftWeek("2028-11-06", "2028-11-13")).toEqual(response);
+  expect(request).toHaveBeenCalledWith("/api/v1/admin/staff-shifts/copy-week", {
+    method: "POST",
+    body: JSON.stringify({
+      sourceWeekStart: "2028-11-06",
+      targetWeekStart: "2028-11-13",
+    }),
+  });
+});
+
+it("publishes doctor shifts and mutates individual slot locks through the admin API", async () => {
+  request.mockResolvedValue({ items: [], counts: {} });
+  const api = await import("./shiftApi");
+  await api.getDoctorShiftSlots("doctor-1", "shift-1");
+  expect(request).toHaveBeenLastCalledWith(
+    "/api/v1/admin/doctors/doctor-1/shifts/shift-1/slots",
+    { signal: undefined },
+  );
+
+  await api.publishDoctorShift("doctor-1", "shift-1");
+  expect(request).toHaveBeenLastCalledWith(
+    "/api/v1/admin/doctors/doctor-1/shifts/shift-1/publish",
+    { method: "POST" },
+  );
+
+  const startTime = "2028-11-01T01:00:00Z";
+  await api.setDoctorShiftSlotBlocked("doctor-1", "shift-1", startTime, true);
+  expect(request).toHaveBeenLastCalledWith(
+    "/api/v1/admin/doctors/doctor-1/shifts/shift-1/slots/lock",
+    { method: "POST", body: JSON.stringify({ startTime }) },
+  );
+
+  await api.setDoctorShiftSlotBlocked("doctor-1", "shift-1", startTime, false);
+  expect(request).toHaveBeenLastCalledWith(
+    "/api/v1/admin/doctors/doctor-1/shifts/shift-1/slots/lock",
+    { method: "DELETE", body: JSON.stringify({ startTime }) },
+  );
 });

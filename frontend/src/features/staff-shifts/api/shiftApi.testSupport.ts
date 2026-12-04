@@ -15,6 +15,7 @@ import type {
   ShiftListResponse,
   ShiftUpdateInput,
   StaffOptionsResponse,
+  DoctorShiftSlots,
 } from "../types/shift";
 import {
   actionsFor,
@@ -35,12 +36,14 @@ const USE_MOCK = true;
 
 let shifts: Shift[] = seedShifts();
 let appointments: Record<string, AffectedAppointment[]> = seedAppointments();
+let blockedSlotStarts: Record<string, string[]> = {};
 let nextId = 1;
 
 /** Đặt lại kho giả về dữ liệu khởi tạo (dùng trong test). */
 export function resetShiftMockStore() {
   shifts = seedShifts();
   appointments = seedAppointments();
+  blockedSlotStarts = {};
   nextId = 1;
   doctorByShiftId.clear();
   staffShiftIds.clear();
@@ -52,7 +55,14 @@ const pause = (signal?: AbortSignal) =>
 
 /** Gắn `allowedActions` theo thời điểm hiện tại khi trả ra. */
 const present = (shift: Shift): Shift =>
-  clone({ ...shift, allowedActions: actionsFor(shift) });
+  clone({
+    ...shift,
+    bookingPublished:
+      shift.role === "ORTHOPEDIC_DOCTOR"
+        ? (shift.bookingPublished ?? true)
+        : undefined,
+    allowedActions: actionsFor(shift),
+  });
 
 const overlaps = (a: Shift | ShiftInput, b: Shift | ShiftInput) =>
   a.date === b.date &&
@@ -129,6 +139,7 @@ async function mockCreateShift(input: ShiftInput): Promise<Shift> {
   if (!staff) mockFail(409, "MSG-35");
   validateAssignment(input, staff);
   const created = buildShift({ ...input, id: `sh-new-${nextId++}` });
+  if (created.role === "ORTHOPEDIC_DOCTOR") created.bookingPublished = false;
   shifts.push(created);
   return present(created);
 }
@@ -183,6 +194,71 @@ async function mockListAffectedAppointments(
       [...all].sort((a, b) => a.startAt.localeCompare(b.startAt)).slice(0, 5),
     ),
   };
+}
+
+async function mockGetDoctorShiftSlots(
+  doctorId: string,
+  shiftId: string,
+): Promise<DoctorShiftSlots> {
+  await pause();
+  const shift = findShift(shiftId);
+  if (!shift || shift.staffId !== doctorId || shift.role !== "ORTHOPEDIC_DOCTOR")
+    mockFail(404, "MSG-33");
+  const start = timeToMinutes(shift.startTime);
+  const end = timeToMinutes(shift.endTime) - 30;
+  const slots = [];
+  for (let minute = start; minute + 30 <= end; minute += 30) {
+    const slotStart = `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+    const key = `${shift.date}T${slotStart}:00+07:00`;
+    const blocked = (blockedSlotStarts[shiftId] ?? []).includes(key);
+    slots.push({
+      startTime: new Date(key).toISOString(),
+      endTime: new Date(new Date(key).getTime() + 30 * 60000).toISOString(),
+      status: shift.bookingPublished
+        ? blocked ? "BLOCKED" as const : "AVAILABLE" as const
+        : "UNPUBLISHED" as const,
+    });
+  }
+  return {
+    shiftId,
+    doctorProfileId: doctorId,
+    bookingPublished: shift.bookingPublished ?? false,
+    counts: {
+      total: slots.length,
+      available: slots.filter((slot) => slot.status === "AVAILABLE").length,
+      booked: 0,
+      reserved: 0,
+      blocked: slots.filter((slot) => slot.status === "BLOCKED").length,
+      past: 0,
+      unpublished: slots.filter((slot) => slot.status === "UNPUBLISHED").length,
+    },
+    slots,
+  };
+}
+
+async function mockPublishDoctorShift(doctorId: string, shiftId: string) {
+  await pause();
+  const shift = findShift(shiftId);
+  if (!shift || shift.staffId !== doctorId || shift.role !== "ORTHOPEDIC_DOCTOR")
+    mockFail(404, "MSG-33");
+  shift.bookingPublished = true;
+  return present(shift);
+}
+
+async function mockSetDoctorShiftSlotBlocked(
+  doctorId: string,
+  shiftId: string,
+  startTime: string,
+  blocked: boolean,
+) {
+  await pause();
+  const shift = findShift(shiftId);
+  if (!shift || shift.staffId !== doctorId || shift.role !== "ORTHOPEDIC_DOCTOR")
+    mockFail(404, "MSG-33");
+  const current = blockedSlotStarts[shiftId] ?? [];
+  blockedSlotStarts[shiftId] = blocked
+    ? [...new Set([...current, startTime])]
+    : current.filter((value) => value !== startTime);
 }
 
 async function mockListStaffOptions(
@@ -553,6 +629,23 @@ export async function listAffectedAppointments(
 ): Promise<AffectedAppointmentsResponse> {
   if (USE_MOCK) return mockListAffectedAppointments(shiftId, signal);
   return liveListAffectedAppointments(shiftId, signal);
+}
+
+export async function getDoctorShiftSlots(doctorId: string, shiftId: string) {
+  return mockGetDoctorShiftSlots(doctorId, shiftId);
+}
+
+export async function publishDoctorShift(doctorId: string, shiftId: string) {
+  return mockPublishDoctorShift(doctorId, shiftId);
+}
+
+export async function setDoctorShiftSlotBlocked(
+  doctorId: string,
+  shiftId: string,
+  startTime: string,
+  blocked: boolean,
+) {
+  return mockSetDoctorShiftSlotBlocked(doctorId, shiftId, startTime, blocked);
 }
 
 export async function listStaffOptions(

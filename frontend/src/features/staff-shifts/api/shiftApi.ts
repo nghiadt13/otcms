@@ -6,12 +6,15 @@ import { addDays, todayIsoDate } from "@/lib/format/formatDate";
 import type {
   Shift,
   ShiftInput,
+  ShiftBatchInput,
+  ShiftBatchResponse,
   ShiftUpdateInput,
   ShiftListQuery,
   ShiftListResponse,
   StaffOptionsResponse,
   RoomOptionsResponse,
   AffectedAppointmentsResponse,
+  DoctorShiftSlots,
 } from "../types/shift";
 function actionsFor(
   shift: Pick<Shift, "date" | "startTime">,
@@ -53,6 +56,12 @@ type DoctorShift = {
   startsAt: string;
   endsAt: string;
   roomId?: string | null;
+  shiftTemplateId?: string | null;
+  bookingPublished?: boolean;
+  substitute?: boolean;
+  originShiftId?: string | null;
+  segmentStatus?: "ACTIVE" | "CANCELLED";
+  segmented?: boolean;
 };
 type DoctorShifts = { items: DoctorShift[] };
 
@@ -129,12 +138,20 @@ function toShift(
     date: `${parts.year}-${parts.month}-${parts.day}`,
     startTime: `${parts.hour}:${parts.minute}`,
     endTime: `${end.hour}:${end.minute}`,
+    startsAt: item.startsAt,
+    endsAt: item.endsAt,
     staffId: profile.id,
     staffName: profile.displayName,
     role: "ORTHOPEDIC_DOCTOR",
     roomId: room?.id ?? "",
     roomName: room?.displayLabel ?? "Chưa gán phòng",
     roomCategory: room ? roomCategory(room.type) : "EXAMINATION",
+    templateId: item.shiftTemplateId ?? null,
+    bookingPublished: item.bookingPublished ?? false,
+    substitute: item.substitute ?? false,
+    originShiftId: item.originShiftId ?? item.id,
+    segmentStatus: item.segmentStatus ?? "ACTIVE",
+    segmented: item.segmented,
     allowedActions: actionsFor({
       date: `${parts.year}-${parts.month}-${parts.day}`,
       startTime: `${parts.hour}:${parts.minute}`,
@@ -142,6 +159,35 @@ function toShift(
   };
   doctorShiftById.set(item.id, shift);
   return shift;
+}
+
+export async function getDoctorShiftSlots(
+  doctorId: string,
+  shiftId: string,
+  signal?: AbortSignal,
+): Promise<DoctorShiftSlots> {
+  return apiRequest<DoctorShiftSlots>(
+    `${doctorPath(doctorId)}/${shiftId}/slots`,
+    { signal },
+  );
+}
+
+export async function publishDoctorShift(doctorId: string, shiftId: string) {
+  return apiRequest<DoctorShift>(`${doctorPath(doctorId)}/${shiftId}/publish`, {
+    method: "POST",
+  });
+}
+
+export async function setDoctorShiftSlotBlocked(
+  doctorId: string,
+  shiftId: string,
+  startTime: string,
+  blocked: boolean,
+) {
+  return apiRequest<void>(`${doctorPath(doctorId)}/${shiftId}/slots/lock`, {
+    method: blocked ? "POST" : "DELETE",
+    body: JSON.stringify({ startTime }),
+  });
 }
 
 function interval(date: string, start: string, end: string) {
@@ -182,12 +228,22 @@ async function liveListShifts(
   if (query.role && query.role !== "ORTHOPEDIC_DOCTOR")
     params.set("role", query.role);
   if (query.roomId) params.set("roomId", query.roomId);
-  const nonDoctorShifts =
+  const nonDoctorResponse: {
+    items: (Shift & { shiftTemplateId?: string | null })[];
+  } =
     query.role === "ORTHOPEDIC_DOCTOR"
-      ? { items: [] as Shift[] }
-      : await apiRequest<{ items: Shift[] }>(`${staffShiftsPath}?${params}`, {
+      ? { items: [] }
+      : await apiRequest<{
+          items: (Shift & { shiftTemplateId?: string | null })[];
+        }>(`${staffShiftsPath}?${params}`, {
           signal,
         });
+  const nonDoctorShifts = {
+    items: nonDoctorResponse.items.map((shift) => ({
+      ...shift,
+      templateId: shift.shiftTemplateId ?? shift.templateId ?? null,
+    })),
+  };
   nonDoctorShifts.items.forEach((shift) => staffShiftIds.add(shift.id));
   const rooms = roomsResponse.items;
   const groups = await Promise.all(
@@ -223,23 +279,56 @@ async function liveCreateShift(input: ShiftInput): Promise<Shift> {
       detail: "Không tìm thấy hồ sơ nhân viên đang hoạt động.",
     });
   if (profileRole(staff.role) !== "ORTHOPEDIC_DOCTOR") {
-    const result = await apiRequest<Shift>(staffShiftsPath, {
+    const result = await apiRequest<
+      Shift & { shiftTemplateId?: string | null }
+    >(staffShiftsPath, {
       method: "POST",
-      body: JSON.stringify(input),
+      body: JSON.stringify({
+        ...input,
+        shiftTemplateId: input.templateId ?? null,
+        templateId: undefined,
+      }),
     });
     staffShiftIds.add(result.id);
-    return result;
+    return {
+      ...result,
+      templateId: result.shiftTemplateId ?? input.templateId ?? null,
+    };
   }
   const result = await apiRequest<DoctorShift>(doctorPath(staff.id), {
     method: "POST",
     body: JSON.stringify({
       ...interval(input.date, input.startTime, input.endTime),
       roomId: input.roomId,
+      shiftTemplateId: input.templateId ?? null,
     }),
   });
   const rooms = (await apiRequest<VisitRooms>("/api/v1/admin/visit-rooms"))
     .items;
   return toShift(result, staff, rooms);
+}
+
+async function liveCreateShiftBatch(
+  input: ShiftBatchInput,
+): Promise<ShiftBatchResponse> {
+  const items = input.items.map(({ templateId, ...item }) => ({
+    ...item,
+    shiftTemplateId: templateId ?? null,
+  }));
+  return apiRequest<ShiftBatchResponse>(`${staffShiftsPath}/bulk`, {
+    method: "POST",
+    body: JSON.stringify({ items }),
+  });
+}
+
+async function liveCopyShiftWeek(
+  sourceWeekStart: string,
+  targetWeekStart: string,
+): Promise<ShiftBatchResponse> {
+  return apiRequest<ShiftBatchResponse>(`${staffShiftsPath}/copy-week`, {
+    method: "POST",
+    body: JSON.stringify({ sourceWeekStart, targetWeekStart }),
+  });
 }
 
 async function liveUpdateShift(
@@ -248,10 +337,20 @@ async function liveUpdateShift(
 ): Promise<Shift> {
   const doctorId = doctorByShiftId.get(id);
   if (!doctorId && staffShiftIds.has(id))
-    return apiRequest<Shift>(`${staffShiftsPath}/${id}`, {
-      method: "PUT",
-      body: JSON.stringify(input),
-    });
+    return apiRequest<Shift & { shiftTemplateId?: string | null }>(
+      `${staffShiftsPath}/${id}`,
+      {
+        method: "PUT",
+        body: JSON.stringify({
+          ...input,
+          shiftTemplateId: input.templateId ?? null,
+          templateId: undefined,
+        }),
+      },
+    ).then((shift) => ({
+      ...shift,
+      templateId: shift.shiftTemplateId ?? input.templateId ?? null,
+    }));
   if (!doctorId)
     throw new ApiError(404, {
       detail: "Không tìm thấy ca cần sửa. Tải lại danh sách ca.",
@@ -263,6 +362,7 @@ async function liveUpdateShift(
       body: JSON.stringify({
         ...interval(input.date, input.startTime, input.endTime),
         roomId: input.roomId,
+        shiftTemplateId: input.templateId ?? null,
       }),
     },
   );
@@ -382,10 +482,58 @@ export const listShifts: typeof liveListShifts = (...args) =>
   callShift(() => liveListShifts(...args));
 export const createShift: typeof liveCreateShift = (...args) =>
   callShift(() => liveCreateShift(...args));
+export const createShiftBatch: typeof liveCreateShiftBatch = (...args) =>
+  callShift(() => liveCreateShiftBatch(...args));
+export const copyShiftWeek: typeof liveCopyShiftWeek = (...args) =>
+  callShift(() => liveCopyShiftWeek(...args));
 export const updateShift: typeof liveUpdateShift = (...args) =>
   callShift(() => liveUpdateShift(...args));
 export const deleteShift: typeof liveDeleteShift = (...args) =>
   callShift(() => liveDeleteShift(...args));
+export function cancelDutySlot(shiftId: string, startsAt: string, endsAt: string) {
+  return callShift(() => apiRequest<void>(`${staffShiftsPath}/${shiftId}/slots/cancel`, {
+    method: "POST",
+    body: JSON.stringify({ startsAt, endsAt }),
+  }));
+}
+export function restoreDutySlot(shiftId: string) {
+  return callShift(() => apiRequest<void>(`${staffShiftsPath}/${shiftId}/slots/restore`, { method: "POST" }));
+}
+export function reassignDutySlot(
+  shiftId: string,
+  startsAt: string,
+  endsAt: string,
+  targetStaffId: string,
+) {
+  return callShift(() => apiRequest<void>(`${staffShiftsPath}/${shiftId}/slots/reassign`, {
+    method: "POST",
+    body: JSON.stringify({ startsAt, endsAt, targetStaffId }),
+  }));
+}
+export type DutySlotReassignmentPreview = {
+  canConfirm: boolean;
+  items: {
+    appointmentId: string;
+    startsAt: string;
+    endsAt: string;
+    disposition: "TRANSFER" | "RETAIN" | "BLOCKED";
+    reason: string | null;
+  }[];
+};
+
+export function previewDutySlotReassignment(
+  shiftId: string,
+  startsAt: string,
+  endsAt: string,
+  targetStaffId: string,
+  signal?: AbortSignal,
+) {
+  return callShift(() => apiRequest<DutySlotReassignmentPreview>(`${staffShiftsPath}/${shiftId}/slots/reassign-preview`, {
+    method: "POST",
+    body: JSON.stringify({ startsAt, endsAt, targetStaffId }),
+    signal,
+  }));
+}
 export const listAffectedAppointments: typeof liveListAffectedAppointments = (
   ...args
 ) => callShift(() => liveListAffectedAppointments(...args));

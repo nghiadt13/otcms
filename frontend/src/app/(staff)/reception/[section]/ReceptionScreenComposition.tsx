@@ -15,6 +15,7 @@ import {
 } from "@/features/patient-reception/api/receptionLiveApi";
 import { ReceptionScreen } from "@/features/patient-reception/components/ReceptionScreen";
 import type { ReceptionSection } from "@/features/patient-reception/navigation";
+import { ShiftUnavailabilityRequests } from "@/features/staff-shifts/components/ShiftUnavailabilityRequests";
 
 const resolveReceptionNotificationHref: NotificationRecordHrefResolver = (
   record,
@@ -28,6 +29,10 @@ const resolveReceptionNotificationHref: NotificationRecordHrefResolver = (
       return "/reception/results";
     case "PAYMENT":
       return "/reception/payment-history";
+    case "SHIFT_REQUEST":
+      return "/reception/shift-requests";
+    case "REFUND_REQUEST":
+      return "/reception/refunds";
     default:
       return null;
   }
@@ -101,6 +106,7 @@ export function ReceptionScreenComposition({
 }: {
   section: ReceptionSection;
 }) {
+  if (section === "shift-requests") return <ShiftUnavailabilityRequests />;
   return (
     <ReceptionScreen
       section={section}

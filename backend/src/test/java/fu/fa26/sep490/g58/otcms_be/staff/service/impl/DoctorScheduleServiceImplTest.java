@@ -3,6 +3,8 @@ package fu.fa26.sep490.g58.otcms_be.staff.service.impl;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -11,6 +13,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import fu.fa26.sep490.g58.otcms_be.staff.exception.DoctorProfileException;
+import fu.fa26.sep490.g58.otcms_be.staff.mapper.DoctorProfileMapper;
 import fu.fa26.sep490.g58.otcms_be.staff.model.DoctorWorkShift;
 import fu.fa26.sep490.g58.otcms_be.staff.model.entity.DoctorWorkShiftJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.staff.model.entity.StaffProfileJpaEntity;
@@ -30,6 +33,20 @@ class DoctorScheduleServiceImplTest {
     private final StaffProfileRepository profiles = mock(StaffProfileRepository.class);
     private final DoctorWorkShiftRepository shifts = mock(DoctorWorkShiftRepository.class);
     private final DoctorScheduleServiceImpl service = new DoctorScheduleServiceImpl(profiles, shifts);
+
+    @Test
+    void doctorShiftListPreservesSubstituteFlagInResponse() {
+        UUID profileId = UUID.randomUUID();
+        var replacement = new DoctorWorkShiftJpaEntity(UUID.randomUUID(), profileId, FROM, FROM.plusSeconds(3600));
+        replacement.markSubstitute();
+        var regular = new DoctorWorkShiftJpaEntity(UUID.randomUUID(), profileId, FROM.plusSeconds(3600), FROM.plusSeconds(7200));
+        when(profiles.existsByIdAndDoctorTrue(profileId)).thenReturn(true);
+        when(shifts.findInRange(profileId, FROM, TO)).thenReturn(List.of(replacement, regular));
+
+        var response = new DoctorProfileMapper().toShiftItems(service.forProfile(profileId, FROM, TO));
+        assertTrue(response.items().get(0).isSubstitute());
+        assertFalse(response.items().get(1).isSubstitute());
+    }
 
     @Test
     void forAccountReturnsShiftsOfDoctorProfileLinkedToAccount() {

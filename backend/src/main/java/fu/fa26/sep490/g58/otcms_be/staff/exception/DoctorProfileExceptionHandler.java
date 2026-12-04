@@ -17,6 +17,7 @@ public class DoctorProfileExceptionHandler {
                 : "DOCTOR_ACCOUNT_ALREADY_PROFILED".equals(code) ? HttpStatus.CONFLICT : HttpStatus.BAD_REQUEST;
         if ("ACCESS_DENIED".equals(code)) status = HttpStatus.FORBIDDEN;
         else if ("DEPENDENCY_UNAVAILABLE".equals(code)) status = HttpStatus.SERVICE_UNAVAILABLE;
+        else if ("DOCTOR_SHIFT_NOT_PUBLISHED".equals(code) || "DOCTOR_SLOT_UNAVAILABLE".equals(code)) status = HttpStatus.CONFLICT;
         else if (code.endsWith("_BLOCKED") || "DOCTOR_SHIFT_OVERLAP".equals(code)) status = HttpStatus.CONFLICT;
         return ResponseEntity.status(status).body(ErrorResponse.of(msgCodeFor(code), "Doctor profile request cannot be completed",
                 UUID.randomUUID().toString()));
@@ -31,6 +32,7 @@ public class DoctorProfileExceptionHandler {
             case "DOCTOR_PROFILE_INVALID" -> "MSG-22";
             case "DOCTOR_SCHEDULE_RANGE_INVALID", "DOCTOR_RESOURCE_REQUEST_INVALID" -> "MSG-34";
             case "DOCTOR_SHIFT_NOT_FOUND", "DOCTOR_RESOURCE_IN_PAST" -> "MSG-33";
+            case "DOCTOR_SHIFT_NOT_PUBLISHED", "DOCTOR_SLOT_UNAVAILABLE" -> "MSG-30";
             case "DOCTOR_SHIFT_OVERLAP" -> "MSG-35";
             default -> "MSG-04"; // includes DEPENDENCY_UNAVAILABLE: no dedicated R3 code
         };

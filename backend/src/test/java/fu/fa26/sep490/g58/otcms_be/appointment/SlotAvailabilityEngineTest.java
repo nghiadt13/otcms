@@ -52,6 +52,81 @@ class SlotAvailabilityEngineTest {
     }
 
     @Test
+    void configuredShiftUsesItsSlotStepAndReservesTheEndBuffer() {
+        var request = new SlotAvailabilityRequest(Set.of(DOCTOR_ID), LocalDate.of(2026, 10, 15),
+                LocalDate.of(2026, 10, 15), SlotServiceContext.current(SERVICE_ID,
+                Duration.ofMinutes(30), Duration.ZERO));
+        var window = engine.resolveWindow(request, CLINIC_ZONE, 15, 31);
+        var shift = new AvailabilityInterval(Instant.parse("2026-10-15T00:00:00Z"),
+                Instant.parse("2026-10-15T05:00:00Z"), 30, 30);
+        var schedule = new DoctorSchedule(DOCTOR_ID, List.of(shift));
+
+        var slots = engine.generate(request, window, CLINIC_ZONE, 15,
+                List.of(schedule), List.of(), List.of());
+
+        assertEquals(9, slots.size());
+        assertEquals(Instant.parse("2026-10-15T00:00:00Z"), slots.getFirst().startTime());
+        assertEquals(Instant.parse("2026-10-15T04:00:00Z"), slots.getLast().startTime());
+        assertTrue(slots.stream().allMatch(slot -> slot.startTime().atZone(CLINIC_ZONE).getMinute() % 30 == 0));
+    }
+
+    @Test
+    void draftShiftProducesNoBookableSlotsAndPublishedShiftAnchorsGridToItsOwnStart() {
+        var request = new SlotAvailabilityRequest(Set.of(DOCTOR_ID), LocalDate.of(2026, 10, 15),
+                LocalDate.of(2026, 10, 15), SlotServiceContext.current(SERVICE_ID,
+                Duration.ofMinutes(30), Duration.ZERO));
+        var window = engine.resolveWindow(request, CLINIC_ZONE, 15, 31);
+        Instant startsAt = Instant.parse("2026-10-15T00:15:00Z");
+        Instant endsAt = Instant.parse("2026-10-15T02:15:00Z");
+        var draft = new AvailabilityInterval(startsAt, endsAt, 30, 30, UUID.randomUUID(), false, List.of());
+        assertTrue(engine.generate(request, window, CLINIC_ZONE, 15,
+                List.of(new DoctorSchedule(DOCTOR_ID, List.of(draft))), List.of(), List.of()).isEmpty());
+
+        var published = new AvailabilityInterval(startsAt, endsAt, 30, 30, UUID.randomUUID(), true, List.of());
+        var slots = engine.generate(request, window, CLINIC_ZONE, 15,
+                List.of(new DoctorSchedule(DOCTOR_ID, List.of(published))), List.of(), List.of());
+        assertEquals(List.of(startsAt, startsAt.plus(Duration.ofMinutes(30)), startsAt.plus(Duration.ofMinutes(60))),
+                slots.stream().map(AvailableSlot::startTime).toList());
+    }
+
+    @Test
+    void simpleBlockedSlotExcludesAnyServiceIntervalThatOverlapsIt() {
+        Instant startsAt = Instant.parse("2026-10-15T00:15:00Z");
+        Instant endsAt = Instant.parse("2026-10-15T02:15:00Z");
+        Instant blockedAt = startsAt.plus(Duration.ofMinutes(30));
+        var shift = new AvailabilityInterval(startsAt, endsAt, 30, 30, UUID.randomUUID(), true, List.of(blockedAt));
+        var schedule = new DoctorSchedule(DOCTOR_ID, List.of(shift));
+        var request = new SlotAvailabilityRequest(Set.of(DOCTOR_ID), LocalDate.of(2026, 10, 15),
+                LocalDate.of(2026, 10, 15), SlotServiceContext.current(SERVICE_ID,
+                Duration.ofMinutes(60), Duration.ZERO));
+        var window = engine.resolveWindow(request, CLINIC_ZONE, 15, 31);
+
+        var slots = engine.generate(request, window, CLINIC_ZONE, 15, List.of(schedule), List.of(), List.of());
+
+        assertTrue(slots.isEmpty(), "A 60-minute service may not cross the 30-minute locked interval");
+    }
+
+    @Test
+    void pendingOrApprovedUnavailabilityExcludesAnyOverlappingAppointmentSlot() {
+        Instant startsAt = Instant.parse("2026-10-15T00:00:00Z");
+        Instant endsAt = Instant.parse("2026-10-15T02:00:00Z");
+        var shift = new AvailabilityInterval(startsAt, endsAt, 30, 0);
+        var unavailable = new AvailabilityInterval(startsAt.plus(Duration.ofMinutes(30)),
+                startsAt.plus(Duration.ofMinutes(60)));
+        var schedule = new DoctorSchedule(DOCTOR_ID, List.of(shift), List.of(unavailable));
+        var request = new SlotAvailabilityRequest(Set.of(DOCTOR_ID), LocalDate.of(2026, 10, 15),
+                LocalDate.of(2026, 10, 15), SlotServiceContext.current(SERVICE_ID,
+                Duration.ofMinutes(30), Duration.ZERO));
+        var window = engine.resolveWindow(request, CLINIC_ZONE, 15, 31);
+
+        var slots = engine.generate(request, window, CLINIC_ZONE, 15, List.of(schedule), List.of(), List.of());
+
+        assertEquals(List.of(startsAt, startsAt.plus(Duration.ofMinutes(60)),
+                        startsAt.plus(Duration.ofMinutes(90))),
+                slots.stream().map(AvailableSlot::startTime).toList());
+    }
+
+    @Test
     void snapshotContextExcludesOnlyItsOwnAppointmentAndValidLinkedCare() {
         UUID appointmentId = UUID.randomUUID();
         UUID patientId = UUID.randomUUID();

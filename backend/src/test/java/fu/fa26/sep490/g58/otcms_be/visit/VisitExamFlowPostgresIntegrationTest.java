@@ -17,6 +17,7 @@ import fu.fa26.sep490.g58.otcms_be.common.security.AccountRole;
 import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
 import fu.fa26.sep490.g58.otcms_be.support.LocalPostgresTest;
 import fu.fa26.sep490.g58.otcms_be.visit.service.VisitClinicalCareContextService;
+import fu.fa26.sep490.g58.otcms_be.visit.repository.VisitExamQueueJpaRepository;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
@@ -65,6 +66,7 @@ class VisitExamFlowPostgresIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired EntityManager entityManager;
     @Autowired VisitClinicalCareContextService clinicalCare;
+    @Autowired VisitExamQueueJpaRepository examRows;
     @Autowired ClinicalImagingRequestTransactionService imagingTransactions;
 
     private UUID receptionist;
@@ -72,6 +74,7 @@ class VisitExamFlowPostgresIntegrationTest {
     private UUID doctor;
     private UUID freeExamination;
     private UUID imagingService;
+    private UUID shiftId;
 
     @BeforeEach
     void setUp() {
@@ -79,14 +82,35 @@ class VisitExamFlowPostgresIntegrationTest {
         doctorAccount = account(AccountType.DOCTOR);
         doctor = doctorProfile(doctorAccount, "EF Doctor");
         UUID room = room();
-        jdbc.update("insert into work_shifts (id, staff_profile_id, starts_at, ends_at, room_id) values (?, ?, ?, ?, ?)",
-                UUID.randomUUID(), doctor, ts(NOW.minus(Duration.ofHours(9))), ts(NOW.plus(Duration.ofHours(8))), room);
+        shiftId = UUID.randomUUID();
+        jdbc.update("insert into work_shifts (id, staff_profile_id, starts_at, ends_at, room_id, booking_published_at) "
+                        + "values (?, ?, ?, ?, ?, ?)",
+                shiftId, doctor, ts(NOW.minus(Duration.ofHours(9))), ts(NOW.plus(Duration.ofHours(8))), room,
+                ts(NOW.minus(Duration.ofHours(9))));
         freeExamination = service("EF free consultation", "EXAMINATION", BigDecimal.ZERO, null);
         imagingService = service("EF knee MRI", "IMAGING", new BigDecimal("100"), "MRI");
         jdbc.update("insert into doctor_services (doctor_profile_id, service_id, active) values (?, ?, true)",
                 doctor, freeExamination);
         jdbc.update("insert into doctor_services (doctor_profile_id, service_id, active) values (?, ?, true)",
                 doctor, imagingService);
+    }
+
+    @Test
+    void doctorSeesOwnOpenCalledAndInProgressVisitsFromPreviousClinicDay() throws Exception {
+        UUID patient = patientProfile("EF Overnight");
+        UUID appointment = appointment(patient, at(10, 0), at(10, 30));
+        checkIn(appointment, patient);
+        UUID visit = visitOf(appointment);
+        LocalDate today = LocalDate.of(2026, 11, 11);
+        jdbc.update("update queue_entries set clinic_date = ? where stage = 'EXAM' and visit_id = ?",
+                today.minusDays(1), visit);
+        for (String status : List.of("CALLED", "IN_EXAMINATION")) {
+            jdbc.update("update queue_entries set status = ? where stage = 'EXAM' and visit_id = ?", status, visit);
+            assertTrue(examRows.findRowsForDoctorDay(doctor, today).stream().anyMatch(row -> visit.equals(row[0])));
+            assertTrue(examRows.findRowsForDoctorDay(UUID.randomUUID(), today).isEmpty());
+        }
+        jdbc.update("update queue_entries set status = 'WAITING' where stage = 'EXAM' and visit_id = ?", visit);
+        assertTrue(examRows.findRowsForDoctorDay(doctor, today).stream().noneMatch(row -> visit.equals(row[0])));
     }
 
     /** Scenario 1: two checked-in patients get numbers 1 and 2; the second cannot start while the first is examined. */
@@ -246,7 +270,8 @@ class VisitExamFlowPostgresIntegrationTest {
                         .header("Idempotency-Key", "ef-walk-in-" + patientProfile).header("X-Correlation-ID", CORRELATION)
                         .contentType("application/json")
                         .content("{\"patientProfileId\":\"" + patientProfile + "\",\"doctorProfileId\":\"" + doctor
-                                + "\",\"serviceId\":\"" + freeExamination + "\"}"))
+                                + "\",\"serviceId\":\"" + freeExamination + "\",\"shiftId\":\"" + shiftId
+                                + "\",\"startTime\":\"" + NOW + "\"}"))
                 .andExpect(status().isCreated());
         return jdbc.queryForObject("select id from visits where patient_profile_id = ? and source = 'WALK_IN'",
                 UUID.class, patientProfile);

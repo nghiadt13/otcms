@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import fu.fa26.sep490.g58.otcms_be.auth.model.entity.enums.AccountType;
 import fu.fa26.sep490.g58.otcms_be.auth.service.StaffAccountDirectory;
+import fu.fa26.sep490.g58.otcms_be.adminrequest.service.AdminRequestService;
 import fu.fa26.sep490.g58.otcms_be.staff.repository.StaffRoomAssignmentRepository;
 import fu.fa26.sep490.g58.otcms_be.staff.repository.DoctorWorkShiftRepository;
 import fu.fa26.sep490.g58.otcms_be.staff.service.impl.StaffRoomAssignmentQueryServiceImpl;
@@ -20,12 +21,29 @@ class StaffRoomAssignmentQueryServiceTest {
     final StaffAccountDirectory accounts = mock(StaffAccountDirectory.class);
     final StaffRoomAssignmentRepository assignments = mock(StaffRoomAssignmentRepository.class);
     final DoctorWorkShiftRepository workShifts = mock(DoctorWorkShiftRepository.class);
-    final StaffRoomAssignmentQueryServiceImpl query = new StaffRoomAssignmentQueryServiceImpl(accounts, assignments, workShifts);
+    final AdminRequestService requests = mock(AdminRequestService.class);
+    final StaffRoomAssignmentQueryServiceImpl query = new StaffRoomAssignmentQueryServiceImpl(accounts, assignments,
+            workShifts, requests);
     @Test void labTechnicianRequiresActiveAssignmentInTheSpecifiedRoom() {
         active(AccountType.LAB_TECHNICIAN);
-        when(workShifts.hasActiveRoomAssignment(actor, room, at)).thenReturn(true);
+        UUID profileId = UUID.randomUUID();
+        when(workShifts.findActiveStaffProfileIds(actor, room, at)).thenReturn(List.of(profileId));
         assertTrue(query.isLabTechnicianAssigned(actor, room, at));
         assertFalse(query.isLabTechnicianAssigned(actor, UUID.randomUUID(), at));
+        when(requests.unavailableStaffProfileIdsAt(List.of(profileId), at)).thenReturn(Set.of(profileId));
+        assertFalse(query.isLabTechnicianAssigned(actor, room, at));
+    }
+
+    @Test void pendingUnavailabilityStopsTechnicianRoomRouting() {
+        UUID profileId = UUID.randomUUID();
+        when(assignments.findCurrentAssignments(List.of(room), at)).thenReturn(List.of(
+                new StaffRoomAssignmentRepository.Assignment(room, actor, profileId)));
+        when(accounts.activeStaff(List.of(actor))).thenReturn(List.of(
+                new StaffAccountDirectory.Entry(actor, "tech", "Tech", AccountType.LAB_TECHNICIAN)));
+        when(requests.unavailableStaffProfileIdsAt(List.of(profileId), at)).thenReturn(Set.of(profileId));
+
+        assertTrue(query.roomsWithActiveLabTechnician(List.of(room), at).isEmpty());
+        verify(requests).unavailableStaffProfileIdsAt(List.of(profileId), at);
     }
     @ParameterizedTest @EnumSource(value = AccountType.class, names = "LAB_TECHNICIAN", mode = EnumSource.Mode.EXCLUDE)
     void nonLabRolesCannotUseLabScope(AccountType role) {
@@ -46,16 +64,16 @@ class StaffRoomAssignmentQueryServiceTest {
     }
     @Test void activeTechnicianWithCurrentAssignmentIsAuthorizedForExactRoomAndAccount() {
         active(AccountType.IMAGING_TECHNICIAN);
-        when(assignments.hasActiveAssignment(actor, room, at)).thenReturn(true);
+        when(workShifts.findActiveStaffProfileIds(actor, room, at)).thenReturn(List.of(UUID.randomUUID()));
         var port = new StaffDiagnosticRoomStatusAdapter(query, Clock.fixed(at, ZoneOffset.UTC));
         var result = port.authorizeAssignedTechnician(room, actor);
         assertTrue(result.active()); assertEquals(actor, result.actorId()); assertEquals(room, result.roomId());
-        verify(assignments).hasActiveAssignment(actor, room, at);
+        verify(workShifts).findActiveStaffProfileIds(actor, room, at);
     }
     @Test void missingCurrentAssignmentIsRejectedByOwnerQuery() {
         active(AccountType.IMAGING_TECHNICIAN);
         assertFalse(query.isImagingTechnicianAssigned(actor, room, at));
-        verify(assignments).hasActiveAssignment(actor, room, at);
+        verify(workShifts).findActiveStaffProfileIds(actor, room, at);
     }
     @Test void inactiveOrMissingAccountFailsBeforeAssignmentRead() {
         when(accounts.activeStaff(actor)).thenReturn(Optional.empty());
@@ -76,12 +94,12 @@ class StaffRoomAssignmentQueryServiceTest {
     }
     @Test void persistenceFailureDoesNotBecomeAuthorization() {
         active(AccountType.IMAGING_TECHNICIAN);
-        when(assignments.hasActiveAssignment(actor, room, at)).thenThrow(new IllegalStateException("unavailable"));
+        when(workShifts.findActiveStaffProfileIds(actor, room, at)).thenThrow(new IllegalStateException("unavailable"));
         assertThrows(IllegalStateException.class, () -> query.isImagingTechnicianAssigned(actor, room, at));
     }
     @Test void diagnosticStatusUsesRealAssignmentCompositionWithoutImagingRuntime() {
         active(AccountType.IMAGING_TECHNICIAN);
-        when(assignments.hasActiveAssignment(actor, room, at)).thenReturn(true);
+        when(workShifts.findActiveStaffProfileIds(actor, room, at)).thenReturn(List.of(UUID.randomUUID()));
         var requests = mock(fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalServiceOrderExecutionPort.class);
         org.springframework.beans.factory.ObjectProvider<fu.fa26.sep490.g58.otcms_be.diagnostic.integration.VisitDiagnosticReadPort> visitPorts = mock(org.springframework.beans.factory.ObjectProvider.class);
         org.springframework.beans.factory.ObjectProvider<fu.fa26.sep490.g58.otcms_be.diagnostic.integration.RoomStatusAccessPort> roomPorts = mock(org.springframework.beans.factory.ObjectProvider.class);
@@ -95,7 +113,7 @@ class StaffRoomAssignmentQueryServiceTest {
         var technician = fu.fa26.sep490.g58.otcms_be.diagnostic.model.DiagnosticActor.user(actor,
                 fu.fa26.sep490.g58.otcms_be.common.security.AccountRole.IMAGING_TECHNICIAN);
         assertEquals(requestId, service.getStatus(technician, requestId).requestId());
-        when(assignments.hasActiveAssignment(actor, room, at)).thenReturn(false);
+        when(workShifts.findActiveStaffProfileIds(actor, room, at)).thenReturn(List.of());
         assertThrows(fu.fa26.sep490.g58.otcms_be.diagnostic.exception.DiagnosticOperationException.class,
                 () -> service.getStatus(technician, requestId));
         verifyNoInteractions(visitPorts);

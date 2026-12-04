@@ -95,7 +95,7 @@ function RoomForm({
   onGone: () => void;
 }) {
   const mode = room ? "edit" : "create";
-  const [name, setName] = useState("");
+  const [name, setName] = useState(room?.name ?? "");
   const [type, setType] = useState<RoomType | "">(room?.type ?? "");
   const [description, setDescription] = useState(room?.description ?? "");
   const [serviceIds, setServiceIds] = useState<string[]>(
@@ -133,7 +133,7 @@ function RoomForm({
     try {
       const saved = room
         ? await updateRoom(room.id, {
-            name: room.name,
+            name: name.trim(),
             description: description.trim(),
             serviceIds,
           })
@@ -167,7 +167,9 @@ function RoomForm({
         message={
           errors[key] === "NAME_FORMAT"
             ? ROOM_NAME_FORMAT_TEXT
-            : formatAppMessage(errors[key])
+            : errors[key] === "IMAGING_SERVICE_LIMIT"
+              ? "Phòng chẩn đoán hình ảnh chỉ được gắn một dịch vụ hỗ trợ."
+              : formatAppMessage(errors[key])
         }
       />
     ) : null;
@@ -182,18 +184,22 @@ function RoomForm({
         <Label htmlFor="room-name">
           {room
             ? room.type === "RECEPTION"
-              ? "Tên hoặc mã quầy (chỉ đọc)"
-              : "Tên hoặc mã phòng (chỉ đọc)"
+              ? room.status === "UNAVAILABLE"
+                ? "Tên hoặc mã quầy"
+                : "Tên hoặc mã quầy (chỉ đọc)"
+              : room.status === "UNAVAILABLE"
+                ? "Tên hoặc mã phòng"
+                : "Tên hoặc mã phòng (chỉ đọc)"
             : type === "RECEPTION"
               ? "Tên hoặc mã quầy"
               : "Tên hoặc mã phòng"}
         </Label>
         <Input
           id="room-name"
-          value={room ? room.name : name}
+          value={name}
           onChange={(e) => setName(e.target.value)}
           maxLength={ROOM_NAME_MAX_LENGTH}
-          disabled={Boolean(room) || saving}
+          disabled={(room !== null && room.status !== "UNAVAILABLE") || saving}
           aria-invalid={Boolean(errors.name)}
           required={!room}
         />
@@ -250,6 +256,11 @@ function RoomForm({
           aria-labelledby="room-services-label"
         >
           <Label id="room-services-label">Dịch vụ hỗ trợ</Label>
+          {type === "IMAGING" && (
+            <p className="text-sm text-muted-foreground">
+              Chọn một dịch vụ cho phòng chẩn đoán hình ảnh.
+            </p>
+          )}
           <RoomServicePicker
             hasCategory={Boolean(type)}
             options={options}
@@ -264,6 +275,7 @@ function RoomForm({
             }}
             disabled={saving}
             invalid={Boolean(errors.serviceIds)}
+            singleSelect={type === "IMAGING"}
           />
           {fieldMessage("serviceIds")}
         </div>

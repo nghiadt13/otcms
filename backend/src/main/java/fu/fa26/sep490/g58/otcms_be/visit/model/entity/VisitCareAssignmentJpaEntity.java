@@ -50,6 +50,22 @@ public class VisitCareAssignmentJpaEntity {
         return entity;
     }
 
+    /** Temporary reservation for a walk-in assigned to a published appointment slot. */
+    public static VisitCareAssignmentJpaEntity reservedWalkInSlot(UUID id, UUID visitId, UUID doctorProfileId,
+            int durationMinutes, Instant startsAt, Instant expectedEnd, Instant assignedAt) {
+        var entity = new VisitCareAssignmentJpaEntity();
+        entity.id = id;
+        entity.visitId = visitId;
+        entity.doctorProfileId = doctorProfileId;
+        entity.stepCode = "WALK_IN_SLOT";
+        entity.expectedDurationMinutes = durationMinutes;
+        entity.startsAt = startsAt;
+        entity.expectedEnd = expectedEnd;
+        entity.status = "RESERVED";
+        entity.assignedAt = assignedAt;
+        return entity;
+    }
+
     public UUID getId() { return id; }
     public UUID getVisitId() { return visitId; }
     public UUID getDoctorProfileId() { return doctorProfileId; }
@@ -59,4 +75,11 @@ public class VisitCareAssignmentJpaEntity {
     public String getStepCode() { return stepCode; }
     public Integer getExpectedDurationMinutes() { return expectedDurationMinutes; }
     public Instant getActualEndedAt() { return actualEndedAt; }
+
+    public void reassignReservedDoctor(UUID sourceDoctorId, UUID targetDoctorId) {
+        if (!"RESERVED".equals(status) || !doctorProfileId.equals(sourceDoctorId)) {
+            throw new IllegalStateException("Only a reserved care assignment can be transferred");
+        }
+        doctorProfileId = targetDoctorId;
+    }
 }

@@ -1,5 +1,6 @@
 import {
   Bell,
+  CalendarClock,
   CalendarDays,
   Clock3,
   DoorOpen,
@@ -116,6 +117,19 @@ export const doctorNavGroups: DoctorNavGroup[] = [
             title: "Lịch làm việc",
             description: "Ca trực của bạn theo khoảng ngày.",
             ucs: "UC25",
+          },
+        ],
+      },
+      {
+        title: "Báo nghỉ / báo bận",
+        href: "/doctor/shift-requests",
+        icon: CalendarClock,
+        description:
+          "Gửi và theo dõi yêu cầu báo thời gian không thể làm việc.",
+        parts: [
+          {
+            title: "Yêu cầu báo nghỉ / báo bận",
+            description: "Gửi yêu cầu và theo dõi phản hồi của quản trị viên.",
           },
         ],
       },

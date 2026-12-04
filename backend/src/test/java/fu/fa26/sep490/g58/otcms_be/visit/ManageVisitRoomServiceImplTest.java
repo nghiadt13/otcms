@@ -21,6 +21,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -66,5 +67,20 @@ class ManageVisitRoomServiceImplTest {
 
         verify(rooms, never()).saveAndFlush(any());
         verify(catalog, never()).roomOptions(any(), anyBoolean());
+    }
+
+    @Test
+    void rejectsMultipleImagingServicesOnCreateAndUpdate() {
+        var ids = List.of(UUID.randomUUID(), UUID.randomUUID());
+        assertThrows(VisitOperationException.class, () -> service.create("imaging", "Imaging",
+                VisitRoomType.IMAGING, null, ids, null, actorId, "correlation"));
+
+        UUID roomId = UUID.randomUUID();
+        var room = new VisitRoomJpaEntity(roomId, "IMAGING", "Imaging", "IMAGING", "", true,
+                clock.instant(), clock.instant(), Set.of("IMAGING_ROOM"), Set.of(ids.get(0)));
+        when(rooms.findByIdForUpdate(roomId)).thenReturn(Optional.of(room));
+        assertThrows(VisitOperationException.class, () -> service.update(roomId, null, null,
+                ids, null, actorId, "correlation"));
+        verify(rooms, never()).saveAndFlush(any());
     }
 }

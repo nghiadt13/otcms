@@ -39,8 +39,8 @@ public class GetClinicServiceCatalogServiceImpl implements GetClinicServiceCatal
 
     @Override
     @Transactional(readOnly = true)
-    public Page<ClinicService> adminCatalogPage(String query, Boolean active, Pageable pageable) {
-        return services.searchAdminCatalog(query == null ? "" : query.trim(), active, pageable)
+    public Page<ClinicService> adminCatalogPage(String query, Boolean active, ClinicServiceType type, Pageable pageable) {
+        return services.searchAdminCatalog(query == null ? "" : query.trim(), active, type, pageable)
                 .map(ClinicServiceMapper::toModel);
     }
 

@@ -13,6 +13,12 @@ import fu.fa26.sep490.g58.otcms_be.billing.repository.InvoiceItemRepository;
 import fu.fa26.sep490.g58.otcms_be.billing.repository.InvoiceRepository;
 import fu.fa26.sep490.g58.otcms_be.billing.service.BillingReadService.ResultPage;
 import fu.fa26.sep490.g58.otcms_be.billing.service.BillingRefundService;
+import fu.fa26.sep490.g58.otcms_be.adminrequest.exception.AdminRequestOperationException;
+import fu.fa26.sep490.g58.otcms_be.adminrequest.model.AdminRequestDraft;
+import fu.fa26.sep490.g58.otcms_be.adminrequest.model.AdminRequestStatus;
+import fu.fa26.sep490.g58.otcms_be.adminrequest.model.AdminRequestType;
+import fu.fa26.sep490.g58.otcms_be.adminrequest.model.AdminRequestView;
+import fu.fa26.sep490.g58.otcms_be.adminrequest.service.AdminRequestService;
 import fu.fa26.sep490.g58.otcms_be.common.audit.AuditEntry;
 import fu.fa26.sep490.g58.otcms_be.common.audit.AuditLogWriter;
 import fu.fa26.sep490.g58.otcms_be.common.security.AccountRole;
@@ -23,8 +29,10 @@ import fu.fa26.sep490.g58.otcms_be.patient.service.PatientClinicalIdentityQueryS
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
@@ -43,6 +51,7 @@ public class BillingRefundServiceImpl implements BillingRefundService {
     private final InvoiceRepository invoices;
     private final InvoiceSettlementSupport settlement;
     private final BillingReadRepository reads;
+    private final AdminRequestService adminRequests;
     private final PatientClinicalIdentityQueryService identities;
     private final AuditLogWriter audit;
     private final NotificationPublisher notifications;
@@ -50,12 +59,13 @@ public class BillingRefundServiceImpl implements BillingRefundService {
     private final Clock clock;
 
     public BillingRefundServiceImpl(InvoiceItemRepository items, InvoiceRepository invoices, InvoiceSettlementSupport settlement,
-            BillingReadRepository reads, PatientClinicalIdentityQueryService identities, AuditLogWriter audit,
+            BillingReadRepository reads, AdminRequestService adminRequests, PatientClinicalIdentityQueryService identities, AuditLogWriter audit,
             NotificationPublisher notifications, PlatformTransactionManager transactionManager, Clock clock) {
         this.items = items;
         this.invoices = invoices;
         this.settlement = settlement;
         this.reads = reads;
+        this.adminRequests = adminRequests;
         this.identities = identities;
         this.audit = audit;
         this.notifications = notifications;
@@ -175,11 +185,13 @@ public class BillingRefundServiceImpl implements BillingRefundService {
             InvoiceItemJpaEntity item = locked.item();
             // Only an owed (REFUND_PENDING) item can be asked for, and only once until the admin answers.
             if (!InvoiceItemStatus.REFUND_PENDING_VALUE.equals(item.getRefundStatus())
-                    || item.getRefundRequestedAt() != null) throw new BillingException("MSG-42");
-            item.markRefundRequested(Instant.now(clock), actor.accountId(), cleanNote);
+                    || adminRequests.pendingRefundApproval(itemId).isPresent()) throw new BillingException("MSG-42");
+            Instant now = Instant.now(clock);
+            AdminRequestView request = createRefundRequest(item, actor, cleanNote, now);
             recordRefundAudit("REFUND_REQUESTED", locked, actor, Map.of("requested", false), Map.of("requested", true),
-                    cleanNote);
-            return toRefund(item, locked.invoice(), nameOf(locked.invoice().getPatientProfileId()));
+                    cleanNote, request);
+            publishToApprovers(NotificationMessages.refundApprovalSubmitted(request.id()), request, "SUBMITTED");
+            return toRefund(item, locked.invoice(), nameOf(locked.invoice().getPatientProfileId()), request);
         });
     }
 
@@ -191,11 +203,23 @@ public class BillingRefundServiceImpl implements BillingRefundService {
             Locked locked = lockItem(itemId);
             InvoiceItemJpaEntity item = locked.item();
             if (!InvoiceItemStatus.REFUND_PENDING_VALUE.equals(item.getRefundStatus())) throw new BillingException("MSG-42");
-            item.confirmRefund(Instant.now(clock), actor.accountId(), cleanNote);
+            Instant now = Instant.now(clock);
+            AdminRequestView pendingRequest = adminRequests.pendingRefundApproval(itemId).orElse(null);
+            item.confirmRefund(now, actor.accountId(), cleanNote);
+            AdminRequestView completedRequest = null;
+            if (pendingRequest != null) {
+                completedRequest = resolveRefundRequest(pendingRequest, AdminRequestStatus.APPROVED, actor, cleanNote, now);
+            }
             recordRefundAudit("REFUND_CONFIRMED", locked, actor,
                     Map.of("refundStatus", InvoiceItemStatus.REFUND_PENDING_VALUE),
-                    Map.of("refundStatus", InvoiceItemStatus.REFUNDED_VALUE), cleanNote);
-            return toRefund(item, locked.invoice(), nameOf(locked.invoice().getPatientProfileId()));
+                    Map.of("refundStatus", InvoiceItemStatus.REFUNDED_VALUE), cleanNote, pendingRequest);
+            if (completedRequest != null) {
+                notifications.publishOnce(completedRequest.requestedByAccountId(),
+                        NotificationMessages.refundApprovalApproved(completedRequest.id()),
+                        refundEventKey(completedRequest, "APPROVED"));
+            }
+            return toRefund(item, locked.invoice(), nameOf(locked.invoice().getPatientProfileId()),
+                    completedRequest == null ? activeRefundRequest(itemId) : completedRequest);
         });
     }
 
@@ -207,32 +231,53 @@ public class BillingRefundServiceImpl implements BillingRefundService {
         return transactions.execute(status -> {
             Locked locked = lockItem(itemId);
             InvoiceItemJpaEntity item = locked.item();
-            if (!InvoiceItemStatus.REFUND_PENDING_VALUE.equals(item.getRefundStatus())
-                    || item.getRefundRequestedAt() == null) throw new BillingException("MSG-42");
-            // Audit before clearing: the row must still name the requester that this refusal ends.
+            AdminRequestView pendingRequest = adminRequests.pendingRefundApproval(itemId).orElse(null);
+            if (!InvoiceItemStatus.REFUND_PENDING_VALUE.equals(item.getRefundStatus()) || pendingRequest == null)
+                throw new BillingException("MSG-42");
             recordRefundAudit("REFUND_REJECTED", locked, actor, Map.of("requested", true), Map.of("requested", false),
-                    cleanReason);
-            item.clearRefundRequest();
-            return toRefund(item, locked.invoice(), nameOf(locked.invoice().getPatientProfileId()));
+                    cleanReason, pendingRequest);
+            AdminRequestView rejected = resolveRefundRequest(pendingRequest, AdminRequestStatus.REJECTED, actor,
+                    cleanReason, Instant.now(clock));
+            notifications.publishOnce(rejected.requestedByAccountId(),
+                    NotificationMessages.refundApprovalRejected(rejected.id()), refundEventKey(rejected, "REJECTED"));
+            return toRefund(item, locked.invoice(), nameOf(locked.invoice().getPatientProfileId()), null);
         });
     }
 
     /** One audit row per step of the refund workflow: who did it, the state change and the note or reason given. */
     private void recordRefundAudit(String action, Locked locked, AuthenticatedAccount actor, Map<String, Object> before,
-            Map<String, Object> after, String note) {
+            Map<String, Object> after, String note, AdminRequestView request) {
         InvoiceItemJpaEntity item = locked.item();
         Map<String, Object> metadata = new HashMap<>();
         metadata.put("invoiceId", locked.invoice().getId().toString());
         metadata.put("amount", amountOf(item.getUnitPriceSnapshot(), item.getQuantity()));
         metadata.put("refundReason", item.getRefundReason());
         metadata.put("note", note);
-        if (item.getRefundRequestedByAccountId() != null) {
-            metadata.put("requestedByAccountId", item.getRefundRequestedByAccountId().toString());
+        if (request != null) {
+            metadata.put("requestedByAccountId", request.requestedByAccountId().toString());
+            metadata.put("adminRequestId", request.id().toString());
         }
-        audit.record(AuditEntry.builder("invoice_items", "BILLING", action, "INVOICE_ITEM")
+        var entry = AuditEntry.builder("invoice_items", "BILLING", action, "INVOICE_ITEM")
                 .entityId(item.getId()).recordLabel(locked.invoice().getInvoiceNumber())
                 .actorAccountId(actor.accountId()).actorType("ACCOUNT")
-                .beforeState(before).afterState(after).metadata(metadata).build());
+                .beforeState(before).afterState(after).metadata(metadata);
+        if (request != null) {
+            entry.dedupKey(refundEventKey(request, action));
+            audit.recordIfAbsent(entry.build());
+        } else {
+            audit.record(entry.build());
+        }
+    }
+
+    private void publishToApprovers(fu.fa26.sep490.g58.otcms_be.notification.model.NotificationMessage message,
+            AdminRequestView request, String event) {
+        String key = refundEventKey(request, event);
+        notifications.publishToRoleOnce(AccountRole.ADMIN, message, key);
+        notifications.publishToRoleOnce(AccountRole.OWNER, message, key);
+    }
+
+    private static String refundEventKey(AdminRequestView request, String event) {
+        return "admin-request:" + request.id() + ":" + event;
     }
 
     @Override
@@ -244,15 +289,24 @@ public class BillingRefundServiceImpl implements BillingRefundService {
             default -> throw new BillingException("MSG-54");
         };
         if (page < 0 || size < 1 || size > 100 || (long) page * size > Integer.MAX_VALUE) throw new BillingException("MSG-39");
-        var result = reads.refunds(itemStatus, PageRequest.of(page, size));
+        List<UUID> requestedItems = itemStatus.equals(InvoiceItemStatus.REFUND_PENDING_VALUE)
+                ? adminRequests.refundItemIdsWithPendingRequest()
+                : adminRequests.refundItemIdsWithApprovedRequest();
+        Collection<UUID> sortIds = requestedItems.isEmpty() ? List.of(new UUID(0L, 0L)) : requestedItems;
+        var result = reads.requestedRefunds(itemStatus, sortIds, !requestedItems.isEmpty(), PageRequest.of(page, size));
+        List<AdminRequestView> requestViews = adminRequests.refundApprovalsForItems(
+                result.stream().map(BillingReadRepository.RefundRow::getItemId).toList());
+        Map<UUID, AdminRequestView> requestsByItem = new HashMap<>();
+        requestViews.forEach(request -> requestsByItem.put(request.invoiceItemId(), request));
         Map<UUID, PatientClinicalIdentityQueryService.ClinicalIdentity> names = identities.findClinicalIdentities(
                 new HashSet<>(result.stream().map(BillingReadRepository.RefundRow::getPatientId).toList()));
         return new ResultPage<>(result.stream().map(row -> new Refund(row.getItemId(), row.getInvoiceId(),
                 row.getInvoiceNumber(), row.getPatientId(),
                 names.containsKey(row.getPatientId()) ? names.get(row.getPatientId()).fullName() : null,
                 row.getDescription(), amountOf(row.getUnitPrice(), row.getQuantity()), row.getRefundStatus(),
-                row.getRefundReason(), row.getRefundedAt(), row.getRefundedByAccountId(), row.getRefundRequestedAt(),
-                row.getRefundRequestedByAccountId(), row.getRefundRequestNote(), row.getRefundNote())).toList(),
+                row.getRefundReason(), row.getRefundedAt(), row.getRefundedByAccountId(),
+                requestedAt(requestsByItem.get(row.getItemId())), requestedBy(requestsByItem.get(row.getItemId())),
+                requestNote(requestsByItem.get(row.getItemId())), row.getRefundNote())).toList(),
                 page, size, result.getTotalElements(), result.getTotalPages());
     }
 
@@ -273,13 +327,43 @@ public class BillingRefundServiceImpl implements BillingRefundService {
         return identity == null ? null : identity.fullName();
     }
 
-    private static Refund toRefund(InvoiceItemJpaEntity item, InvoiceJpaEntity invoice, String patientName) {
+    private AdminRequestView createRefundRequest(InvoiceItemJpaEntity item, AuthenticatedAccount actor,
+            String note, Instant now) {
+        try {
+            return adminRequests.create(new AdminRequestDraft(AdminRequestType.REFUND_APPROVAL, actor.accountId(), note,
+                    item.getId(), null, null, null, now));
+        } catch (AdminRequestOperationException conflict) {
+            throw new BillingException("MSG-42", conflict);
+        }
+    }
+
+    private AdminRequestView resolveRefundRequest(AdminRequestView request, AdminRequestStatus target,
+            AuthenticatedAccount actor, String note, Instant now) {
+        try {
+            return adminRequests.resolve(request.id(), request.version(), target, actor.accountId(), note, now);
+        } catch (AdminRequestOperationException conflict) {
+            throw new BillingException("MSG-42", conflict);
+        }
+    }
+
+    private AdminRequestView activeRefundRequest(UUID itemId) {
+        return adminRequests.latestRefundApproval(itemId)
+                .filter(request -> request.status() == AdminRequestStatus.PENDING
+                        || request.status() == AdminRequestStatus.APPROVED)
+                .orElse(null);
+    }
+
+    private static Refund toRefund(InvoiceItemJpaEntity item, InvoiceJpaEntity invoice, String patientName,
+            AdminRequestView request) {
         return new Refund(item.getId(), invoice.getId(), invoice.getInvoiceNumber(), invoice.getPatientProfileId(),
                 patientName, item.getDescriptionSnapshot(), amountOf(item.getUnitPriceSnapshot(), item.getQuantity()),
                 item.getRefundStatus(), item.getRefundReason(), item.getRefundedAt(), item.getRefundedByAccountId(),
-                item.getRefundRequestedAt(), item.getRefundRequestedByAccountId(), item.getRefundRequestNote(),
-                item.getRefundNote());
+                requestedAt(request), requestedBy(request), requestNote(request), item.getRefundNote());
     }
+
+    private static Instant requestedAt(AdminRequestView request) { return request == null ? null : request.createdAt(); }
+    private static UUID requestedBy(AdminRequestView request) { return request == null ? null : request.requestedByAccountId(); }
+    private static String requestNote(AdminRequestView request) { return request == null ? null : request.requestNote(); }
 
     private static BigDecimal amountOf(BigDecimal unitPrice, int quantity) {
         return unitPrice.multiply(BigDecimal.valueOf(quantity));

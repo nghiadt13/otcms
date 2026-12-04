@@ -2,7 +2,7 @@
 
 $ErrorActionPreference = 'Stop'
 
-# Local test launcher: this checkout (otcms, nhánh đang checkout) + otcms_dev + Orthanc/OHIF (Docker)
+# Local test launcher: this checkout (otcms, nhánh đang checkout) + database from backend/.env + Orthanc/OHIF (Docker)
 # + Cloudflare tunnel. Một cổng duy nhất 3001 (nginx imaging-gateway trong compose.yaml) gom
 # /otcms (frontend 3000), /api và /dicom-web (backend 8080), /viewer (OHIF).
 $product = [System.IO.Path]::GetFullPath($PSScriptRoot)
@@ -66,6 +66,13 @@ try {
         Select-Object -First 1
     if ($databasePortLine -match '^\s*OTCMS_DB_PORT\s*=\s*(\d+)\s*$') {
         $databasePort = [int] $Matches[1]
+    }
+    $databaseName = 'otcms_dev'
+    $databaseNameLine = Get-Content -LiteralPath $localEnv -Encoding UTF8 |
+        Where-Object { $_ -match '^\s*OTCMS_DB_NAME\s*=' } |
+        Select-Object -First 1
+    if ($databaseNameLine -match '^\s*OTCMS_DB_NAME\s*=\s*([A-Za-z0-9_-]+)\s*$') {
+        $databaseName = $Matches[1]
     }
     # Stop only known OTCMS listeners; never kill an unrelated application by port alone.
     # In IntelliJ mode, port 8080 belongs to the visible backend and must be preserved.
@@ -170,7 +177,7 @@ foreach (`$line in Get-Content -LiteralPath '$localEnv' -Encoding UTF8) {
     }
 }
 `$env:SPRING_PROFILES_ACTIVE = ''
-`$env:SPRING_DATASOURCE_URL = "jdbc:postgresql://127.0.0.1:$databasePort/otcms_dev"
+`$env:SPRING_DATASOURCE_URL = "jdbc:postgresql://127.0.0.1:$databasePort/$databaseName"
 `$env:SPRING_DATASOURCE_USERNAME = `$env:OTCMS_DB_USERNAME
 `$env:SPRING_DATASOURCE_PASSWORD = `$env:OTCMS_DB_PASSWORD
 `$env:SERVER_PORT = '8080'
@@ -218,7 +225,7 @@ Set-Location '$product\frontend'
 
     Write-Host ''
     Write-Host 'OTCMS is ready.' -ForegroundColor Green
-    Write-Host 'Database: otcms_dev'
+    Write-Host "Database: $databaseName"
     if ($BackendInIntelliJ) { Write-Host 'Backend:  IntelliJ on port 8080' }
     Write-Host 'Local:    http://localhost:3001/otcms/login'
     if ($publicUrl) { Write-Host "Public:   $publicUrl/otcms/login" }

@@ -25,7 +25,7 @@ import {
 } from "./ReceptionUi";
 
 const slotValue = (slot: ReceptionAvailabilitySlot) =>
-  `${slot.startTime}|${slot.doctorId}`;
+  `${slot.startTime}|${slot.doctorId}|${slot.shiftId}`;
 
 /** Lý do khám tối đa 1000 ký tự, như đặt lịch của bệnh nhân (BE cho 1002). */
 const PURPOSE_MAX_LENGTH = 1000;
@@ -51,6 +51,8 @@ export function ReceptionBookingDialog({
   const [serviceId, setServiceId] = useState("");
   const [date, setDate] = useState(today);
   const [slots, setSlots] = useState<ReceptionAvailabilitySlot[]>([]);
+  const [doctorId, setDoctorId] = useState("");
+  const [shiftId, setShiftId] = useState("");
   const [slotKey, setSlotKey] = useState("");
   const [purpose, setPurpose] = useState("");
   const [loadError, setLoadError] = useState("");
@@ -79,7 +81,12 @@ export function ReceptionBookingDialog({
     let active = true;
     getStaffAppointmentAvailability({ serviceId, from: date, to: date })
       .then((result) => {
-        if (active) setSlots(result.slots);
+        if (active) {
+          setSlots(result.slots);
+          setDoctorId(result.slots[0]?.doctorId ?? "");
+          setShiftId("");
+          setSlotKey("");
+        }
       })
       .catch((cause) => {
         if (active) setError(messageFromError(cause));
@@ -91,6 +98,16 @@ export function ReceptionBookingDialog({
 
   const selectedService = services.find((service) => service.id === serviceId);
   const selectedSlot = slots.find((slot) => slotValue(slot) === slotKey);
+  const doctors = [
+    ...new Map(
+      slots.map((slot) => [slot.doctorId, slot.doctorDisplayName]),
+    ).entries(),
+  ];
+  const doctorSlots = slots.filter((slot) => slot.doctorId === doctorId);
+  const shifts = [
+    ...new Map(doctorSlots.map((slot) => [slot.shiftId, slot])).entries(),
+  ];
+  const shiftSlots = doctorSlots.filter((slot) => slot.shiftId === shiftId);
   const canSubmit =
     !busy &&
     !pastDate &&
@@ -101,6 +118,8 @@ export function ReceptionBookingDialog({
   // Đổi dịch vụ hoặc ngày thì khung giờ cũ không còn hợp lệ.
   function resetSlots() {
     setSlotKey("");
+    setDoctorId("");
+    setShiftId("");
     setSlots([]);
   }
 
@@ -113,6 +132,7 @@ export function ReceptionBookingDialog({
         patientProfileId: patient.patientProfileId,
         serviceId: selectedService.id,
         doctorId: selectedSlot.doctorId,
+        shiftId: selectedSlot.shiftId,
         startTime: selectedSlot.startTime,
         purpose: purpose.trim() || selectedService.name,
       });
@@ -181,16 +201,55 @@ export function ReceptionBookingDialog({
           disabled={busy}
         />
         <SelectField
-          label="Khung giờ còn trống"
-          value={slotKey}
-          onChange={setSlotKey}
-          disabled={busy || slots.length === 0}
+          label="Bác sĩ"
+          value={doctorId}
+          onChange={(value) => {
+            setDoctorId(value);
+            setShiftId("");
+            setSlotKey("");
+          }}
+          disabled={busy || doctors.length === 0}
           options={[
             {
               value: "",
-              label: slots.length === 0 ? "Chưa có giờ trống" : "Chọn giờ",
+              label: doctors.length ? "Chọn bác sĩ" : "Chưa có bác sĩ trống",
             },
-            ...slots.map((slot) => ({
+            ...doctors.map(([id, name]) => ({ value: id, label: name })),
+          ]}
+        />
+        <SelectField
+          label="Ca đã công bố"
+          value={shiftId}
+          onChange={(value) => {
+            setShiftId(value);
+            setSlotKey("");
+          }}
+          disabled={busy || shifts.length === 0}
+          options={[
+            {
+              value: "",
+              label: shifts.length ? "Chọn ca" : "Không có ca đã công bố",
+            },
+            ...shifts.map(([id, slot]) => ({
+              value: id,
+              label: `Ca ${clinicLocal(slot.shiftStartsAt).slice(11, 16)}–${clinicLocal(slot.shiftEndsAt).slice(11, 16)}`,
+            })),
+          ]}
+        />
+        <SelectField
+          label="Khung giờ còn trống"
+          value={slotKey}
+          onChange={setSlotKey}
+          disabled={busy || shiftSlots.length === 0}
+          options={[
+            {
+              value: "",
+              label:
+                shiftSlots.length === 0
+                  ? "Ca này chưa có giờ trống"
+                  : "Chọn giờ",
+            },
+            ...shiftSlots.map((slot) => ({
               value: slotValue(slot),
               label: `${clinicLocal(slot.startTime).slice(11, 16)} · ${slot.doctorDisplayName}`,
             })),

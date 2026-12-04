@@ -76,6 +76,13 @@ export const adminNavGroups: AdminNavGroup[] = [
         ucs: "UC25–UC28",
         description: "Quản lý ca trực của bác sĩ và nhân viên.",
       },
+      {
+        title: "Duyệt báo nghỉ / báo bận",
+        href: "/admin/shift-unavailability-requests",
+        icon: CalendarDays,
+        ucs: "Phase 6 (user-approved extension)",
+        description: "Xem ca và lịch hẹn bị ảnh hưởng trước khi duyệt yêu cầu.",
+      },
     ],
   },
   {

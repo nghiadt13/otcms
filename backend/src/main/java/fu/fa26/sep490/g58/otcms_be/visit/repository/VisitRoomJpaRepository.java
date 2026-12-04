@@ -36,19 +36,6 @@ public interface VisitRoomJpaRepository extends JpaRepository<VisitRoomJpaEntity
             + "and :serviceId member of r.supportedServiceIds order by r.roomCode, r.id")
     List<VisitRoomJpaEntity> findLaboratoryRoomsForService(@Param("serviceId") UUID serviceId);
 
-    /**
-     * Rooms among {@code roomIds} with an active laboratory technician on a work shift covering {@code at}.
-     * Same rule as the imaging room check (StaffRoomAssignmentRepository), limited to LAB_TECHNICIAN accounts.
-     */
-    @Query("select distinct s.roomId from DoctorWorkShiftJpaEntity s "
-            + "join StaffProfileJpaEntity p on p.id = s.doctorProfileId join AccountJpaEntity a on a.id = p.accountId "
-            + "where s.roomId in :roomIds and p.status = 'ACTIVE' "
-            + "and a.status = fu.fa26.sep490.g58.otcms_be.auth.model.entity.enums.AccountStatus.ACTIVE "
-            + "and a.accountType = fu.fa26.sep490.g58.otcms_be.auth.model.entity.enums.AccountType.LAB_TECHNICIAN "
-            + "and s.startsAt <= :at and s.endsAt > :at")
-    List<UUID> findRoomIdsWithActiveLabTechnician(@Param("roomIds") java.util.Collection<UUID> roomIds,
-            @Param("at") Instant at);
-
     boolean existsByRoomCode(String roomCode);
 
     List<VisitRoomJpaEntity> findAllByOrderByRoomCodeAscIdAsc();
@@ -60,7 +47,7 @@ public interface VisitRoomJpaRepository extends JpaRepository<VisitRoomJpaEntity
     @Query(value = """
             select exists(
                 select 1 from room_reservations
-                where room_id = :roomId
+                where room_id = :roomId and segment_status = 'ACTIVE'
                   and (status = 'IN_PROGRESS' or (status = 'CLEANING' and reserved_until > :now))
             ) or exists(
                 select 1 from queue_entries

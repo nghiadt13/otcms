@@ -81,6 +81,8 @@ public class ReassignAppointmentServiceImpl implements ReassignAppointmentServic
         var slotRequest = new SlotAvailabilityRequest(Set.of(replacement), clinicDate, clinicDate,
                 SlotServiceContext.snapshot(current.serviceId(), current.durationMinutes(), current.bufferMinutes(),
                         current.id(), current.patientProfileId()));
+        slotEngine.lockShiftForBooking(replacement, current.startTime(),
+                current.startTime().plusSeconds((current.durationMinutes() + (long) current.bufferMinutes()) * 60L));
         boolean slotAvailable = slotEngine.generate(slotRequest).stream()
                 .anyMatch(slot -> slot.doctorProfileId().equals(replacement) && slot.startTime().equals(current.startTime())
                         && slot.endTime().equals(current.endTime()));

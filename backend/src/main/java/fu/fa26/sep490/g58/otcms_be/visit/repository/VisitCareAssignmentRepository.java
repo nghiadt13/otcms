@@ -54,6 +54,21 @@ public interface VisitCareAssignmentRepository extends JpaRepository<VisitCareAs
     Optional<VisitCareAssignmentJpaEntity> findFirstByVisitIdAndStatusOrderByAssignedAtDescIdDesc(
             UUID visitId, String status);
 
+    List<VisitCareAssignmentJpaEntity> findByVisitIdAndStatusIn(UUID visitId, java.util.Collection<String> statuses);
+
+    @Modifying
+    @Query(value = """
+            update visit_assignments
+            set status = 'IN_PROGRESS', starts_at = :startsAt, ends_at = :endsAt,
+                step_code = :stepCode, expected_duration_minutes = :durationMinutes
+            where id = :assignmentId and visit_id = :visitId and doctor_profile_id = :doctorId
+              and status = 'RESERVED' and step_code = 'WALK_IN_SLOT'
+            """, nativeQuery = true)
+    int startReservedWalkInSlot(@Param("assignmentId") UUID assignmentId, @Param("visitId") UUID visitId,
+            @Param("doctorId") UUID doctorId, @Param("startsAt") Timestamp startsAt,
+            @Param("endsAt") Timestamp endsAt, @Param("stepCode") String stepCode,
+            @Param("durationMinutes") int durationMinutes);
+
     @Query(value = """
             select count(*) from visit_assignments where doctor_profile_id = :doctorId
               and status in ('RESERVED', 'IN_PROGRESS')
@@ -77,7 +92,7 @@ public interface VisitCareAssignmentRepository extends JpaRepository<VisitCareAs
 
     @Query(value = """
             select c.id, c.doctor_profile_id, v.patient_profile_id, v.originating_appointment_id,
-                   c.starts_at, c.ends_at
+                   c.starts_at, c.ends_at, c.visit_id
             from visit_assignments c join visits v on v.id = c.visit_id
             where c.doctor_profile_id in (:doctorIds)
               and c.status in ('RESERVED', 'IN_PROGRESS')

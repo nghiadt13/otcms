@@ -88,7 +88,8 @@ public class AppointmentAvailabilityController {
 
     private AppointmentAvailabilityResponse response(List<AppointmentAvailabilitySlot> slots) {
         return new AppointmentAvailabilityResponse(slots.stream().map(slot -> new AppointmentAvailabilityResponse.Slot(slot.serviceId(), slot.doctorId(),
-                slot.doctorDisplayName(), slot.startTime(), slot.endTime(), slot.occupiedUntil())).toList());
+                slot.doctorDisplayName(), slot.startTime(), slot.endTime(), slot.occupiedUntil(), slot.shiftId(),
+                slot.shiftStartsAt(), slot.shiftEndsAt())).toList());
     }
 
     private AppointmentAvailabilityQuery query(String serviceId, String from, String to, String doctorId,

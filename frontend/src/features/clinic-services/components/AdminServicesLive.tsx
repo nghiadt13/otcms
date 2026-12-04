@@ -68,6 +68,7 @@ const currency = new Intl.NumberFormat("vi-VN", {
 export function AdminServicesLive() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
+  const [typeFilter, setTypeFilter] = useState<ServiceType | "all">("all");
   const [page, setPage] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
   const [loadState, setLoadState] = useState<{
@@ -79,7 +80,7 @@ export function AdminServicesLive() {
   const [confirm, setConfirm] = useState<AdminService | null>(null);
   const [assigning, setAssigning] = useState<AdminService | null>(null);
   const [actionError, setActionError] = useState("");
-  const requestKey = `${search.trim()}|${status}|${page}|${reloadKey}`;
+  const requestKey = `${search.trim()}|${status}|${typeFilter}|${page}|${reloadKey}`;
   const loading = loadState.key !== requestKey;
   const result = loading ? null : loadState.result;
   const error = loading ? null : loadState.error;
@@ -91,6 +92,7 @@ export function AdminServicesLive() {
     listAdminServices(
       {
         q: search.trim(),
+        type: typeFilter === "all" ? undefined : typeFilter,
         status:
           status === "all"
             ? undefined
@@ -117,7 +119,7 @@ export function AdminServicesLive() {
         });
       });
     return () => controller.abort();
-  }, [search, status, page, reloadKey, requestKey]);
+  }, [search, status, typeFilter, page, reloadKey, requestKey]);
   const refresh = () => setReloadKey((value) => value + 1);
 
   return (
@@ -132,7 +134,7 @@ export function AdminServicesLive() {
           </Button>
         }
       />
-      <div className="mb-4 grid gap-4 sm:grid-cols-[1fr_14rem]">
+      <div className="mb-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_14rem_14rem]">
         <Field id="service-search" label="Tên dịch vụ">
           <Input
             id="service-search"
@@ -144,6 +146,22 @@ export function AdminServicesLive() {
             placeholder="Tìm theo tên dịch vụ"
             maxLength={SEARCH_MAX_LENGTH}
           />
+        </Field>
+        <Field id="service-type-filter" label="Loại dịch vụ">
+          <NativeSelect
+            id="service-type-filter"
+            className="w-full"
+            value={typeFilter}
+            onChange={(e) => {
+              setTypeFilter(e.target.value as ServiceType | "all");
+              setPage(0);
+            }}
+          >
+            <option value="all">Tất cả</option>
+            <option value="EXAMINATION">Khám bệnh</option>
+            <option value="IMAGING">Chẩn đoán hình ảnh</option>
+            <option value="LABORATORY">Xét nghiệm</option>
+          </NativeSelect>
         </Field>
         <Field id="service-status" label="Trạng thái">
           <NativeSelect

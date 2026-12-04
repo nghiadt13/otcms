@@ -58,7 +58,9 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 
 export function BookingScheduleStep(props: BookingScheduleStepProps) {
   const { steps, selection, dispatch, dayTimes } = props;
-  const groups = groupTimesByPeriod(dayTimes);
+  const groups = groupTimesByPeriod([...dayTimes].sort((a, b) =>
+    Date.parse(a.startAt) - Date.parse(b.startAt),
+  ));
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
@@ -128,16 +130,16 @@ export function BookingScheduleStep(props: BookingScheduleStepProps) {
 
       {steps.time !== "hidden" ? (
         <Part title="Giờ khám">
-          <TimeSlotGrid
-            morning={groups.morning}
-            afternoon={groups.afternoon}
-            loading={props.timesLoading}
-            dayClosed={dayTimes.length === 0}
-            value={selection.startAt}
-            onChange={(startAt) => dispatch({ type: "selectTime", startAt })}
-            variant="patient"
-            label="Giờ khám"
-          />
+            <TimeSlotGrid
+              morning={groups.morning}
+              afternoon={groups.afternoon}
+              loading={props.timesLoading}
+              dayClosed={dayTimes.length === 0}
+              value={selection.startAt}
+              onChange={(startAt) => dispatch({ type: "selectTime", startAt })}
+              variant="patient"
+              label="Giờ khám"
+            />
         </Part>
       ) : null}
     </div>

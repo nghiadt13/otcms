@@ -116,6 +116,7 @@ export function BookingFlow(props: BookingFlowProps) {
     patientId,
     date: selectedDate,
     startAt: bookingDoctor ? (timeAtStart?.startAt ?? null) : null,
+    shiftId: timeAtStart?.shiftId ?? null,
   };
   const service = services.services.find(
     (item) => item.id === selection.serviceId,
@@ -191,8 +192,9 @@ export function BookingFlow(props: BookingFlowProps) {
     const day = preferredOpenDay(doctorDays, pending.date);
     dispatch({ type: "selectDoctor", doctor });
     if (day) dispatch({ type: "selectDate", date: day.date });
-    if (time) dispatch({ type: "selectTime", startAt: time.startAt });
-    else notifyError(new ApiError(409, { code: "MSG-30" }));
+    if (time) {
+      dispatch({ type: "selectTime", startAt: time.startAt });
+    } else notifyError(new ApiError(409, { code: "MSG-30" }));
   }, [availableDays, doctors, state.serviceId]);
 
   /** A user's own selection cancels a waiting preselect; changing the patient keeps it for later. */
@@ -204,7 +206,10 @@ export function BookingFlow(props: BookingFlowProps) {
       return;
     if (
       action.type === "selectTime" &&
-      !dayTimes.some((time) => time.startAt === action.startAt)
+      !dayTimes.some(
+        (time) =>
+          time.startAt === action.startAt,
+      )
     )
       return;
     if (action.type !== "selectPatient") pendingSlotRef.current = null;
@@ -255,6 +260,7 @@ export function BookingFlow(props: BookingFlowProps) {
         serviceId: selection.serviceId,
         startAt: timeAtStart.startAt,
         doctorId: bookingDoctor.id,
+        shiftId: timeAtStart.shiftId,
         purpose,
         bookedOnline: true,
       });

@@ -237,9 +237,10 @@ class ReassignAppointmentT026PostgresIntegrationTest {
     }
 
     private void shift(UUID doctor) {
-        jdbc.update("insert into work_shifts (id, staff_profile_id, starts_at, ends_at) values (?, ?, ?, ?)",
+        jdbc.update("insert into work_shifts (id, staff_profile_id, starts_at, ends_at, booking_published_at) "
+                        + "values (?, ?, ?, ?, ?)",
                 UUID.randomUUID(), doctor, Timestamp.from(Instant.parse("2026-10-16T02:00:00Z")),
-                Timestamp.from(Instant.parse("2026-10-16T05:00:00Z")));
+                Timestamp.from(Instant.parse("2026-10-16T05:00:00Z")), Timestamp.from(Instant.parse("2026-10-16T02:00:00Z")));
     }
 
     private UUID account(String type, String suffix) {

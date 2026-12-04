@@ -6,6 +6,7 @@ import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
@@ -53,6 +54,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(CreateWalkInVisitT043PostgresIntegrationTest.FixedClockConfiguration.class)
 class CreateWalkInVisitT043PostgresIntegrationTest {
     private static final Instant NOW = Instant.parse("2026-10-18T15:00:00Z");
+    private static final Instant WALK_IN_SLOT = NOW.plusSeconds(900);
     private static final String CORRELATION = "a4d61fa1-2d15-42d3-bf7b-e04e8901257d";
 
     @Autowired MockMvc mvc;
@@ -71,6 +73,7 @@ class CreateWalkInVisitT043PostgresIntegrationTest {
     private UUID serviceId;
     private UUID doctorAccount;
     private UUID doctorProfile;
+    private UUID shiftId;
     private final List<UUID> visitIds = new ArrayList<>();
     private final List<UUID> appointmentIds = new ArrayList<>();
 
@@ -100,10 +103,12 @@ class CreateWalkInVisitT043PostgresIntegrationTest {
                 doctorProfile, doctorAccount);
         jdbc.update("insert into doctor_services (doctor_profile_id, service_id, active) values (?, ?, true)",
                 doctorProfile, serviceId);
-        // The doctor is on shift around NOW, so walk-ins for this doctor pass the on-shift check.
-        jdbc.update("insert into work_shifts (id, staff_profile_id, starts_at, ends_at) values (?, ?, ?, ?)",
-                UUID.randomUUID(), doctorProfile, Timestamp.from(NOW.minusSeconds(3600)),
-                Timestamp.from(NOW.plusSeconds(8 * 3600L)));
+        // This shift is explicitly published and contains the slot selected by each test.
+        shiftId = UUID.randomUUID();
+        jdbc.update("insert into work_shifts (id, staff_profile_id, starts_at, ends_at, booking_published_at) "
+                        + "values (?, ?, ?, ?, ?)",
+                shiftId, doctorProfile, Timestamp.from(NOW.minusSeconds(3600)),
+                Timestamp.from(NOW.plusSeconds(8 * 3600L)), Timestamp.from(NOW.minusSeconds(3600)));
     }
 
     @Test
@@ -142,7 +147,8 @@ class CreateWalkInVisitT043PostgresIntegrationTest {
         secondReceptionist = account(AccountType.RECEPTIONIST, "second-receptionist");
         var first = walkIns.create(walkInCommand(receptionist, "t043-shared-key"));
         visitIds.add(first.visitId());
-        var secondCommand = walkInCommand(secondReceptionist, otherPatientProfile, "t043-shared-key");
+        var secondCommand = walkInCommandAt(secondReceptionist, otherPatientProfile, "t043-shared-key",
+                NOW.plusSeconds(3600));
         var second = walkIns.create(secondCommand);
         visitIds.add(second.visitId());
         org.junit.jupiter.api.Assertions.assertNotEquals(first.visitId(), second.visitId());
@@ -314,9 +320,15 @@ class CreateWalkInVisitT043PostgresIntegrationTest {
 
     private fu.fa26.sep490.g58.otcms_be.visit.service.CreateWalkInVisitCommand walkInCommand(
             UUID actorId, UUID profile, String key) {
+        return walkInCommandAt(actorId, profile, key, WALK_IN_SLOT);
+    }
+
+    private fu.fa26.sep490.g58.otcms_be.visit.service.CreateWalkInVisitCommand walkInCommandAt(
+            UUID actorId, UUID profile, String key, Instant startTime) {
         return new fu.fa26.sep490.g58.otcms_be.visit.service.CreateWalkInVisitCommand(actorId,
                 fu.fa26.sep490.g58.otcms_be.common.security.AccountRole.RECEPTIONIST, profile, null,
-                doctorProfile, serviceId, key, CORRELATION);
+                doctorProfile, serviceId, shiftId, OffsetDateTime.ofInstant(startTime, ZoneId.of("UTC")),
+                key, CORRELATION);
     }
 
     private MvcResult createAtBarrier(UUID actor, String key,
@@ -445,6 +457,8 @@ class CreateWalkInVisitT043PostgresIntegrationTest {
                 jdbc.update("delete from audit_logs where source = 'walk_in_reception_queue_history' and entity_id = ?", visitId);
                 jdbc.update("delete from queue_entries where stage = 'RECEPTION' and visit_id = ?", visitId);
 
+                jdbc.update("delete from audit_logs where source = 'visit_assignment_audits' and record_label = ?::text", visitId);
+                jdbc.update("delete from visit_assignments where visit_id = ?", visitId);
                 jdbc.update("delete from audit_logs where source = 'visit_audits' and record_label = ?::text", visitId);
                 jdbc.update("delete from queue_entries where stage = 'EXAM' and visit_id = ?", visitId);
                 jdbc.update("delete from visits where id = ?", visitId);
@@ -501,6 +515,65 @@ class CreateWalkInVisitT043PostgresIntegrationTest {
         assertEquals(1, jdbc.queryForObject("select count(*) from queue_entries where stage = 'RECEPTION' and visit_id = ? and status = 'WAITING'", Integer.class, visitId));
         assertEquals(1, jdbc.queryForObject("select count(*) from audit_logs h where h.source = 'walk_in_reception_queue_history' and h.entity_id = ? and h.metadata->>'toStatus' = 'WAITING' and h.actor_account_id = ? and h.correlation_id = ?", Integer.class, visitId, receptionist, CORRELATION));
         assertEquals(0, jdbc.queryForObject("select count(*) from appointments where visit_id = ?", Integer.class, visitId));
+    }
+
+    @Test
+    void walkInReservationBlocksOnlineBookingForTheSamePublishedSlot() throws Exception {
+        var created = walkIns.create(walkInCommand(receptionist, "t043-reserved-slot"));
+        visitIds.add(created.visitId());
+
+        assertEquals(1, jdbc.queryForObject("select count(*) from visit_assignments where visit_id = ? "
+                        + "and doctor_profile_id = ? and status = 'RESERVED' and step_code = 'WALK_IN_SLOT' "
+                        + "and starts_at = ? and ends_at = ?", Integer.class,
+                created.visitId(), doctorProfile, Timestamp.from(WALK_IN_SLOT),
+                Timestamp.from(WALK_IN_SLOT.plusSeconds(35 * 60L))));
+
+        String booking = "{\"patientProfileId\":\"" + otherPatientProfile + "\",\"serviceId\":\"" + serviceId
+                + "\",\"doctorId\":\"" + doctorProfile + "\",\"shiftId\":\"" + shiftId
+                + "\",\"startTime\":\"" + WALK_IN_SLOT + "\",\"purpose\":\"T043 competing booking\"}";
+        mvc.perform(post("/api/v1/appointments").with(actor(otherPatientAccount, AccountType.PATIENT)).with(csrf())
+                        .contentType("application/json").content(booking))
+                .andExpect(status().isConflict());
+
+        assertEquals(0, jdbc.queryForObject("select count(*) from appointments where service_id = ? "
+                        + "and doctor_profile_id = ? and start_time = ? and status = 'CONFIRMED'", Integer.class,
+                serviceId, doctorProfile, Timestamp.from(WALK_IN_SLOT)));
+    }
+
+    @Test
+    void concurrentWalkInAndOnlineBookingCannotClaimTheSamePublishedSlot() throws Exception {
+        String booking = "{\"patientProfileId\":\"" + otherPatientProfile + "\",\"serviceId\":\"" + serviceId
+                + "\",\"doctorId\":\"" + doctorProfile + "\",\"shiftId\":\"" + shiftId
+                + "\",\"startTime\":\"" + WALK_IN_SLOT + "\",\"purpose\":\"T043 concurrent booking\"}";
+        var walkInRequest = create(patientProfile, null, "t043-concurrent-slot", receptionist,
+                AccountType.RECEPTIONIST);
+        var appointmentRequest = post("/api/v1/appointments")
+                .with(actor(otherPatientAccount, AccountType.PATIENT)).with(csrf())
+                .contentType("application/json").content(booking);
+
+        var responses = raceRequests(walkInRequest, appointmentRequest);
+        var walkInResponse = responses.getFirst();
+        var appointmentResponse = responses.get(1);
+        assertEquals(List.of(201, 409), responses.stream()
+                .map(response -> response.getResponse().getStatus()).sorted().toList());
+
+        int appointments = jdbc.queryForObject("select count(*) from appointments where service_id = ? "
+                        + "and doctor_profile_id = ? and start_time = ? and status = 'CONFIRMED'", Integer.class,
+                serviceId, doctorProfile, Timestamp.from(WALK_IN_SLOT));
+        int walkInReservations = jdbc.queryForObject("select count(*) from visit_assignments where doctor_profile_id = ? "
+                        + "and starts_at = ? and status = 'RESERVED' and step_code = 'WALK_IN_SLOT'", Integer.class,
+                doctorProfile, Timestamp.from(WALK_IN_SLOT));
+        assertEquals(1, appointments + walkInReservations);
+        assertEquals(walkInResponse.getResponse().getStatus() == 201 ? 1 : 0, walkInReservations);
+
+        if (walkInResponse.getResponse().getStatus() == 201) {
+            visitIds.add(jdbc.queryForObject("select id from visits where patient_profile_id = ? "
+                    + "and created_by_account_id = ? and status = 'OPEN'", UUID.class, patientProfile, receptionist));
+        } else {
+            appointmentIds.add(jdbc.queryForObject("select id from appointments where service_id = ? "
+                    + "and doctor_profile_id = ? and start_time = ? and status = 'CONFIRMED'", UUID.class,
+                    serviceId, doctorProfile, Timestamp.from(WALK_IN_SLOT)));
+        }
     }
 
     @Test
@@ -627,11 +700,12 @@ class CreateWalkInVisitT043PostgresIntegrationTest {
         return createRequest(walkInJson(profileId, priorAppointmentId), key, actor, role);
     }
 
-    /** Request body with the two required fields of the walk-in contract: this test's doctor and service. */
+    /** Request body includes the selected published shift and slot for this test's walk-in. */
     private String walkInJson(UUID profileId, UUID priorAppointmentId) {
         return "{\"patientProfileId\":\"" + profileId + "\""
                 + (priorAppointmentId == null ? "" : ",\"priorAppointmentId\":\"" + priorAppointmentId + "\"")
-                + ",\"doctorProfileId\":\"" + doctorProfile + "\",\"serviceId\":\"" + serviceId + "\"}";
+                + ",\"doctorProfileId\":\"" + doctorProfile + "\",\"serviceId\":\"" + serviceId
+                + "\",\"shiftId\":\"" + shiftId + "\",\"startTime\":\"" + WALK_IN_SLOT + "\"}";
     }
 
     private MockHttpServletRequestBuilder createRequest(String payload, String key, UUID actor, AccountType role) {
@@ -727,6 +801,7 @@ class CreateWalkInVisitT043PostgresIntegrationTest {
                     + ") or doctor_profile_id in (select id from staff_profiles where account_id in (" + oldAccounts + ")))");
             jdbc.update("delete from queue_entries where stage = 'RECEPTION' and visit_id in (" + oldVisits + ")");
             jdbc.update("delete from audit_logs where source in ('visit_assignment_audits', 'walk_in_reception_queue_history') and record_label in (select id::text from (" + oldVisits + ") fixture_visits)");
+            jdbc.update("delete from visit_assignments where visit_id in (" + oldVisits + ")");
             jdbc.update("delete from visits where id in (" + oldVisits + ")");
             jdbc.update("delete from audit_logs where source = 'appointment_audits' and entity_id in (" + oldAppointments + ")");
             jdbc.update("delete from appointments where id in (" + oldAppointments + ")");

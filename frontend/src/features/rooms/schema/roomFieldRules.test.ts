@@ -54,11 +54,24 @@ describe("validateRoomForm", () => {
       expect(validateRoomForm({ ...base, name }, "create")).toEqual({});
   });
 
-  it("sửa: bỏ qua tên và loại, vẫn đòi ít nhất 1 dịch vụ", () => {
-    expect(validateRoomForm(empty, "edit")).toEqual({ serviceIds: "MSG-62" });
-    expect(validateRoomForm({ ...empty, serviceIds: ["a"] }, "edit")).toEqual(
-      {},
-    );
+  it("sửa: yêu cầu tên hợp lệ và ít nhất 1 dịch vụ", () => {
+    expect(validateRoomForm(empty, "edit")).toEqual({
+      name: "MSG-62",
+      serviceIds: "MSG-62",
+    });
+    expect(
+      validateRoomForm({ ...empty, name: "P101", serviceIds: ["a"] }, "edit"),
+    ).toEqual({});
+  });
+
+  it("chỉ phòng chẩn đoán hình ảnh bị giới hạn một dịch vụ", () => {
+    const values = { ...empty, name: "P1", serviceIds: ["a", "b"] };
+    expect(validateRoomForm({ ...values, type: "IMAGING" }, "edit")).toEqual({
+      serviceIds: "IMAGING_SERVICE_LIMIT",
+    });
+    expect(
+      validateRoomForm({ ...values, type: "LABORATORY" }, "create"),
+    ).toEqual({});
   });
 });
 

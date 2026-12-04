@@ -5,4 +5,8 @@ import java.time.LocalTime;
 import java.util.UUID;
 
 public record StaffShiftRequest(UUID staffId, UUID roomId, LocalDate date,
-        LocalTime startTime, LocalTime endTime) { }
+        LocalTime startTime, LocalTime endTime, UUID shiftTemplateId) {
+    public StaffShiftRequest(UUID staffId, UUID roomId, LocalDate date, LocalTime startTime, LocalTime endTime) {
+        this(staffId, roomId, date, startTime, endTime, null);
+    }
+}

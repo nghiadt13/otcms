@@ -72,6 +72,32 @@ describe("groupSlotsByDay", () => {
     ]);
     expect(days[2].times).toEqual([]);
   });
+
+  it("giữ riêng các ca khi cùng giờ bắt đầu thuộc hai ca đã công bố", () => {
+    const days = groupSlotsByDay(
+      [
+        {
+          ...slot("d1", "BS. Lê", "2026-10-29T01:00:00Z"),
+          shiftId: "morning",
+          shiftStartsAt: "2026-10-29T01:00:00Z",
+          shiftEndsAt: "2026-10-29T05:00:00Z",
+        },
+        {
+          ...slot("d1", "BS. Lê", "2026-10-29T01:00:00Z"),
+          shiftId: "special",
+          shiftStartsAt: "2026-10-29T01:00:00Z",
+          shiftEndsAt: "2026-10-29T02:00:00Z",
+        },
+      ],
+      "2026-10-29",
+      "2026-10-29",
+    );
+    expect(days[0].times).toHaveLength(2);
+    expect(days[0].times.map((time) => time.shiftId)).toEqual([
+      "morning",
+      "special",
+    ]);
+  });
 });
 
 describe("toBookingApiError", () => {

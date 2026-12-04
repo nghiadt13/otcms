@@ -82,18 +82,45 @@ public class ManageVisitCareAssignmentServiceImpl implements ManageVisitCareAssi
         int duration = durationMinutes(command.stepCode());
         Instant now = clock.instant();
         Instant expectedEnd = safePlusMinutes(now, duration);
-        ensureNoActiveVisitCare(command.visitId(), null);
+        var slotReservation = assignments.findFirstByVisitIdAndStatusOrderByAssignedAtDescIdDesc(
+                        command.visitId(), "RESERVED")
+                .filter(assignment -> "WALK_IN_SLOT".equals(assignment.getStepCode()));
+        if (slotReservation.isPresent()) {
+            var reserved = slotReservation.get();
+            if (!doctorId.equals(reserved.getDoctorProfileId()) || now.isBefore(reserved.getStartsAt())) {
+                throw new VisitOperationException("VISIT_CARE_NOT_STARTABLE");
+            }
+            assignments.findAssignmentForUpdate(reserved.getId(), command.visitId());
+            ensureNoActiveVisitCare(command.visitId(), reserved.getId());
+            if (reserved.getExpectedEnd().isAfter(expectedEnd)) expectedEnd = reserved.getExpectedEnd();
+            ensureDoctorCapacity(command.visitId(), (UUID) visit[1], doctorId, now, expectedEnd,
+                    reserved.getId(), null);
+        } else {
+            ensureNoActiveVisitCare(command.visitId(), null);
+        }
         // Before any write: an unpaid walk-in (PENDING_PAYMENT) or another visit of this doctor fails here.
         examQueue.startExamination(command.visitId(), doctorId, now);
 
         queueExit.exit(new ExitWalkInReceptionQueueCommand(command.visitId(), command.actorAccountId(),
                 command.actorRole(), "CARE_STARTED", now, command.correlationId()));
 
-        UUID assignmentId = UUID.randomUUID();
-        assignments.saveAndFlush(VisitCareAssignmentJpaEntity.inProgress(assignmentId, command.visitId(), doctorId,
-                command.stepCode(), duration, now, expectedEnd));
-        audit.careAssignment(command.visitId(), assignmentId, command.actorAccountId(), "STARTED", command.stepCode(),
-                null, expectedEnd, now, command.correlationId());
+        UUID assignmentId;
+        if (slotReservation.isPresent()) {
+            var reserved = slotReservation.get();
+            assignmentId = reserved.getId();
+            if (assignments.startReservedWalkInSlot(assignmentId, command.visitId(), doctorId, Timestamp.from(now),
+                    Timestamp.from(expectedEnd), command.stepCode(), duration) != 1) {
+                throw new VisitOperationException("VISIT_CARE_NOT_STARTABLE");
+            }
+            audit.careAssignment(command.visitId(), assignmentId, command.actorAccountId(), "STARTED",
+                    command.stepCode(), reserved.getExpectedEnd(), expectedEnd, now, command.correlationId());
+        } else {
+            assignmentId = UUID.randomUUID();
+            assignments.saveAndFlush(VisitCareAssignmentJpaEntity.inProgress(assignmentId, command.visitId(), doctorId,
+                    command.stepCode(), duration, now, expectedEnd));
+            audit.careAssignment(command.visitId(), assignmentId, command.actorAccountId(), "STARTED",
+                    command.stepCode(), null, expectedEnd, now, command.correlationId());
+        }
         return new CareStepAssignment(assignmentId, command.visitId(), doctorId, command.stepCode(), "IN_PROGRESS",
                 now, expectedEnd, null);
     }

@@ -10,7 +10,7 @@ import type { VisitListItem } from "../types/visitProgress";
 import { VisitList } from "./VisitList";
 
 // Ranh giới ngoài: URL của Next và mạng. Danh sách lượt chạy thật (listVisits lọc và chia trang); chỉ thay
-// apiRequest bằng các dòng dựng sẵn của GET /api/v1/me/visits. Hồ sơ đã gắn lấy từ kho hồ sơ giả.
+// apiRequest bằng trang dựng sẵn của GET /api/v1/me/visits/pages. Hồ sơ đã gắn lấy từ kho giả.
 const nav = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
@@ -36,7 +36,7 @@ function profileIdOf(patientCode: string): string {
 type RowPatch = Pick<VisitListItem, "visitId" | "status" | "visitDate"> &
   Partial<VisitListItem>;
 
-/** Một dòng của GET /api/v1/me/visits; người khám lấy từ hồ sơ đã gắn. */
+/** Một dòng của GET /api/v1/me/visits/pages; người khám lấy từ hồ sơ đã gắn. */
 function row(patientCode: string, patch: RowPatch): VisitListItem {
   const profile = getLinkedProfileRecords().find(
     (item) => item.patientCode === patientCode,
@@ -98,9 +98,31 @@ beforeEach(() => {
   resetLinkedProfilesMock();
   request.mockReset();
   request.mockImplementation(async (path: string) => {
-    if (path !== "/api/v1/me/visits")
+    const [pathname, query = ""] = path.split("?");
+    if (pathname !== "/api/v1/me/visits/pages")
       throw new Error(`đường dẫn không mong đợi: ${path}`);
-    return visitRows();
+    const params = new URLSearchParams(query);
+    const when = params.get("when");
+    const patientId = params.get("patientId");
+    const page = Number(params.get("page") ?? 0);
+    const size = Number(params.get("size") ?? 3);
+    const activeStatuses = new Set([
+      "WAITING_FOR_EXAMINATION",
+      "IN_EXAMINATION",
+      "AWAITING_CONCLUSION",
+    ]);
+    const filtered = visitRows().filter(
+      (visit) =>
+        (!patientId || visit.patientProfileId === patientId) &&
+        (when !== "active" || activeStatuses.has(visit.status)),
+    );
+    return {
+      items: filtered.slice(page * size, (page + 1) * size),
+      page,
+      size,
+      totalItems: filtered.length,
+      totalPages: filtered.length ? Math.ceil(filtered.length / size) : 0,
+    };
   });
 });
 
@@ -120,12 +142,15 @@ describe("VisitList", () => {
     );
   });
 
-  it("?tab=recent hiện mọi lượt trong danh sách, kể cả đã xong và đã rời đi", async () => {
+  it("?tab=recent phân trang danh sách, kể cả lượt đã xong và đã rời đi", async () => {
     nav.search = "tab=recent";
     render(<VisitList />);
 
-    await waitFor(() => expect(visitLinks()).toHaveLength(5));
+    await waitFor(() => expect(visitLinks()).toHaveLength(3));
     expect(visitLinks()).toContain("/portal/visits/vis-huy-left");
+    expect(screen.getByText("Trang 1/2")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+    await waitFor(() => expect(visitLinks()).toHaveLength(2));
     expect(visitLinks()).toContain("/portal/visits/vis-an-done");
   });
 

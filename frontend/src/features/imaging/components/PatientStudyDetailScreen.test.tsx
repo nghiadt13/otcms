@@ -53,7 +53,7 @@ describe("PatientStudyDetailScreen", () => {
         name: "X-quang khớp gối 2 tư thế",
       }),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Mở ảnh DICOM" }));
+    await user.click(screen.getByRole("button", { name: "Mở ảnh chụp chiếu" }));
     expect(viewer.createImagingViewerGrant).toHaveBeenCalledWith(
       "std-an-xray-1",
       "PATIENT_VIEW",
@@ -78,7 +78,7 @@ describe("PatientStudyDetailScreen", () => {
     render(<PatientStudyDetailScreen studyId="std-an-xray-1" />);
 
     await user.click(
-      await screen.findByRole("button", { name: "Mở ảnh DICOM" }),
+      await screen.findByRole("button", { name: "Mở ảnh chụp chiếu" }),
     );
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(assign).not.toHaveBeenCalled();

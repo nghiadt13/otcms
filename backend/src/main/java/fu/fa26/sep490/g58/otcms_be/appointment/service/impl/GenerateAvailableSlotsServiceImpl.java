@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.time.Instant;
 import java.time.Clock;
 import java.util.Set;
 
@@ -62,7 +63,15 @@ public class GenerateAvailableSlotsServiceImpl implements GenerateAvailableSlots
                         window.startInclusive(), window.endExclusive()).stream()
                 .map(schedule -> new DoctorSchedule(schedule.doctorProfileId(),
                         schedule.shifts().stream().map(interval -> new AvailabilityInterval(
-                                interval.startsAt(), interval.endsAt())).toList()))
+                                interval.startsAt(), interval.endsAt(),
+                                interval.slotDurationMinutes() == null ? properties.slotIntervalMinutes()
+                                        : interval.slotDurationMinutes(),
+                                interval.endBufferMinutes() == null ? properties.defaultEndBufferMinutes()
+                                        : interval.endBufferMinutes(),
+                                interval.shiftId(), interval.bookingPublished(), interval.blockedSlotStarts(),
+                                interval.slotCadenceAnchorAt())).toList(),
+                        schedule.unavailableIntervals().stream().map(interval ->
+                                new AvailabilityInterval(interval.startsAt(), interval.endsAt())).toList()))
                 .toList();
         var occupiedAppointments = appointments.findOccupiedIntervals(doctorIds,
                 window.startInclusive(), window.endExclusive(), request.serviceContext().excludedAppointmentId(),
@@ -72,7 +81,15 @@ public class GenerateAvailableSlotsServiceImpl implements GenerateAvailableSlots
                 .map(care -> new CareOccupancy(care.assignmentId(), care.doctorProfileId(), care.patientProfileId(),
                         care.linkedAppointmentId(), new AvailabilityInterval(care.startsAt(), care.endsAt())))
                 .toList();
+        Instant now = clock.instant();
         return engine.generate(request, window, properties.clinicTimeZone(), properties.slotIntervalMinutes(),
-                schedules, occupiedAppointments, occupiedCare);
+                        schedules, occupiedAppointments, occupiedCare).stream()
+                .filter(slot -> !slot.startTime().isBefore(now))
+                .toList();
+    }
+
+    @Override
+    public void lockShiftForBooking(java.util.UUID doctorProfileId, Instant startsAt, Instant occupiedUntil) {
+        staffSchedules.lockShiftForBooking(doctorProfileId, startsAt, occupiedUntil);
     }
 }

@@ -56,7 +56,7 @@ export function TimeSlotGrid({
             const selected = time.startAt === value;
             return (
               <Button
-                key={time.startAt}
+                key={`${time.startAt}|${time.shiftId ?? ""}`}
                 type="button"
                 variant={selected ? "secondary" : "outline"}
                 aria-pressed={selected}

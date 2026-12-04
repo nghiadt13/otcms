@@ -13,6 +13,7 @@ export const ADMIN_ROUTES = {
   payments: "/admin/payments",
   unpaidItems: "/admin/unpaid-items",
   refunds: "/admin/refunds",
+  shiftUnavailabilityRequests: "/admin/shift-unavailability-requests",
   reports: "/admin/reports",
   activityLogs: "/admin/activity-logs",
   account: "/admin/account",

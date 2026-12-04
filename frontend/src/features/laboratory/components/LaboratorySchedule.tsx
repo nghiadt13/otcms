@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { apiRequest } from "@/lib/api/client";
+import Link from "next/link";
 
 type Shift = {
   id: string;
@@ -91,6 +92,12 @@ export function LaboratorySchedule() {
             </p>
           </div>
         </div>
+        <Button
+          variant="outline"
+          render={<Link href="/laboratory/shift-requests" />}
+        >
+          Báo nghỉ / báo bận
+        </Button>
         <div className="flex flex-wrap items-end gap-2 md:shrink-0">
           <Button
             aria-label="Xem 7 ngày trước"
@@ -146,7 +153,9 @@ export function LaboratorySchedule() {
 
       <section className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-xl border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Ca trong khoảng đang xem</p>
+          <p className="text-sm text-muted-foreground">
+            Ca trong khoảng đang xem
+          </p>
           <p className="mt-1 text-2xl font-semibold">
             {loading || error ? "—" : orderedShifts.length}
           </p>
@@ -172,7 +181,9 @@ export function LaboratorySchedule() {
           </div>
         </div>
         {loading ? (
-          <p className="p-5" role="status">Đang tải lịch làm việc...</p>
+          <p className="p-5" role="status">
+            Đang tải lịch làm việc...
+          </p>
         ) : error ? (
           <div
             className="flex flex-wrap items-center justify-between gap-3 p-5"
@@ -217,7 +228,9 @@ export function LaboratorySchedule() {
                     </div>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-medium">{formatDate(shift.date)}</h3>
+                        <h3 className="font-medium">
+                          {formatDate(shift.date)}
+                        </h3>
                         <Badge
                           variant={status === "Hôm nay" ? "default" : "outline"}
                         >

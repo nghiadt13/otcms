@@ -10,6 +10,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class ImagingIdentityProperties {
     private Map<String, Map<String, UUID>> patientOwnerByIssuer = new HashMap<>();
     private Map<String, Map<String, UUID>> requestByAccessionIssuer = new HashMap<>();
+    /** Demo/local only: accept any structurally valid study without matching PatientID/Accession to the order. */
+    private boolean skipVerification;
+
+    public boolean isSkipVerification() { return skipVerification; }
+    public void setSkipVerification(boolean skipVerification) { this.skipVerification = skipVerification; }
 
     public Map<String, Map<String, UUID>> getPatientOwnerByIssuer() { return patientOwnerByIssuer; }
     public void setPatientOwnerByIssuer(Map<String, Map<String, UUID>> patientOwnerByIssuer) {

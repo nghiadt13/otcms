@@ -42,9 +42,6 @@ public interface BillingReadRepository extends Repository<InvoiceJpaEntity, UUID
         String getRefundReason();
         Instant getRefundedAt();
         UUID getRefundedByAccountId();
-        Instant getRefundRequestedAt();
-        UUID getRefundRequestedByAccountId();
-        String getRefundRequestNote();
         String getRefundNote();
     }
     String PAYMENT_SCOPE = """
@@ -68,14 +65,25 @@ public interface BillingReadRepository extends Repository<InvoiceJpaEntity, UUID
             @Param("fromTime") Instant from, @Param("toTime") Instant to, @Param("sourceType") String sourceType, Pageable pageable);
 
     String REFUNDS = " from InvoiceItemJpaEntity l, InvoiceJpaEntity i where i.id = l.invoiceId and l.refundStatus = :status";
-    /** Items waiting for / done with a manual refund (status REFUND_PENDING or REFUNDED), oldest invoice first. */
+    /** Items waiting for / done with a manual refund; active request ordering is supplied by AdminRequestService. */
     @Query(value = "select l.id as itemId, i.id as invoiceId, i.patientProfileId as patientId, i.invoiceNumber as invoiceNumber,"
             + " l.descriptionSnapshot as description, l.unitPriceSnapshot as unitPrice, l.quantity as quantity,"
             + " l.refundStatus as refundStatus, l.refundReason as refundReason, l.refundedAt as refundedAt,"
-            + " l.refundedByAccountId as refundedByAccountId, l.refundRequestedAt as refundRequestedAt,"
-            + " l.refundRequestedByAccountId as refundRequestedByAccountId, l.refundRequestNote as refundRequestNote,"
+            + " l.refundedByAccountId as refundedByAccountId,"
             + " l.refundNote as refundNote"
-            + REFUNDS + " order by case when l.refundRequestedAt is null then 1 else 0 end, i.issuedAt asc, l.lineNumber asc",
+            + REFUNDS
+            + " order by case when :requestedFirst = true and l.id in :requestedItemIds then 0 else 1 end,"
+            + " i.issuedAt asc, l.lineNumber asc",
+            countQuery = "select count(l.id)" + REFUNDS)
+    Page<RefundRow> requestedRefunds(@Param("status") String status,
+            @Param("requestedItemIds") Collection<UUID> requestedItemIds,
+            @Param("requestedFirst") boolean requestedFirst, Pageable pageable);
+
+    @Query(value = "select l.id as itemId, i.id as invoiceId, i.patientProfileId as patientId, i.invoiceNumber as invoiceNumber,"
+            + " l.descriptionSnapshot as description, l.unitPriceSnapshot as unitPrice, l.quantity as quantity,"
+            + " l.refundStatus as refundStatus, l.refundReason as refundReason, l.refundedAt as refundedAt,"
+            + " l.refundedByAccountId as refundedByAccountId, l.refundNote as refundNote"
+            + REFUNDS + " order by i.issuedAt asc, l.lineNumber asc",
             countQuery = "select count(l.id)" + REFUNDS)
     Page<RefundRow> refunds(@Param("status") String status, Pageable pageable);
 

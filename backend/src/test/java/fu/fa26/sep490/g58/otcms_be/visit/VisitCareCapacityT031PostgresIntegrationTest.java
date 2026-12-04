@@ -429,7 +429,7 @@ class VisitCareCapacityT031PostgresIntegrationTest {
     }
 
     @Test
-    void activeReservationBlocksCapabilityChangeAndDeactivationButAllowsLabelUpdate() throws Exception {
+    void activeReservationBlocksCapabilityChangeDeactivationAndActiveRoomLabelChange() throws Exception {
         mvc.perform(post("/api/v1/visits/{visitId}/care-assignments", visit)
                         .with(actor(doctorAccount, AccountRole.DOCTOR)).with(csrf())
                         .header("X-Correlation-ID", UUID.randomUUID().toString()).contentType("application/json")
@@ -445,11 +445,11 @@ class VisitCareCapacityT031PostgresIntegrationTest {
                         .with(actor(adminAccount, AccountRole.ADMIN)).with(csrf())
                         .header("X-Correlation-ID", UUID.randomUUID().toString()).contentType("application/json")
                         .content("{\"displayLabel\":\"Updated label\",\"capabilities\":[\"EXAM_ROOM\"]}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.displayLabel").value("Updated label"));
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("MSG-62"));
         mvc.perform(put("/api/v1/admin/visit-rooms/{roomId}", room)
                         .with(actor(adminAccount, AccountRole.ADMIN)).with(csrf())
                         .header("X-Correlation-ID", UUID.randomUUID().toString()).contentType("application/json")
-                        .content("{\"displayLabel\":\"Updated label\",\"capabilities\":[\"PROCEDURE_ROOM\"]}"))
+                        .content("{\"displayLabel\":\"T031 Exam Room\",\"capabilities\":[\"PROCEDURE_ROOM\"]}"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("MSG-64"));
         mvc.perform(delete("/api/v1/admin/visit-rooms/{roomId}", room)
                         .with(actor(adminAccount, AccountRole.ADMIN)).with(csrf())
