@@ -85,6 +85,8 @@ export const APP_MESSAGES: Record<string, string> = {
     "Tên hoặc mã phòng này đã được dùng cho phòng khác. Vui lòng chọn tên hoặc mã khác.",
   // Khu bệnh nhân (plan 261024-0512 phase 00), câu chữ theo R3 Drive.
   "MSG-17": "Thông tin hồ sơ chưa hợp lệ. Vui lòng kiểm tra và nhập lại.",
+  DEPENDENT_CITIZEN_ID_MATCHES_OWNER:
+    "Số CCCD của thành viên không được trùng với số CCCD của chủ tài khoản.",
   "MSG-21":
     "Không thể quản lý hồ sơ người phụ thuộc này. Vui lòng kiểm tra lại mối quan hệ chăm sóc.",
   "MSG-26": "Đã đặt lịch khám thành công.",

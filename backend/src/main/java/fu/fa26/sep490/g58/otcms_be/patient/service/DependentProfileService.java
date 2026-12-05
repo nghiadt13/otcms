@@ -5,6 +5,7 @@ import fu.fa26.sep490.g58.otcms_be.patient.model.dto.response.PatientProfileDeta
 import java.util.UUID;
 
 public interface DependentProfileService {
+    void validateDependentCitizenId(UUID actor, String nationalId);
     LinkResult add(UUID actor, AddDependentRequest request);
     LinkResult verify(UUID actor, UUID linkId, String code);
     LinkResult resend(UUID actor, UUID linkId);

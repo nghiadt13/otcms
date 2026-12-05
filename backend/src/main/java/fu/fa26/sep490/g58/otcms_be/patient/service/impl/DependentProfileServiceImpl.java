@@ -16,6 +16,7 @@ import fu.fa26.sep490.g58.otcms_be.auth.model.entity.enums.VerificationPurpose;
 import fu.fa26.sep490.g58.otcms_be.patient.repository.*;
 import fu.fa26.sep490.g58.otcms_be.patient.service.*;
 import java.time.*;
+import fu.fa26.sep490.g58.otcms_be.common.api.ErrorResponse.FieldError;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -60,6 +61,19 @@ public class DependentProfileServiceImpl implements DependentProfileService, Cou
         return deliver(Objects.requireNonNull(transactions.execute(status -> prepareAdd(actor, request))));
     }
 
+    @Override
+    public void validateDependentCitizenId(UUID actor, String nationalId) {
+        if (nationalId == null || !nationalId.matches("[0-9]{12}")) return;
+        boolean matchesOwner = profiles.findPatientProfile(actor)
+                .flatMap(profiles::findProfile)
+                .map(owner -> owner.nationalId() != null && nationalId.equals(owner.nationalId().strip()))
+                .orElse(false);
+        if (matchesOwner) {
+            throw new PatientProfileException("VALIDATION_FAILED",
+                    List.of(new FieldError("nationalId", "DEPENDENT_CITIZEN_ID_MATCHES_OWNER")));
+        }
+    }
+
     private PreparedLink prepareAdd(UUID actor, AddDependentRequest request) {
         requirePatient(actor);
         if (request == null || request.relationship() == null) throw invalid();
@@ -67,6 +81,7 @@ public class DependentProfileServiceImpl implements DependentProfileService, Cou
                 request.dateOfBirth(), request.gender(), null, request.nationalId(), request.identityDocumentType(),
                 0, false, true);
         guard.acquire();
+        validateDependentCitizenId(actor, input.nationalId());
         var candidates = profiles.matchDependent(input.fullName(), input.dateOfBirth(), input.nationalId());
         if (candidates.size() > 1) throw unavailable();
         Instant now = clock.instant();

@@ -78,7 +78,7 @@ class DependentAddOtpServiceTest {
 
         assertEquals("***@example.test", result.maskedEmail());
         verify(email).sendVerificationCode(eq("owner@example.test"), matches("[0-9]{6}"), eq(actor));
-        verifyNoInteractions(dependents);
+        verify(dependents, never()).add(any(), any());
         var row = saved.get(result.requestId());
         assertEquals("Phạm Văn Hải", row.getPayload().fullName());
         assertEquals("MALE", row.getPayload().gender());
@@ -91,7 +91,7 @@ class DependentAddOtpServiceTest {
 
         assertThrows(CareOtpInvalidException.class, () -> service.verify(actor, id[0], "000000"));
         assertEquals(1, saved.get(id[0]).getFailedAttempts());
-        verifyNoInteractions(dependents);
+        verify(dependents, never()).add(any(), any());
     }
 
     @Test void correctCodeAddsDependentOnceWithStoredDetails() {
@@ -150,7 +150,7 @@ class DependentAddOtpServiceTest {
         when(patients.isActivePatient(stranger)).thenReturn(true);
 
         assertThrows(CareRelationshipException.class, () -> service.verify(stranger, id[0], code));
-        verifyNoInteractions(dependents);
+        verify(dependents, never()).add(any(), any());
     }
 
     @Test void invalidDetailsFailBeforeAnyEmail() {

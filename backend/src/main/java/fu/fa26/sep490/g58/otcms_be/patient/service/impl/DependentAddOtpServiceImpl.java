@@ -126,6 +126,7 @@ public class DependentAddOtpServiceImpl implements DependentAddOtpService {
         UUID id = transactions.execute(status -> {
             guard.acquire();
             Instant now = clock.instant();
+            dependents.validateDependentCitizenId(actor, request.nationalId());
             // No cleanup job: each new request drops the actor's earlier details and any account's details expired
             // more than a day ago, so a recently expired request of someone else can still be resent.
             requests.clearStalePayloads(actor, now.minus(STALE_PAYLOAD_RETENTION));

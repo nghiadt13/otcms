@@ -100,6 +100,21 @@ class DependentProfileServiceImplTest {
     }
 
     @Test
+    void addRejectsAccountOwnersCitizenIdBeforeMatchingDependents() {
+        allowPatient();
+        when(profiles.findPatientProfile(actor)).thenReturn(Optional.of(ownProfileId));
+        when(profiles.findProfile(ownProfileId))
+                .thenReturn(Optional.of(profile(ownProfileId, actor, "CCCD", "012345678901")));
+
+        var error = assertThrows(fu.fa26.sep490.g58.otcms_be.patient.exception.PatientProfileException.class,
+                () -> service.add(actor, addRequest("CCCD", "012345678901")));
+
+        assertEquals("DEPENDENT_CITIZEN_ID_MATCHES_OWNER", error.fieldErrors().getFirst().code());
+        verify(profiles, never()).matchDependent(any(), any(), any());
+        verify(profiles, never()).create(any(), any());
+    }
+
+    @Test
     void addRejectsDuplicateNationalIdWhenCreatingNewDependent() {
         allowPatient();
         when(profiles.nationalIdTaken("012345678901", null)).thenReturn(true);
