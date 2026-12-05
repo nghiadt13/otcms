@@ -21,6 +21,8 @@ public class VisitReceptionReadRepository {
                     from queue_entries q
                     join visits v on v.id = q.visit_id and v.source = 'WALK_IN'
                     where q.stage = 'RECEPTION' and q.status = 'WAITING'
+                      and not exists (select 1 from queue_entries unpaid where unpaid.visit_id = v.id
+                          and unpaid.stage = 'EXAM' and unpaid.status = 'PENDING_PAYMENT')
                       and q.arrived_at >= :from and q.arrived_at < :to
                     union all
                     select q.id, q.visit_id, coalesce(v.checked_in_at, q.entered_at), q.status
@@ -96,6 +98,8 @@ public class VisitReceptionReadRepository {
                         join visits earlier_visit on earlier_visit.id = earlier.visit_id
                             and earlier_visit.source = 'WALK_IN'
                         where earlier.stage = 'RECEPTION' and earlier.status = 'WAITING'
+                          and not exists (select 1 from queue_entries unpaid where unpaid.visit_id = earlier.visit_id
+                              and unpaid.stage = 'EXAM' and unpaid.status = 'PENDING_PAYMENT')
                           and (earlier.arrived_at, earlier.id) < (current.arrived_at, current.id)
                           and earlier.arrived_at >= :from and earlier.arrived_at < :to) + 1
                 from queue_entries current

@@ -10,6 +10,9 @@ public interface PaymentGateway {
     GatewayLink createLink(GatewayPaymentCommand command);
     VerifiedGatewayEvent verifyWebhook(Object payload);
     GatewayPaymentStatus query(long orderCode);
+    default GatewayPaymentStatus cancel(long orderCode) {
+        throw new UnsupportedOperationException("Gateway cancellation is unavailable");
+    }
 
     record GatewayPaymentCommand(long orderCode, long amount, String description, UUID attemptId,
             Instant expiresAt, List<GatewayItem> items) { }

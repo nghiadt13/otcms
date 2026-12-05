@@ -133,7 +133,7 @@ public class VisitReceptionReadServiceImpl implements VisitReceptionReadService 
     private VisitProgressResponse progress(Object[] row) {
         // Q-09 (BR-29): an absent exam row has no number, so the reception position must not stand in for one.
         boolean examAbsent = "ABSENT".equals(row[10]);
-        boolean activeWalkInEntry = "WALK_IN".equals(row[2]) && row[6] != null && "WAITING".equals(row[7]) && !examAbsent;
+        boolean activeWalkInEntry = "WALK_IN".equals(row[2]) && row[6] != null && "WAITING".equals(row[7]) && !examAbsent && !"PENDING_PAYMENT".equals(row[10]);
         Integer position = null;
         if (activeWalkInEntry) {
             LocalDate clinicDate = instant(row[4]).atZone(booking.clinicTimeZone()).toLocalDate();

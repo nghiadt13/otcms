@@ -521,6 +521,38 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
+    public PaymentAttemptResponse cancelCounterQr(UUID attemptId, AuthenticatedAccount actor) {
+        requireRole(actor, AccountRole.RECEPTIONIST);
+        var attempt = attempts.findById(attemptId)
+                .orElseThrow(() -> new BillingException("PAYMENT_ATTEMPT_NOT_FOUND"));
+        authorizeInvoice(invoices.findById(attempt.getInvoiceId())
+                .orElseThrow(() -> new BillingException("INVOICE_NOT_FOUND")), actor);
+        if (attempt.getChannel() != PaymentChannel.COUNTER_QR) throw new BillingException("MSG-49");
+        if (attempt.getStatus() != PaymentAttemptStatus.PENDING) return mapper.toPaymentAttempt(attempt);
+
+        PaymentGateway.GatewayPaymentStatus providerStatus;
+        try {
+            var gateway = gateways.require(attempt.getProvider());
+            providerStatus = gateway.query(attempt.getProviderOrderCode());
+            if ("PENDING".equalsIgnoreCase(providerStatus.status()) && providerStatus.amountPaid() == 0) {
+                try {
+                    providerStatus = gateway.cancel(attempt.getProviderOrderCode());
+                } catch (RuntimeException cancellationFailure) {
+                    providerStatus = gateway.query(attempt.getProviderOrderCode());
+                }
+            }
+        } catch (RuntimeException exception) {
+            throw new BillingException("PAYMENT_RECONCILIATION_FAILED", exception);
+        }
+        if (attempt.getProviderOrderCode() != providerStatus.orderCode()
+                || attempt.getAmount().longValueExact() != providerStatus.amount()
+                || (!"PAID".equalsIgnoreCase(providerStatus.status()) && providerStatus.amountPaid() != 0)) {
+            throw new BillingException("PAYMENT_RECONCILIATION_FAILED");
+        }
+        return applyProviderStatus(attemptId, providerStatus);
+    }
+
+    @Override
     public PaymentAttemptResponse reconcile(UUID attemptId, AuthenticatedAccount actor) {
         if (actor == null) throw new BillingException("ACCESS_DENIED");
         PaymentAttemptJpaEntity attempt = attempts.findById(attemptId)

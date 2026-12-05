@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { isApiError } from "@/lib/api/apiError";
+import { listReceptionExamQueue } from "@/lib/api/examQueueApi";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import {
@@ -123,7 +125,7 @@ export function WalkInVisitForm({
     !loadError &&
     slots.length === 0;
   const canSubmit =
-    !busy && doctorId !== "" && serviceId !== "" && selectedSlot !== undefined;
+    !busy && !unpaidVisit && doctorId !== "" && serviceId !== "" && selectedSlot !== undefined;
 
   async function submit() {
     if (!canSubmit) return;
@@ -164,6 +166,27 @@ export function WalkInVisitForm({
         setFeeDue({ visitId: visit.visitId, serviceId });
       }
     } catch (cause) {
+      if (isApiError(cause) && cause.errorCode === "PATIENT_HAS_OPEN_VISIT") {
+        try {
+          const queue = await listReceptionExamQueue();
+          const existing = queue.items.find(
+            (item) =>
+              item.patientProfileId === patientProfileId &&
+              item.source === "WALK_IN" &&
+              item.examStatus === "PENDING_PAYMENT",
+          );
+          if (existing?.serviceId) {
+            setUnpaidVisit(true);
+            setFeeDue({
+              visitId: existing.visitId,
+              serviceId: existing.serviceId,
+            });
+            return;
+          }
+        } catch {
+          // Keep the original conflict if the existing visit cannot be loaded.
+        }
+      }
       setError(checkInErrorText(cause));
     } finally {
       setBusy(false);

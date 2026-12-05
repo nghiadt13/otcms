@@ -73,6 +73,12 @@ public class PaymentController {
         return payments.getAttempt(attemptId, actor);
     }
 
+    @PostMapping("/payment-attempts/{attemptId}/counter-qr-cancellation")
+    public PaymentAttemptResponse cancelCounterQr(@PathVariable UUID attemptId,
+            @AuthenticationPrincipal AuthenticatedAccount actor) {
+        return payments.cancelCounterQr(attemptId, actor);
+    }
+
     @PostMapping("/payment-attempts/{attemptId}/reconciliation")
     public PaymentAttemptResponse reconcile(@PathVariable UUID attemptId,
             @AuthenticationPrincipal AuthenticatedAccount actor) {

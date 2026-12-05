@@ -439,6 +439,44 @@ describe("CheckInDialog (tiếp nhận tại quầy)", () => {
     },
   );
 
+  it("walk-in: mở lại thu phí của lượt chưa thanh toán sau khi tải lại", async () => {
+    const user = userEvent.setup();
+    const base = request.getMockImplementation()!;
+    request.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path === "/api/v1/visits/walk-ins" && init?.method === "POST") {
+        throw new ApiError(409, { errorCode: "PATIENT_HAS_OPEN_VISIT" });
+      }
+      if (path === "/api/v1/exam-queue") {
+        return {
+          items: [
+            {
+              patientProfileId: "pat-1",
+              visitId: "v-walk",
+              source: "WALK_IN",
+              examStatus: "PENDING_PAYMENT",
+              serviceId: "svc-kham",
+            },
+          ],
+        };
+      }
+      return base(path, init);
+    });
+    renderDialog();
+
+    await user.click(
+      screen.getByRole("button", { name: "Xác minh hồ sơ bệnh nhân" }),
+    );
+    await chooseWalkInSlot(user);
+    await user.click(
+      screen.getByRole("button", { name: "Tạo lượt khám trực tiếp" }),
+    );
+
+    expect(
+      await screen.findByRole("dialog", { name: "Thu phí khám" }),
+    ).toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
   it("walk-in: chọn dịch vụ, bác sĩ, ca và slot còn trống rồi thu phí", async () => {
     const user = userEvent.setup();
     renderDialog();

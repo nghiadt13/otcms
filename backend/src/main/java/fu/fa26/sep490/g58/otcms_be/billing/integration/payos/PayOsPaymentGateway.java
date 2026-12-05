@@ -64,7 +64,15 @@ public class PayOsPaymentGateway implements PaymentGateway {
 
     @Override
     public GatewayPaymentStatus query(long orderCode) {
-        PaymentLink payment = payOS.paymentRequests().get(orderCode);
+        return statusOf(payOS.paymentRequests().get(orderCode));
+    }
+
+    @Override
+    public GatewayPaymentStatus cancel(long orderCode) {
+        return statusOf(payOS.paymentRequests().cancel(orderCode, "Customer switched payment method"));
+    }
+
+    private static GatewayPaymentStatus statusOf(PaymentLink payment) {
         String reference = payment.getTransactions() == null || payment.getTransactions().isEmpty()
                 ? null : payment.getTransactions().getFirst().getReference();
         return new GatewayPaymentStatus(payment.getStatus().getValue(), payment.getOrderCode(),

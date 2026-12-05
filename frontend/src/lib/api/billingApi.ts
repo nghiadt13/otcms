@@ -260,6 +260,13 @@ export function getPayOsAttempt(
   );
 }
 
+export function cancelCounterQrAttempt(attemptId: string): Promise<PayOsPaymentAttempt> {
+  return apiRequest<PayOsPaymentAttempt>(
+    `/api/v1/payment-attempts/${encodeURIComponent(attemptId)}/counter-qr-cancellation`,
+    { method: "POST" },
+  );
+}
+
 export function reconcilePayOsAttempt(
   attemptId: string,
   signal?: AbortSignal,

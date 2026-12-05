@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import {
+  cancelCounterQrAttempt,
   createCounterQrAttempt,
   createClinicalVisitCounterQrAttempt,
   recordCounterPayment,
@@ -79,11 +80,12 @@ export function CounterPaymentForm({
 
   function idempotencyKey(fingerprint: string, renew = false): string {
     // Giữ một khóa cho cùng một lần thu (kể cả khi thử lại sau lỗi mạng hoặc mở lại form).
-    if (!renew && key.current.fingerprint === fingerprint) return key.current.value;
+    if (!renew && key.current.fingerprint === fingerprint)
+      return key.current.value;
     let value = crypto.randomUUID();
     try {
       const slot = `otcms:counter-payment:${fingerprint}`;
-      value = renew ? value : sessionStorage.getItem(slot) ?? value;
+      value = renew ? value : (sessionStorage.getItem(slot) ?? value);
       sessionStorage.setItem(slot, value);
     } catch {
       /* Khóa trong bộ nhớ vẫn ổn định khi không có sessionStorage. */
@@ -93,7 +95,7 @@ export function CounterPaymentForm({
   }
 
   async function pay() {
-    if (!valid || busy.current) return;
+    if (!valid || qrAttempt || busy.current) return;
     busy.current = true;
     setPending(true);
     setError("");
@@ -111,11 +113,7 @@ export function CounterPaymentForm({
               selected,
               paymentKey,
             )
-          : await recordCounterPayment(
-              invoice.id,
-              selected,
-              paymentKey,
-            );
+          : await recordCounterPayment(invoice.id, selected, paymentKey);
         await onPaid(attempt.id);
       } else {
         setQrAttempt(
@@ -125,20 +123,66 @@ export function CounterPaymentForm({
                 selected,
                 paymentKey,
               )
-            : await createCounterQrAttempt(
-                invoice.id,
-                selected,
-                paymentKey,
-              ),
+            : await createCounterQrAttempt(invoice.id, selected, paymentKey),
         );
       }
     } catch (cause) {
+      if (
+        method === "COUNTER_QR" &&
+        isApiError(cause) &&
+        cause.errorCode === "GATEWAY_UNAVAILABLE"
+      ) {
+        setError(
+          "Hiện không tạo được mã QR PayOS. Vui lòng thử lại sau hoặc chọn Tiền mặt tại quầy.",
+        );
+        return;
+      }
       // Lỗi có mã MSG thì hiện đúng mã. Lỗi mạng: không biết giao dịch đã ghi hay chưa → MSG-52.
       setError(
         isApiError(cause)
           ? messageFromError(cause)
           : formatAppMessage("MSG-52"),
       );
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+
+  async function returnToPaymentMethods() {
+    if (!qrAttempt || busy.current) return;
+    busy.current = true;
+    setPending(true);
+    setError("");
+    try {
+      const latest =
+        qrAttempt.status === "PENDING"
+          ? await cancelCounterQrAttempt(qrAttempt.id)
+          : qrAttempt;
+      if (latest.status === "CONFIRMED") {
+        await onPaid(latest.id);
+        return;
+      }
+      if (!["FAILED", "CANCELLED", "EXPIRED"].includes(latest.status)) {
+        setError(
+          "Chưa xác nhận được mã QR đã đóng. Vui lòng kiểm tra trạng thái trước khi đổi cách thu.",
+        );
+        return;
+      }
+      setLineItems((current) =>
+        current.map((item) =>
+          selected.includes(item.id) && item.status === "PAYMENT_PENDING"
+            ? { ...item, status: "PENDING" }
+            : item,
+        ),
+      );
+      setMethod("CASH");
+      setReceived(false);
+      setLocalBlockedReason(null);
+      renewQrKeyOnOpen.current = true;
+      setQrAttempt(null);
+    } catch (cause) {
+      setError(messageFromError(cause));
     } finally {
       busy.current = false;
       setPending(false);
@@ -276,6 +320,26 @@ export function CounterPaymentForm({
             onAttemptChange={setQrAttempt}
             onConfirmed={(paymentId) => void onPaid(paymentId)}
           />
+        ) : null}
+        {qrAttempt &&
+        ["PENDING", "FAILED", "CANCELLED", "EXPIRED"].includes(
+          qrAttempt.status,
+        ) ? (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending}
+            onClick={() => void returnToPaymentMethods()}
+          >
+            {pending
+              ? "Đang kiểm tra mã QR..."
+              : "Quay lại phương thức thanh toán"}
+          </Button>
+        ) : null}
+        {qrAttempt && error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
         ) : null}
         {qrAttempt &&
         ["FAILED", "CANCELLED", "EXPIRED"].includes(qrAttempt.status) ? (
