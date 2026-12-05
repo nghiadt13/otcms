@@ -91,7 +91,7 @@ class ResultSheetControllerTest {
         mvc.perform(get(path()).with(actor(AccountRole.ADMIN, UUID.randomUUID()))).andExpect(status().isForbidden());
         mvc.perform(get(path()).with(actor(AccountRole.PATIENT, patientAccount))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.items").isArray()).andExpect(header().string("Cache-Control", "no-store"));
-        mvc.perform(get(path()).with(actor(AccountRole.RECEPTIONIST, receptionist))).andExpect(status().isOk());
+        mvc.perform(get(path()).with(actor(AccountRole.RECEPTIONIST, receptionist))).andExpect(status().isForbidden());
         mvc.perform(get(path()).with(actor(AccountRole.DOCTOR, doctorAccount))).andExpect(status().isOk());
         when(patients.canAccess(patientAccount, patient)).thenReturn(false);
         mvc.perform(get(path()).with(actor(AccountRole.PATIENT, patientAccount))).andExpect(status().isForbidden())

@@ -103,7 +103,8 @@ class ClinicalMedicalDocumentControllerTest {
     }
     @Test void receptionUploadsReadsClinicReportsButCannotUpdateOrRelease() throws Exception {
         mvc.perform(upload(metadata(), MedicalDocumentFixture.pdf("reception")).with(actor(AccountRole.RECEPTIONIST)).with(csrf())).andExpect(status().isCreated());
-        mvc.perform(get(item()).with(actor(AccountRole.RECEPTIONIST))).andExpect(status().isOk());
+        mvc.perform(get(item()).with(actor(AccountRole.RECEPTIONIST))).andExpect(status().isForbidden());
+        mvc.perform(get(item() + "/content").with(actor(AccountRole.RECEPTIONIST))).andExpect(status().isForbidden());
         mvc.perform(update("{\"title\":\"bad\",\"version\":1}", null).with(actor(AccountRole.RECEPTIONIST)).with(csrf())).andExpect(status().isForbidden());
         mvc.perform(post(mutation() + "/release").contentType("application/json").content("{\"version\":1}").with(actor(AccountRole.RECEPTIONIST)).with(csrf())).andExpect(status().isForbidden());
         when(f.receptionists.isActiveReceptionistAccount(f.receptionistAccountId)).thenReturn(false);

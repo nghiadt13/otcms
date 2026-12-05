@@ -25,8 +25,6 @@ const resolveReceptionNotificationHref: NotificationRecordHrefResolver = (
       return "/reception/appointments";
     case "VISIT":
       return "/reception/visits";
-    case "VISIT_RESULT":
-      return "/reception/results";
     case "PAYMENT":
       return "/reception/payment-history";
     case "SHIFT_REQUEST":

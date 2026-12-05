@@ -43,8 +43,7 @@ public class ClinicalMedicalDocumentAccess {
     }
     public Scope read(AuthenticatedAccount actor, UUID visitId) {
         requireActor(actor);
-        if (actor.accountRole() != AccountRole.DOCTOR && actor.accountRole() != AccountRole.RECEPTIONIST && actor.accountRole() != AccountRole.PATIENT) throw error("MSG-40");
-        if (actor.accountRole() == AccountRole.RECEPTIONIST && !receptionists.isActiveReceptionistAccount(actor.accountId())) throw error("MSG-40");
+        if (actor.accountRole() != AccountRole.DOCTOR && actor.accountRole() != AccountRole.PATIENT) throw error("MSG-40");
         if (visitId == null) throw error("MSG-39");
         var visit = visits.findClinicalCareContext(visitId).orElseThrow(() -> error("MSG-41"));
         if (!visitId.equals(visit.visitId()) || visit.patientProfileId() == null) throw error("MSG-41");
@@ -55,13 +54,13 @@ public class ClinicalMedicalDocumentAccess {
                     && !care.hasCurrentCare(doctorId, visit.patientProfileId())) throw error("MSG-40");
             return new Scope(visitId, visit.patientProfileId(), doctorId, AccountRole.DOCTOR);
         }
-        if (actor.accountRole() == AccountRole.RECEPTIONIST && !visit.visitOpen()) throw error("MSG-42");
         if (actor.accountRole() == AccountRole.PATIENT && !patients.canAccess(actor.accountId(), visit.patientProfileId())) throw error("MSG-40");
         return new Scope(visitId, visit.patientProfileId(), null, actor.accountRole());
     }
-    /** Closed result sheets remain available to authorized staff and patients. */
+    /** Closed result sheets remain available to authorized doctors and patients. */
     public Scope resultSheet(AuthenticatedAccount actor, UUID visitId, boolean requireClosed) {
         requireActor(actor);
+        if (actor.accountRole() != AccountRole.DOCTOR && actor.accountRole() != AccountRole.PATIENT) throw error("MSG-40");
         if (visitId == null) throw error("MSG-39");
         var visit = visitSources.find(visitId).orElseThrow(() -> error("MSG-41"));
         if (!"CLOSED".equals(visit.status())) {
@@ -71,10 +70,6 @@ public class ClinicalMedicalDocumentAccess {
         if (actor.accountRole() == AccountRole.PATIENT) {
             if (!patients.canAccess(actor.accountId(), visit.patientProfileId())) throw error("MSG-40");
             return new Scope(visitId, visit.patientProfileId(), null, AccountRole.PATIENT);
-        }
-        if (actor.accountRole() == AccountRole.RECEPTIONIST) {
-            if (!receptionists.isActiveReceptionistAccount(actor.accountId())) throw error("MSG-40");
-            return new Scope(visitId, visit.patientProfileId(), null, AccountRole.RECEPTIONIST);
         }
         if (actor.accountRole() == AccountRole.DOCTOR) {
             UUID doctorId = doctors.requireDoctorProfile(actor);
@@ -110,7 +105,12 @@ public class ClinicalMedicalDocumentAccess {
         requireActor(actor);
         if (actor.accountRole() == AccountRole.DOCTOR) return doctor(actor, visitId);
         if (actor.accountRole() != AccountRole.RECEPTIONIST) throw error("MSG-40");
-        return read(actor, visitId);
+        if (!receptionists.isActiveReceptionistAccount(actor.accountId())) throw error("MSG-40");
+        if (visitId == null) throw error("MSG-39");
+        var visit = visits.findClinicalCareContext(visitId).orElseThrow(() -> error("MSG-41"));
+        if (!visitId.equals(visit.visitId()) || visit.patientProfileId() == null) throw error("MSG-41");
+        if (!visit.visitOpen()) throw error("MSG-42");
+        return new Scope(visitId, visit.patientProfileId(), null, AccountRole.RECEPTIONIST);
     }
     private static void requireActor(AuthenticatedAccount actor) {
         if (actor == null || actor.accountId() == null || actor.accountRole() == null) throw error("MSG-40");

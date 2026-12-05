@@ -16,7 +16,7 @@ vi.mock("./ReceptionProvider", () => ({
 beforeEach(() => {
   request.mockReset();
 });
-it("opens a real closed visit and loads its result sheets", async () => {
+it("shows administrative progress without requesting result sheets", async () => {
   request.mockImplementation((path: string) => {
     if (path.includes("/progress"))
       return Promise.resolve({
@@ -29,17 +29,6 @@ it("opens a real closed visit and loads its result sheets", async () => {
         peopleAhead: null,
         beingCalled: false,
         serviceOrders: [],
-      });
-    if (path.endsWith("/result-sheets"))
-      return Promise.resolve({
-        items: [
-          {
-            documentId: "doc-1",
-            version: 1,
-            status: "ACTIVE",
-            releasedAt: null,
-          },
-        ],
       });
     return Promise.resolve({
       items: [
@@ -57,10 +46,11 @@ it("opens a real closed visit and loads its result sheets", async () => {
   render(<VisitScreen />);
   expect(await screen.findByText("An")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Tiến trình" }));
+  expect(await screen.findByRole("dialog")).toBeInTheDocument();
   expect(
-    await screen.findByRole("button", { name: "Xem / in PDF" }),
-  ).toBeInTheDocument();
-  expect(request).toHaveBeenCalledWith("/api/v1/visits/visit-1/result-sheets", {
-    signal: expect.any(AbortSignal),
-  });
+    screen.queryByRole("button", { name: "Xem / in PDF" }),
+  ).not.toBeInTheDocument();
+  expect(
+    request.mock.calls.some(([path]) => path.endsWith("/result-sheets")),
+  ).toBe(false);
 });

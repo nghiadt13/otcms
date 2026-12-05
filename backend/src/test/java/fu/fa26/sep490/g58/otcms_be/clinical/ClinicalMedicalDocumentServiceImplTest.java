@@ -36,14 +36,15 @@ class ClinicalMedicalDocumentServiceImplTest {
         f.exists = true; f.allowed = false; error("MSG-42", f::uploadReport);
         verifyNoInteractions(f.documents, f.contents);
     }
-    @Test void receptionistCanAddButCannotCorrectOrReleaseAndOnlyReadsClinicReports() {
+    @Test void receptionistCanUploadButCannotReadCorrectOrRelease() {
         var outside = f.service.upload(f.receptionist(), f.visitId, ClinicalMedicalDocumentType.EXTERNAL_REFERRAL, "Referral", f.file("outside"));
         var clinic = f.service.upload(f.receptionist(), f.visitId, ClinicalMedicalDocumentType.CLINIC_EXAMINATION_REPORT, "Clinic", f.file("clinic"));
-        assertEquals(1, f.service.list(f.receptionist(), f.visitId).size()); assertEquals(clinic.id(), f.service.get(f.receptionist(), clinic.id()).id());
+        error("MSG-40", () -> f.service.list(f.receptionist(), f.visitId));
+        error("MSG-40", () -> f.service.get(f.receptionist(), clinic.id()));
         error("MSG-40", () -> f.service.get(f.receptionist(), outside.id()));
         error("MSG-40", () -> f.service.update(f.receptionist(), f.visitId, clinic.id(), 1L, "Other", null));
         error("MSG-40", () -> f.service.release(f.receptionist(), f.visitId, clinic.id(), 1L));
-        f.open = false; assertEquals(clinic.id(), f.service.get(f.receptionist(), clinic.id()).id());
+        f.open = false; error("MSG-40", () -> f.service.content(f.receptionist(), clinic.id()));
     }
     @Test void inactiveReceptionistAndNonUploadRolesCannotAddDocuments() {
         when(f.receptionists.isActiveReceptionistAccount(f.receptionistAccountId)).thenReturn(false);

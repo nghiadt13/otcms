@@ -20,7 +20,7 @@ public class ResultSheetController {
     public ResultSheetController(ResultSheetQueryService sheets) { this.sheets = sheets; }
 
     @GetMapping("/api/v1/visits/{visitId}/result-sheets")
-    @PreAuthorize("hasAnyAuthority('ROLE_DOCTOR','ROLE_RECEPTIONIST','ROLE_PATIENT')")
+    @PreAuthorize("hasAnyAuthority('ROLE_DOCTOR','ROLE_PATIENT')")
     public ResponseEntity<Map<String, List<ResultSheet>>> list(@PathVariable UUID visitId,
             @AuthenticationPrincipal AuthenticatedAccount account, HttpServletRequest request) {
         return response(sheets.list(account, visitId), request);

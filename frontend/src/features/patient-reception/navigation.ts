@@ -101,13 +101,6 @@ export const receptionNavigation = [
     group: "Thanh toán",
   },
   {
-    section: "results",
-    title: "Phiếu kết quả khám",
-    description: "Mở và in phiếu kết quả đã được hệ thống phát hành.",
-    icon: FileCheck2,
-    group: "Tra cứu",
-  },
-  {
     section: "rooms",
     title: "Phòng và tình trạng",
     description: "Xem phòng hoạt động, dịch vụ hỗ trợ và số người đang chờ.",
@@ -154,7 +147,6 @@ const LIVE_RECEPTION_SECTIONS: ReadonlySet<ReceptionSection> =
     "payments",
     "payment-history",
     "refunds",
-    "results",
     "rooms",
     "services",
     "notifications",

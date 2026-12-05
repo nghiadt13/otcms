@@ -73,7 +73,6 @@ public class ClinicalMedicalDocumentServiceImpl implements ClinicalMedicalDocume
         var scope = access.read(actor, visitId);
         var result = switch (scope.role()) {
             case PATIENT -> documents.findByVisitIdAndReleasedAtIsNotNullOrderByCreatedAtDescIdDesc(visitId);
-            case RECEPTIONIST -> documents.findByVisitIdAndDocumentTypeOrderByCreatedAtDescIdDesc(visitId, ClinicalMedicalDocumentType.CLINIC_EXAMINATION_REPORT);
             default -> documents.findByVisitIdOrderByCreatedAtDescIdDesc(visitId);
         };
         boolean patientSeesResult = scope.role() != AccountRole.PATIENT || access.isClosed(visitId);
@@ -102,7 +101,6 @@ public class ClinicalMedicalDocumentServiceImpl implements ClinicalMedicalDocume
     }
     private void requireVisible(ClinicalMedicalDocumentJpaEntity document, Scope scope) {
         if (scope.role() == AccountRole.PATIENT && document.getReleasedAt() == null) throw error("MSG-41");
-        if (scope.role() == AccountRole.RECEPTIONIST && document.getDocumentType() != ClinicalMedicalDocumentType.CLINIC_EXAMINATION_REPORT) throw error("MSG-40");
     }
     private void requireLink(ClinicalMedicalDocumentJpaEntity document, Scope scope) {
         if (!scope.visitId().equals(document.getVisitId()) || !scope.patientId().equals(document.getPatientProfileId())) throw error("MSG-41");

@@ -21,7 +21,6 @@ import {
   searchReceptionPatients,
   type ReceptionPatient,
 } from "../api/receptionLiveApi";
-import { VisitResultSheets } from "./VisitResultSheets";
 
 type Visit = {
   visitId: string;
@@ -133,7 +132,6 @@ export function VisitDetail({
               <p>Chưa có chỉ định.</p>
             )}
           </section>
-          {v.status === "CLOSED" && <VisitResultSheets visitId={v.visitId} />}
         </>
       )}
     </FormModal>
@@ -166,7 +164,7 @@ export function VisitScreen() {
     <>
       <PageHeader
         title="Tiến trình lượt khám"
-        description="Theo dõi tiến trình và mở phiếu kết quả của lượt khám."
+        description="Theo dõi trạng thái và tiến trình của lượt khám."
       />
       <form
         className="mb-4 flex flex-wrap items-end gap-3"

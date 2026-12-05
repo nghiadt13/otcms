@@ -43,18 +43,18 @@ public class ClinicalMedicalDocumentController {
         return response(200, documents.release(account, visitId, documentId, body.version()), request);
     }
     @GetMapping("/api/v1/visits/{visitId}/medical-documents")
-    @PreAuthorize("hasAnyAuthority('ROLE_DOCTOR','ROLE_RECEPTIONIST','ROLE_PATIENT')")
+    @PreAuthorize("hasAnyAuthority('ROLE_DOCTOR','ROLE_PATIENT')")
     public ResponseEntity<Map<String, List<DocumentView>>> list(@PathVariable UUID visitId,
             @AuthenticationPrincipal AuthenticatedAccount account, HttpServletRequest request) {
         return response(200, Map.of("items", documents.list(account, visitId)), request);
     }
     @GetMapping("/api/v1/medical-documents/{documentId}")
-    @PreAuthorize("hasAnyAuthority('ROLE_DOCTOR','ROLE_RECEPTIONIST','ROLE_PATIENT')")
+    @PreAuthorize("hasAnyAuthority('ROLE_DOCTOR','ROLE_PATIENT')")
     public ResponseEntity<DocumentView> get(@PathVariable UUID documentId, @AuthenticationPrincipal AuthenticatedAccount account, HttpServletRequest request) {
         return response(200, documents.get(account, documentId), request);
     }
     @GetMapping("/api/v1/medical-documents/{documentId}/content")
-    @PreAuthorize("hasAnyAuthority('ROLE_DOCTOR','ROLE_RECEPTIONIST','ROLE_PATIENT')")
+    @PreAuthorize("hasAnyAuthority('ROLE_DOCTOR','ROLE_PATIENT')")
     public ResponseEntity<byte[]> content(@PathVariable UUID documentId, @AuthenticationPrincipal AuthenticatedAccount account, HttpServletRequest request) {
         var result = documents.content(account, documentId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())

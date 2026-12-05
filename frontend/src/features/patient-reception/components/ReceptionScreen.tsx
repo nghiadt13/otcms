@@ -14,7 +14,6 @@ import { QueueScreen } from "./QueueScreen";
 import { PaymentHistoryScreen } from "./PaymentHistoryScreen";
 import { PaymentItemsScreen } from "./PaymentItemsScreen";
 import { VisitScreen } from "./LiveVisitScreens";
-import { LiveResultScreen } from "./LiveResultScreen";
 import { ReferenceScreen } from "./ReferenceScreens";
 import { ClinicalRoundOrdersScreen } from "./ClinicalRoundOrdersScreen";
 import { StaffRoomsScreen } from "@/components/rooms/StaffRoomsScreen";
@@ -53,8 +52,6 @@ export function ReceptionScreen({
       return <PaymentItemsScreen />;
     case "payment-history":
       return <PaymentHistoryScreen />;
-    case "results":
-      return <LiveResultScreen />;
     case "rooms":
       return <StaffRoomsScreen />;
     case "services":

@@ -20,7 +20,6 @@ const LIVE_SECTIONS: ReceptionSection[] = [
   "payment-history",
   "refunds",
   "rooms",
-  "results",
   "services",
   "notifications",
   "account",
@@ -36,6 +35,9 @@ afterEach(() => {
 });
 
 describe("receptionNavigation", () => {
+  it("không có trang phiếu kết quả khám cho lễ tân", () => {
+    expect(ALL_SECTIONS).not.toContain("results");
+  });
   it("Chờ hoàn tiền nằm trong nhóm Thanh toán và mở tại /reception/refunds", () => {
     const item = receptionNavigation.find(
       (entry) => entry.section === "refunds",
