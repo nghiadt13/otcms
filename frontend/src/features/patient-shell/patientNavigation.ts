@@ -2,6 +2,7 @@ import {
   Activity,
   CalendarDays,
   FileText,
+  History,
   Pill,
   ScanLine,
   Star,
@@ -49,6 +50,12 @@ export const PATIENT_NAV_ITEMS: readonly PatientNavItem[] = [
     label: "Lượt khám hôm nay",
     href: PATIENT_ROUTES.visits,
     icon: Activity,
+    group: "Khám bệnh",
+  },
+  {
+    label: "Lịch sử khám bệnh",
+    href: PATIENT_ROUTES.visitHistory,
+    icon: History,
     group: "Khám bệnh",
   },
   {

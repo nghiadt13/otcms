@@ -22,6 +22,7 @@ const AREA_PATHS: ReadonlySet<string> = new Set([
   PATIENT_ROUTES.appointments,
   PATIENT_ROUTES.visits,
   PATIENT_ROUTES.results,
+  PATIENT_ROUTES.visitHistory,
   PATIENT_ROUTES.images,
   PATIENT_ROUTES.reviews,
   PATIENT_ROUTES.prescriptions,

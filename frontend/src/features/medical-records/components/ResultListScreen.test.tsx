@@ -26,6 +26,24 @@ afterEach(() => {
 });
 
 describe("ResultListScreen", () => {
+  it("lịch sử khám chỉ hiện lượt có kết quả và mở được kết quả đã lưu", async () => {
+    render(<ResultListScreen historyOnly />);
+
+    expect(
+      screen.getByRole("heading", { name: "Lịch sử khám bệnh" }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("link", {
+        name: /^Xem kết quả.*Khám chỉnh hình tổng quát/,
+      }),
+    ).toHaveAttribute("href", "/portal/results/vis-an-done");
+    expect(screen.getAllByRole("article")).toHaveLength(3);
+    expect(
+      screen.queryByText("Kết quả chưa được hoàn tất"),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+  });
+
   it("liệt kê lượt của mọi hồ sơ, mỗi dòng nói rõ người khám và quan hệ", async () => {
     render(<ResultListScreen />);
     expect(

@@ -11,6 +11,7 @@ export const PATIENT_ROUTES = {
   visitDetail: (visitId: string) => `/portal/visits/${enc(visitId)}`,
 
   results: "/portal/results",
+  visitHistory: "/portal/visit-history",
   resultDetail: (visitId: string) => `/portal/results/${enc(visitId)}`,
 
   prescriptions: "/portal/prescriptions",
