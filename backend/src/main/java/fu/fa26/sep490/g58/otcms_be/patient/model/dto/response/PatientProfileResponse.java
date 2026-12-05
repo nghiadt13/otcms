@@ -8,6 +8,7 @@ public class PatientProfileResponse {
     private final String fullName;
     private final String phoneCanonical;
     private final LocalDate dateOfBirth;
+    private String patientCode;
     public PatientProfileResponse(UUID patientProfileId, String fullName, String phoneCanonical, LocalDate dateOfBirth) {
         this.patientProfileId = patientProfileId;
         this.fullName = fullName;
@@ -22,4 +23,6 @@ public class PatientProfileResponse {
     public String phoneCanonical() { return phoneCanonical; }
     public LocalDate getDateOfBirth() { return dateOfBirth; }
     public LocalDate dateOfBirth() { return dateOfBirth; }
+    public String getPatientCode() { return patientCode; }
+    public PatientProfileResponse withPatientCode(String value) { this.patientCode = value; return this; }
 }

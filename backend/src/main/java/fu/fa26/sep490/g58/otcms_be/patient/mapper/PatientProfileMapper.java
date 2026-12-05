@@ -9,7 +9,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class PatientProfileMapper {
     public PatientProfileResponse toResponse(PatientProfile profile) {
-        return new PatientProfileResponse(profile.id(), profile.fullName(), profile.phoneCanonical(), profile.dateOfBirth());
+        return new PatientProfileResponse(profile.id(), profile.fullName(), profile.phoneCanonical(), profile.dateOfBirth())
+                .withPatientCode(profile.patientCode());
     }
     public PatientProfileSummaryResponse toSummary(PatientProfile profile) {
         return new PatientProfileSummaryResponse(profile.id(), profile.fullName(), profile.phoneCanonical(),
