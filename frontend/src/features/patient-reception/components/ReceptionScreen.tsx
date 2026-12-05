@@ -53,7 +53,7 @@ export function ReceptionScreen({
     case "payment-history":
       return <PaymentHistoryScreen />;
     case "rooms":
-      return <StaffRoomsScreen />;
+      return <StaffRoomsScreen showOccupants hideReceptionCounters />;
     case "services":
       return <ReferenceScreen />;
     case "notifications":
