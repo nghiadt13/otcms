@@ -25,7 +25,7 @@ export function IntakeAppointmentDetail({
     appointment.startTime,
     appointment.examFeePaid,
   );
-  const patientCode = appointment.patientCode || appointment.patientProfileId;
+  const patientCode = appointment.patientCode;
   return (
     <FormModal
       title="Chi tiết lịch hẹn"

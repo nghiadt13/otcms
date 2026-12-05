@@ -10,7 +10,7 @@ export const DAILY_RECEPTION_STATUSES = new Set([
   "COMPLETED",
 ]);
 
-/** Màn bệnh nhân coi lịch chưa thanh toán là đã hủy khi giờ hẹn đã tới. */
+/** Dùng trạng thái lịch hẹn do backend trả về. */
 export function effectiveReceptionStatus(
   status: string,
   startTime: string,

@@ -30,7 +30,7 @@ import {
   SEARCH_MAX_LENGTH,
 } from "./ReceptionUi";
 
-type CheckInTarget = { patientId?: string; appointmentId?: string };
+type CheckInTarget = { patientId?: string; appointmentId?: string; patientCode?: string | null };
 
 /** Màn tiếp nhận hôm nay: lịch hẹn trong ngày, trạng thái đến và điểm mở hộp thoại tiếp nhận. */
 export function IntakeScreen() {
@@ -170,9 +170,7 @@ export function IntakeScreen() {
                 <td className="p-3">
                   <PatientName
                     name={appointment.patientName ?? "Chưa có tên bệnh nhân"}
-                    code={
-                      appointment.patientCode ?? appointment.patientProfileId
-                    }
+                    code={appointment.patientCode ?? ""}
                   />
                 </td>
                 <td className="p-3">
@@ -230,6 +228,7 @@ export function IntakeScreen() {
                           setCheckIn({
                             patientId: appointment.patientProfileId,
                             appointmentId: appointment.id,
+                            patientCode: appointment.patientCode,
                           })
                         }
                       >
@@ -268,6 +267,7 @@ export function IntakeScreen() {
             setCheckIn({
               patientId: appointment.patientProfileId,
               appointmentId: appointment.id,
+              patientCode: appointment.patientCode,
             });
             setDetail(null);
           }}

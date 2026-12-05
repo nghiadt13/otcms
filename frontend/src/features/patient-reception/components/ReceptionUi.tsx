@@ -5,6 +5,7 @@ import { useId, useState, type ReactNode } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "cn";
 import {
   NativeSelect,
   NativeSelectOption,
@@ -100,7 +101,11 @@ export function Field({
     <div className="min-w-0 space-y-2">
       <Label htmlFor={id}>{label}</Label>
       {children(id)}
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {hint && (
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
+      )}
       {error && (
         <p id={`${id}-error`} role="alert" className="text-xs text-destructive">
           {error}
@@ -128,6 +133,8 @@ export function TextField({
   maxLength,
   hint,
   autoComplete,
+  placeholder,
+  inputClassName,
 }: {
   label: string;
   value: string;
@@ -141,6 +148,8 @@ export function TextField({
   maxLength?: number;
   hint?: string;
   autoComplete?: string;
+  placeholder?: string;
+  inputClassName?: string;
 }) {
   return (
     <Field label={label} error={error} hint={hint}>
@@ -153,12 +162,17 @@ export function TextField({
           disabled={disabled}
           required={required}
           aria-invalid={!!error}
-          aria-describedby={error ? `${id}-error` : undefined}
+          aria-describedby={
+            [hint ? `${id}-hint` : undefined, error ? `${id}-error` : undefined]
+              .filter(Boolean)
+              .join(" ") || undefined
+          }
           min={min}
           max={max}
           maxLength={maxLength}
           autoComplete={autoComplete}
-          className="w-full"
+          placeholder={placeholder}
+          className={cn("w-full", inputClassName)}
         />
       )}
     </Field>
