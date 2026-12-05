@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.UUID;
 
 public class VisitRoomResponse {
+    public record ResponsibleStaff(String fullName, String role) { }
+
     private final UUID id;
     private final String roomCode;
     private final String displayLabel;
@@ -13,6 +15,7 @@ public class VisitRoomResponse {
     private final List<String> capabilities;
     private final List<UUID> supportedServiceIds;
     private final boolean active;
+    private final List<ResponsibleStaff> responsibleStaff;
     private final Instant createdAt;
     private final Instant updatedAt;
 
@@ -24,6 +27,13 @@ public class VisitRoomResponse {
     public VisitRoomResponse(UUID id, String roomCode, String displayLabel, String type, String description,
             List<String> capabilities, List<UUID> supportedServiceIds,
             boolean active, Instant createdAt, Instant updatedAt) {
+        this(id, roomCode, displayLabel, type, description, capabilities, supportedServiceIds,
+                active, createdAt, updatedAt, List.of());
+    }
+
+    public VisitRoomResponse(UUID id, String roomCode, String displayLabel, String type, String description,
+            List<String> capabilities, List<UUID> supportedServiceIds,
+            boolean active, Instant createdAt, Instant updatedAt, List<ResponsibleStaff> responsibleStaff) {
         this.id = id;
         this.roomCode = roomCode;
         this.displayLabel = displayLabel;
@@ -32,6 +42,7 @@ public class VisitRoomResponse {
         this.capabilities = List.copyOf(capabilities);
         this.supportedServiceIds = List.copyOf(supportedServiceIds);
         this.active = active;
+        this.responsibleStaff = List.copyOf(responsibleStaff);
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
@@ -44,6 +55,7 @@ public class VisitRoomResponse {
     public List<String> getCapabilities() { return capabilities; }
     public List<UUID> getSupportedServiceIds() { return supportedServiceIds; }
     public boolean isActive() { return active; }
+    public List<ResponsibleStaff> getResponsibleStaff() { return responsibleStaff; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

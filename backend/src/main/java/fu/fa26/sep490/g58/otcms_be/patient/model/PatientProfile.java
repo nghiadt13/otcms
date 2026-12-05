@@ -17,6 +17,7 @@ public class PatientProfile {
     private final String emailOwnerType;
     private final boolean hasAccount;
     private final long version;
+    private String patientCode;
 
     public PatientProfile(UUID id, String fullName, String phoneCanonical, LocalDate dateOfBirth, String gender) {
         this(id, fullName, phoneCanonical, dateOfBirth, gender, null, null, null, null, null, null, false, 0);
@@ -93,4 +94,6 @@ public class PatientProfile {
     public String emailOwnerType() { return emailOwnerType; }
     public boolean hasAccount() { return hasAccount; }
     public long version() { return version; }
+    public String patientCode() { return patientCode; }
+    public PatientProfile withPatientCode(String value) { this.patientCode = value; return this; }
 }

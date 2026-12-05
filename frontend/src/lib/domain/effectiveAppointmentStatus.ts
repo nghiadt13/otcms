@@ -1,16 +1,9 @@
-/** Effective appointment status shared by patient, reception and doctor screens. */
+/** The backend is the source of truth for appointment status. */
 export function effectiveAppointmentStatus(
   status: string,
-  startTime: string,
-  examFeePaid: boolean | null | undefined,
-  now = Date.now(),
+  _startTime: string,
+  _examFeePaid: boolean | null | undefined,
+  _now = Date.now(),
 ): string {
-  if (
-    status === "CONFIRMED" &&
-    examFeePaid !== true &&
-    Date.parse(startTime) <= now
-  ) {
-    return "CANCELLED";
-  }
   return status;
 }

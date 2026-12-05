@@ -41,6 +41,7 @@ export function returnReceptionVisit(visitId: string) {
 
 export type ReceptionPatient = {
   patientProfileId: string;
+  patientCode?: string | null;
   fullName: string;
   phoneCanonical: string;
   dateOfBirth: string;

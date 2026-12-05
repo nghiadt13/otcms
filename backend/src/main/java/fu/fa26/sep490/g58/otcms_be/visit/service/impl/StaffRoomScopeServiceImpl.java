@@ -16,8 +16,13 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,6 +69,40 @@ public class StaffRoomScopeServiceImpl implements StaffRoomScopeService {
                     .filter(room -> "LABORATORY".equals(room.type())).toList();
             default -> throw new VisitOperationException("MSG-40");
         };
+    }
+
+    @Override
+    public VisibleRoomsPage listVisible(AuthenticatedAccount actor, String search, String type, Boolean active,
+            boolean excludeReception, Pageable pageable) {
+        List<VisitRoom> scoped = listVisible(actor).stream()
+                .filter(room -> !excludeReception || !"RECEPTION".equals(room.type()))
+                .toList();
+        List<String> availableTypes = scoped.stream().map(VisitRoom::type).distinct().toList();
+        String query = search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
+        String typeFilter = type == null || type.isBlank() || "all".equalsIgnoreCase(type.trim())
+                ? null : type.trim();
+
+        List<VisitRoom> filtered = scoped.stream()
+                .filter(room -> query.isEmpty() || matchesSearch(room, query))
+                .filter(room -> typeFilter == null || typeFilter.equals(room.type()))
+                .filter(room -> active == null || active.booleanValue() == room.active())
+                .toList();
+
+        Pageable effective = pageable == null || pageable.isUnpaged()
+                ? PageRequest.of(0, 6)
+                : PageRequest.of(Math.max(0, pageable.getPageNumber()), Math.max(1, pageable.getPageSize()));
+        int start = (int) Math.min(effective.getOffset(), filtered.size());
+        int end = Math.min(start + effective.getPageSize(), filtered.size());
+        Page<VisitRoom> page = new PageImpl<>(filtered.subList(start, end), effective, filtered.size());
+        return new VisibleRoomsPage(page, availableTypes);
+    }
+
+    private static boolean matchesSearch(VisitRoom room, String query) {
+        String label = room.displayLabel() == null ? "" : room.displayLabel().toLowerCase(Locale.ROOT);
+        String code = room.roomCode() == null ? "" : room.roomCode().toLowerCase(Locale.ROOT);
+        if (label.contains(query) || code.contains(query)) return true;
+        return room.capabilities() != null && room.capabilities().stream()
+                .anyMatch(cap -> cap != null && cap.toLowerCase(Locale.ROOT).contains(query));
     }
 
     @Override

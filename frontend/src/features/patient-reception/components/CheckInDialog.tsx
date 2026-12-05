@@ -36,11 +36,13 @@ type VerifiedPatient = {
 export function CheckInDialog({
   patientId: initialPatient,
   appointmentId: initialAppointment,
+  patientCode: initialPatientCode,
   onClose,
   onUpdated,
 }: {
   patientId?: string;
   appointmentId?: string;
+  patientCode?: string | null;
   onClose: () => void;
   onUpdated: () => void;
 }) {
@@ -208,17 +210,11 @@ export function CheckInDialog({
           </p>
         )}
         {initialPatient && (
-          <p className="text-xs text-muted-foreground">Mã hồ sơ: {patientId}</p>
+          <p className="text-xs text-muted-foreground">
+            Mã hồ sơ: {formatReceptionDisplayCode("BN", initialPatientCode ?? appointments.find((appointment) => appointment.id === initialAppointment)?.patientCode)}
+          </p>
         )}
-        {!verified ? (
-          <Button
-            type="button"
-            disabled={!patientId || verifying}
-            onClick={() => void verifyIdentity()}
-          >
-            {verifying ? "Đang xác minh…" : "Xác minh hồ sơ bệnh nhân"}
-          </Button>
-        ) : (
+        {verified && (
           <>
             <p className="rounded-md bg-muted p-3 text-sm">
               Đã xác minh hồ sơ: {verified.fullName} ·{" "}
@@ -276,10 +272,19 @@ export function CheckInDialog({
             {result}
           </p>
         )}
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose}>
             Đóng
           </Button>
+          {!verified && (
+            <Button
+              type="button"
+              disabled={!patientId || verifying}
+              onClick={() => void verifyIdentity()}
+            >
+              {verifying ? "Đang xác minh…" : "Xác minh hồ sơ bệnh nhân"}
+            </Button>
+          )}
         </div>
       </form>
     </FormModal>

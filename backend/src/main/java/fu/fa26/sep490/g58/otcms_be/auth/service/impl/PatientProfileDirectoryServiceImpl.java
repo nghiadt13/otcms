@@ -35,9 +35,13 @@ public class PatientProfileDirectoryServiceImpl implements PatientProfileDirecto
     @Override
     @Transactional(readOnly = true)
     public Page<ProfileRecord> search(String fullName, String canonicalPhone, Pageable pageable) {
+        if (fullName.matches("(?i)BN-[0-9]+")) {
+            return profiles.findByPatientCode(fullName.toUpperCase(Locale.ROOT), pageable).map(this::toRecord);
+        }
+        // Route each query to its indexed column instead of combining name and phone with OR.
         var matches = canonicalPhone == null
                 ? profiles.findByFullNameContainingIgnoreCase(fullName, pageable)
-                : profiles.findByFullNameContainingIgnoreCaseOrPhoneCanonicalContaining(fullName, canonicalPhone, pageable);
+                : profiles.findByPhoneCanonicalStartingWith(canonicalPhone, pageable);
         return matches.map(this::toRecord);
     }
 

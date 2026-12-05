@@ -104,7 +104,7 @@ public class PatientProfileServiceImpl implements PatientProfileService {
         return new PatientProfile(profile.id(), profile.fullName(), profile.phoneCanonical(),
                 profile.dateOfBirth(), profile.gender(), profile.phoneOwnerType(), profile.address(), profile.nationalId(),
                 profile.identityDocumentType(), profile.email(), profile.emailOwnerType(),
-                profile.accountId() != null, profile.version());
+                profile.accountId() != null, profile.version()).withPatientCode(profile.patientCode());
     }
 
     @Override

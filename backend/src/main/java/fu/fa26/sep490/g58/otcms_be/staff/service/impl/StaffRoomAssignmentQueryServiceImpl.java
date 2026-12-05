@@ -3,11 +3,19 @@ package fu.fa26.sep490.g58.otcms_be.staff.service.impl;
 import fu.fa26.sep490.g58.otcms_be.auth.model.entity.enums.AccountType;
 import fu.fa26.sep490.g58.otcms_be.auth.service.StaffAccountDirectory;
 import fu.fa26.sep490.g58.otcms_be.adminrequest.service.AdminRequestService;
+import fu.fa26.sep490.g58.otcms_be.staff.repository.StaffRoomAssignment;
 import fu.fa26.sep490.g58.otcms_be.staff.repository.StaffRoomAssignmentRepository;
 import fu.fa26.sep490.g58.otcms_be.staff.repository.DoctorWorkShiftRepository;
 import fu.fa26.sep490.g58.otcms_be.staff.service.StaffRoomAssignmentQueryService;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +33,33 @@ public class StaffRoomAssignmentQueryServiceImpl implements StaffRoomAssignmentQ
         this.workShifts = workShifts;
         this.requests = requests;
     }
+
+    @Override
+    public Map<UUID, List<ResponsibleStaff>> currentResponsibleStaff(Collection<UUID> roomIds, Instant at) {
+        if (roomIds == null || roomIds.isEmpty() || at == null) return Map.of();
+        var rows = assignments.findCurrentRoomStaff(roomIds, at);
+        if (rows.isEmpty()) return Map.of();
+
+        Map<UUID, StaffAccountDirectory.Entry> activeAccounts = accounts.activeStaff(rows.stream()
+                        .map(StaffRoomAssignment::accountId).distinct().toList()).stream()
+                .collect(Collectors.toMap(StaffAccountDirectory.Entry::id, entry -> entry));
+        List<StaffRoomAssignment> activeRows = rows.stream()
+                .filter(row -> activeAccounts.containsKey(row.accountId())).toList();
+        if (activeRows.isEmpty()) return Map.of();
+
+        Set<UUID> unavailable = requests.unavailableStaffProfileIdsAt(
+                activeRows.stream().map(StaffRoomAssignment::staffProfileId).distinct().toList(), at);
+        Map<UUID, List<ResponsibleStaff>> byRoom = new LinkedHashMap<>();
+        for (StaffRoomAssignment row : activeRows) {
+            StaffAccountDirectory.Entry account = activeAccounts.get(row.accountId());
+            if (unavailable.contains(row.staffProfileId()) || account.role() == null) continue;
+            byRoom.computeIfAbsent(row.roomId(), ignored -> new ArrayList<>())
+                    .add(new ResponsibleStaff(row.displayName(), account.role().name()));
+        }
+        byRoom.replaceAll((roomId, staff) -> List.copyOf(staff));
+        return Map.copyOf(byRoom);
+    }
+
     @Override
     public java.util.Set<UUID> roomsWithActiveImagingTechnician(java.util.Collection<UUID> roomIds, Instant at) {
         if (roomIds == null || roomIds.isEmpty() || at == null) return java.util.Set.of();

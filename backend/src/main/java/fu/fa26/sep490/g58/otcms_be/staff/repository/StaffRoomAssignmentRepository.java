@@ -19,6 +19,14 @@ public interface StaffRoomAssignmentRepository extends JpaRepository<DoctorWorkS
             + "and s.segmentStatus='ACTIVE' and s.startsAt <= :at and s.endsAt > :at")
     List<StaffRoomAssignment> findCurrentAssignmentRows(@Param("roomIds") Collection<UUID> roomIds, @Param("at") Instant at);
 
+    @Query("select distinct new fu.fa26.sep490.g58.otcms_be.staff.repository.StaffRoomAssignment("
+            + "s.roomId, p.accountId, p.id, p.displayName) "
+            + "from DoctorWorkShiftJpaEntity s join StaffProfileJpaEntity p on p.id=s.doctorProfileId "
+            + "where p.status='ACTIVE' and s.roomId in :roomIds and s.segmentStatus='ACTIVE' "
+            + "and s.startsAt <= :at and s.endsAt > :at order by s.roomId, p.displayName")
+    List<StaffRoomAssignment> findCurrentRoomStaff(@Param("roomIds") Collection<UUID> roomIds,
+            @Param("at") Instant at);
+
     default List<Assignment> findCurrentAssignments(Collection<UUID> roomIds, Instant at) {
         return findCurrentAssignmentRows(roomIds, at).stream()
                 .map(row -> new Assignment(row.roomId(), row.accountId(), row.staffProfileId())).toList();

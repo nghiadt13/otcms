@@ -24,7 +24,7 @@ import {
 // Phần hàng chờ khám của bản live (plan 261111-0208 mục 3: A2, A6, A8, A9). Hàng chờ
 // (`visit_exam_queue`) là nguồn duy nhất cho danh sách hôm nay và trạng thái lượt. Lịch đã xác nhận
 // nhưng chưa check-in (chưa có lượt) lấy từ `GET /appointments` và nằm ở nhóm "Chưa đến". Lịch chưa
-// thanh toán đã quá giờ bắt đầu được lọc theo cùng trạng thái hiệu lực với màn bệnh nhân/lễ tân.
+// chưa check-in được hiển thị theo trạng thái lịch do backend trả về.
 
 /** Mã bước khám gửi cho BE; BE chỉ nhận mã có trong `otcms.visit.care-step-duration-minutes`. */
 export const WALK_IN_CARE_STEP = "CONSULTATION";

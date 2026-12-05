@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { Search } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { isApiError, toFieldErrorMap } from "@/lib/api/apiError";
@@ -354,12 +355,12 @@ function PatientForm({
 
 export function PatientSearchScreen() {
   const [keyword, setKeyword] = useState("");
-  const [dob, setDob] = useState("");
   const [results, setResults] = useState<ReceptionPatient[] | null>(null);
   const [detail, setDetail] = useState<ReceptionPatientDetail | null>(null);
   const [create, setCreate] = useState(false);
   const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
   async function open(id: string) {
     setPending(true);
@@ -381,16 +382,27 @@ export function PatientSearchScreen() {
       return;
     }
     setPending(true);
+    setSearching(true);
     setError("");
     try {
-      const found = await searchReceptionPatients(keyword);
-      setResults(dob ? found.filter((p) => p.dateOfBirth === dob) : found);
+      setResults(await searchReceptionPatients(keyword));
     } catch (cause) {
       setError(errorText(cause, "read"));
       setResults(null);
     } finally {
       setPending(false);
+      setSearching(false);
     }
+  }
+  function updateKeyword(value: string) {
+    setKeyword(value);
+    setResults(null);
+    setError("");
+  }
+  function clearSearch() {
+    setKeyword("");
+    setResults(null);
+    setError("");
   }
   return (
     <>
@@ -398,37 +410,59 @@ export function PatientSearchScreen() {
         title="Hồ sơ bệnh nhân"
         description="Tìm và đối chiếu thông tin bệnh nhân."
         actions={
-          <Button disabled={pending} onClick={() => setCreate(true)}>
+          <Button variant="outline" disabled={pending} onClick={() => setCreate(true)}>
             Tạo hồ sơ
           </Button>
         }
       />
       <form
         onSubmit={search}
-        className="mb-4 grid items-end gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2"
+        className="mb-4 rounded-lg border bg-card p-4"
       >
-        <TextField
-          label="Tên, số điện thoại hoặc mã bệnh nhân"
-          value={keyword}
-          maxLength={SEARCH_MAX_LENGTH}
-          onChange={setKeyword}
-        />
-        <TextField
-          label="Ngày sinh (không bắt buộc)"
-          type="date"
-          value={dob}
-          onChange={setDob}
-        />
-        <Button type="submit" disabled={pending}>
-          Tìm bệnh nhân
-        </Button>
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+          <TextField
+            label="Tên, số điện thoại hoặc mã bệnh nhân"
+            value={keyword}
+            maxLength={SEARCH_MAX_LENGTH}
+            onChange={updateKeyword}
+            placeholder="Ví dụ: Nguyễn Văn A, 0912… hoặc BN-000010"
+            disabled={pending}
+            inputClassName="h-11"
+          />
+          <div className="flex flex-col gap-2 sm:flex-row">
+            {(keyword.length > 0 || results !== null) && (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11"
+                disabled={pending}
+                onClick={clearSearch}
+              >
+                Xóa tìm kiếm
+              </Button>
+            )}
+            <Button
+              type="submit"
+              className="h-11 w-full sm:w-auto"
+              disabled={pending}
+            >
+              <Search aria-hidden="true" />
+              {searching ? "Đang tìm..." : "Tìm bệnh nhân"}
+            </Button>
+          </div>
+        </div>
       </form>
       {error && (
         <p role="alert" className="text-destructive">
           {error}
         </p>
       )}
-      {results && <p role="status">{results.length} hồ sơ phù hợp.</p>}
+      {results && (
+        <p role="status" className="mb-2 text-sm">
+          <span className="font-medium">{results.length} hồ sơ phù hợp</span>
+          <span className="text-muted-foreground"> với “{keyword.trim()}”</span>
+        </p>
+      )}
       <DataTable
         label="Kết quả tìm bệnh nhân"
         headers={["Bệnh nhân", "Ngày sinh", "Liên hệ", "Thao tác"]}
@@ -438,7 +472,7 @@ export function PatientSearchScreen() {
             <PatientName
               key="name"
               name={p.fullName}
-              code={formatReceptionDisplayCode("BN", p.patientProfileId)}
+              code={formatReceptionDisplayCode("BN", p.patientCode)}
             />,
             dateText(p.dateOfBirth),
             p.phoneCanonical,
@@ -451,7 +485,11 @@ export function PatientSearchScreen() {
             </Button>,
           ],
         }))}
-        empty="Nhập thông tin để tìm hồ sơ bệnh nhân."
+        empty={
+          results === null
+            ? "Nhập tên, số điện thoại hoặc mã hồ sơ rồi chọn Tìm bệnh nhân."
+            : "Không tìm thấy hồ sơ phù hợp. Thử tên, số điện thoại hoặc mã bệnh nhân khác."
+        }
       />
       {create && (
         <PatientForm

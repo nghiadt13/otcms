@@ -42,8 +42,8 @@ public interface PatientProfileRepository extends JpaRepository<PatientProfileJp
             @Param("dob") LocalDate dob, @Param("nationalId") String nationalId, Pageable pageable);
 
     Page<PatientProfileJpaEntity> findByFullNameContainingIgnoreCase(String fullName, Pageable pageable);
-    Page<PatientProfileJpaEntity> findByFullNameContainingIgnoreCaseOrPhoneCanonicalContaining(
-            String fullName, String phoneCanonical, Pageable pageable);
+    Page<PatientProfileJpaEntity> findByPatientCode(String patientCode, Pageable pageable);
+    Page<PatientProfileJpaEntity> findByPhoneCanonicalStartingWith(String phonePrefix, Pageable pageable);
     Optional<PatientProfileJpaEntity> findByIdAndAccountIdIsNotNull(UUID id);
     Optional<PatientProfileJpaEntity> findByAccountId(UUID accountId);
 
