@@ -160,6 +160,8 @@ class T005CredentialLoginServiceTest {
                 () -> service.loginAdministrator(null, "pw", "192.0.2.18")).getMessage());
         assertEquals("AUTHENTICATION_FAILED", assertThrows(CredentialLoginException.class,
                 () -> service.login("patient@example.test", null, AccountType.PATIENT, "192.0.2.19")).getMessage());
+        assertEquals("LOGIN_ACCOUNT_NOT_FOUND", assertThrows(CredentialLoginException.class,
+                () -> service.login("missing@example.test", "pw", AccountType.PATIENT, "192.0.2.20")).getMessage());
         verify(accounts, never()).findByUsername(null);
         verify(encoder, never()).matches(isNull(), anyString());
     }

@@ -181,6 +181,17 @@ describe("SignInForm: đăng nhập nội bộ (staff)", () => {
 });
 
 describe("SignInForm: lỗi", () => {
+  it.each([
+    ["LOGIN_ACCOUNT_NOT_FOUND", "Tài khoản không tồn tại."],
+    ["LOGIN_WRONG_PASSWORD", "Mật khẩu sai."],
+  ])("hiển thị thông báo cụ thể cho %s", async (code, message) => {
+    signInWithPassword.mockRejectedValue(new AuthSessionError(401, code));
+    render(<SignInForm />);
+    await submitCredentials();
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   it("backend từ chối (401) thì hiện MSG-01 và không chuyển trang", async () => {
     signInWithPassword.mockRejectedValue(new AuthSessionError(401));
     render(<SignInForm />);

@@ -10,6 +10,20 @@ import { AuthRequestError, type PatientRegistrationInput } from "../types/auth";
 // Authentication, registration and password recovery call the Spring backend.
 export { requestPasswordReset, resetPassword } from "./passwordRecoveryApi";
 
+function loginError(cause: unknown): AuthRequestError {
+  if (!(cause instanceof AuthSessionError) || cause.status !== 401) {
+    return new AuthRequestError("MSG-04");
+  }
+  if (
+    cause.code === "LOGIN_ACCOUNT_NOT_FOUND" ||
+    cause.code === "LOGIN_WRONG_PASSWORD" ||
+    cause.code === "LOGIN_ACCOUNT_LOCKED"
+  ) {
+    return new AuthRequestError(cause.code);
+  }
+  return new AuthRequestError("MSG-01");
+}
+
 export async function signIn(
   email: string,
   password: string,
@@ -18,10 +32,7 @@ export async function signIn(
   try {
     await signInWithPassword("patient", email, password, rememberMe);
   } catch (cause) {
-    // 401 = sai thông tin hoặc tài khoản không đủ điều kiện (MSG-01); còn lại (mạng, 429, 5xx) là
-    // lỗi dịch vụ (MSG-04). Không phân biệt lý do để không lộ tài khoản nào tồn tại (BR-03).
-    const rejected = cause instanceof AuthSessionError && cause.status === 401;
-    throw new AuthRequestError(rejected ? "MSG-01" : "MSG-04");
+    throw loginError(cause);
   }
   // Nạp sẵn tên người dùng từ backend để trang chủ hiện ngay ở header. Không chặn đăng nhập
   // nếu lần đọc này lỗi: header tự đọc lại và ghi log.
@@ -30,8 +41,7 @@ export async function signIn(
   });
 }
 
-// Đăng nhập nội bộ (admin, chủ phòng khám, nhân viên) qua POST /api/auth/staff/login. Cùng quy tắc
-// lỗi với `signIn`: 401 là MSG-01, còn lại là MSG-04.
+// Đăng nhập nội bộ sử dụng cùng cách ánh xạ lỗi với đăng nhập bệnh nhân.
 export async function signInStaff(
   email: string,
   password: string,
@@ -41,8 +51,7 @@ export async function signInStaff(
   try {
     session = await signInWithPassword("staff", email, password, rememberMe);
   } catch (cause) {
-    const rejected = cause instanceof AuthSessionError && cause.status === 401;
-    throw new AuthRequestError(rejected ? "MSG-01" : "MSG-04");
+    throw loginError(cause);
   }
   // Nạp sẵn tên backend để header có dữ liệu ngay; nếu đọc thất bại, đăng nhập vẫn thành công.
   if (!session.mustChangePassword)
@@ -65,8 +74,7 @@ export async function signInAdministrator(
       rememberMe,
     );
   } catch (cause) {
-    const rejected = cause instanceof AuthSessionError && cause.status === 401;
-    throw new AuthRequestError(rejected ? "MSG-01" : "MSG-04");
+    throw loginError(cause);
   }
 }
 

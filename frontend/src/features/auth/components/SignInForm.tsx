@@ -22,9 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PasswordField } from "./PasswordField";
 
-// UC01 Đăng nhập bệnh nhân (email + mật khẩu). Mọi trường hợp bị từ chối (thiếu thông tin,
-// sai mật khẩu, tài khoản không đủ điều kiện) đều hiện cùng MSG-01 để không lộ tài khoản
-// nào tồn tại; lỗi dịch vụ hiện MSG-04. Thành công thì về `next` nếu là đường dẫn an toàn
+// UC01 Đăng nhập bệnh nhân (email + mật khẩu). Thành công thì về `next` nếu là đường dẫn an toàn
 // trong khu bệnh nhân, không thì về trang chủ (tài khoản chưa điền thông tin cá nhân vẫn dùng bình
 // thường, chỉ bị chặn khi đặt lịch). `defaultEmail` là email điền sẵn nếu có.
 // `staff` là màn đăng nhập nội bộ (/staff-login): gọi endpoint nhân viên rồi về /workspace, nơi

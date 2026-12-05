@@ -6,7 +6,11 @@ import { Card } from "@/components/ui/card";
 import { OtcmsLogo } from "@/components/brand/OtcmsLogo";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { signInWithPassword, signOut } from "@/lib/auth/authSession";
+import {
+  AuthSessionError,
+  signInWithPassword,
+  signOut,
+} from "@/lib/auth/authSession";
 import { Icon } from "./Icon";
 
 export function StaffLoginScreen() {
@@ -33,10 +37,19 @@ export function StaffLoginScreen() {
       router.replace(
         session.mustChangePassword ? "/imaging/change-password" : "/imaging",
       );
-    } catch {
-      setError(
-        "Không thể đăng nhập bằng thông tin này. Vui lòng kiểm tra và thử lại.",
-      );
+    } catch (cause) {
+      const code = cause instanceof AuthSessionError ? cause.code : undefined;
+      if (code === "LOGIN_ACCOUNT_NOT_FOUND")
+        setError("Tài khoản không tồn tại.");
+      else if (code === "LOGIN_WRONG_PASSWORD") setError("Mật khẩu sai.");
+      else if (code === "LOGIN_ACCOUNT_LOCKED")
+        setError(
+          "Tài khoản tạm khóa do nhập sai mật khẩu nhiều lần. Vui lòng thử lại sau.",
+        );
+      else
+        setError(
+          "Không thể đăng nhập bằng thông tin này. Vui lòng kiểm tra và thử lại.",
+        );
     } finally {
       setLoading(false);
     }

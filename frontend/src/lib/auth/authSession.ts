@@ -37,7 +37,10 @@ export type AuthSession = {
 
 /** Lỗi đăng nhập/phiên: `status` là mã HTTP, 0 là lỗi mạng. */
 export class AuthSessionError extends Error {
-  constructor(public readonly status: number) {
+  constructor(
+    public readonly status: number,
+    public readonly code?: string,
+  ) {
     super(`Xác thực thất bại (${status}).`);
     this.name = "AuthSessionError";
   }
@@ -167,7 +170,10 @@ export async function signInWithPassword(
       ),
     },
   );
-  if (!response.ok) throw new AuthSessionError(response.status);
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new AuthSessionError(response.status, body?.error?.code);
+  }
   csrfToken = null; // phiên mới: lấy lại CSRF khi cần
   return setSession((await response.json()) as SessionTokenBody);
 }

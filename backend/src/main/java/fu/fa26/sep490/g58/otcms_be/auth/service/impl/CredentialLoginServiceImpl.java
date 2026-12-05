@@ -105,19 +105,24 @@ public class CredentialLoginServiceImpl implements CredentialLoginService {
 
         // U+0000 cannot be stored or compared by PostgreSQL; such an identifier simply never matches an account.
         AccountJpaEntity account = TextSafety.hasNul(identifier) ? null : lookup.get();
-        boolean authenticated = account != null
-                && portalMatches.test(account.getAccountType())
-                && usable(account, now)
-                && account.getPasswordHash() != null
-                && password != null
-                && passwordMatches(password, account.getPasswordHash());
-        if (!authenticated) {
-            if (account != null && portalMatches.test(account.getAccountType())) {
+        boolean matchingPortal = account != null && portalMatches.test(account.getAccountType());
+        boolean canCheckPassword = matchingPortal && usable(account, now)
+                && account.getPasswordHash() != null && password != null;
+        if (!canCheckPassword || !passwordMatches(password, account.getPasswordHash())) {
+            if (matchingPortal) {
                 fail(account, now);
             }
             audit(account, account == null ? identifier : null,
                     "LOGIN_" + portal, "AUTHENTICATION_FAILED");
-            throw new CredentialLoginException("AUTHENTICATION_FAILED");
+            String code = "AUTHENTICATION_FAILED";
+            if (account == null && identifier != null && !identifier.isBlank() && !TextSafety.hasNul(identifier)) {
+                code = "LOGIN_ACCOUNT_NOT_FOUND";
+            } else if (canCheckPassword) {
+                code = "LOGIN_WRONG_PASSWORD";
+            } else if (matchingPortal && account.getStatus() == AccountStatus.TEMPORARILY_LOCKED) {
+                code = "LOGIN_ACCOUNT_LOCKED";
+            }
+            throw new CredentialLoginException(code);
         }
 
         account.setFailedCredentialCount(0);

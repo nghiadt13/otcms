@@ -222,7 +222,7 @@ class AuthInputHardeningTest {
         CredentialLoginService service = new CredentialLoginServiceImpl(accounts, mock(AuditLogWriter.class), audits,
                 encoder, properties, mock(AuthConcurrencyRepository.class), java.time.Clock.systemUTC());
 
-        assertEquals("AUTHENTICATION_FAILED", assertThrows(CredentialLoginException.class,
+        assertEquals("LOGIN_WRONG_PASSWORD", assertThrows(CredentialLoginException.class,
                 () -> service.login("patient@example.test", "p".repeat(500), AccountType.PATIENT, "192.0.2.10"))
                 .getMessage());
     }

@@ -1,9 +1,12 @@
 // Nội dung thông báo của UC01, UC02, UC06. Chép đúng từ `docs/appendix-rules.md`
-// (mục 4.2); sửa ở đó trước rồi mới sửa ở đây. Thông báo lỗi cố ý chung chung để
-// không lộ tài khoản có tồn tại hay không (BR-03).
+// (mục 4.2). Các mã LOGIN_* mô tả lỗi riêng của bước đăng nhập.
 export const authMessages = {
   "MSG-01":
     "Không thể đăng nhập bằng thông tin này. Vui lòng kiểm tra và thử lại.",
+  LOGIN_ACCOUNT_NOT_FOUND: "Tài khoản không tồn tại.",
+  LOGIN_WRONG_PASSWORD: "Mật khẩu sai.",
+  LOGIN_ACCOUNT_LOCKED:
+    "Tài khoản tạm khóa do nhập sai mật khẩu nhiều lần. Vui lòng thử lại sau.",
   "MSG-02":
     "Nếu email này thuộc tài khoản có thể khôi phục, hướng dẫn đặt lại mật khẩu sẽ được gửi.",
   "MSG-03": "Mật khẩu đã được cập nhật. Vui lòng đăng nhập bằng mật khẩu mới.",
