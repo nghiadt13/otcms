@@ -1,10 +1,7 @@
 import type { RoomType } from "@/lib/domain/clinicCategories";
 import type { StaffRole } from "@/lib/domain/clinicRoles";
 
-/**
- * Loại phòng gợi ý theo vai trò (chỉ gợi ý, Admin đổi được).
- * Lễ tân chưa có loại phòng phù hợp (câu hỏi mở 1) nên không gợi ý.
- */
+/** Loại phòng phù hợp theo vai trò để gợi ý khi xếp ca và lọc danh sách phòng. */
 export function suggestRoomCategory(role: StaffRole): RoomType | null {
   switch (role) {
     case "ORTHOPEDIC_DOCTOR":

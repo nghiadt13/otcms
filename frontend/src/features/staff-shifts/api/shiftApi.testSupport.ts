@@ -1,5 +1,6 @@
 import { apiRequest } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/apiError";
+import { toQueryString } from "@/lib/api/pagination";
 import type { RoomType } from "@/lib/domain/clinicCategories";
 import type { StaffRole } from "@/lib/domain/clinicRoles";
 import { addDays, todayIsoDate } from "@/lib/format/formatDate";
@@ -575,12 +576,13 @@ async function liveListStaffOptions(
 }
 
 async function liveListRoomOptions(
-  _category?: RoomType,
+  category?: RoomType,
   signal?: AbortSignal,
 ): Promise<RoomOptionsResponse> {
-  const response = await apiRequest<VisitRooms>("/api/v1/admin/visit-rooms", {
-    signal,
-  });
+  const response = await apiRequest<VisitRooms>(
+    `/api/v1/admin/visit-rooms${toQueryString({ type: category })}`,
+    { signal },
+  );
   return {
     items: response.items
       .filter((room) => room.active)
@@ -589,7 +591,7 @@ async function liveListRoomOptions(
         name: room.displayLabel || room.roomCode,
         category: roomCategory(room.type),
       }))
-      .filter((room) => !_category || room.category === _category),
+      .filter((room) => !category || room.category === category),
   };
 }
 

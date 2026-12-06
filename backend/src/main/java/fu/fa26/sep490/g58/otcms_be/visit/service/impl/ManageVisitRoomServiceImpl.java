@@ -60,6 +60,18 @@ public class ManageVisitRoomServiceImpl implements ManageVisitRoomService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<VisitRoom> listByType(VisitRoomType type) {
+        if (type == null) return listAll();
+        try {
+            return rooms.findAllByTypeOrderByRoomCodeAscIdAsc(type.name()).stream()
+                    .map(VisitRoomMapper::toModel).toList();
+        } catch (DataAccessException exception) {
+            throw new VisitOperationException("DEPENDENCY_UNAVAILABLE", exception);
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public VisitRoom get(UUID roomId) {
         if (roomId == null) throw new VisitOperationException("VALIDATION_FAILED");
         return rooms.findById(roomId).map(VisitRoomMapper::toModel)

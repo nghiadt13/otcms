@@ -40,6 +40,8 @@ public interface VisitRoomJpaRepository extends JpaRepository<VisitRoomJpaEntity
 
     List<VisitRoomJpaEntity> findAllByOrderByRoomCodeAscIdAsc();
 
+    List<VisitRoomJpaEntity> findAllByTypeOrderByRoomCodeAscIdAsc(String type);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select room from VisitRoomJpaEntity room where room.id = :roomId")
     Optional<VisitRoomJpaEntity> findByIdForUpdate(@Param("roomId") UUID roomId);
