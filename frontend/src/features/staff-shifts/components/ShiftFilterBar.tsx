@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { FilterBar } from "@/components/admin/FilterBar";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { useShiftRoomFilterOptions } from "../hooks/useShiftRoomFilterOptions";
+import { suggestRoomCategory } from "../utils/suggestRoomCategory";
 import {
   ROLE_LABELS,
   STAFF_ROLES,
@@ -34,11 +36,27 @@ export function ShiftFilterBar({
   onChange,
 }: ShiftFilterBarProps) {
   const selectedStaff = staff.find((s) => s.staffId === filters.staffId);
+  const roleRoomCategory = filters.role
+    ? suggestRoomCategory(filters.role)
+    : null;
+  const roomOptions = useShiftRoomFilterOptions(roleRoomCategory, rooms);
 
   function changeRole(value: string) {
     const role = (value || undefined) as StaffRole | undefined;
     const keepStaff = !role || !selectedStaff || selectedStaff.role === role;
-    onChange(keepStaff ? { role } : { role, staffId: undefined });
+    const nextRoomCategory = role ? suggestRoomCategory(role) : null;
+    const selectedRoom = rooms.find((room) => room.roomId === filters.roomId);
+    const keepRoom =
+      !filters.roomId ||
+      !role ||
+      !nextRoomCategory ||
+      selectedRoom?.category === nextRoomCategory;
+
+    onChange({
+      role,
+      ...(!keepStaff ? { staffId: undefined } : {}),
+      ...(!keepRoom ? { roomId: undefined } : {}),
+    });
   }
 
   return (
@@ -93,17 +111,40 @@ export function ShiftFilterBar({
           id="shift-filter-room"
           className="w-full sm:w-52"
           value={filters.roomId ?? ""}
+          disabled={roomOptions.loading || Boolean(roomOptions.error)}
           onChange={(event) =>
             onChange({ roomId: event.target.value || undefined })
           }
         >
-          <option value="">Tất cả phòng</option>
-          {rooms.map((room) => (
+          <option value="">
+            {filters.role ? "Tất cả phòng phù hợp" : "Tất cả phòng"}
+          </option>
+          {roomOptions.rooms.map((room) => (
             <option key={room.roomId} value={room.roomId}>
               {room.name}
             </option>
           ))}
         </NativeSelect>
+        {roomOptions.loading ? (
+          <p className="text-xs text-muted-foreground">Đang tải phòng phù hợp…</p>
+        ) : roomOptions.error ? (
+          <div className="flex items-center gap-2 text-xs text-destructive">
+            <span>{roomOptions.error}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-auto px-1 py-0"
+              onClick={roomOptions.retry}
+            >
+              Thử lại
+            </Button>
+          </div>
+        ) : filters.role && roomOptions.rooms.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            Không có phòng phù hợp với vai trò này.
+          </p>
+        ) : null}
       </div>
     </FilterBar>
   );

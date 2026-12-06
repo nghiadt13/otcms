@@ -7,6 +7,7 @@ import fu.fa26.sep490.g58.otcms_be.visit.model.dto.request.CreateVisitRoomReques
 import fu.fa26.sep490.g58.otcms_be.visit.model.dto.request.UpdateVisitRoomRequest;
 import fu.fa26.sep490.g58.otcms_be.visit.model.dto.response.VisitRoomResponse;
 import fu.fa26.sep490.g58.otcms_be.visit.model.dto.response.VisitRoomsResponse;
+import fu.fa26.sep490.g58.otcms_be.visit.model.VisitRoomType;
 import fu.fa26.sep490.g58.otcms_be.visit.service.ManageVisitRoomService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -32,8 +34,8 @@ public class VisitRoomAdminController {
     public VisitRoomAdminController(ManageVisitRoomService rooms) { this.rooms = rooms; }
 
     @GetMapping("/api/v1/admin/visit-rooms")
-    public VisitRoomsResponse list() {
-        return VisitRoomMapper.toItemsResponse(rooms.listAll());
+    public VisitRoomsResponse list(@RequestParam(required = false) VisitRoomType type) {
+        return VisitRoomMapper.toItemsResponse(type == null ? rooms.listAll() : rooms.listByType(type));
     }
 
     @GetMapping("/api/v1/admin/visit-rooms/{roomId}")

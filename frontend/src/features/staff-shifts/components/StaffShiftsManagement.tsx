@@ -244,7 +244,6 @@ export function StaffShiftsManagement() {
         key={scheduleWeek.from}
         open={bulkOpen}
         onOpenChange={setBulkOpen}
-        weekStart={scheduleWeek.from}
         today={today}
         staff={options.staff}
         rooms={options.rooms}
