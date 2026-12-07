@@ -7,7 +7,7 @@ describe("AdminPlaceholderPage", () => {
     render(<AdminPlaceholderPage href="/admin/accounts" />);
 
     expect(
-      screen.getByRole("heading", { level: 1, name: "Tài khoản người dùng" }),
+      screen.getByRole("heading", { level: 1, name: "Tài khoản bệnh nhân" }),
     ).toBeInTheDocument();
     expect(screen.getByText("UC07–UC09")).toBeInTheDocument();
     expect(screen.getByText("Màn hình đang được xây dựng")).toBeInTheDocument();

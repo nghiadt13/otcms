@@ -73,6 +73,15 @@ public class PaymentController {
         return payments.getAttempt(attemptId, actor);
     }
 
+    @GetMapping("/invoices/{invoiceId}/active-payment-attempt")
+    public org.springframework.http.ResponseEntity<PaymentAttemptResponse> activePendingAttempt(
+            @PathVariable UUID invoiceId,
+            @AuthenticationPrincipal AuthenticatedAccount actor) {
+        return payments.findActivePendingAttempt(invoiceId, actor)
+                .map(org.springframework.http.ResponseEntity::ok)
+                .orElseGet(() -> org.springframework.http.ResponseEntity.noContent().build());
+    }
+
     @PostMapping("/payment-attempts/{attemptId}/counter-qr-cancellation")
     public PaymentAttemptResponse cancelCounterQr(@PathVariable UUID attemptId,
             @AuthenticationPrincipal AuthenticatedAccount actor) {

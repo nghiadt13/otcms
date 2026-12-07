@@ -97,7 +97,76 @@ public class ClinicalRoundWorkflowServiceImpl implements ClinicalRoundWorkflowSe
                             .map(order -> view(order, round.getRoundNumber(), diagnostic, laboratoryAssignments.get(order.getId())))
                             .sorted(Comparator.comparing(Order::orderCode)).toList());
         }).toList();
-        return new RoundPage(page, size, visitPage.hasNext(), items);
+        return new RoundPage(page, size, visitPage.hasNext(), items,
+                computeGlobalCounts(page, visitPage.hasNext(), visitIds, rows, diagnostic, laboratoryAssignments));
+    }
+
+    private VisitStatusCounts computeGlobalCounts(int page, boolean hasNext, List<UUID> pageVisitIds,
+            List<ServiceOrderJpaEntity> pageRows, Map<UUID, OrderDiagnosticStatus> pageDiagnostic,
+            Map<UUID, LaboratoryAssignment> pageLabAssignments) {
+        if (page == 0 && !hasNext) {
+            return classifyVisits(pageVisitIds, pageRows, pageDiagnostic, pageLabAssignments);
+        }
+        var allVisitIds = rounds.findAllReceptionVisitIds();
+        if (allVisitIds.isEmpty()) {
+            return new VisitStatusCounts(0, 0, 0, 0);
+        }
+        var allRounds = rounds.findByVisitIdIn(allVisitIds);
+        var allRoundIds = allRounds.stream().map(ClinicalOrderingRoundJpaEntity::getId).toList();
+        var allRows = allRoundIds.isEmpty() ? List.<ServiceOrderJpaEntity>of() : orders.findByOrderingRoundIdIn(allRoundIds);
+        var allDiagnostic = allRows.isEmpty() ? Map.<UUID, OrderDiagnosticStatus>of()
+                : statuses.findByServiceOrders(allRows.stream().map(ServiceOrderJpaEntity::getId).toList());
+        var allLabIds = allRows.stream()
+                .filter(order -> order.getServiceType() == ClinicalServiceType.LABORATORY)
+                .map(ServiceOrderJpaEntity::getId).toList();
+        var allLabAssignments = allLabIds.isEmpty() ? Map.<UUID, LaboratoryAssignment>of()
+                : orders.findLaboratoryAssignmentsByOrderIds(allLabIds).stream()
+                        .collect(Collectors.toMap(ServiceOrderRepository.LaboratoryQueueRow::getOrderId,
+                                row -> new LaboratoryAssignment(row.getRoomId(), row.getLabStatus())));
+        return classifyVisits(allVisitIds, allRows, allDiagnostic, allLabAssignments);
+    }
+
+    private static VisitStatusCounts classifyVisits(List<UUID> visitIds, List<ServiceOrderJpaEntity> rows,
+            Map<UUID, OrderDiagnosticStatus> diagnostic, Map<UUID, LaboratoryAssignment> laboratoryAssignments) {
+        var byVisit = rows.stream().collect(Collectors.groupingBy(ServiceOrderJpaEntity::getVisitId));
+        long payment = 0;
+        long dispatch = 0;
+        long sent = 0;
+        for (var visitId : visitIds) {
+            var active = byVisit.getOrDefault(visitId, List.of()).stream()
+                    .filter(order -> order.getOrderStatus() != ServiceOrderStatus.CANCELLED)
+                    .toList();
+            if (active.isEmpty()) continue;
+            boolean hasPendingPayment = active.stream()
+                    .anyMatch(order -> order.getPaymentStatus() != ServiceOrderPaymentStatus.PAID);
+            if (hasPendingPayment) {
+                payment++;
+                continue;
+            }
+            boolean hasPendingDispatch = active.stream()
+                    .anyMatch(order -> order.getPaymentStatus() == ServiceOrderPaymentStatus.PAID
+                            && order.getOrderStatus() == ServiceOrderStatus.ORDERED
+                            && !isOrderDispatched(order, diagnostic.get(order.getId()), laboratoryAssignments.get(order.getId())));
+            if (hasPendingDispatch) {
+                dispatch++;
+            } else {
+                sent++;
+            }
+        }
+        return new VisitStatusCounts(visitIds.size(), payment, dispatch, sent);
+    }
+
+    private static boolean isOrderDispatched(ServiceOrderJpaEntity order, OrderDiagnosticStatus diagnostic,
+            LaboratoryAssignment laboratoryAssignment) {
+        if (order.getOrderStatus() == ServiceOrderStatus.CANCELLED) return false;
+        if (order.getServiceType() == ClinicalServiceType.IMAGING) {
+            return diagnostic != null && !"CANCELLED".equals(diagnostic.status());
+        }
+        if (order.getServiceType() == ClinicalServiceType.LABORATORY) {
+            return (laboratoryAssignment != null && laboratoryAssignment.status() != null)
+                    || order.getOrderStatus() != ServiceOrderStatus.ORDERED;
+        }
+        return false;
     }
     @Override
     @Transactional(readOnly = true)

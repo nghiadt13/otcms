@@ -278,4 +278,55 @@ describe("buildVisitTimeline", () => {
       next: null,
     });
   });
+
+  it("quay lại đọc kết quả: bước Bác sĩ kết luận hiện số cũ và số người đứng trước theo hàng gộp 1:1", () => {
+    const waiting = buildVisitTimeline(
+      progress({
+        serviceOrders: [order({ status: "RESULTS_AVAILABLE" })],
+        resultReviewQueue: queue({
+          queueNumber: 1,
+          roomCode: "PK-01",
+          peopleAhead: 2,
+          beingCalled: false,
+        }),
+      }),
+      summary("AWAITING_CONCLUSION"),
+    );
+    expect(waiting.steps.at(-1)).toMatchObject({
+      key: "conclusion",
+      state: "active",
+      room: "PK-01",
+      number: 1,
+      ahead: 2,
+    });
+    expect(waiting.next).toMatchObject({
+      kind: "waiting",
+      title: "Đang chờ bác sĩ đọc kết quả",
+      number: 1,
+    });
+
+    const called = buildVisitTimeline(
+      progress({
+        serviceOrders: [order({ status: "RESULTS_AVAILABLE" })],
+        resultReviewQueue: queue({
+          queueNumber: 1,
+          roomCode: "PK-01",
+          peopleAhead: 0,
+          beingCalled: true,
+        }),
+      }),
+      summary("AWAITING_CONCLUSION"),
+    );
+    expect(called.steps.at(-1)).toMatchObject({
+      key: "conclusion",
+      state: "called",
+      number: 1,
+    });
+    expect(called.next).toMatchObject({
+      kind: "called",
+      title: "Đang gọi bạn",
+      detail: "Vui lòng vào PK-01 ngay để bác sĩ đọc kết quả.",
+      number: 1,
+    });
+  });
 });

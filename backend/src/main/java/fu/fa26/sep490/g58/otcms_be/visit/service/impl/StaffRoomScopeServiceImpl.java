@@ -6,6 +6,7 @@ import fu.fa26.sep490.g58.otcms_be.config.AppointmentBookingProperties;
 import fu.fa26.sep490.g58.otcms_be.staff.model.DoctorWorkShift;
 import fu.fa26.sep490.g58.otcms_be.staff.service.DoctorProfileIdentityQueryService;
 import fu.fa26.sep490.g58.otcms_be.staff.service.DoctorScheduleService;
+import fu.fa26.sep490.g58.otcms_be.staff.service.StaffRoomAssignmentQueryService;
 import fu.fa26.sep490.g58.otcms_be.visit.exception.VisitOperationException;
 import fu.fa26.sep490.g58.otcms_be.visit.model.VisitRoom;
 import fu.fa26.sep490.g58.otcms_be.visit.repository.ServiceQueueRepository;
@@ -35,12 +36,14 @@ public class StaffRoomScopeServiceImpl implements StaffRoomScopeService {
     private final ServiceQueueRepository queue;
     private final ClinicalServiceOrderQueueService orders;
     private final ImagingRoomQueueService imagingRooms;
+    private final StaffRoomAssignmentQueryService roomAssignments;
     private final AppointmentBookingProperties booking;
     private final Clock clock;
 
     public StaffRoomScopeServiceImpl(ManageVisitRoomService rooms, DoctorScheduleService schedules,
             DoctorProfileIdentityQueryService doctors, ServiceQueueRepository queue,
             ClinicalServiceOrderQueueService orders, ImagingRoomQueueService imagingRooms,
+            StaffRoomAssignmentQueryService roomAssignments,
             AppointmentBookingProperties booking, Clock clock) {
         this.rooms = rooms;
         this.schedules = schedules;
@@ -48,6 +51,7 @@ public class StaffRoomScopeServiceImpl implements StaffRoomScopeService {
         this.queue = queue;
         this.orders = orders;
         this.imagingRooms = imagingRooms;
+        this.roomAssignments = roomAssignments;
         this.booking = booking;
         this.clock = clock;
     }
@@ -63,10 +67,19 @@ public class StaffRoomScopeServiceImpl implements StaffRoomScopeService {
                 Set<UUID> allowed = doctorRoomIds(actor.accountId());
                 yield all.stream().filter(room -> allowed.contains(room.id())).toList();
             }
-            case IMAGING_TECHNICIAN -> all.stream().filter(VisitRoom::active)
-                    .filter(room -> imagingRooms.isAssignedTechnician(actor.accountId(), room.id())).toList();
-            case LAB_TECHNICIAN -> all.stream().filter(VisitRoom::active)
-                    .filter(room -> "LABORATORY".equals(room.type())).toList();
+            case IMAGING_TECHNICIAN -> {
+                Set<UUID> assigned = todayAssignedRoomIds(actor.accountId());
+                yield all.stream().filter(VisitRoom::active)
+                        .filter(room -> assigned.contains(room.id())
+                                || imagingRooms.isAssignedTechnician(actor.accountId(), room.id()))
+                        .toList();
+            }
+            case LAB_TECHNICIAN -> {
+                Set<UUID> assigned = todayAssignedRoomIds(actor.accountId());
+                yield all.stream().filter(VisitRoom::active)
+                        .filter(room -> "LABORATORY".equals(room.type()) && assigned.contains(room.id()))
+                        .toList();
+            }
             default -> throw new VisitOperationException("MSG-40");
         };
     }
@@ -110,6 +123,12 @@ public class StaffRoomScopeServiceImpl implements StaffRoomScopeService {
         if (roomId == null) throw new VisitOperationException("MSG-50");
         return listVisible(actor).stream().filter(room -> room.id().equals(roomId)).findFirst()
                 .orElseThrow(() -> new VisitOperationException("MSG-50"));
+    }
+
+    private Set<UUID> todayAssignedRoomIds(UUID accountId) {
+        Instant from = clock.instant().atZone(booking.clinicTimeZone()).toLocalDate()
+                .atStartOfDay(booking.clinicTimeZone()).toInstant();
+        return roomAssignments.assignedRoomIdsInWindow(accountId, from, from.plusSeconds(24 * 3600L));
     }
 
     /** Rooms of today's shifts plus rooms of service orders of visits in the doctor's own exam queue. */

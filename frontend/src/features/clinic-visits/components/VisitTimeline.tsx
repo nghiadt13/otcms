@@ -1,5 +1,6 @@
 import { Check, Minus } from "lucide-react";
 import { StatusBadge } from "@/components/admin/StatusBadge";
+import { formatOrderCode } from "@/lib/format/orderCode";
 import { cn } from "@/lib/utils";
 import type { StepState, TimelineStep } from "./visitTimelineModel";
 
@@ -21,7 +22,8 @@ export function VisitTimeline({ steps }: { steps: TimelineStep[] }) {
       {steps.map((step, index) => {
         const isLast = index === steps.length - 1;
         const current = step.state === "active" || step.state === "called";
-        const meta = [step.room, step.code ? `Mã ${step.code}` : null]
+        const formattedCode = step.code ? formatOrderCode(step.code) : null;
+        const meta = [step.room, formattedCode ? `Mã ${formattedCode}` : null]
           .filter(Boolean)
           .join(" · ");
         return (

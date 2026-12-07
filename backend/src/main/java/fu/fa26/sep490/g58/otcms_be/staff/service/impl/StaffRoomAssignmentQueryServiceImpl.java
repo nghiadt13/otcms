@@ -110,4 +110,10 @@ public class StaffRoomAssignmentQueryServiceImpl implements StaffRoomAssignmentQ
         var profiles = workShifts.findActiveRoomStaffProfileIds(accountId, at);
         return !profiles.isEmpty() && requests.unavailableStaffProfileIdsAt(profiles, at).isEmpty();
     }
+
+    @Override
+    public Set<UUID> assignedRoomIdsInWindow(UUID accountId, Instant from, Instant to) {
+        if (accountId == null || from == null || to == null) return Set.of();
+        return Set.copyOf(assignments.findAssignedRoomIdsInWindow(accountId, from, to));
+    }
 }

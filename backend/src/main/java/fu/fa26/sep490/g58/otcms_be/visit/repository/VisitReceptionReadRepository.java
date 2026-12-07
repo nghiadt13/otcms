@@ -142,10 +142,14 @@ public class VisitReceptionReadRepository {
                      where ahead.stage = q.stage and ahead.room_id = q.room_id
                        and ahead.status in ('WAITING', 'CALLED', 'IN_EXAMINATION')
                        and cast(ahead.entered_at at time zone :zone as date) = cast(q.entered_at at time zone :zone as date)
-                       and (ahead.sort_order, ahead.entered_at, ahead.id) < (q.sort_order, q.entered_at, q.id))
+                       and (ahead.sort_order, ahead.entered_at, ahead.id) < (q.sort_order, q.entered_at, q.id)),
+                    q.id, q.room_id
                 from queue_entries q left join rooms r on r.id = q.room_id
-                where q.visit_id = :visitId and q.stage in ('EXAM', 'SERVICE')
-                  and q.status in ('WAITING', 'CALLED', 'IN_EXAMINATION')
+                where q.visit_id = :visitId
+                  and (
+                    (q.stage in ('EXAM', 'SERVICE') and q.status in ('WAITING', 'CALLED', 'IN_EXAMINATION'))
+                    or (q.stage = 'RESULT_REVIEW' and q.status in ('WAITING', 'CALLED', 'IN_EXAMINATION', 'ABSENT'))
+                  )
                 order by q.entered_at desc, q.id desc
                 """).setParameter("visitId", visitId).setParameter("zone", zone).getResultList();
     }

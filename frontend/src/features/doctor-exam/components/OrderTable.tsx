@@ -11,6 +11,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatCurrencyVnd } from "@/lib/format/formatCurrencyVnd";
+import { formatOrderCode } from "@/lib/format/orderCode";
 import type { ParaclinicalOrder } from "../types/doctorExam";
 import { OrderStatusBadge } from "./doctorStatus";
 
@@ -18,19 +19,6 @@ import { OrderStatusBadge } from "./doctorStatus";
 // mở ca chụp để đọc phim (UC49/UC50) hoặc hủy chỉ định chưa thực hiện.
 
 const KIND_LABEL = { IMAGING: "CĐHA", LABORATORY: "Xét nghiệm" } as const;
-
-function shortOrderCode(code: string): string {
-  const separator = code.indexOf("-");
-  const prefix = separator > 0 ? code.slice(0, separator) : "";
-  const identifier = separator > 0 ? code.slice(separator + 1) : "";
-  const compactIdentifier = identifier.replaceAll("-", "");
-
-  if (/^[A-Z]{2,}$/i.test(prefix) && /^[A-Z0-9]+$/i.test(compactIdentifier)) {
-    return `${prefix.toUpperCase()}-${compactIdentifier.slice(0, 8).toUpperCase()}`;
-  }
-
-  return code;
-}
 
 /** Chỉ hiện nút hủy khi BE hủy được ngay (chưa có ảnh/kết quả, UC45 E4). */
 export function canCancel(order: ParaclinicalOrder): boolean {
@@ -78,7 +66,7 @@ export function OrderTable({
                   {[
                     KIND_LABEL[order.kind],
                     order.round ? `Đợt ${order.round}` : null,
-                    order.code ? shortOrderCode(order.code) : null,
+                    order.code ? formatOrderCode(order.code) : null,
                   ]
                     .filter(Boolean)
                     .join(" · ")}

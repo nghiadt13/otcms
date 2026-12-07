@@ -436,8 +436,19 @@ export type ClinicalOrderingRound = {
 };
 const CLINICAL_ORDERING_VISITS_PAGE_SIZE = 5;
 
+export type ClinicalRoundVisitCounts = {
+  total: number;
+  payment: number;
+  dispatch: number;
+  sent: number;
+};
+
 export function listClinicalOrderingRounds(page = 0, signal?: AbortSignal) {
-  return apiRequest<{ items: ClinicalOrderingRound[]; hasMore: boolean }>(
+  return apiRequest<{
+    items: ClinicalOrderingRound[];
+    hasMore: boolean;
+    counts?: ClinicalRoundVisitCounts | null;
+  }>(
     `/api/v1/reception/clinical-ordering-rounds?page=${page}&size=${CLINICAL_ORDERING_VISITS_PAGE_SIZE}`,
     { signal },
   );
@@ -525,13 +536,13 @@ export type RoomQueueEntry = {
 /** Kết quả của thao tác gọi, vắng, đưa lại (BE: QueueRoomDtos.Updated). */
 export type RoomQueueUpdate = { messageCode: string; entry: RoomQueueEntry };
 
-/** Hàng của một phòng hôm nay theo thứ tự hàng. */
+/** Hàng của một phòng hôm nay theo thứ tự hàng. Bỏ trống `stage` để lấy hàng gộp 1:1 (EXAM + RESULT_REVIEW). */
 export function listRoomQueue(
   roomId: string,
-  stage: RoomQueueStage,
+  stage?: RoomQueueStage,
   signal?: AbortSignal,
 ) {
-  const params = toQueryString({ stage });
+  const params = stage ? toQueryString({ stage }) : "";
   return apiRequest<RoomQueueEntry[]>(
     `/api/v1/queue/rooms/${encodeURIComponent(roomId)}${params}`,
     { signal },
@@ -583,5 +594,61 @@ export function getRoomNowServing(roomId: string, signal?: AbortSignal) {
   return publicApiRequest<number[]>(
     `/api/v1/public/queue/rooms/${encodeURIComponent(roomId)}/now-serving`,
     { signal },
+  );
+}
+
+export type ReceptionCounterClaim = {
+  appointmentId: string;
+  claimedByAccountId: string;
+  holderLabel: string;
+  expiresAt: string;
+};
+
+export type ReceptionCounterClaimsState = {
+  currentAccountId: string;
+  assignedCounterLabel: string | null;
+  claims: ReceptionCounterClaim[];
+};
+
+export type ReceptionClaimResult = {
+  claimed: boolean;
+  claim: ReceptionCounterClaim | null;
+  conflictMessage: string | null;
+};
+
+/** Nhãn quầy theo ca làm việc hôm nay của lễ tân đăng nhập và các hồ sơ đang được giữ chỗ. */
+export function getReceptionCounterClaimsState(signal?: AbortSignal) {
+  return apiRequest<ReceptionCounterClaimsState>(
+    "/api/v1/reception/counter-claims",
+    { signal },
+  );
+}
+
+/** Giữ chỗ atomic hồ sơ đầu tiên chưa bị quầy khác gọi trong danh sách ứng viên. */
+export function claimNextReceptionAppointment(
+  candidateAppointmentIds: string[],
+) {
+  return apiRequest<ReceptionCounterClaim | undefined>(
+    "/api/v1/reception/counter-claims/claim-next",
+    {
+      method: "POST",
+      body: JSON.stringify({ candidateAppointmentIds }),
+    },
+  );
+}
+
+/** Giữ chỗ một hồ sơ cụ thể khi lễ tân bấm Hỗ trợ tiếp nhận. */
+export function claimReceptionAppointment(appointmentId: string) {
+  return apiRequest<ReceptionClaimResult>(
+    `/api/v1/reception/counter-claims/${encodeURIComponent(appointmentId)}`,
+    { method: "POST" },
+  );
+}
+
+/** Nhả giữ chỗ khi đóng màn tiếp nhận hoặc sau khi check-in hoàn tất. */
+export function releaseReceptionAppointmentClaim(appointmentId: string) {
+  return apiRequest<void>(
+    `/api/v1/reception/counter-claims/${encodeURIComponent(appointmentId)}`,
+    { method: "DELETE" },
   );
 }

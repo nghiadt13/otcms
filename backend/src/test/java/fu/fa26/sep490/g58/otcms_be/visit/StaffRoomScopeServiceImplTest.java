@@ -12,6 +12,7 @@ import fu.fa26.sep490.g58.otcms_be.config.AppointmentBookingProperties;
 import fu.fa26.sep490.g58.otcms_be.staff.model.DoctorWorkShift;
 import fu.fa26.sep490.g58.otcms_be.staff.service.DoctorProfileIdentityQueryService;
 import fu.fa26.sep490.g58.otcms_be.staff.service.DoctorScheduleService;
+import fu.fa26.sep490.g58.otcms_be.staff.service.StaffRoomAssignmentQueryService;
 import fu.fa26.sep490.g58.otcms_be.visit.exception.VisitOperationException;
 import fu.fa26.sep490.g58.otcms_be.visit.model.VisitRoom;
 import fu.fa26.sep490.g58.otcms_be.visit.repository.ServiceQueueRepository;
@@ -36,9 +37,10 @@ class StaffRoomScopeServiceImplTest {
     private final ServiceQueueRepository queue = mock(ServiceQueueRepository.class);
     private final ClinicalServiceOrderQueueService orders = mock(ClinicalServiceOrderQueueService.class);
     private final ImagingRoomQueueService imagingRooms = mock(ImagingRoomQueueService.class);
+    private final StaffRoomAssignmentQueryService roomAssignments = mock(StaffRoomAssignmentQueryService.class);
     private final AppointmentBookingProperties booking = mock(AppointmentBookingProperties.class);
     private final StaffRoomScopeServiceImpl service = new StaffRoomScopeServiceImpl(manage, schedules, doctors, queue,
-            orders, imagingRooms, booking, Clock.fixed(NOW, ZoneId.of("UTC")));
+            orders, imagingRooms, roomAssignments, booking, Clock.fixed(NOW, ZoneId.of("UTC")));
     private final VisitRoom exam = room("E-1", "EXAMINATION", true), imaging = room("I-1", "IMAGING", true),
             idleImaging = room("I-2", "IMAGING", true), lab = room("L-1", "LABORATORY", true), closed = room("X-1", "EXAMINATION", false);
 
@@ -78,11 +80,23 @@ class StaffRoomScopeServiceImplTest {
     @Test
     void imagingTechnicianSeesOnlyAssignedRooms() {
         AuthenticatedAccount technician = actor(AccountRole.IMAGING_TECHNICIAN);
-        when(imagingRooms.isAssignedTechnician(technician.accountId(), imaging.id())).thenReturn(true);
+        when(roomAssignments.assignedRoomIdsInWindow(eq(technician.accountId()), any(), any()))
+                .thenReturn(java.util.Set.of(imaging.id()));
         assertEquals(List.of(imaging), service.listVisible(technician));
         assertEquals(imaging, service.getVisible(technician, imaging.id()));
         assertEquals("MSG-50", assertThrows(VisitOperationException.class,
                 () -> service.getVisible(technician, idleImaging.id())).code());
+    }
+
+    @Test
+    void labTechnicianSeesOnlyAssignedLabRooms() {
+        AuthenticatedAccount technician = actor(AccountRole.LAB_TECHNICIAN);
+        when(roomAssignments.assignedRoomIdsInWindow(eq(technician.accountId()), any(), any()))
+                .thenReturn(java.util.Set.of(lab.id()));
+        assertEquals(List.of(lab), service.listVisible(technician));
+        assertEquals(lab, service.getVisible(technician, lab.id()));
+        assertEquals("MSG-50", assertThrows(VisitOperationException.class,
+                () -> service.getVisible(technician, imaging.id())).code());
     }
 
     @Test

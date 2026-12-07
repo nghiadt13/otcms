@@ -390,10 +390,12 @@ export function AppointmentPayOsPayment({
               <Link
                 className={publicButtonClass("primary")}
                 href={
-                  invoice ? PATIENT_ROUTES.payInvoice(invoice.id) : returnHref
+                  !invoiceId && invoice
+                    ? PATIENT_ROUTES.payInvoice(invoice.id)
+                    : returnHref
                 }
               >
-                Xem hóa đơn
+                {!invoiceId && invoice ? "Xem hóa đơn" : "Về danh sách hóa đơn"}
               </Link>
             )
           }

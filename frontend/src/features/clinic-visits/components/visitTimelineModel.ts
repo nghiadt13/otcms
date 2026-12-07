@@ -54,10 +54,20 @@ export function buildVisitTimeline(
   const exam = progress.examQueue;
   const examNumber = exam?.queueNumber ?? null;
   const examAbsent = exam?.status === "ABSENT";
+  const review = progress.resultReviewQueue ?? null;
+  const reviewNumber = review?.queueNumber ?? null;
+  const reviewAbsent = review?.status === "ABSENT";
 
   if (status === "INCOMPLETE" || status === "CANCELLED_LEFT")
     return { steps: [], next: null };
-  if (!status && examNumber === null && !examAbsent && orders.length === 0)
+  if (
+    !status &&
+    examNumber === null &&
+    !examAbsent &&
+    reviewNumber === null &&
+    !reviewAbsent &&
+    orders.length === 0
+  )
     return { steps: [], next: null };
 
   const steps: TimelineStep[] = [];
@@ -154,26 +164,61 @@ export function buildVisitTimeline(
     }
   }
 
-  // Bước bác sĩ kết luận.
+  // Bước bác sĩ kết luận (dùng hàng RESULT_REVIEW với số cũ và peopleAhead theo hàng gộp 1:1).
   const concluding = status === "AWAITING_CONCLUSION" && pending.length === 0;
-  steps.push({
-    key: "conclusion",
-    title: "Bác sĩ kết luận",
-    state: status === "COMPLETED" ? "done" : concluding ? "active" : "todo",
-    room: null,
-    code: null,
-    number: null,
-    ahead: null,
-    text:
-      status === "COMPLETED"
-        ? "Đã kết luận."
-        : concluding
-          ? "Bác sĩ đang xem kết quả để kết luận."
-          : live.length > 0
-            ? "Sau khi có đủ kết quả chỉ định."
-            : "Sau khi bác sĩ khám xong.",
-    flag: null,
-  });
+  if (status === "COMPLETED") {
+    steps.push({
+      key: "conclusion",
+      title: "Bác sĩ kết luận",
+      state: "done",
+      room: null,
+      code: null,
+      number: null,
+      ahead: null,
+      text: "Đã kết luận.",
+      flag: null,
+    });
+  } else if (review && reviewNumber !== null && !reviewAbsent) {
+    steps.push({
+      key: "conclusion",
+      title: "Bác sĩ kết luận",
+      state: review.beingCalled ? "called" : "active",
+      room: review.roomCode,
+      code: null,
+      number: reviewNumber,
+      ahead: review.peopleAhead,
+      text: queueAheadText(review) + (review.beingCalled ? CALLED_SUFFIX : ""),
+      flag: null,
+    });
+  } else if (reviewAbsent) {
+    steps.push({
+      key: "conclusion",
+      title: "Bác sĩ kết luận",
+      state: "active",
+      room: review?.roomCode ?? null,
+      code: null,
+      number: null,
+      ahead: null,
+      text: "Bạn đã bị đánh vắng ở lượt đọc kết quả. Hãy báo lễ tân để được xếp lại hàng.",
+      flag: null,
+    });
+  } else {
+    steps.push({
+      key: "conclusion",
+      title: "Bác sĩ kết luận",
+      state: concluding ? "active" : "todo",
+      room: null,
+      code: null,
+      number: null,
+      ahead: null,
+      text: concluding
+        ? "Bác sĩ đang xem kết quả để kết luận."
+        : live.length > 0
+          ? "Sau khi có đủ kết quả chỉ định."
+          : "Sau khi bác sĩ khám xong.",
+      flag: null,
+    });
+  }
 
   return {
     steps,
@@ -182,6 +227,7 @@ export function buildVisitTimeline(
       pending: pending.length,
       unpaid: unpaid.length,
       examAbsent,
+      reviewAbsent,
     }),
   };
 }
@@ -194,6 +240,7 @@ function chooseNextAction(
     pending: number;
     unpaid: number;
     examAbsent: boolean;
+    reviewAbsent: boolean;
   },
 ): NextAction | null {
   const called = steps.find((step) => step.state === "called");
@@ -201,15 +248,22 @@ function chooseNextAction(
     return {
       kind: "called",
       title: "Đang gọi bạn",
-      detail: `Vui lòng vào ${called.room ?? "phòng"} ngay${called.key === "exam" ? "" : ` để ${called.title}`}.`,
+      detail:
+        called.key === "exam"
+          ? `Vui lòng vào ${called.room ?? "phòng"} ngay.`
+          : called.key === "conclusion"
+            ? `Vui lòng vào ${called.room ?? "phòng"} ngay để bác sĩ đọc kết quả.`
+            : `Vui lòng vào ${called.room ?? "phòng"} ngay để ${called.title}.`,
       number: called.number,
     };
   }
-  if (ctx.examAbsent) {
+  if (ctx.examAbsent || ctx.reviewAbsent) {
     return {
       kind: "warning",
       title: "Bạn đã bị đánh vắng",
-      detail: "Hãy báo lễ tân để được quay lại hàng khám.",
+      detail: ctx.reviewAbsent
+        ? "Hãy báo lễ tân để được quay lại hàng đọc kết quả."
+        : "Hãy báo lễ tân để được quay lại hàng khám.",
       number: null,
     };
   }
@@ -225,7 +279,9 @@ function chooseNextAction(
       title:
         first.key === "exam"
           ? "Đang chờ bác sĩ khám"
-          : `Đang chờ ${first.title}`,
+          : first.key === "conclusion"
+            ? "Đang chờ bác sĩ đọc kết quả"
+            : `Đang chờ ${first.title}`,
       detail: [
         first.text,
         first.room,

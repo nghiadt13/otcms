@@ -39,4 +39,11 @@ public interface StaffRoomAssignmentRepository extends JpaRepository<DoctorWorkS
             + "and s.segmentStatus='ACTIVE' and s.startsAt <= :at and s.endsAt > :at")
     boolean hasActiveAssignment(@Param("accountId") UUID accountId, @Param("roomId") UUID roomId,
             @Param("at") Instant at);
+
+    @Query("select distinct s.roomId from DoctorWorkShiftJpaEntity s "
+            + "join StaffProfileJpaEntity p on p.id=s.doctorProfileId "
+            + "where p.accountId=:accountId and p.status='ACTIVE' and s.roomId is not null "
+            + "and s.segmentStatus='ACTIVE' and s.startsAt < :to and s.endsAt > :from")
+    List<UUID> findAssignedRoomIdsInWindow(@Param("accountId") UUID accountId,
+            @Param("from") Instant from, @Param("to") Instant to);
 }

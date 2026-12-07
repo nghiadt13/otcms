@@ -49,7 +49,7 @@ class PatientPrescriptionQueryServiceTest {
     }
     PatientProfileDirectory.ProfileRecord profile(UUID patientId) {
         return new PatientProfileDirectory.ProfileRecord(patientId, patientId.equals(self) ? accountId : null,
-                "Patient", null, null, LocalDate.of(2000, 1, 1), "OTHER");
+                "Patient", null, null, LocalDate.of(2000, 1, 1), "OTHER", null, null, null, 0L, "BN-000123");
     }
     ClinicalPrescriptionJpaEntity header(UUID patientId, ClinicalPrescriptionStatus status) {
         var p = mock(ClinicalPrescriptionJpaEntity.class);
@@ -134,6 +134,7 @@ class PatientPrescriptionQueryServiceTest {
         var result = service.detail(actor, id);
         assertEquals("M25", result.diagnosis()); assertEquals("Historical Doctor", result.doctorName());
         assertEquals(dependent, result.patient().id()); assertEquals("Medicine", result.items().getFirst().medicine());
+        assertEquals("BN-000123", result.patient().patientCode());
         assertNull(result.clinicName());
     }
     @Test void detailOfPrescriptionFromVisitThatIsNotClosedIsUnavailable() {

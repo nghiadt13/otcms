@@ -124,7 +124,7 @@ function Navigation({
       active = false;
     };
   }, []);
-  const name = account?.username || account?.displayName || "Tài khoản";
+  const name = account?.displayName || account?.username || "Tài khoản";
 
   return (
     <Sidebar collapsible="icon">

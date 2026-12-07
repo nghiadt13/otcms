@@ -32,15 +32,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.HashSet;
-import java.util.Set;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -443,6 +435,17 @@ public class PaymentServiceImpl implements PaymentService {
                 .orElseThrow(() -> new BillingException("INVOICE_NOT_FOUND"));
         authorizeInvoice(invoice, actor);
         return mapper.toPaymentAttempt(attempt);
+    }
+
+    @Override
+    public Optional<PaymentAttemptResponse> findActivePendingAttempt(UUID invoiceId, AuthenticatedAccount actor) {
+        InvoiceJpaEntity invoice = invoices.findById(invoiceId)
+                .orElseThrow(() -> new BillingException("INVOICE_NOT_FOUND"));
+        authorizeInvoice(invoice, actor);
+        return attempts.findAllByInvoiceIdOrderByCreatedAtDesc(invoiceId).stream()
+                .filter(attempt -> attempt.getStatus() == PaymentAttemptStatus.PENDING)
+                .findFirst()
+                .map(mapper::toPaymentAttempt);
     }
 
     @Override

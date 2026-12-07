@@ -54,12 +54,11 @@ export const adminNavGroups: AdminNavGroup[] = [
     label: "Tài khoản và nhân sự",
     items: [
       {
-        title: "Tài khoản người dùng",
+        title: "Tài khoản bệnh nhân",
         href: "/admin/accounts",
         icon: Users,
         ucs: "UC07–UC09",
-        description:
-          "Tạo tài khoản nhân viên, bật/tắt trạng thái, tra cứu người dùng.",
+        description: "Tra cứu và quản lý trạng thái tài khoản bệnh nhân.",
       },
       {
         title: "Hồ sơ bác sĩ",

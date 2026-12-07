@@ -58,6 +58,11 @@ export interface BillingInvoice {
   paidAmount: number;
   outstandingBalance: number;
   issuedAt: string;
+  patientName?: string | null;
+  patientCode?: string | null;
+  doctorName?: string | null;
+  scheduledStartTime?: string | null;
+  scheduledEndTime?: string | null;
   items: Array<{
     id: string;
     lineNumber: number;
@@ -258,6 +263,17 @@ export function getPayOsAttempt(
     `/api/v1/payment-attempts/${encodeURIComponent(attemptId)}`,
     { signal },
   );
+}
+
+export async function getActiveInvoicePaymentAttempt(
+  invoiceId: string,
+  signal?: AbortSignal,
+): Promise<PayOsPaymentAttempt | null> {
+  const result = await apiRequest<PayOsPaymentAttempt | undefined>(
+    `/api/v1/invoices/${encodeURIComponent(invoiceId)}/active-payment-attempt`,
+    { signal },
+  );
+  return result ?? null;
 }
 
 export function cancelCounterQrAttempt(attemptId: string): Promise<PayOsPaymentAttempt> {

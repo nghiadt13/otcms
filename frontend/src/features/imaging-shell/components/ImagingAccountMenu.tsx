@@ -35,7 +35,7 @@ import { ROLE_LABELS, type ActorRole } from "@/lib/domain/clinicRoles";
 
 // Ô tài khoản cuối sidebar, cùng dạng với khu admin: avatar + tên + vai trò, bấm mở menu.
 function AccountSummary({ account }: { account: CurrentAccount | null }) {
-  const name = account?.username || account?.displayName;
+  const name = account?.displayName || account?.username;
   const role =
     account?.role && account.role in ROLE_LABELS
       ? ROLE_LABELS[account.role as ActorRole]
@@ -94,7 +94,7 @@ export function ImagingAccountMenu({ onExit }: { onExit: () => void }) {
     };
   }, []);
 
-  const accountName = account?.username || account?.displayName || "Tài khoản";
+  const accountName = account?.displayName || account?.username || "Tài khoản";
   return (
     <SidebarMenu>
       <SidebarMenuItem>

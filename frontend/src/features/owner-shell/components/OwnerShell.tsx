@@ -9,7 +9,6 @@ import {
   ChartColumn,
   HandCoins,
   ShieldCheck,
-  LogOut,
   Wallet,
 } from "lucide-react";
 import {
@@ -25,11 +24,11 @@ import {
   SidebarTrigger,
   SidebarRail,
 } from "@/components/ui/sidebar";
-import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { CurrentDateTime } from "@/components/shell/CurrentDateTime";
 import { signOut } from "@/lib/auth/authSession";
 import { OWNER_ROUTES } from "@/lib/routes/ownerRoutes";
+import { OwnerAccountMenu } from "./OwnerAccountMenu";
 
 const NAV_ITEMS = [
   {
@@ -104,10 +103,9 @@ export function OwnerShell({
               {error}
             </p>
           )}
-          <Button
-            variant="ghost"
-            disabled={pending}
-            onClick={async () => {
+          <OwnerAccountMenu
+            pending={pending}
+            onExit={async () => {
               setPending(true);
               setError("");
               try {
@@ -118,12 +116,7 @@ export function OwnerShell({
                 setPending(false);
               }
             }}
-          >
-            <LogOut className="size-4" />
-            <span className="group-data-[collapsible=icon]:hidden">
-              {pending ? "Đang đăng xuất…" : "Đăng xuất"}
-            </span>
-          </Button>
+          />
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
@@ -131,7 +124,12 @@ export function OwnerShell({
         <header className="flex h-14 shrink-0 items-center gap-3 border-b px-4">
           <SidebarTrigger />
           <span className="text-sm font-medium">
-            Chủ phòng khám{current ? ` / ${current.label}` : ""}
+            Chủ phòng khám
+            {current
+              ? ` / ${current.label}`
+              : pathname.startsWith(OWNER_ROUTES.account)
+                ? " / Tài khoản của tôi"
+                : ""}
           </span>
           <div className="ml-auto hidden md:block">
             <CurrentDateTime />

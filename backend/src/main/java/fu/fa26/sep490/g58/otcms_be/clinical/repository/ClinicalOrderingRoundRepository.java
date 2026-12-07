@@ -21,4 +21,7 @@ public interface ClinicalOrderingRoundRepository extends JpaRepository<ClinicalO
              order by max(ordered_at) desc, visit_id
             """, countQuery = "select count(distinct visit_id) from service_order_rounds", nativeQuery = true)
     Page<UUID> findReceptionVisitIds(Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Query(value = "select distinct visit_id from service_order_rounds", nativeQuery = true)
+    List<UUID> findAllReceptionVisitIds();
 }

@@ -8,52 +8,55 @@ import {
 // kết quả và đang chờ đọc đứng trước, rồi đến người chờ khám mới. Nhóm cận lâm sàng chỉ xem. Các lượt còn
 // lại giữ như trước trong "Các lượt khác".
 
-export type TodayGroup =
-  | "REVIEW_READY"
-  | "WAITING_EXAM"
-  | "PARACLINICAL"
-  | "OTHER";
+export type TodayGroup = "WAITING_QUEUE" | "PARACLINICAL" | "OTHER";
 
 /** Thứ tự hiển thị các nhóm trên màn. */
 export const TODAY_GROUP_ORDER: readonly TodayGroup[] = [
-  "REVIEW_READY",
-  "WAITING_EXAM",
+  "WAITING_QUEUE",
   "PARACLINICAL",
   "OTHER",
 ];
 
 export const TODAY_GROUP_LABELS: Record<TodayGroup, string> = {
-  REVIEW_READY: "Đã có kết quả – chờ đọc",
-  WAITING_EXAM: "Chờ khám",
+  WAITING_QUEUE: "Hàng chờ khám & đọc kết quả",
   PARACLINICAL: "Đang làm cận lâm sàng",
   OTHER: "Các lượt khác",
 };
 
 export type TodayGroups = Record<TodayGroup, TodayPatient[]>;
 
-/** visitId → sortOrder của lượt trong hàng phòng; số nhỏ được gọi trước. */
+/** visitId → thứ tự trong hàng gộp 1:1 của phòng; số nhỏ được gọi trước. */
 export type RoomOrder = ReadonlyMap<string, number>;
 
-/**
- * Hàng đọc kết quả đang chờ gọi (WAITING hoặc CALLED) theo thứ tự hàng. Tập này cũng quyết định ai nằm
- * ở nhóm "Đã có kết quả – chờ đọc" (R4-19).
- */
-export function reviewReadyOrder(entries: readonly RoomQueueEntry[]): RoomOrder {
-  return new Map(
+/** Thứ tự gọi của hàng gộp 1:1 (CALLED / WAITING) trả từ BE; index giữ nguyên thứ tự xen kẽ 1:1. */
+export function unifiedQueueOrder(
+  entries: readonly RoomQueueEntry[],
+): RoomOrder {
+  const order = new Map<string, number>();
+  let index = 0;
+  for (const entry of entries) {
+    if (entry.status !== "WAITING" && entry.status !== "CALLED") continue;
+    if (!order.has(entry.visitId)) order.set(entry.visitId, index++);
+  }
+  return order;
+}
+
+/** Tập visitId đang chờ/được gọi ở lượt quay lại đọc kết quả (RESULT_REVIEW). */
+export function reviewVisitIdSet(
+  entries: readonly RoomQueueEntry[],
+): ReadonlySet<string> {
+  return new Set(
     entries
-      .filter((entry) => entry.status === "WAITING" || entry.status === "CALLED")
-      .map((entry): [string, number] => [entry.visitId, entry.sortOrder]),
+      .filter(
+        (entry) =>
+          entry.stage === "RESULT_REVIEW" &&
+          (entry.status === "WAITING" || entry.status === "CALLED"),
+      )
+      .map((entry) => entry.visitId),
   );
 }
 
-/** Thứ tự mọi lượt trong hàng khám, để nhóm "Chờ khám" xếp đúng thứ tự gọi (BR-28, người quay lại). */
-export function queueOrder(entries: readonly RoomQueueEntry[]): RoomOrder {
-  return new Map(
-    entries.map((entry): [string, number] => [entry.visitId, entry.sortOrder]),
-  );
-}
-
-/** Người đang được gọi (CALLED) ở hàng đọc kết quả hoặc hàng khám; null khi chưa ai được gọi. */
+/** Người đang được gọi (CALLED) trong hàng phòng; null khi chưa ai được gọi. */
 export function findCalledEntry(
   ...lists: (readonly RoomQueueEntry[])[]
 ): RoomQueueEntry | null {
@@ -73,16 +76,24 @@ function hasPendingOrder(patient: TodayPatient): boolean {
   );
 }
 
-function groupOf(patient: TodayPatient, reviewReady: RoomOrder): TodayGroup {
-  if (patient.visitId !== null && reviewReady.has(patient.visitId))
-    return "REVIEW_READY";
-  if (patient.status === "WAITING_FOR_EXAMINATION") return "WAITING_EXAM";
+function groupOf(
+  patient: TodayPatient,
+  unified: RoomOrder,
+  reviewIds: ReadonlySet<string>,
+): TodayGroup {
+  if (
+    patient.visitId !== null &&
+    (reviewIds.has(patient.visitId) || unified.has(patient.visitId))
+  ) {
+    return "WAITING_QUEUE";
+  }
+  if (patient.status === "WAITING_FOR_EXAMINATION") return "WAITING_QUEUE";
   if (patient.status === "AWAITING_CONCLUSION" && hasPendingOrder(patient))
     return "PARACLINICAL";
   return "OTHER";
 }
 
-/** Sắp theo thứ tự hàng; lượt không có trong hàng (hàng chưa tải, hoặc ngoài ca) xếp sau theo số thứ tự. */
+/** Sắp theo thứ tự hàng gộp 1:1; lượt không có trong hàng xếp sau theo số thứ tự. */
 function byRoomOrder(order: RoomOrder) {
   return (a: TodayPatient, b: TodayPatient): number => {
     const x = order.get(a.visitId ?? "");
@@ -95,23 +106,23 @@ function byRoomOrder(order: RoomOrder) {
 }
 
 /**
- * Chia danh sách đã lọc thành bốn nhóm. `reviewReady` là hàng đọc kết quả đang chờ; `exam` là thứ tự hàng
- * khám, chỉ dùng để sắp nhóm "Chờ khám".
+ * Chia danh sách đã lọc thành 3 nhóm: 1 hàng chờ duy nhất (khám mới + đọc kết quả theo thứ tự 1:1),
+ * đang làm cận lâm sàng, và các lượt khác.
  */
 export function groupTodayPatients(
   patients: readonly TodayPatient[],
-  orders: { reviewReady: RoomOrder; exam: RoomOrder },
+  unifiedEntries: readonly RoomQueueEntry[],
 ): TodayGroups {
+  const unified = unifiedQueueOrder(unifiedEntries);
+  const reviewIds = reviewVisitIdSet(unifiedEntries);
   const groups: TodayGroups = {
-    REVIEW_READY: [],
-    WAITING_EXAM: [],
+    WAITING_QUEUE: [],
     PARACLINICAL: [],
     OTHER: [],
   };
   for (const patient of patients)
-    groups[groupOf(patient, orders.reviewReady)].push(patient);
-  groups.REVIEW_READY.sort(byRoomOrder(orders.reviewReady));
-  groups.WAITING_EXAM.sort(byRoomOrder(orders.exam));
+    groups[groupOf(patient, unified, reviewIds)].push(patient);
+  groups.WAITING_QUEUE.sort(byRoomOrder(unified));
   groups.PARACLINICAL.sort(byQueueNumber);
   groups.OTHER = sortTodayPatients(groups.OTHER);
   return groups;

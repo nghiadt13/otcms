@@ -45,7 +45,8 @@ public class QueueRoomController {
 
     @GetMapping("/api/v1/queue/rooms/{roomId}")
     @PreAuthorize("hasAnyAuthority('ROLE_RECEPTIONIST','ROLE_DOCTOR','ROLE_IMAGING_TECHNICIAN','ROLE_LAB_TECHNICIAN')")
-    public ResponseEntity<List<QueueRoomDtos.Entry>> room(@PathVariable UUID roomId, @RequestParam String stage,
+    public ResponseEntity<List<QueueRoomDtos.Entry>> room(@PathVariable UUID roomId,
+            @RequestParam(required = false) String stage,
             @AuthenticationPrincipal AuthenticatedAccount actor) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(queue.list(roomId, stage, actor));
     }

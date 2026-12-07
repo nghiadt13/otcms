@@ -115,6 +115,18 @@ class MyAccountQueryServiceImplTest {
         assertEquals("BS. Nguyễn Văn Xuân", service.find(id).orElseThrow().displayName());
     }
 
+    @Test void receptionistUsesAdminStaffProfileNameBeforeStaleAccountNames() {
+        UUID id = UUID.randomUUID();
+        var receptionist = account(id, "xuannt@gmail.com", AccountType.RECEPTIONIST);
+        receptionist.setUsername("receptionist");
+        receptionist.setDisplayName("receptionist");
+        when(accounts.findById(id)).thenReturn(Optional.of(receptionist));
+        when(staffProfiles.findByAccountIds(Set.of(id))).thenReturn(Map.of(id,
+                new StaffProfileAccountQueryService.StaffProfileSummary(UUID.randomUUID(), "Nguyễn")));
+
+        assertEquals("Nguyễn", service.find(id).orElseThrow().displayName());
+    }
+
     @Test void legacyStaffHasEmptyPresentationUsernameWithoutChangingCredential() {
         UUID id = UUID.randomUUID();
         var legacy = account(id, "legacy@example.test", AccountType.RECEPTIONIST);

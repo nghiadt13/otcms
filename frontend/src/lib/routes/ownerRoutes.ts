@@ -5,4 +5,5 @@ export const OWNER_ROUTES = {
   notifications: "/owner/notifications",
   shiftUnavailabilityRequests: "/owner/shift-unavailability-requests",
   refunds: "/owner/refunds",
+  account: "/owner/account",
 } as const;

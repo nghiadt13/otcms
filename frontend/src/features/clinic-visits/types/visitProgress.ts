@@ -91,8 +91,8 @@ export interface VisitProgress {
   currentRoom: string | null;
   /** Số thứ tự trong hàng đang chờ. */
   queueNumber: number | null;
-  /** Hàng đang chờ là hàng khám bệnh (EXAM) hay hàng làm chỉ định (SERVICE); null khi không ở hàng phòng. */
-  queueStage: "EXAM" | "SERVICE" | null;
+  /** Hàng đang chờ là hàng khám bệnh (EXAM), đọc kết quả (RESULT_REVIEW) hay hàng làm chỉ định (SERVICE); null khi không ở hàng phòng. */
+  queueStage: "EXAM" | "SERVICE" | "RESULT_REVIEW" | null;
   /** Số người đứng trước trong hàng. */
   peopleAhead: number | null;
   /** Bệnh nhân đang được gọi vào phòng. */
@@ -100,6 +100,8 @@ export interface VisitProgress {
   serviceOrders: VisitProgressOrder[];
   /** Hàng khám bệnh của lượt; null khi không ở hàng khám. Tách riêng khỏi hàng của từng chỉ định. */
   examQueue: VisitQueueInfo | null;
+  /** Hàng quay lại phòng bác sĩ đọc kết quả (RESULT_REVIEW); null khi chưa vào hàng đọc kết quả. */
+  resultReviewQueue?: VisitQueueInfo | null;
 }
 
 export interface VisitListQuery {

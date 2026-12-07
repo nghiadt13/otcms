@@ -29,7 +29,7 @@ describe("findActiveBreadcrumb", () => {
   it("trả về đúng nhóm cha và tên trang cho /admin/accounts", () => {
     const breadcrumb = findActiveBreadcrumb("/admin/accounts");
     expect(breadcrumb?.groupLabel).toBe("Tài khoản và nhân sự");
-    expect(breadcrumb?.itemTitle).toBe("Tài khoản người dùng");
+    expect(breadcrumb?.itemTitle).toBe("Tài khoản bệnh nhân");
   });
 
   it("trả về đúng nhóm cha cho /admin (Tổng quan > Bảng điều khiển)", () => {

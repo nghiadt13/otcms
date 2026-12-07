@@ -11,8 +11,7 @@ import { useTodayPatients } from "../hooks/useDoctorData";
 import { useDoctorRoomQueue } from "../hooks/useDoctorRoomQueue";
 import {
   groupTodayPatients,
-  queueOrder,
-  reviewReadyOrder,
+  reviewVisitIdSet,
 } from "../schema/todayPatientGroups";
 import {
   TODAY_FILTERS,
@@ -39,10 +38,9 @@ export function TodayPatientsScreen() {
   const activePatients = (data ?? []).filter((patient) => patient.status !== "COMPLETED");
   const counts = countByStatus(activePatients);
   const rows = filterPatients(activePatients, filter, query);
-  const groups = groupTodayPatients(rows, {
-    reviewReady: reviewReadyOrder(room.board?.reviewEntries ?? []),
-    exam: queueOrder(room.board?.examEntries ?? []),
-  });
+  const unifiedEntries = room.board?.entries ?? [];
+  const groups = groupTodayPatients(rows, unifiedEntries);
+  const reviewVisitIds = reviewVisitIdSet(unifiedEntries);
 
   function refreshAll() {
     refresh();
@@ -145,6 +143,7 @@ export function TodayPatientsScreen() {
           <TodayPatientTable
             groups={groups}
             callingVisitId={room.board?.calling?.visitId ?? null}
+            reviewVisitIds={reviewVisitIds}
           />
         </div>
       )}

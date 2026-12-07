@@ -212,4 +212,23 @@ describe("VisitProgressView", () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it("rút gọn mã chỉ định dài từ DB giống màn bác sĩ", () => {
+    render(
+      <VisitProgressView
+        progress={progress({
+          examQueue: null,
+          serviceOrders: [
+            order({
+              orderCode: "SO-ee4bca1455204fb09bd20446f1e06",
+              roomName: "XN-01",
+            }),
+          ],
+        })}
+        summary={summary("AWAITING_CONCLUSION")}
+      />,
+    );
+
+    expect(screen.getByText("XN-01 · Mã SO-EE4BCA14")).toBeInTheDocument();
+  });
 });
