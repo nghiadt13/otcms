@@ -3,19 +3,21 @@
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
-  AtSign,
   Beaker,
   Bell,
+  Briefcase,
   CalendarDays,
   ClipboardList,
   FlaskConical,
-  Mail,
   ShieldCheck,
-  UserRound,
 } from "lucide-react";
+import { DetailList } from "@/components/admin/DetailList";
+import { StatusBadge } from "@/components/admin/StatusBadge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { apiRequest } from "@/lib/api/client";
+import { loadAccountAvatarUrl } from "@/lib/auth/accountAvatarCache";
 import {
   fetchCurrentAccount,
   type CurrentAccount,
@@ -59,6 +61,11 @@ export function LaboratoryLiveInfo({
   const [rooms, setRooms] = useState<Room[]>([]);
   const [notices, setNotices] = useState<Notice[]>([]);
   const [account, setAccount] = useState<CurrentAccount | null>(null);
+  const [workProfile, setWorkProfile] = useState<{
+    displayName: string;
+    workContact: string | null;
+  } | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
@@ -80,8 +87,21 @@ export function LaboratoryLiveInfo({
             ).then((data) => {
               if (active) setNotices(data.items);
             })
-          : fetchCurrentAccount().then((data) => {
-              if (active) setAccount(data);
+          : Promise.all([
+              fetchCurrentAccount(),
+              apiRequest<{
+                profile: { displayName: string; workContact: string | null } | null;
+              }>("/api/v1/me/staff-profile", {
+                signal: controller.signal,
+              }).catch(() => ({ profile: null })),
+            ]).then(async ([data, staff]) => {
+              const image =
+                data?.avatarUrl ? await loadAccountAvatarUrl(data.id) : null;
+              if (active) {
+                setAccount(data);
+                setWorkProfile(staff.profile);
+                setAvatarUrl(image);
+              }
             });
     request
       .catch(() => {
@@ -326,70 +346,111 @@ export function LaboratoryLiveInfo({
         </section>
       </div>
     );
+  const displayName = account?.displayName || account?.username || "Tài khoản";
+  const initials = displayName.trim().slice(0, 2).toUpperCase();
+  const isActive = account?.status !== "INACTIVE";
+
   return (
-    <div className="space-y-5">
-      <section className="rounded-xl border bg-card p-5 md:p-6">
+    <div className="max-w-5xl space-y-6">
+      <section
+        aria-label="Tổng quan hồ sơ"
+        className="rounded-xl border bg-card p-5 md:p-6"
+      >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <UserRound aria-hidden className="size-7" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm text-muted-foreground">Tài khoản đang đăng nhập</p>
-            <h2 className="mt-1 truncate text-xl font-semibold">
-              {account?.displayName || account?.username || "Tài khoản"}
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {account?.email || "Chưa có email được cung cấp"}
+          <Avatar className="size-16 shrink-0">
+            {avatarUrl ? <AvatarImage src={avatarUrl} alt={displayName} /> : null}
+            <AvatarFallback className="text-lg">{initials}</AvatarFallback>
+          </Avatar>
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="truncate text-xl font-semibold tracking-tight">
+                {displayName}
+              </h2>
+              <Badge variant="secondary">Kỹ thuật viên xét nghiệm</Badge>
+              {account?.status ? (
+                <StatusBadge tone={isActive ? "success" : "neutral"}>
+                  {isActive ? "Đang hoạt động" : "Đã vô hiệu hóa"}
+                </StatusBadge>
+              ) : null}
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {account?.username ? `Tên đăng nhập: ${account.username}` : "Tài khoản đang đăng nhập"}
             </p>
           </div>
-          <Badge variant="secondary">
-            <ShieldCheck aria-hidden /> Kỹ thuật viên xét nghiệm
-          </Badge>
         </div>
       </section>
 
-      <section aria-labelledby="account-details-heading" className="space-y-3">
-        <div>
-          <h2 id="account-details-heading" className="font-semibold">
-            Thông tin tài khoản
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Thông tin hồ sơ hiện có trong tài khoản của bạn.
-          </p>
-        </div>
-        <dl className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border bg-card p-5">
-            <dt className="flex items-center gap-2 text-sm text-muted-foreground">
-              <UserRound aria-hidden className="size-4" /> Họ tên hiển thị
-            </dt>
-            <dd className="mt-2 font-medium">
-              {account?.displayName || "Chưa có thông tin"}
-            </dd>
+      <div className="grid gap-6 md:grid-cols-2">
+        <section
+          aria-labelledby="lab-work-profile-heading"
+          className="flex flex-col rounded-xl border bg-card p-5 md:p-6"
+        >
+          <div className="flex items-start gap-2.5">
+            <Briefcase className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+            <div>
+              <h2 id="lab-work-profile-heading" className="text-lg font-semibold">
+                Hồ sơ công việc
+              </h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Thông tin do quản trị viên cập nhật.
+              </p>
+            </div>
           </div>
-          <div className="rounded-xl border bg-card p-5">
-            <dt className="flex items-center gap-2 text-sm text-muted-foreground">
-              <AtSign aria-hidden className="size-4" /> Tên đăng nhập
-            </dt>
-            <dd className="mt-2 font-medium">
-              {account?.username || "Chưa có thông tin"}
-            </dd>
+          <div className="mt-5 flex-1">
+            <DetailList
+              items={[
+                {
+                  label: "Họ tên",
+                  value: workProfile?.displayName || account?.displayName || "Chưa cập nhật",
+                },
+                {
+                  label: "Liên hệ công việc",
+                  value:
+                    workProfile?.workContact?.trim() ||
+                    account?.email ||
+                    "Chưa cập nhật",
+                },
+              ]}
+            />
           </div>
-          <div className="rounded-xl border bg-card p-5">
-            <dt className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Mail aria-hidden className="size-4" /> Email
-            </dt>
-            <dd className="mt-2 break-all font-medium">
-              {account?.email || "Chưa có thông tin"}
-            </dd>
+        </section>
+
+        <section
+          aria-labelledby="account-details-heading"
+          className="flex flex-col rounded-xl border bg-card p-5 md:p-6"
+        >
+          <div className="flex items-start gap-2.5">
+            <ShieldCheck className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+            <div>
+              <h2 id="account-details-heading" className="text-lg font-semibold">
+                Thông tin tài khoản
+              </h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Thông tin đăng nhập và vai trò trên hệ thống.
+              </p>
+            </div>
           </div>
-          <div className="rounded-xl border bg-card p-5">
-            <dt className="flex items-center gap-2 text-sm text-muted-foreground">
-              <ShieldCheck aria-hidden className="size-4" /> Vai trò
-            </dt>
-            <dd className="mt-2 font-medium">Kỹ thuật viên xét nghiệm</dd>
+          <div className="mt-5 flex-1">
+            <DetailList
+              items={[
+                { label: "Tên hiển thị", value: displayName },
+                { label: "Tên đăng nhập", value: account?.username || "Chưa cập nhật" },
+                { label: "Vai trò", value: "Kỹ thuật viên xét nghiệm" },
+                {
+                  label: "Trạng thái",
+                  value: account?.status ? (
+                    <StatusBadge tone={isActive ? "success" : "neutral"}>
+                      {isActive ? "Đang hoạt động" : "Đã vô hiệu hóa"}
+                    </StatusBadge>
+                  ) : (
+                    "Đang hoạt động"
+                  ),
+                },
+              ]}
+            />
           </div>
-        </dl>
-      </section>
+        </section>
+      </div>
     </div>
   );
 }

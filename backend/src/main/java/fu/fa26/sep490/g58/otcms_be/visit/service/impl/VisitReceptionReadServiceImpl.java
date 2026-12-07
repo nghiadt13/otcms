@@ -147,14 +147,31 @@ public class VisitReceptionReadServiceImpl implements VisitReceptionReadService 
         var roomsByOrder = roomQueues.findServicesForVisit(visitId).stream()
                 .filter(q -> q.getServiceOrderId() != null && q.getRoomId() != null)
                 .collect(java.util.stream.Collectors.toMap(q -> q.getServiceOrderId(), q -> q.getRoomId(), (a, b) -> a));
-        // Hàng khám bệnh và hàng của từng chỉ định lấy riêng theo stage và service_order_id, không đoán từ hàng mới nhất.
+        // Hàng khám bệnh, hàng đọc kết quả và hàng của từng chỉ định lấy riêng theo stage và service_order_id.
         VisitProgressResponse.QueueInfo examQueue = null;
+        VisitProgressResponse.QueueInfo resultReviewQueue = null;
         Map<UUID, VisitProgressResponse.QueueInfo> queueByOrder = new java.util.HashMap<>();
+        Map<UUID, List<fu.fa26.sep490.g58.otcms_be.visit.model.entity.QueueEntryJpaEntity>> doctorRoomCache = new java.util.HashMap<>();
+        LocalDate today = LocalDate.now(booking.clinicTimeZone());
         for (Object[] entry : reads.findActiveQueueEntries(visitId, booking.clinicTimeZone().getId())) {
+            String stage = (String) entry[0];
+            String statusText = (String) entry[3];
+            int ahead = ((Number) entry[5]).intValue();
+            if (("EXAM".equals(stage) || "RESULT_REVIEW".equals(stage))
+                    && entry.length > 7 && entry[6] != null && entry[7] != null && "WAITING".equals(statusText)) {
+                UUID entryId = asUuid(entry[6]);
+                UUID roomId = asUuid(entry[7]);
+                var roomEntries = doctorRoomCache.computeIfAbsent(roomId, id -> loadTodayDoctorRoomEntries(id, today));
+                if (!roomEntries.isEmpty()) {
+                    ahead = UnifiedDoctorQueueOrdering.peopleAhead(entryId, roomEntries);
+                }
+            }
+            Integer number = "ABSENT".equals(statusText) || entry[2] == null ? null : ((Number) entry[2]).intValue();
             var info = new VisitProgressResponse.QueueInfo(
-                    entry[2] == null ? null : ((Number) entry[2]).intValue(), (String) entry[3], (String) entry[4],
-                    ((Number) entry[5]).intValue(), "CALLED".equals(entry[3]));
-            if ("EXAM".equals(entry[0])) { if (examQueue == null) examQueue = info; }
+                    number, statusText, (String) entry[4],
+                    "ABSENT".equals(statusText) ? 0 : ahead, "CALLED".equals(statusText));
+            if ("EXAM".equals(stage)) { if (examQueue == null) examQueue = info; }
+            else if ("RESULT_REVIEW".equals(stage)) { if (resultReviewQueue == null) resultReviewQueue = info; }
             else if (entry[1] != null) queueByOrder.putIfAbsent(asUuid(entry[1]), info);
         }
         // Q-09: the exam row is ABSENT, so the exam queue says so with no number; people ahead is not counted.
@@ -171,8 +188,16 @@ public class VisitReceptionReadServiceImpl implements VisitReceptionReadService 
                     queueByOrder.get(order.id()));
         }).toList();
         Integer peopleAhead = null;
-        if (active != null) peopleAhead = ((Number) active[3]).intValue();
-        else if (position != null) peopleAhead = position - 1;
+        String activeStage = active == null ? null : (String) active[4];
+        if ("RESULT_REVIEW".equals(activeStage) && resultReviewQueue != null) {
+            peopleAhead = resultReviewQueue.peopleAhead();
+        } else if ("EXAM".equals(activeStage) && examQueue != null) {
+            peopleAhead = examQueue.peopleAhead();
+        } else if (active != null) {
+            peopleAhead = ((Number) active[3]).intValue();
+        } else if (position != null) {
+            peopleAhead = position - 1;
+        }
         Integer queueNumber = active == null || active[0] == null
                 ? null : ((Number) active[0]).intValue();
         if (queueNumber == null && position != null) queueNumber = position;
@@ -185,8 +210,23 @@ public class VisitReceptionReadServiceImpl implements VisitReceptionReadService 
         if (currentRoom == null) currentRoom = (String) row[11];
         return new VisitProgressResponse(visitId, (String) row[2], (String) row[3],
                 (String) row[5], instant(row[4]), position, currentRoom, queueNumber,
-                peopleAhead, active == null ? null : (String) active[4],
-                active != null ? "CALLED".equals(active[1]) : "CALLED".equals(row[10]), serviceOrders, examQueue);
+                peopleAhead, activeStage,
+                active != null ? "CALLED".equals(active[1]) : "CALLED".equals(row[10]), serviceOrders, examQueue,
+                resultReviewQueue);
+    }
+
+    private List<fu.fa26.sep490.g58.otcms_be.visit.model.entity.QueueEntryJpaEntity> loadTodayDoctorRoomEntries(
+            UUID roomId, LocalDate today) {
+        var combined = new java.util.ArrayList<fu.fa26.sep490.g58.otcms_be.visit.model.entity.QueueEntryJpaEntity>();
+        var examRows = roomQueues.findRoom(roomId, fu.fa26.sep490.g58.otcms_be.visit.model.entity.QueueEntryJpaEntity.STAGE_EXAM);
+        var reviewRows = roomQueues.findRoom(roomId, fu.fa26.sep490.g58.otcms_be.visit.model.entity.QueueEntryJpaEntity.STAGE_RESULT_REVIEW);
+        if (examRows != null) combined.addAll(examRows);
+        if (reviewRows != null) combined.addAll(reviewRows);
+        return combined.stream().filter(q -> {
+            LocalDate day = q.getClinicDate() != null ? q.getClinicDate()
+                    : q.getEnteredAt().atZone(booking.clinicTimeZone()).toLocalDate();
+            return today.equals(day);
+        }).toList();
     }
 
     /** Tên phòng (nhãn hiển thị) theo mã phòng; không gọi bảng phòng khi chỉ định chưa có phòng nào. */

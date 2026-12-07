@@ -12,11 +12,19 @@ import java.util.UUID;
 public record VisitProgressResponse(UUID visitId, String source, String status, String currentStage,
         Instant arrivedAt, Integer queuePosition, String currentRoom, Integer queueNumber, Integer peopleAhead,
         String queueStage,
-        boolean beingCalled, List<ServiceOrder> serviceOrders, QueueInfo examQueue) {
+        boolean beingCalled, List<ServiceOrder> serviceOrders, QueueInfo examQueue, QueueInfo resultReviewQueue) {
+    public VisitProgressResponse(UUID visitId, String source, String status, String currentStage,
+            Instant arrivedAt, Integer queuePosition, String currentRoom, Integer queueNumber, Integer peopleAhead,
+            String queueStage,
+            boolean beingCalled, List<ServiceOrder> serviceOrders, QueueInfo examQueue) {
+        this(visitId, source, status, currentStage, arrivedAt, queuePosition, currentRoom, queueNumber, peopleAhead,
+                queueStage, beingCalled, serviceOrders, examQueue, null);
+    }
+
     public VisitProgressResponse(UUID visitId, String source, String status, String currentStage,
             Instant arrivedAt, Integer queuePosition, String currentRoom) {
         this(visitId, source, status, currentStage, arrivedAt, queuePosition, currentRoom, null,
-                queuePosition == null ? null : queuePosition - 1, null, false, List.of(), null);
+                queuePosition == null ? null : queuePosition - 1, null, false, List.of(), null, null);
     }
 
     /** Một chỉ định kèm vị trí trong hàng của phòng thực hiện (`queue` null khi chưa xếp hàng). */

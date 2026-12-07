@@ -68,7 +68,6 @@ function Section({
 export function QueueRoomPanel({
   roomLabel,
   entries,
-  resultEntries,
   itemOf,
   busy,
   onCallNext,
@@ -77,10 +76,8 @@ export function QueueRoomPanel({
   onTransferDoctor,
 }: {
   roomLabel: string;
-  /** Hàng khám (EXAM) của phòng. */
+  /** Hàng chờ gộp 1:1 (EXAM + RESULT_REVIEW) của phòng theo đúng thứ tự gọi. */
   entries: RoomQueueEntry[];
-  /** Hàng đọc kết quả (RESULT_REVIEW) của phòng: người quay lại sau khi đã có kết quả. */
-  resultEntries: RoomQueueEntry[];
   itemOf: (visitId: string) => ExamQueueItem | undefined;
   busy: boolean;
   onCallNext: () => void;
@@ -90,13 +87,11 @@ export function QueueRoomPanel({
   onTransferDoctor?: (entry: RoomQueueEntry) => void;
 }) {
   const groups = splitRoomEntries(entries);
-  const reviewGroups = splitRoomEntries(resultEntries);
-  // BR-29, R4-16: phòng bận nếu có người được gọi hoặc đang khám ở bất kỳ hàng nào.
-  const serving = [...groups.serving, ...reviewGroups.serving];
-  const absent = [...groups.absent, ...reviewGroups.absent];
-  const waitingCount = groups.waiting.length + reviewGroups.waiting.length;
-  const canCallNext = !busy && serving.length === 0 && waitingCount > 0;
-  // Người đang được gọi (hoặc đang khám) để nói rõ số nào thuộc hàng nào (UC-33 bước 4).
+  const serving = groups.serving;
+  const waiting = groups.waiting;
+  const absent = groups.absent;
+  const canCallNext = !busy && serving.length === 0 && waiting.length > 0;
+  // Người đang được gọi (hoặc đang khám) để nói rõ số nào thuộc loại nào (UC-33 bước 4).
   const current =
     serving.find((entry) => entry.status === "CALLED") ?? serving[0];
   const nameOf = (entry: RoomQueueEntry) =>
@@ -107,9 +102,8 @@ export function QueueRoomPanel({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1 text-sm text-muted-foreground">
           <p>
-            {roomLabel} · đang phục vụ {serving.length} · chờ khám{" "}
-            {groups.waiting.length} · chờ đọc kết quả{" "}
-            {reviewGroups.waiting.length} · vắng {absent.length}
+            {roomLabel} · đang phục vụ {serving.length} · đang chờ{" "}
+            {waiting.length} · vắng {absent.length}
           </p>
           {current ? (
             <p className="font-medium text-foreground">
@@ -160,58 +154,47 @@ export function QueueRoomPanel({
         />
       </Section>
 
-      <Section title="Chờ khám" count={groups.waiting.length}>
+      <Section title="Hàng chờ khám & đọc kết quả" count={waiting.length}>
         <DataTable
-          label={`Chờ khám ở ${roomLabel}`}
+          label={`Hàng chờ ở ${roomLabel}`}
           headers={
             onTransferDoctor
-              ? ["Thứ tự", "Số", "Bệnh nhân", "Nguồn", "Thao tác"]
-              : ["Thứ tự", "Số", "Bệnh nhân", "Nguồn"]
+              ? ["Thứ tự", "Số", "Loại", "Bệnh nhân", "Nguồn", "Thao tác"]
+              : ["Thứ tự", "Số", "Loại", "Bệnh nhân", "Nguồn"]
           }
           empty="Không có bệnh nhân đang chờ."
-          rows={groups.waiting.map((entry, index) => ({
+          rows={waiting.map((entry, index) => ({
             id: entry.id,
             cells: [
               index + 1,
               <span key="no" className="tabular-nums">
                 {entry.queueNumber ?? "—"}
               </span>,
+              <StatusBadge
+                key="stage"
+                tone={entry.stage === "RESULT_REVIEW" ? "info" : "neutral"}
+              >
+                {entry.stage === "RESULT_REVIEW" ? "Đọc kết quả" : "Khám mới"}
+              </StatusBadge>,
               nameOf(entry),
               sourceLabel(itemOf(entry.visitId)?.source),
               ...(onTransferDoctor
                 ? [
-                    <Button
-                      key="transfer"
-                      size="sm"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => onTransferDoctor(entry)}
-                    >
-                      Đổi bác sĩ
-                    </Button>,
+                    entry.stage === "EXAM" ? (
+                      <Button
+                        key="transfer"
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => onTransferDoctor(entry)}
+                      >
+                        Đổi bác sĩ
+                      </Button>
+                    ) : (
+                      "—"
+                    ),
                   ]
                 : []),
-            ],
-          }))}
-        />
-      </Section>
-
-      <Section title="Quay lại đọc kết quả" count={reviewGroups.waiting.length}>
-        <DataTable
-          label={`Quay lại đọc kết quả ở ${roomLabel}`}
-          headers={["Thứ tự", "Số", "Bệnh nhân", "Trạng thái"]}
-          empty="Không có bệnh nhân quay lại đọc kết quả."
-          rows={reviewGroups.waiting.map((entry, index) => ({
-            id: entry.id,
-            cells: [
-              index + 1,
-              <span key="no" className="tabular-nums">
-                {entry.queueNumber ?? "—"}
-              </span>,
-              nameOf(entry),
-              <StatusBadge key="st" tone="info">
-                Chờ đọc KQ
-              </StatusBadge>,
             ],
           }))}
         />

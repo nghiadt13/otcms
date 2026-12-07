@@ -27,31 +27,30 @@ export async function getCurrentRoomId(
   return shifts.items.find((shift) => shift.roomId)?.roomId ?? null;
 }
 
-/** Hàng của phòng hôm nay theo thứ tự hàng. EXAM là khám mới, RESULT_REVIEW là đọc kết quả. */
+/** Hàng của phòng hôm nay theo thứ tự hàng. Không truyền stage để lấy hàng gộp 1:1 (EXAM + RESULT_REVIEW). */
 export function listRoomQueue(
   roomId: string,
-  stage: RoomQueueStage,
+  stage?: RoomQueueStage,
   signal?: AbortSignal,
 ): Promise<RoomQueueEntry[]> {
-  const query = new URLSearchParams({ stage });
+  const qs = stage ? `?${new URLSearchParams({ stage }).toString()}` : "";
   return apiRequest<RoomQueueEntry[]>(
-    `/api/v1/queue/rooms/${encodeURIComponent(roomId)}?${query.toString()}`,
+    `/api/v1/queue/rooms/${encodeURIComponent(roomId)}${qs}`,
     { signal },
   );
 }
 
 /**
- * Gọi người đứng đầu hàng `stage` của phòng. Bác sĩ tự chọn hàng (khám mới hoặc đọc kết quả); BE luôn gọi
- * người đứng đầu hàng nên các lượt được gọi tuần tự. BE trả MSG-42 khi phòng đang có người được gọi hoặc
- * đang khám, MSG-41 khi hàng đó không còn ai chờ.
+ * Gọi người đứng đầu hàng chờ của phòng. Không truyền `stage` để BE tự gọi xen kẽ 1:1 giữa đọc kết quả và
+ * khám mới. BE trả MSG-42 khi phòng đang bận, MSG-41 khi không còn ai chờ.
  */
 export function callNextPatient(
   roomId: string,
-  stage: RoomQueueStage,
+  stage?: RoomQueueStage,
 ): Promise<RoomCallResult> {
-  const query = new URLSearchParams({ stage });
+  const qs = stage ? `?${new URLSearchParams({ stage }).toString()}` : "";
   return apiRequest<RoomCallResult>(
-    `/api/v1/queue/rooms/${encodeURIComponent(roomId)}/call-next?${query.toString()}`,
+    `/api/v1/queue/rooms/${encodeURIComponent(roomId)}/call-next${qs}`,
     { method: "POST" },
   );
 }

@@ -139,13 +139,11 @@ beforeEach(() => {
     entry("r2", "v11", 8, "WAITING", 2000, "RESULT_REVIEW"),
   ];
   request.mockImplementation(async (path: string) => {
-    if (path === "/api/v1/staff/rooms") return { items: [] };
+    if (path.startsWith("/api/v1/staff/rooms")) return { items: [] };
     if (path === "/api/v1/exam-queue") return { items: queue };
-    if (path === "/api/v1/queue/rooms/room-101?stage=EXAM") return roomRows;
-    if (path === "/api/v1/queue/rooms/room-101?stage=RESULT_REVIEW")
-      return resultRows;
-    if (path === "/api/v1/queue/rooms/room-202?stage=EXAM") return [];
-    if (path === "/api/v1/queue/rooms/room-202?stage=RESULT_REVIEW") return [];
+    if (path === "/api/v1/queue/rooms/room-101")
+      return [...roomRows, ...resultRows];
+    if (path === "/api/v1/queue/rooms/room-202") return [];
     if (path.startsWith("/api/v1/queue/"))
       return { messageCode: "MSG-43", entry: roomRows[0] };
     throw new Error(`Unexpected request ${path}`);
@@ -161,8 +159,7 @@ function mount() {
 }
 
 const tableNamed = (name: string) => screen.findByRole("table", { name });
-const waitingTable = () => tableNamed("Chờ khám ở Phòng 101");
-const reviewTable = () => tableNamed("Quay lại đọc kết quả ở Phòng 101");
+const waitingTable = () => tableNamed("Hàng chờ ở Phòng 101");
 const servingTable = () => tableNamed("Đang phục vụ ở Phòng 101");
 const absentTable = () => tableNamed("Vắng mặt ở Phòng 101");
 /** Dòng của bảng chứa tên bệnh nhân đã cho. */
@@ -180,24 +177,20 @@ function reviewPatientCalled() {
 }
 
 describe("QueueScreen (hàng chờ theo phòng, UC-32/UC-33)", () => {
-  it("chọn phòng đầu tiên, chia hàng theo nhóm và không có nút đổi vị trí người đang có mặt", async () => {
+  it("chọn phòng đầu tiên, gộp hàng chờ khám & đọc kết quả thành 1 bảng và không có nút đổi vị trí người đang có mặt", async () => {
     mount();
 
     const waiting = await waitingTable();
     const rows = within(waiting).getAllByRole("row").slice(1);
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(4);
     expect(within(rows[0]).getByText("Trần Thu")).toBeInTheDocument();
+    expect(within(rows[0]).getByText("Khám mới")).toBeInTheDocument();
     expect(within(rows[0]).getByText("Trực tiếp")).toBeInTheDocument();
     expect(within(rows[1]).getByText("Lê Hoa")).toBeInTheDocument();
     expect(within(rows[1]).getByText("Lịch hẹn")).toBeInTheDocument();
-
-    const reviewRows = within(await reviewTable())
-      .getAllByRole("row")
-      .slice(1);
-    expect(reviewRows).toHaveLength(2);
-    expect(within(reviewRows[0]).getByText("Đinh Quang")).toBeInTheDocument();
-    expect(within(reviewRows[0]).getByText("7")).toBeInTheDocument();
-    expect(within(reviewRows[0]).getByText("Chờ đọc KQ")).toBeInTheDocument();
+    expect(within(rows[2]).getByText("Đinh Quang")).toBeInTheDocument();
+    expect(within(rows[2]).getByText("7")).toBeInTheDocument();
+    expect(within(rows[2]).getByText("Đọc kết quả")).toBeInTheDocument();
 
     expect(
       within(await servingTable()).getByText("Nguyễn Minh Anh"),
@@ -220,11 +213,7 @@ describe("QueueScreen (hàng chờ theo phòng, UC-32/UC-33)", () => {
     expect(screen.getByRole("button", { name: "Gọi tiếp" })).toBeDisabled();
     expect(request).toHaveBeenCalledWith("/api/v1/exam-queue");
     expect(request).toHaveBeenCalledWith(
-      "/api/v1/queue/rooms/room-101?stage=EXAM",
-      expect.anything(),
-    );
-    expect(request).toHaveBeenCalledWith(
-      "/api/v1/queue/rooms/room-101?stage=RESULT_REVIEW",
+      "/api/v1/queue/rooms/room-101",
       expect.anything(),
     );
 
@@ -454,11 +443,10 @@ describe("QueueScreen (hàng chờ theo phòng, UC-32/UC-33)", () => {
       row.id === "e1" ? { ...row, status: "WAITING" } : row,
     );
     request.mockImplementation(async (path: string) => {
-      if (path === "/api/v1/staff/rooms") return { items: [] };
+      if (path.startsWith("/api/v1/staff/rooms")) return { items: [] };
       if (path === "/api/v1/exam-queue") return { items: queue };
-      if (path === "/api/v1/queue/rooms/room-101?stage=EXAM") return roomRows;
-      if (path === "/api/v1/queue/rooms/room-101?stage=RESULT_REVIEW")
-        return resultRows;
+      if (path === "/api/v1/queue/rooms/room-101")
+        return [...roomRows, ...resultRows];
       throw new ApiError(409, { code: "MSG-42" });
     });
     mount();
@@ -477,15 +465,14 @@ describe("QueueScreen (hàng chờ theo phòng, UC-32/UC-33)", () => {
     const user = userEvent.setup();
     let failed = false;
     request.mockImplementation(async (path: string) => {
-      if (path === "/api/v1/staff/rooms") return { items: [] };
+      if (path.startsWith("/api/v1/staff/rooms")) return { items: [] };
       if (path === "/api/v1/exam-queue" && !failed) {
         failed = true;
         throw new ApiError(403, { code: "MSG-38" });
       }
       if (path === "/api/v1/exam-queue") return { items: queue };
-      if (path === "/api/v1/queue/rooms/room-101?stage=EXAM") return roomRows;
-      if (path === "/api/v1/queue/rooms/room-101?stage=RESULT_REVIEW")
-        return resultRows;
+      if (path === "/api/v1/queue/rooms/room-101")
+        return [...roomRows, ...resultRows];
       throw new Error(`Unexpected request ${path}`);
     });
     mount();
@@ -499,7 +486,7 @@ describe("QueueScreen (hàng chờ theo phòng, UC-32/UC-33)", () => {
 
   it("hàng chờ rỗng hiện hướng dẫn thay vì bảng trống", async () => {
     request.mockImplementation(async (path: string) => {
-      if (path === "/api/v1/staff/rooms" || path === "/api/v1/exam-queue")
+      if (path.startsWith("/api/v1/staff/rooms") || path === "/api/v1/exam-queue")
         return { items: [] };
       throw new Error(`Unexpected request ${path}`);
     });

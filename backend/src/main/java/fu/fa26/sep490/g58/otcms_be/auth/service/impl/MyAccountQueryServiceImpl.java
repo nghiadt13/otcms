@@ -36,7 +36,8 @@ public class MyAccountQueryServiceImpl implements MyAccountQueryService {
 
     private MyAccountView toView(AccountJpaEntity account) {
         String email = account.getNormalizedEmail() == null ? "" : account.getNormalizedEmail();
-        String staffDisplayName = account.getAccountType() == AccountType.DOCTOR
+        boolean isStaff = account.getAccountType() != AccountType.PATIENT;
+        String staffDisplayName = isStaff
                 ? Optional.ofNullable(staffProfiles.findByAccountIds(Set.of(account.getId())).get(account.getId()))
                         .map(StaffProfileAccountQueryService.StaffProfileSummary::displayName)
                         .orElse(null)
@@ -44,17 +45,11 @@ public class MyAccountQueryServiceImpl implements MyAccountQueryService {
         Optional<String> profileName = profiles.findByAccountId(account.getId())
                 .map(PatientProfileJpaEntity::getFullName).filter(name -> !name.isBlank());
         Optional<String> fullName = Optional.ofNullable(account.getFullName()).filter(name -> !name.isBlank());
-        Optional<String> roleName = account.getAccountType() == AccountType.PATIENT
-                ? profileName.or(() -> fullName)
-                : account.getAccountType() == AccountType.DOCTOR
-                        ? Optional.ofNullable(staffDisplayName).filter(name -> !name.isBlank())
-                                .or(() -> fullName).or(() -> profileName)
-                : fullName.or(() -> Optional.ofNullable(staffDisplayName).filter(name -> !name.isBlank()))
-                        .or(() -> profileName);
+        Optional<String> staffName = Optional.ofNullable(staffDisplayName).filter(name -> !name.isBlank());
         Optional<String> accountDisplayName = Optional.ofNullable(account.getDisplayName()).filter(name -> !name.isBlank());
-        Optional<String> preferredDisplayName = account.getAccountType() == AccountType.DOCTOR
-                ? roleName.or(() -> accountDisplayName)
-                : accountDisplayName.or(() -> roleName);
+        Optional<String> preferredDisplayName = isStaff
+                ? staffName.or(() -> accountDisplayName).or(() -> fullName).or(() -> profileName)
+                : accountDisplayName.or(() -> profileName).or(() -> fullName);
         String displayName = preferredDisplayName
                 .or(() -> Optional.ofNullable(account.getUsername()).filter(name -> !name.isBlank()))
                 .orElseGet(() -> email.contains("@") ? email.substring(0, email.indexOf('@')) : email);

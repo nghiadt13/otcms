@@ -44,7 +44,6 @@ export function QueueScreen() {
   const [roomId, setRoomId] = useState<string | null>(null);
   const [transferring, setTransferring] = useState<RoomQueueEntry | null>(null);
   const [entries, setEntries] = useState<RoomQueueEntry[]>([]);
-  const [resultEntries, setResultEntries] = useState<RoomQueueEntry[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -66,18 +65,12 @@ export function QueueScreen() {
       const next = rooms.some((room) => room.id === wanted)
         ? wanted
         : (rooms[0]?.id ?? null);
-      const [rows, reviewRows]: [RoomQueueEntry[], RoomQueueEntry[]] = next
-        ? await Promise.all([
-            listRoomQueue(next, "EXAM"),
-            listRoomQueue(next, "RESULT_REVIEW"),
-          ])
-        : [[], []];
+      const rows: RoomQueueEntry[] = next ? await listRoomQueue(next) : [];
       if (!mounted.current || request !== latestRequest.current) return;
       selectedRoom.current = next;
       setItems(page.items);
       setRoomId(next);
       setEntries(rows);
-      setResultEntries(reviewRows);
       setError("");
     } catch (cause) {
       if (mounted.current && request === latestRequest.current)
@@ -126,8 +119,7 @@ export function QueueScreen() {
   );
   // Người vắng quay lại đúng hàng của mình (UC-33): chỗ chèn chỉ gồm người đang chờ trong cùng hàng.
   const waitingIn = (stage: RoomQueueEntry["stage"]) =>
-    splitRoomEntries(stage === "RESULT_REVIEW" ? resultEntries : entries)
-      .waiting;
+    splitRoomEntries(entries.filter((entry) => entry.stage === stage)).waiting;
 
   return (
     <>
@@ -215,7 +207,6 @@ export function QueueScreen() {
                   rooms.find((room) => room.id === roomId)?.label ?? ""
                 }
                 entries={entries}
-                resultEntries={resultEntries}
                 itemOf={itemOf}
                 busy={busy}
                 onCallNext={() =>

@@ -14,16 +14,15 @@ const ROOM_QUEUE_REFRESH_MS = 15_000;
 export type RoomBoard = {
   /** Phòng đang trực; null khi ngoài ca hoặc ca chưa gắn phòng, khi đó không gọi được. */
   roomId: string | null;
-  reviewEntries: RoomQueueEntry[];
-  examEntries: RoomQueueEntry[];
-  /** Người đang được gọi (CALLED) ở một trong hai hàng; null khi chưa ai được gọi. */
+  /** Hàng chờ gộp 1:1 (EXAM + RESULT_REVIEW) theo đúng thứ tự gọi từ BE. */
+  entries: RoomQueueEntry[];
+  /** Người đang được gọi (CALLED) trong phòng; null khi chưa ai được gọi. */
   calling: RoomQueueEntry | null;
 };
 
 const NO_ROOM: RoomBoard = {
   roomId: null,
-  reviewEntries: [],
-  examEntries: [],
+  entries: [],
   calling: null,
 };
 
@@ -31,15 +30,11 @@ async function loadRoomBoard(signal: AbortSignal): Promise<RoomBoard> {
   const api = getDoctorExamApi();
   const roomId = await api.getCurrentRoomId(signal);
   if (!roomId) return NO_ROOM;
-  const [reviewEntries, examEntries] = await Promise.all([
-    api.listRoomQueue(roomId, "RESULT_REVIEW", signal),
-    api.listRoomQueue(roomId, "EXAM", signal),
-  ]);
+  const entries = await api.listRoomQueue(roomId, undefined, signal);
   return {
     roomId,
-    reviewEntries,
-    examEntries,
-    calling: findCalledEntry(reviewEntries, examEntries),
+    entries,
+    calling: findCalledEntry(entries),
   };
 }
 

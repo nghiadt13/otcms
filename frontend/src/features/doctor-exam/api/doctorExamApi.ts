@@ -61,16 +61,16 @@ export interface DoctorExamApi {
   listTodayPatients(signal?: AbortSignal): Promise<TodayPatient[]>;
   /** Phòng bác sĩ đang trực lúc này; null khi ngoài ca hoặc ca chưa gắn phòng (UC32). */
   getCurrentRoomId(signal?: AbortSignal): Promise<string | null>;
-  /** Hàng của phòng theo khu: EXAM (khám mới) hoặc RESULT_REVIEW (đọc kết quả), theo thứ tự hàng. */
+  /** Hàng của phòng hôm nay; bỏ trống stage để lấy hàng gộp 1:1 (EXAM + RESULT_REVIEW). */
   listRoomQueue(
     roomId: string,
-    stage: RoomQueueStage,
+    stage?: RoomQueueStage,
     signal?: AbortSignal,
   ): Promise<RoomQueueEntry[]>;
-  /** Gọi người đứng đầu hàng stage của phòng; bác sĩ tự chọn hàng. BE trả MSG-42 khi phòng đang bận, MSG-41 khi hàng đó không còn ai chờ. */
+  /** Gọi người đứng đầu hàng gộp 1:1 của phòng (hoặc theo stage nếu chỉ định). */
   callNextPatient(
     roomId: string,
-    stage: RoomQueueStage,
+    stage?: RoomQueueStage,
   ): Promise<RoomCallResult>;
   getVisitContext(visitId: string, signal?: AbortSignal): Promise<VisitContext>;
   /** Bác sĩ bắt đầu khám: hẹn đặt trước → IN_PROGRESS, vãng lai → bước chăm sóc. */

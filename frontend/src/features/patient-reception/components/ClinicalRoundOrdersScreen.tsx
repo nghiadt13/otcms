@@ -43,6 +43,7 @@ import {
   listLaboratoryRooms,
   type ClinicalOrderingRound,
   type ClinicalRoundOrder,
+  type ClinicalRoundVisitCounts,
   type ImagingQueueRoom,
 } from "../api/receptionLiveApi";
 import { CounterPaymentForm } from "./CounterPaymentForm";
@@ -267,6 +268,8 @@ async function loadRoundQueue(page: number, signal?: AbortSignal) {
 
 export function ClinicalRoundOrdersScreen() {
   const [rounds, setRounds] = useState<ClinicalOrderingRound[]>([]);
+  const [globalCounts, setGlobalCounts] =
+    useState<ClinicalRoundVisitCounts | null>(null);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -312,6 +315,7 @@ export function ClinicalRoundOrdersScreen() {
       setRoomOptions(optionsByOrder);
       setSelectedRooms(initialRoomSelections(result.items, optionsByOrder));
       setRounds(result.items);
+      setGlobalCounts(result.counts ?? null);
       setHasMore(result.hasMore);
     },
     [],
@@ -581,19 +585,19 @@ export function ClinicalRoundOrdersScreen() {
           {
             key: "PAYMENT" as const,
             label: "Chờ thu tiền",
-            count: counts.PAYMENT,
+            count: globalCounts?.payment ?? counts.PAYMENT,
             color: "text-warning",
           },
           {
             key: "DISPATCH" as const,
             label: "Chờ điều phối",
-            count: counts.DISPATCH,
+            count: globalCounts?.dispatch ?? counts.DISPATCH,
             color: "text-primary",
           },
           {
             key: "SENT" as const,
             label: "Đã điều phối",
-            count: counts.SENT,
+            count: globalCounts?.sent ?? counts.SENT,
             color: "text-success",
           },
         ].map((item) => (
@@ -1132,7 +1136,7 @@ export function ClinicalRoundOrdersScreen() {
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          Trang {page + 1}. Số liệu và tìm kiếm tính trên trang này.
+          Trang {page + 1}. Thống kê phía trên tính trên toàn bộ lượt khám; lọc và tìm kiếm tính trên trang này.
         </p>
         <div className="flex gap-2">
           <Button

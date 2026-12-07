@@ -205,3 +205,32 @@ it("requires a successful preview before confirming a doctor transfer", async ()
   await user.click(screen.getByRole("button", { name: "Chuyển slot" }));
   await waitFor(() => expect(api.reassignDutySlot).toHaveBeenCalledWith("shift-1", "2028-11-01T01:00:00.000Z", "2028-11-01T02:00:00.000Z", "doctor-2"));
 });
+
+it("shows publish button for an ongoing draft shift even when allowedActions is view only, and hides it after shift ends", async () => {
+  api.getDoctorShiftSlots.mockResolvedValue(slotData(false, "UNPUBLISHED"));
+  const ongoingShift: Shift = {
+    ...shift,
+    date: "2026-12-07",
+    startTime: "19:45",
+    endTime: "23:30",
+    startsAt: new Date(Date.now() - 30 * 60_000).toISOString(),
+    endsAt: new Date(Date.now() + 180 * 60_000).toISOString(),
+    allowedActions: ["view"],
+  };
+  const { rerender } = render(
+    <ShiftDetailSheet shift={ongoingShift} onOpenChange={vi.fn()} onEdit={vi.fn()} onUpdated={vi.fn()} />,
+  );
+
+  expect(await screen.findByRole("button", { name: "Công bố ca" })).toBeInTheDocument();
+
+  const endedShift: Shift = {
+    ...ongoingShift,
+    startsAt: new Date(Date.now() - 240 * 60_000).toISOString(),
+    endsAt: new Date(Date.now() - 30 * 60_000).toISOString(),
+  };
+  rerender(
+    <ShiftDetailSheet shift={endedShift} onOpenChange={vi.fn()} onEdit={vi.fn()} onUpdated={vi.fn()} />,
+  );
+
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Công bố ca" })).not.toBeInTheDocument());
+});

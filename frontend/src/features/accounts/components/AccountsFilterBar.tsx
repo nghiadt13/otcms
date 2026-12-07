@@ -41,7 +41,11 @@ export function AccountsFilterBar({
       <SearchField
         value={searchText}
         onChange={onSearchChange}
-        placeholder="Tìm tên đăng nhập, email, họ tên"
+        placeholder={
+          scope === "PATIENT"
+            ? "Tìm email, họ tên"
+            : "Tìm tên đăng nhập, email, họ tên"
+        }
         label="Tìm tài khoản"
       />
       {scope !== "PATIENT" ? (

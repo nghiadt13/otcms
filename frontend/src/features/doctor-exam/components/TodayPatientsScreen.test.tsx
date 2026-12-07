@@ -89,25 +89,22 @@ const PATIENTS: TodayPatient[] = [
   patient(null, { name: "Hoàng Minh Tuấn", status: "NOT_ARRIVED" }),
 ];
 
-// Trạng thái hàng phòng giả lập; các test đổi nó trước khi mở màn.
-let reviewQueue: RoomQueueEntry[] = [];
-let examQueue: RoomQueueEntry[] = [];
+// Trạng thái hàng phòng gộp 1:1 giả lập; các test đổi nó trước khi mở màn.
+let unifiedQueue: RoomQueueEntry[] = [];
 
 beforeEach(() => {
   notify.success.mockReset();
   notify.error.mockReset();
-  reviewQueue = [entry("v-review", { stage: "RESULT_REVIEW", queueNumber: 2, sortOrder: 1 })];
-  examQueue = [
-    entry("v-wait", { queueNumber: 3, sortOrder: 1 }),
-    entry("v-walk", { queueNumber: 4, sortOrder: 2 }),
+  unifiedQueue = [
+    entry("v-review", { stage: "RESULT_REVIEW", queueNumber: 2, sortOrder: 1 }),
+    entry("v-wait", { stage: "EXAM", queueNumber: 3, sortOrder: 1 }),
+    entry("v-walk", { stage: "EXAM", queueNumber: 4, sortOrder: 2 }),
   ];
   api.listTodayPatients.mockReset().mockResolvedValue(PATIENTS);
   api.getCurrentRoomId.mockReset().mockResolvedValue("room-1");
   api.listRoomQueue
     .mockReset()
-    .mockImplementation(async (_room: string, stage: string) =>
-      stage === "RESULT_REVIEW" ? reviewQueue : examQueue,
-    );
+    .mockImplementation(async () => unifiedQueue);
   api.callNextPatient.mockReset();
 });
 
@@ -117,7 +114,7 @@ function rowOf(name: string): HTMLElement {
 }
 
 describe("Bệnh nhân hôm nay: nhóm", () => {
-  it("chia nhóm đã có kết quả, chờ khám, cận lâm sàng, rồi các lượt khác", async () => {
+  it("gộp đã có kết quả và chờ khám vào 1 hàng chờ duy nhất, rồi cận lâm sàng và các lượt khác", async () => {
     render(<TodayPatientsScreen />);
     const table = await screen.findByRole("table");
     const texts = within(table)
@@ -125,9 +122,8 @@ describe("Bệnh nhân hôm nay: nhóm", () => {
       .map((row) => row.textContent ?? "");
     const at = (needle: string) => texts.findIndex((t) => t.includes(needle));
     const sequence = [
-      "Đã có kết quả – chờ đọc(1)",
+      "Hàng chờ khám & đọc kết quả(3)",
       "Lê Quang Huy",
-      "Chờ khám(2)",
       "Nguyễn Văn An",
       "Đỗ Thanh Bình",
       "Đang làm cận lâm sàng(1)",
@@ -168,35 +164,35 @@ describe("Bệnh nhân hôm nay: nhóm", () => {
   });
 });
 
-describe("Bệnh nhân hôm nay: gọi bệnh nhân theo hàng", () => {
-  it("không trực phòng nào: ẩn hai nút gọi, báo ngắn và không hỏi hàng phòng", async () => {
+describe("Bệnh nhân hôm nay: gọi bệnh nhân theo 1 luồng duy nhất", () => {
+  it("không trực phòng nào: ẩn nút gọi, báo ngắn và không hỏi hàng phòng", async () => {
     api.getCurrentRoomId.mockResolvedValue(null);
     render(<TodayPatientsScreen />);
     expect(
       await screen.findByText(/Bạn không trực phòng khám nào/),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /Gọi khám mới/ }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: /Gọi đọc kết quả/ }),
+      screen.queryByRole("button", { name: /Gọi bệnh nhân tiếp theo/ }),
     ).not.toBeInTheDocument();
     expect(api.listRoomQueue).not.toHaveBeenCalled();
   });
 
-  it("gọi đọc kết quả gửi stage RESULT_REVIEW, hiện 'Đang gọi' theo khu rồi tải lại hai hàng", async () => {
+  it("bấm Gọi bệnh nhân tiếp theo gọi không truyền stage, hiện 'Đang gọi' rồi tải lại hàng", async () => {
     api.callNextPatient.mockImplementation(async () => {
-      // Gọi từ hàng đọc kết quả: người đã có kết quả đứng đầu hàng được gọi.
-      reviewQueue = reviewQueue.map((item) => ({ ...item, status: "CALLED" }));
-      return { message: "MSG-43", entry: reviewQueue[0] };
+      unifiedQueue = unifiedQueue.map((item, index) =>
+        index === 0 ? { ...item, status: "CALLED" } : item,
+      );
+      return { message: "MSG-43", entry: unifiedQueue[0] };
     });
     render(<TodayPatientsScreen />);
 
     await userEvent.click(
-      await screen.findByRole("button", { name: "Gọi đọc kết quả (1)" }),
+      await screen.findByRole("button", {
+        name: "Gọi bệnh nhân tiếp theo (3)",
+      }),
     );
 
-    expect(api.callNextPatient).toHaveBeenCalledWith("room-1", "RESULT_REVIEW");
+    expect(api.callNextPatient).toHaveBeenCalledWith("room-1");
     expect(
       await screen.findByText("Đang gọi: Số 2 – Đọc kết quả"),
     ).toBeInTheDocument();
@@ -204,38 +200,16 @@ describe("Bệnh nhân hôm nay: gọi bệnh nhân theo hàng", () => {
     expect(api.listTodayPatients.mock.calls.length).toBeGreaterThan(1);
     expect(api.listRoomQueue).toHaveBeenCalledWith(
       "room-1",
-      "RESULT_REVIEW",
+      undefined,
       expect.anything(),
     );
     expect(notify.error).not.toHaveBeenCalled();
   });
 
-  it("gọi khám mới gửi stage EXAM, hiện người vừa gọi ở hàng khám", async () => {
-    api.callNextPatient.mockImplementation(async () => {
-      // Gọi từ hàng khám: người đầu hàng (Số 3) được gọi, người sau vẫn chờ.
-      examQueue = examQueue.map((item, index) =>
-        index === 0 ? { ...item, status: "CALLED" } : item,
-      );
-      return { message: "MSG-43", entry: examQueue[0] };
-    });
-    render(<TodayPatientsScreen />);
-
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Gọi khám mới (2)" }),
-    );
-
-    expect(api.callNextPatient).toHaveBeenCalledWith("room-1", "EXAM");
-    expect(
-      await screen.findByText("Đang gọi: Số 3 – Khám"),
-    ).toBeInTheDocument();
-    expect(
-      within(rowOf("Nguyễn Văn An")).getByText("Đang gọi"),
-    ).toBeInTheDocument();
-    expect(notify.error).not.toHaveBeenCalled();
-  });
-
   it("mở màn khi đang có người được gọi thì hiện dòng Đang gọi ngay", async () => {
-    examQueue = [entry("v-wait", { queueNumber: 3, status: "CALLED", sortOrder: 1 })];
+    unifiedQueue = [
+      entry("v-wait", { queueNumber: 3, status: "CALLED", sortOrder: 1 }),
+    ];
     render(<TodayPatientsScreen />);
     expect(
       await screen.findByText("Đang gọi: Số 3 – Khám"),
@@ -243,15 +217,17 @@ describe("Bệnh nhân hôm nay: gọi bệnh nhân theo hàng", () => {
   });
 
   it.each([
-    ["MSG-42 khi phòng đang bận", 409, "MSG-42", /Gọi khám mới/],
-    ["MSG-41 khi không còn ai chờ", 404, "MSG-41", /Gọi đọc kết quả/],
-  ])("%s: báo lỗi bằng toast và không đổi hàng", async (_label, status, code, button) => {
+    ["MSG-42 khi phòng đang bận", 409, "MSG-42"],
+    ["MSG-41 khi không còn ai chờ", 404, "MSG-41"],
+  ])("%s: báo lỗi bằng toast và không đổi hàng", async (_label, status, code) => {
     api.callNextPatient.mockRejectedValueOnce(
       new ApiError(status, { code: code as `MSG-${string}` }),
     );
     render(<TodayPatientsScreen />);
 
-    await userEvent.click(await screen.findByRole("button", { name: button }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: /Gọi bệnh nhân tiếp theo/ }),
+    );
 
     await waitFor(() =>
       expect(notify.error).toHaveBeenCalledWith(

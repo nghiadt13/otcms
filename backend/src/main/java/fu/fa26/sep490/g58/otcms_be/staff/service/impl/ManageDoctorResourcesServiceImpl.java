@@ -146,7 +146,7 @@ public class ManageDoctorResourcesServiceImpl implements ManageDoctorResourcesSe
         var shift = shifts.findByIdAndDoctorProfileId(shiftId, doctorId).orElseThrow(() -> new DoctorProfileException("DOCTOR_SHIFT_NOT_FOUND"));
         requireFuture(shift.startsAt());
         var other = shifts.findAllByDoctorProfileIdOrderByStartsAtAscIdAsc(doctorId).stream().filter(s -> !s.id().equals(shiftId)).toList();
-        AdminMutationImpact impact = shiftImpact(doctorId, shiftId, null, null, other);
+        AdminMutationImpact impact = shiftImpact(doctorId, shiftId, shift.startsAt(), shift.endsAt(), null, null, other);
         if (impact.isBlocked()) throw new ResourceMutationBlockedException(impact);
         shifts.delete(shift);
         audit(doctorId, actor.accountId(), "WORK_SHIFT", shiftId, "DELETED", intervalJson(shift.startsAt(), shift.endsAt()), Map.of(), correlationId);
@@ -186,7 +186,7 @@ public class ManageDoctorResourcesServiceImpl implements ManageDoctorResourcesSe
         if (other.stream().anyMatch(s -> overlaps(shiftStart, shiftEnd, s.startsAt(), s.endsAt())))
             throw new DoctorProfileException("DOCTOR_SHIFT_OVERLAP");
         if (shift.hasBlockedSlots()) throw new DoctorProfileException("DOCTOR_SHIFT_HAS_LOCKED_SLOTS");
-        AdminMutationImpact impact = shiftImpact(doctorId, shiftId, shiftStart, shiftEnd, other);
+        AdminMutationImpact impact = shiftImpact(doctorId, shiftId, shift.startsAt(), shift.endsAt(), shiftStart, shiftEnd, other);
         if (impact.isBlocked()) throw new ResourceMutationBlockedException(impact);
         var before=intervalJson(shift.startsAt(), shift.endsAt());
         shift.updateInterval(shiftStart, shiftEnd, roomId,
@@ -208,7 +208,7 @@ public class ManageDoctorResourcesServiceImpl implements ManageDoctorResourcesSe
         requireDoctor(doctorId);
         var shift = shifts.findByIdAndDoctorProfileId(shiftId, doctorId)
                 .orElseThrow(() -> new DoctorProfileException("DOCTOR_SHIFT_NOT_FOUND"));
-        requireFuture(shift.startsAt());
+        requireNotEnded(shift.endsAt());
         boolean changed = shift.publishBooking(clock.instant());
         if (changed) {
             audit(doctorId, actor.accountId(), "WORK_SHIFT", shiftId, "SHIFT_PUBLISHED",
@@ -225,7 +225,7 @@ public class ManageDoctorResourcesServiceImpl implements ManageDoctorResourcesSe
         requireDoctor(doctorId);
         var shift = shifts.findByIdAndDoctorProfileId(shiftId, doctorId)
                 .orElseThrow(() -> new DoctorProfileException("DOCTOR_SHIFT_NOT_FOUND"));
-        requireFuture(shift.startsAt());
+        requireNotEnded(shift.endsAt());
         if (!shift.bookingPublished()) throw new DoctorProfileException("DOCTOR_SHIFT_NOT_PUBLISHED");
         Instant slotEnd = validateSlotOnShift(shift, slotStart);
         if (shift.blockedSlotStarts().contains(slotStart)) return;
@@ -248,7 +248,7 @@ public class ManageDoctorResourcesServiceImpl implements ManageDoctorResourcesSe
         requireDoctor(doctorId);
         var shift = shifts.findByIdAndDoctorProfileId(shiftId, doctorId)
                 .orElseThrow(() -> new DoctorProfileException("DOCTOR_SHIFT_NOT_FOUND"));
-        requireFuture(shift.startsAt());
+        requireNotEnded(shift.endsAt());
         validateSlotOnShift(shift, slotStart);
         if (!shift.blockedSlotStarts().contains(slotStart)) return;
         var before = slotState(shift);
@@ -320,7 +320,7 @@ public class ManageDoctorResourcesServiceImpl implements ManageDoctorResourcesSe
         remaining.addAll(segments);
         DoctorDutyTransferCoordinator.Plan transferPlan = null;
         if (targetDoctorId == null || dutyTransfers == null) {
-            AdminMutationImpact impact = shiftImpact(doctorId, shiftId, null, null, remaining);
+            AdminMutationImpact impact = shiftImpact(doctorId, shiftId, effectiveStart, endsAt, null, null, remaining);
             if (impact.isBlocked()) throw new ResourceMutationBlockedException(impact);
         } else {
             transferPlan = dutyTransfers.plan(shift, targetDoctorId, effectiveStart, endsAt);
@@ -470,20 +470,28 @@ public class ManageDoctorResourcesServiceImpl implements ManageDoctorResourcesSe
         if (doctorId == null || startsAt == null || endsAt == null || !startsAt.isBefore(endsAt)
                 || !"SHIFT".equals(resourceType)) throw invalid();
         guard.acquire(); requireDoctor(doctorId);
-        var other=shifts.findAllByDoctorProfileIdOrderByStartsAtAscIdAsc(doctorId).stream()
-                .filter(s -> resourceId == null || !s.id().equals(resourceId)).toList();
-        return shiftImpact(doctorId, resourceId, startsAt, endsAt, other);
+        var allShifts = shifts.findAllByDoctorProfileIdOrderByStartsAtAscIdAsc(doctorId);
+        var targetShift = resourceId == null ? null : allShifts.stream().filter(s -> s.id().equals(resourceId)).findFirst().orElse(null);
+        var other = allShifts.stream().filter(s -> resourceId == null || !s.id().equals(resourceId)).toList();
+        return shiftImpact(doctorId, resourceId,
+                targetShift == null ? null : targetShift.startsAt(),
+                targetShift == null ? null : targetShift.endsAt(),
+                startsAt, endsAt, other);
     }
 
-    private AdminMutationImpact shiftImpact(UUID doctorId, UUID resourceId, Instant startsAt, Instant endsAt,
+    private AdminMutationImpact shiftImpact(UUID doctorId, UUID resourceId,
+            Instant originalStartsAt, Instant originalEndsAt,
+            Instant startsAt, Instant endsAt,
             java.util.List<DoctorWorkShiftJpaEntity> remainingShifts) {
         try {
             long bookings = appointments.findProtectedBookingIntervals(doctorId).stream()
-                    .filter(b -> (startsAt == null || !covers(startsAt, endsAt, b.startsAt(), b.occupiedUntil()))
+                    .filter(b -> (originalStartsAt == null || overlaps(originalStartsAt, originalEndsAt, b.startsAt(), b.occupiedUntil()))
+                            && (startsAt == null || !covers(startsAt, endsAt, b.startsAt(), b.occupiedUntil()))
                             && remainingShifts.stream().noneMatch(s -> covers(s.startsAt(), s.endsAt(), b.startsAt(), b.occupiedUntil())))
                     .count();
             boolean care = visits.findActiveCareIntervals(doctorId).stream()
-                    .anyMatch(c -> (startsAt == null || !covers(startsAt, endsAt, c.startsAt(), c.endsAt()))
+                    .anyMatch(c -> (originalStartsAt == null || overlaps(originalStartsAt, originalEndsAt, c.startsAt(), c.endsAt()))
+                            && (startsAt == null || !covers(startsAt, endsAt, c.startsAt(), c.endsAt()))
                             && remainingShifts.stream().noneMatch(s -> covers(s.startsAt(), s.endsAt(), c.startsAt(), c.endsAt())));
             return new AdminMutationImpact("WORK_SHIFT", resourceId, bookings > 0 || care, bookings, care);
         } catch (RuntimeException failure) {
@@ -560,6 +568,9 @@ public class ManageDoctorResourcesServiceImpl implements ManageDoctorResourcesSe
     }
     private void requireFuture(Instant startsAt) {
         if (startsAt.isBefore(clock.instant())) throw new DoctorProfileException("DOCTOR_RESOURCE_IN_PAST");
+    }
+    private void requireNotEnded(Instant endsAt) {
+        if (!endsAt.isAfter(clock.instant())) throw new DoctorProfileException("DOCTOR_RESOURCE_IN_PAST");
     }
     private DoctorProfileException invalid() { return new DoctorProfileException("DOCTOR_RESOURCE_REQUEST_INVALID"); }
 }

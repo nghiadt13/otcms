@@ -26,5 +26,10 @@ public interface ClinicalRoundWorkflowService {
             LaboratoryAssignment laboratoryAssignment) { }
     record Round(UUID roundId, UUID visitId, UUID patientProfileId, String patientName, int roundNumber,
             Instant orderedAt, List<Order> orders) { }
-    record RoundPage(int page, int size, boolean hasMore, List<Round> items) { }
+    record VisitStatusCounts(long total, long payment, long dispatch, long sent) { }
+    record RoundPage(int page, int size, boolean hasMore, List<Round> items, VisitStatusCounts counts) {
+        public RoundPage(int page, int size, boolean hasMore, List<Round> items) {
+            this(page, size, hasMore, items, null);
+        }
+    }
 }

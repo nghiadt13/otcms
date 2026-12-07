@@ -1,4 +1,5 @@
 import { formatCurrencyVnd } from "@/lib/format/formatCurrencyVnd";
+import { formatDate, formatTime } from "@/lib/format/formatDate";
 import type { BillingInvoice } from "../../api/payOsPaymentApi";
 
 // Card tóm tắt hóa đơn của bước thanh toán: mã hóa đơn, trạng thái, các dòng phí và tổng tiền.
@@ -20,6 +21,13 @@ export function PayOsInvoiceCard({ invoice }: { invoice: BillingInvoice }) {
   const paid =
     !voided && (invoice.status === "PAID" || invoice.outstandingBalance <= 0);
   const issuedAt = new Date(invoice.issuedAt);
+  const visitTime = formatVisitTime(
+    invoice.scheduledStartTime ?? null,
+    invoice.scheduledEndTime ?? null,
+  );
+  const hasMetadata = Boolean(
+    invoice.patientName || invoice.doctorName || visitTime,
+  );
   return (
     <section
       aria-label="Hóa đơn"
@@ -52,6 +60,39 @@ export function PayOsInvoiceCard({ invoice }: { invoice: BillingInvoice }) {
           {statusLabel(invoice)}
         </span>
       </header>
+
+      {hasMetadata ? (
+        <dl className="grid gap-x-6 gap-y-2 border-b px-5 py-3.5 text-sm sm:grid-cols-2">
+          {invoice.patientName ? (
+            <div>
+              <dt className="text-muted-foreground">Người bệnh</dt>
+              <dd className="font-medium break-words">
+                {invoice.patientName}
+                {invoice.patientCode ? (
+                  <span className="font-normal text-muted-foreground tabular-nums">
+                    {" · "}
+                    {invoice.patientCode}
+                  </span>
+                ) : null}
+              </dd>
+            </div>
+          ) : null}
+          {invoice.doctorName ? (
+            <div>
+              <dt className="text-muted-foreground">Bác sĩ khám</dt>
+              <dd className="font-medium break-words">{invoice.doctorName}</dd>
+            </div>
+          ) : null}
+          {visitTime ? (
+            <div className="sm:col-span-2">
+              <dt className="text-muted-foreground">
+                {invoice.appointmentId ? "Giờ khám dự kiến" : "Thời gian khám"}
+              </dt>
+              <dd className="font-medium tabular-nums">{visitTime}</dd>
+            </div>
+          ) : null}
+        </dl>
+      ) : null}
 
       <ul className="divide-y px-5">
         {invoice.items.map((item) => (
@@ -99,4 +140,19 @@ export function PayOsInvoiceCard({ invoice }: { invoice: BillingInvoice }) {
       </dl>
     </section>
   );
+}
+
+function formatVisitTime(
+  start: string | null,
+  end: string | null,
+): string | null {
+  if (!start) return null;
+  const dateText = formatDate(start);
+  const startText = formatTime(start);
+  if (dateText === "—" || startText === "—") return null;
+  if (!end) return `${dateText} · ${startText}`;
+  const endText = formatTime(end);
+  return endText === "—"
+    ? `${dateText} · ${startText}`
+    : `${dateText} · ${startText} – ${endText}`;
 }

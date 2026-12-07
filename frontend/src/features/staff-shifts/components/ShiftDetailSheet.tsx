@@ -113,6 +113,16 @@ function formatMinute(minute: number) {
   return `${String(Math.floor(normalized / 60)).padStart(2, "0")}:${String(normalized % 60).padStart(2, "0")}`;
 }
 
+function shiftEndMs(shift: Shift): number {
+  if (shift.endsAt) return new Date(shift.endsAt).getTime();
+  const [startH, startM] = shift.startTime.split(":").map(Number);
+  const [endH, endM] = shift.endTime.split(":").map(Number);
+  const start = startH * 60 + startM;
+  let end = endH * 60 + endM;
+  if (end <= start) end += 24 * 60;
+  return new Date(`${shift.date}T00:00:00+07:00`).getTime() + end * 60_000;
+}
+
 function overlapsPeriod(start: number, end: number, period?: string) {
   if (!period) return true;
   const bounds = period === "Ca sáng" ? [0, 720] : period === "Ca chiều" ? [720, 1020] : [1020, 1440];
@@ -228,11 +238,11 @@ function DutySlotSection({
 type DoctorShiftSlotSectionProps = {
   shift: Shift;
   period?: string;
-  canEdit: boolean;
+  canManageSlots: boolean;
   onUpdated: () => void;
 };
 
-function DoctorShiftSlotSection({ shift, period, canEdit, onUpdated }: DoctorShiftSlotSectionProps) {
+function DoctorShiftSlotSection({ shift, period, canManageSlots, onUpdated }: DoctorShiftSlotSectionProps) {
   const [slotData, setSlotData] = useState<Awaited<ReturnType<typeof getDoctorShiftSlots>> | null>(null);
   const [loadingSlots, setLoadingSlots] = useState(true);
   const [slotError, setSlotError] = useState<string | null>(null);
@@ -312,7 +322,7 @@ function DoctorShiftSlotSection({ shift, period, canEdit, onUpdated }: DoctorShi
             {bookingPublished ? "Đã công bố" : "Bản nháp · chưa nhận lịch"}
           </p>
         </div>
-        {!bookingPublished && canEdit && !loadingSlots ? (
+        {!bookingPublished && canManageSlots && !loadingSlots && (!slotData || slotData.slots.some((slot) => slot.status !== "PAST")) ? (
           <Button size="sm" onClick={publish} disabled={pending !== null}>
             {pending === "publish" ? "Đang công bố…" : "Công bố ca"}
           </Button>
@@ -356,8 +366,8 @@ function DoctorShiftSlotSection({ shift, period, canEdit, onUpdated }: DoctorShi
       {visibleSlots.length ? (
         <ul className="divide-y rounded-md border" aria-label="Danh sách slot">
           {visibleSlots.map((slot) => {
-            const lockable = canEdit && slot.status === "AVAILABLE";
-            const unlockable = canEdit && slot.status === "BLOCKED";
+            const lockable = canManageSlots && slot.status === "AVAILABLE";
+            const unlockable = canManageSlots && slot.status === "BLOCKED";
             return (
               <li key={slot.startTime} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                 <span className="tabular-nums">{localTime(slot.startTime)}–{localTime(slot.endTime)}</span>
@@ -387,6 +397,13 @@ function DoctorShiftSlotSection({ shift, period, canEdit, onUpdated }: DoctorShi
 export function ShiftDetailSheet({ shift, period, onOpenChange, onEdit, onDelete, staffOptions = [], onUpdated }: ShiftDetailSheetProps) {
   const isDoctorShift = shift?.role === "ORTHOPEDIC_DOCTOR";
   const canEdit = Boolean(shift?.allowedActions.includes("edit"));
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    const refresh = () => setNow(Date.now());
+    refresh();
+    const timer = window.setInterval(refresh, 10000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [cancelingSlot, setCancelingSlot] = useState<DutySlot | null>(null);
   const [reassigningSlot, setReassigningSlot] = useState<DutySlot | null>(null);
   const [targetStaffId, setTargetStaffId] = useState("");
@@ -516,7 +533,7 @@ export function ShiftDetailSheet({ shift, period, onOpenChange, onEdit, onDelete
                   key={`${segment.staffId}:${segment.id}`}
                   shift={segment}
                   period={period}
-                  canEdit={segment.allowedActions.includes("edit")}
+                  canManageSlots={segment.allowedActions.includes("edit") || (now !== null && shiftEndMs(segment) > now)}
                   onUpdated={onUpdated}
                 />
               )) : null}

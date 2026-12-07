@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
+import { StatusBadge } from "@/components/admin/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -51,6 +53,7 @@ export function CheckInAppointmentRow({
   const [invoice, setInvoice] = useState<BillingInvoice | null>(null);
   const [receiptId, setReceiptId] = useState<string | null>(null);
   const [arrivalReason, setArrivalReason] = useState("");
+  const [manualOpen, setManualOpen] = useState(false);
   // Giữ khoá idempotency qua lần thử lại sau lỗi mạng; thành công thì bỏ.
   const checkInKey = useRef<string | null>(null);
   const feeUnpaid = appointment.examFeePaid === false;
@@ -114,30 +117,44 @@ export function CheckInAppointmentRow({
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-md border p-3">
-      <div>
-        <p className="font-medium">
-          {appointment.serviceName} · {timeText(appointment.startTime)}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          {appointment.doctorDisplayName ?? "Chưa phân bác sĩ"} · Phí khám:{" "}
-          {feeText(appointment.examFeePaid)}
-        </p>
+    <div className="flex flex-col gap-3 rounded-md border p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="font-medium">
+            {appointment.serviceName} · {timeText(appointment.startTime)}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {appointment.doctorDisplayName ?? "Chưa phân bác sĩ"}
+          </p>
+        </div>
+        <StatusBadge tone={feeUnpaid ? "warning" : "success"}>
+          Phí khám: {feeText(appointment.examFeePaid)}
+        </StatusBadge>
       </div>
+
       {feeUnpaid && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-muted p-3">
-          <p className="text-sm">{formatAppMessage("MSG-94")}</p>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy}
-            onClick={() => void openFeeStep()}
-          >
-            Thu phí khám
-          </Button>
+        <div className="space-y-2 rounded-md border bg-muted/50 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Bước 2 · Thu phí khám
+          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm">{formatAppMessage("MSG-94")}</p>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void openFeeStep()}
+            >
+              Thu phí khám
+            </Button>
+          </div>
         </div>
       )}
-      <div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          {feeUnpaid ? "Bước 3 · Check-in lịch hẹn" : "Bước 2 · Check-in lịch hẹn"}
+        </span>
         <Button
           type="button"
           disabled={busy || feeUnpaid}
@@ -146,26 +163,42 @@ export function CheckInAppointmentRow({
           Check-in lịch hẹn
         </Button>
       </div>
+
       {!arrival && (
-        <div className="space-y-2">
-          <p className="text-sm text-muted-foreground">
-            Chưa có ghi nhận bệnh nhân đến bằng QR. Có thể ghi nhận thủ công.
-          </p>
-          <Textarea
-            aria-label="Lý do xác nhận bệnh nhân đã đến"
-            value={arrivalReason}
-            onChange={(event) => setArrivalReason(event.target.value)}
-            placeholder="Lý do ghi nhận thủ công"
-            maxLength={500}
-          />
+        <div className="border-t pt-2">
           <Button
             type="button"
-            variant="outline"
-            disabled={busy || arrivalReason.trim().length === 0}
-            onClick={() => void recordArrival()}
+            variant="ghost"
+            size="sm"
+            className="h-auto px-0 text-xs text-muted-foreground hover:text-foreground"
+            onClick={() => setManualOpen((open) => !open)}
           >
-            Xác nhận bệnh nhân đã đến
+            {manualOpen ? <ChevronUp className="mr-1 size-3.5" /> : <ChevronDown className="mr-1 size-3.5" />}
+            Ghi nhận đến thủ công (tùy chọn, không bắt buộc)
           </Button>
+          {manualOpen ? (
+            <div className="mt-2 space-y-2">
+              <p className="text-xs text-muted-foreground">
+                Chưa có ghi nhận bệnh nhân đến bằng QR. Có thể ghi nhận thủ công.
+              </p>
+              <Textarea
+                aria-label="Lý do xác nhận bệnh nhân đã đến"
+                value={arrivalReason}
+                onChange={(event) => setArrivalReason(event.target.value)}
+                placeholder="Lý do ghi nhận thủ công"
+                maxLength={500}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy || arrivalReason.trim().length === 0}
+                onClick={() => void recordArrival()}
+              >
+                Xác nhận bệnh nhân đã đến
+              </Button>
+            </div>
+          ) : null}
         </div>
       )}
       {error && (

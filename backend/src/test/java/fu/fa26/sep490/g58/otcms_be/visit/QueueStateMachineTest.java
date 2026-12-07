@@ -156,6 +156,21 @@ class QueueStateMachineTest {
     }
 
     @Test
+    void autoPickInterleavesExamAfterResultReview() {
+        QueueEntryJpaEntity previousReview = reviewEntry(81, 0);
+        previousReview.call(NOW.minusSeconds(120));
+        previousReview.closeStay(NOW.minusSeconds(30));
+        QueueEntryJpaEntity waitingReview = reviewEntry(82, 5);
+        QueueEntryJpaEntity waitingExam = entry(84, 10);
+        when(queue.lockRoom(room, "RESULT_REVIEW")).thenReturn(List.of(previousReview, waitingReview));
+        when(queue.lockRoom(room, "EXAM")).thenReturn(List.of(waitingExam));
+
+        var called = machine.callNext(room, null, actor);
+        assertEquals(waitingExam.getId(), called.id());
+        assertEquals("EXAM", called.stage());
+    }
+
+    @Test
     void autoPickFallsBackToTheExamQueueWhenNoResultReviewWaits() {
         QueueEntryJpaEntity exam = entry(84, 0);
         when(queue.lockRoom(room, "EXAM")).thenReturn(List.of(exam));

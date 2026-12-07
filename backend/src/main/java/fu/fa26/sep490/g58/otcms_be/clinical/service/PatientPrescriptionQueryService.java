@@ -12,7 +12,7 @@ public interface PatientPrescriptionQueryService {
     PrescriptionPage list(AuthenticatedAccount actor, UUID patientId, int page, int size);
     Detail detail(AuthenticatedAccount actor, UUID prescriptionId);
 
-    record Patient(UUID id, String fullName, LocalDate dateOfBirth, String relationship) { }
+    record Patient(UUID id, String fullName, LocalDate dateOfBirth, String relationship, String patientCode) { }
     record Summary(UUID id, Instant issuedAt, int itemCount, String doctorName, Patient patient) { }
     record PrescriptionPage(List<Summary> items, int page, int size, long totalItems, int totalPages) {
         public PrescriptionPage { items = List.copyOf(items); }

@@ -2,6 +2,7 @@ package fu.fa26.sep490.g58.otcms_be.billing.service.impl;
 
 import fu.fa26.sep490.g58.otcms_be.appointment.exception.AppointmentQueryException;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.AppointmentBillingSourceService;
+import fu.fa26.sep490.g58.otcms_be.auth.service.PatientProfileDirectory;
 import fu.fa26.sep490.g58.otcms_be.billing.exception.BillingException;
 import fu.fa26.sep490.g58.otcms_be.billing.mapper.BillingMapper;
 import fu.fa26.sep490.g58.otcms_be.billing.model.InvoiceItemStatus;
@@ -25,6 +26,7 @@ import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
 import fu.fa26.sep490.g58.otcms_be.patient.exception.PatientAuthorizationDeniedException;
 import fu.fa26.sep490.g58.otcms_be.patient.service.AuthorizePatientBillingProfileService;
 import fu.fa26.sep490.g58.otcms_be.servicecatalog.service.ClinicServiceBookingQueryService;
+import fu.fa26.sep490.g58.otcms_be.staff.service.DoctorProfileIdentityQueryService;
 import fu.fa26.sep490.g58.otcms_be.visit.exception.VisitOperationException;
 import fu.fa26.sep490.g58.otcms_be.visit.service.VisitBillingSourceService;
 import java.math.BigDecimal;
@@ -41,6 +43,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -60,6 +63,8 @@ public class InvoiceServiceImpl implements InvoiceService {
     private final VisitBillingSourceService visitSources;
     private final ClinicServiceBookingQueryService services;
     private final AuthorizePatientBillingProfileService patientAuthorization;
+    private final PatientProfileDirectory profiles;
+    private final DoctorProfileIdentityQueryService doctors;
     private final BillingMapper mapper;
     private final TransactionTemplate transactions;
     private final Clock clock;
@@ -70,6 +75,18 @@ public class InvoiceServiceImpl implements InvoiceService {
             AuthorizePatientBillingProfileService patientAuthorization, BillingMapper mapper,
             PlatformTransactionManager transactionManager, Clock clock,
             fu.fa26.sep490.g58.otcms_be.billing.integration.ClinicalRoundBillingPort clinicalRounds) {
+        this(invoices, items, payments, appointmentSources, visitSources, services, patientAuthorization,
+                null, null, mapper, transactionManager, clock, clinicalRounds);
+    }
+
+    @Autowired
+    public InvoiceServiceImpl(InvoiceRepository invoices, InvoiceItemRepository items,
+            PaymentAttemptRepository payments, AppointmentBillingSourceService appointmentSources,
+            VisitBillingSourceService visitSources, ClinicServiceBookingQueryService services,
+            AuthorizePatientBillingProfileService patientAuthorization,
+            PatientProfileDirectory profiles, DoctorProfileIdentityQueryService doctors, BillingMapper mapper,
+            PlatformTransactionManager transactionManager, Clock clock,
+            fu.fa26.sep490.g58.otcms_be.billing.integration.ClinicalRoundBillingPort clinicalRounds) {
         this.clinicalRounds = clinicalRounds;
         this.invoices = invoices;
         this.items = items;
@@ -78,6 +95,8 @@ public class InvoiceServiceImpl implements InvoiceService {
         this.visitSources = visitSources;
         this.services = services;
         this.patientAuthorization = patientAuthorization;
+        this.profiles = profiles;
+        this.doctors = doctors;
         this.mapper = mapper;
         this.transactions = new TransactionTemplate(transactionManager);
         this.clock = clock;
@@ -395,7 +414,43 @@ public class InvoiceServiceImpl implements InvoiceService {
             return attempt != null && attempt.getStatus() == PaymentAttemptStatus.CONFIRMED;
         }).map(item -> item.getUnitPriceSnapshot().multiply(BigDecimal.valueOf(item.getQuantity())))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        return mapper.toInvoice(invoice, lines, paidItems, statuses);
+        return mapper.toInvoice(invoice, lines, paidItems, statuses, resolveDetails(invoice));
+    }
+
+    private BillingMapper.InvoiceDetails resolveDetails(InvoiceJpaEntity invoice) {
+        String patientName = null;
+        String patientCode = null;
+        if (profiles != null && invoice.getPatientProfileId() != null) {
+            var profile = profiles.findProfile(invoice.getPatientProfileId()).orElse(null);
+            if (profile != null) {
+                patientName = profile.fullName();
+                patientCode = profile.patientCode();
+            }
+        }
+        UUID appointmentId = invoice.getAppointmentId();
+        Instant scheduledStart = null;
+        Instant scheduledEnd = null;
+        if (appointmentId == null && invoice.getVisitId() != null) {
+            var visitCtx = visitSources.findContext(invoice.getVisitId()).orElse(null);
+            if (visitCtx != null) {
+                appointmentId = visitCtx.originatingAppointmentId();
+                scheduledStart = visitCtx.arrivedAt();
+            }
+        }
+        UUID doctorProfileId = null;
+        if (appointmentId != null) {
+            var apptCtx = appointmentSources.findContext(appointmentId).orElse(null);
+            if (apptCtx != null) {
+                doctorProfileId = apptCtx.doctorProfileId();
+                scheduledStart = apptCtx.startTime();
+                scheduledEnd = apptCtx.endTime();
+            }
+        }
+        String doctorName = null;
+        if (doctorProfileId != null && doctors != null) {
+            doctorName = doctors.findDoctorNames(List.of(doctorProfileId)).get(doctorProfileId);
+        }
+        return new BillingMapper.InvoiceDetails(patientName, patientCode, doctorName, scheduledStart, scheduledEnd);
     }
 
     private InvoiceResponse response(UUID invoiceId) {

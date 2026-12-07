@@ -8,7 +8,7 @@ vi.mock("@/lib/api/client", () => ({ apiRequest: request }));
 it("cho phép lễ tân đưa người vắng về hàng dịch vụ", async () => {
   request.mockImplementation(
     async (path: string, options?: { method?: string }) => {
-      if (path === "/api/v1/staff/rooms")
+      if (path.startsWith("/api/v1/staff/rooms"))
         return {
           items: [
             {
@@ -46,7 +46,7 @@ it("cho kỹ thuật viên đánh dấu vắng sau khi bệnh nhân được g�
   request.mockReset();
   request.mockImplementation(
     async (path: string, options?: { method?: string }) => {
-      if (path === "/api/v1/staff/rooms")
+      if (path.startsWith("/api/v1/staff/rooms"))
         return {
           items: [
             {
@@ -81,4 +81,7 @@ it("cho kỹ thuật viên đánh dấu vắng sau khi bệnh nhân được g�
   expect(
     screen.queryByRole("button", { name: "Đưa lại hàng" }),
   ).not.toBeInTheDocument();
+  // Chỉ có 1 phòng thì hiện nhãn tĩnh, không hiện dropdown thừa.
+  expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  expect(screen.getByText("Phòng xét nghiệm")).toBeInTheDocument();
 });

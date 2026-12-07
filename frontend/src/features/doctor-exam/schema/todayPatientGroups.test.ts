@@ -8,8 +8,8 @@ import {
   callingLabel,
   findCalledEntry,
   groupTodayPatients,
-  queueOrder,
-  reviewReadyOrder,
+  reviewVisitIdSet,
+  unifiedQueueOrder,
 } from "./todayPatientGroups";
 
 function row(
@@ -57,67 +57,73 @@ function entry(
   };
 }
 
-const NO_ROOM = { reviewReady: new Map(), exam: new Map() };
+const NO_ROOM: RoomQueueEntry[] = [];
 
-describe("nhóm bệnh nhân hôm nay theo hàng phòng (R4-19)", () => {
-  it("người đã có kết quả đang chờ đọc đứng nhóm đầu, theo thứ tự vào hàng đọc kết quả", () => {
+describe("nhóm bệnh nhân hôm nay theo hàng gộp 1:1", () => {
+  it("gộp khám mới và đọc kết quả vào 1 hàng chờ duy nhất theo đúng thứ tự 1:1 từ BE", () => {
     const rows = [
       row("v-a", { status: "AWAITING_CONCLUSION", queueNumber: 2 }),
-      row("v-b", { status: "AWAITING_CONCLUSION", queueNumber: 3 }),
+      row("v-1", { queueNumber: 3 }),
+      row("v-b", { status: "AWAITING_CONCLUSION", queueNumber: 1 }),
+      row("v-2", { queueNumber: 4 }),
     ];
-    const reviewReady = reviewReadyOrder([
+    const unified = [
       entry("v-b", { stage: "RESULT_REVIEW", sortOrder: 1 }),
+      entry("v-1", { stage: "EXAM", sortOrder: 1 }),
       entry("v-a", { stage: "RESULT_REVIEW", sortOrder: 2 }),
+      entry("v-2", { stage: "EXAM", sortOrder: 2 }),
+    ];
+
+    const groups = groupTodayPatients(rows, unified);
+
+    expect(groups.WAITING_QUEUE.map((p) => p.visitId)).toEqual([
+      "v-b",
+      "v-1",
+      "v-a",
+      "v-2",
     ]);
-
-    const groups = groupTodayPatients(rows, {
-      reviewReady,
-      exam: new Map(),
-    });
-
-    expect(groups.REVIEW_READY.map((p) => p.visitId)).toEqual(["v-b", "v-a"]);
     expect(groups.OTHER).toEqual([]);
   });
 
-  it("hàng đọc kết quả đã đang khám hoặc vắng không đưa người vào nhóm đầu", () => {
+  it("hàng đọc kết quả đã đang khám hoặc vắng không đưa người vào nhóm chờ", () => {
     const rows = [row("v-a", { status: "AWAITING_CONCLUSION", queueNumber: 2 })];
-    const reviewReady = reviewReadyOrder([
+    const unified = [
       entry("v-a", { stage: "RESULT_REVIEW", status: "IN_EXAMINATION" }),
-    ]);
+    ];
 
-    expect(reviewReady.has("v-a")).toBe(false);
-    const groups = groupTodayPatients(rows, { reviewReady, exam: new Map() });
-    expect(groups.REVIEW_READY).toEqual([]);
+    expect(reviewVisitIdSet(unified).has("v-a")).toBe(false);
+    const groups = groupTodayPatients(rows, unified);
+    expect(groups.WAITING_QUEUE).toEqual([]);
     expect(groups.OTHER.map((p) => p.visitId)).toEqual(["v-a"]);
   });
 
-  it("chờ khám xếp theo thứ tự hàng khám, nên người quay lại được gọi trước dù số lớn hơn", () => {
+  it("chờ khám xếp theo thứ tự hàng gộp, nên người quay lại được gọi trước dù số lớn hơn", () => {
     const rows = [
       row("v-1", { queueNumber: 3 }),
       row("v-2", { queueNumber: 4 }),
       row("v-3", { queueNumber: 5 }),
     ];
-    const exam = queueOrder([
+    const unified = [
       entry("v-2", { sortOrder: 1 }),
       entry("v-1", { sortOrder: 2 }),
       entry("v-3", { sortOrder: 3 }),
-    ]);
+    ];
 
-    const groups = groupTodayPatients(rows, { reviewReady: new Map(), exam });
+    const groups = groupTodayPatients(rows, unified);
 
-    expect(groups.WAITING_EXAM.map((p) => p.visitId)).toEqual([
+    expect(groups.WAITING_QUEUE.map((p) => p.visitId)).toEqual([
       "v-2",
       "v-1",
       "v-3",
     ]);
   });
 
-  it("không có hàng khám thì chờ khám sắp theo số thứ tự", () => {
+  it("không có hàng phòng thì chờ khám sắp theo số thứ tự", () => {
     const rows = [row("v-2", { queueNumber: 4 }), row("v-1", { queueNumber: 3 })];
 
     const groups = groupTodayPatients(rows, NO_ROOM);
 
-    expect(groups.WAITING_EXAM.map((p) => p.visitId)).toEqual(["v-1", "v-2"]);
+    expect(groups.WAITING_QUEUE.map((p) => p.visitId)).toEqual(["v-1", "v-2"]);
   });
 
   it("chỉ định còn ORDERED thì thuộc cận lâm sàng; hết chờ kết quả thì về các lượt khác", () => {
@@ -163,14 +169,14 @@ describe("nhóm bệnh nhân hôm nay theo hàng phòng (R4-19)", () => {
 });
 
 describe("hàng phòng", () => {
-  it("hàng đọc kết quả chỉ lấy người WAITING hoặc CALLED", () => {
-    const reviewReady = reviewReadyOrder([
+  it("hàng gộp chỉ lấy người WAITING hoặc CALLED", () => {
+    const orderMap = unifiedQueueOrder([
       entry("v-wait", { stage: "RESULT_REVIEW", status: "WAITING", sortOrder: 2 }),
-      entry("v-called", { stage: "RESULT_REVIEW", status: "CALLED", sortOrder: 1 }),
+      entry("v-called", { stage: "EXAM", status: "CALLED", sortOrder: 1 }),
       entry("v-absent", { stage: "RESULT_REVIEW", status: "ABSENT", sortOrder: 3 }),
     ]);
 
-    expect([...reviewReady.keys()]).toEqual(["v-wait", "v-called"]);
+    expect([...orderMap.keys()]).toEqual(["v-wait", "v-called"]);
   });
 
   it("người đang được gọi lấy từ hàng đọc kết quả hoặc hàng khám, không có thì null", () => {

@@ -615,16 +615,25 @@ export function LaboratoryOrders({
         <section className="overflow-hidden rounded-xl border bg-card shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b p-5">
             <div>
-              <h2 className="text-lg font-semibold">
-                {screen === "Trạng thái chỉ định"
-                  ? "Chỉ định xét nghiệm"
-                  : "Danh sách chờ xét nghiệm"}
-              </h2>
-              {screen === "Tổng quan" && (
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Các chỉ định cần được tiếp nhận tiếp theo
-                </p>
-              )}
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg font-semibold">
+                  {screen === "Trạng thái chỉ định"
+                    ? "Chỉ định xét nghiệm"
+                    : "Danh sách chờ xét nghiệm"}
+                </h2>
+                {!loading && !error ? (
+                  <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
+                    {visible.length}
+                  </span>
+                ) : null}
+              </div>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {screen === "Tổng quan"
+                  ? "Các chỉ định cần được tiếp nhận tiếp theo"
+                  : screen === "Danh sách chờ"
+                    ? "Chọn một chỉ định để xác nhận lấy mẫu và nhập kết quả xét nghiệm."
+                    : "Theo dõi toàn bộ chỉ định đã tiếp nhận và kết quả đã trả."}
+              </p>
             </div>
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
               {(screen === "Danh sách chờ" ||
@@ -654,14 +663,12 @@ export function LaboratoryOrders({
                 </Select>
               )}
               <div className="relative w-full sm:w-72">
-                {screen === "Tổng quan" && (
-                  <Search
-                    aria-hidden
-                    className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                  />
-                )}
+                <Search
+                  aria-hidden
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                />
                 <Input
-                  className={screen === "Tổng quan" ? "pl-9" : ""}
+                  className="pl-9"
                   aria-label="Tìm mã chỉ định hoặc người bệnh"
                   placeholder="Tìm mã chỉ định, người bệnh"
                   value={query}
@@ -714,7 +721,7 @@ export function LaboratoryOrders({
                 .map((order, index) => (
                   <button
                     key={order.id}
-                    className="flex w-full items-center gap-4 p-4 text-left transition-colors hover:bg-secondary/50 sm:p-5"
+                    className="flex w-full cursor-pointer items-center gap-4 p-4 text-left transition-colors hover:bg-secondary/50 sm:p-5"
                     onClick={() =>
                       router.push(
                         `/laboratory/orders/${encodeURIComponent(order.id)}?from=${screen === "Danh sách chờ" ? "queue" : screen === "Trạng thái chỉ định" ? "history" : "overview"}`,

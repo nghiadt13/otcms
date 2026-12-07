@@ -21,4 +21,6 @@ public interface StaffRoomAssignmentQueryService {
     boolean isLabTechnicianAssigned(UUID accountId, UUID roomId, Instant at);
 
     boolean hasActiveLabShift(UUID accountId, Instant at);
+
+    java.util.Set<UUID> assignedRoomIdsInWindow(UUID accountId, Instant from, Instant to);
 }

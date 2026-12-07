@@ -1,10 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   cancelCounterQrAttempt,
   createCounterQrAttempt,
   createClinicalVisitCounterQrAttempt,
+  getActiveInvoicePaymentAttempt,
+  getBillingInvoice,
   recordCounterPayment,
   recordClinicalVisitCounterPayment,
   type BillingInvoice,
@@ -58,6 +60,9 @@ export function CounterPaymentForm({
 }) {
   const [lineItems, setLineItems] = useState(invoice.items);
   const payable = lineItems.filter((item) => item.status === "PENDING");
+  const hasPaymentPending = lineItems.some(
+    (item) => item.status === "PAYMENT_PENDING",
+  );
   const [selected, setSelected] = useState<string[]>(() =>
     initialQrAttempt && initialSelectedItemIds?.length
       ? [...initialSelectedItemIds]
@@ -70,6 +75,9 @@ export function CounterPaymentForm({
   const [qrAttempt, setQrAttempt] = useState<PayOsPaymentAttempt | null>(
     initialQrAttempt ?? null,
   );
+  const [onlineAttempt, setOnlineAttempt] = useState<PayOsPaymentAttempt | null>(null);
+  const [checkingPending, setCheckingPending] = useState(false);
+  const [pendingCheckTick, setPendingCheckTick] = useState(0);
   const [error, setError] = useState("");
   const key = useRef({ fingerprint: "", value: "" });
   const renewQrKeyOnOpen = useRef(Boolean(renewQrIdempotencyKey));
@@ -77,6 +85,67 @@ export function CounterPaymentForm({
   const chosen = payable.filter((item) => selected.includes(item.id));
   const total = chosen.reduce((sum, item) => sum + item.lineTotal, 0);
   const valid = chosen.length > 0 && !localBlockedReason;
+
+  useEffect(() => {
+    if (
+      payable.length > 0 ||
+      !hasPaymentPending ||
+      qrAttempt !== null ||
+      localBlockedReason
+    ) {
+      return;
+    }
+    const controller = new AbortController();
+    let active = true;
+    void Promise.resolve()
+      .then(async () => {
+        if (active) setCheckingPending(true);
+        const [latestInvoice, activeAttempt] = await Promise.all([
+          getBillingInvoice(invoice.id, controller.signal).catch(() => null),
+          getActiveInvoicePaymentAttempt(invoice.id, controller.signal).catch(
+            () => null,
+          ),
+        ]);
+        if (!active || controller.signal.aborted) return;
+        if (latestInvoice) {
+          setLineItems(latestInvoice.items);
+          const nextPending = latestInvoice.items
+            .filter((item) => item.status === "PENDING")
+            .map((item) => item.id);
+          if (nextPending.length > 0) {
+            setSelected(nextPending);
+            setOnlineAttempt(null);
+            return;
+          }
+        }
+        if (activeAttempt?.channel === "COUNTER_QR") {
+          setSelected(
+            (latestInvoice?.items ?? lineItems)
+              .filter((item) => item.status === "PAYMENT_PENDING")
+              .map((item) => item.id),
+          );
+          setQrAttempt(activeAttempt);
+          setOnlineAttempt(null);
+        } else {
+          setOnlineAttempt(activeAttempt);
+        }
+      })
+      .finally(() => {
+        if (active) setCheckingPending(false);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [
+    hasPaymentPending,
+    invoice.id,
+    lineItems,
+    localBlockedReason,
+    payable.length,
+    pendingCheckTick,
+    qrAttempt,
+  ]);
 
   function idempotencyKey(fingerprint: string, renew = false): string {
     // Giữ một khóa cho cùng một lần thu (kể cả khi thử lại sau lỗi mạng hoặc mở lại form).
@@ -347,7 +416,33 @@ export function CounterPaymentForm({
             Tạo mã QR mới
           </Button>
         ) : null}
-        {payable.length === 0 && !localBlockedReason ? (
+        {payable.length === 0 && hasPaymentPending && !qrAttempt && !localBlockedReason ? (
+          <div className="space-y-3 rounded-md border bg-muted/50 p-3 text-sm">
+            {checkingPending ? (
+              <p role="status" className="text-muted-foreground">
+                Đang kiểm tra giao dịch thanh toán đang chờ...
+              </p>
+            ) : (
+              <>
+                <p role="status">
+                  {onlineAttempt?.channel === "ONLINE"
+                    ? "Khoản này đang có giao dịch thanh toán trực tuyến qua PayOS chờ xác nhận."
+                    : "Khoản này đang ở trạng thái chờ xác nhận thanh toán nên chưa thể tích chọn thu tiền mặt."}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={checkingPending}
+                  onClick={() => setPendingCheckTick((value) => value + 1)}
+                >
+                  Làm mới trạng thái
+                </Button>
+              </>
+            )}
+          </div>
+        ) : null}
+        {payable.length === 0 && !hasPaymentPending && !localBlockedReason ? (
           <p role="status">{emptyMessage ?? "Đã thanh toán"}</p>
         ) : null}
       </form>

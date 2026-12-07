@@ -110,7 +110,8 @@ public class PatientPrescriptionQueryServiceImpl implements PatientPrescriptionQ
     private Patient patient(AuthenticatedAccount actor, PatientProfileDirectory.ProfileRecord profile) {
         if (profile == null) throw error("DEPENDENCY_UNAVAILABLE");
         return new Patient(profile.id(), profile.fullName(), profile.dateOfBirth(),
-                actor.accountId().equals(profile.accountId()) ? "SELF" : "DEPENDENT");
+                actor.accountId().equals(profile.accountId()) ? "SELF" : "DEPENDENT",
+                profile.patientCode());
     }
     private static ClinicalOperationException error(String code) { return new ClinicalOperationException(code); }
 }

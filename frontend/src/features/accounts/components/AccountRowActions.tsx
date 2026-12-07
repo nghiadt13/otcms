@@ -1,10 +1,6 @@
 "use client";
 
 import { Power, PowerOff } from "lucide-react";
-import {
-  RowActionsMenu,
-  type RowAction,
-} from "@/components/admin/RowActionsMenu";
 import { Button } from "@/components/ui/button";
 import { accountIdentifier } from "../accountDisplay";
 import type { StatusTarget } from "../hooks/useAccountStatusChange";
@@ -16,7 +12,7 @@ type AccountRowActionsProps = {
   onStatusRequest: (target: StatusTarget) => void;
 };
 
-/** Nút Xem + menu ⋯. Chỉ vẽ mục có trong `allowedActions`, không suy từ trạng thái. */
+/** Nút Xem + nút Kích hoạt / Vô hiệu hóa hiển thị trực tiếp trên dòng. */
 export function AccountRowActions({
   account,
   onView,
@@ -25,24 +21,8 @@ export function AccountRowActions({
   const identifier = accountIdentifier(account);
   const label = account.fullName ?? identifier;
   const scope = accountScopeOf(account.accountType);
-  const actions: RowAction[] = [];
-  if (account.allowedActions.includes("activate"))
-    actions.push({
-      key: "activate",
-      label: "Kích hoạt",
-      icon: Power,
-      onSelect: () =>
-        onStatusRequest({ id: account.id, label, action: "activate", scope }),
-    });
-  if (account.allowedActions.includes("deactivate"))
-    actions.push({
-      key: "deactivate",
-      label: "Vô hiệu hóa",
-      icon: PowerOff,
-      destructive: true,
-      onSelect: () =>
-        onStatusRequest({ id: account.id, label, action: "deactivate", scope }),
-    });
+  const canActivate = account.allowedActions.includes("activate");
+  const canDeactivate = account.allowedActions.includes("deactivate");
 
   return (
     <div className="flex items-center justify-end gap-1">
@@ -54,7 +34,36 @@ export function AccountRowActions({
       >
         Xem
       </Button>
-      <RowActionsMenu actions={actions} label={identifier} />
+      {canActivate ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() =>
+            onStatusRequest({ id: account.id, label, action: "activate", scope })
+          }
+        >
+          <Power aria-hidden="true" />
+          Kích hoạt
+        </Button>
+      ) : null}
+      {canDeactivate ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-destructive hover:text-destructive"
+          onClick={() =>
+            onStatusRequest({
+              id: account.id,
+              label,
+              action: "deactivate",
+              scope,
+            })
+          }
+        >
+          <PowerOff aria-hidden="true" />
+          Vô hiệu hóa
+        </Button>
+      ) : null}
     </div>
   );
 }

@@ -8,6 +8,7 @@ import fu.fa26.sep490.g58.otcms_be.visit.service.VisitBillingSourceService;
 import fu.fa26.sep490.g58.otcms_be.visit.service.VisitExamQueueService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -38,5 +39,13 @@ public class VisitBillingSourceServiceImpl implements VisitBillingSourceService 
         UUID feeServiceId = examQueue.requiredFeeServiceId(visitId)
                 .orElseThrow(() -> new VisitOperationException("VISIT_NOT_BILLABLE"));
         return new BillingSource(visit.getId(), visit.getPatientProfileId(), feeServiceId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<VisitContext> findContext(UUID visitId) {
+        if (visitId == null) return Optional.empty();
+        return visits.findById(visitId)
+                .map(v -> new VisitContext(v.getId(), v.getOriginatingAppointmentId(), v.getArrivedAt()));
     }
 }

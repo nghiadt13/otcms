@@ -55,7 +55,7 @@ it("shows the signed-in account and no demo banner on a live screen", async () =
         <p>Live screen</p>
       </ReceptionShell>,
     );
-    expect(await screen.findByText("reception.one")).toBeInTheDocument();
+    expect(await screen.findByText("Reception")).toBeInTheDocument();
     expect(screen.queryByText("thienquang")).not.toBeInTheDocument();
     expect(
       screen.queryByText(/Bản xem thử giao diện · dữ liệu mẫu/),

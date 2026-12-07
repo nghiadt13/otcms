@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import { Stethoscope } from "lucide-react";
+import { StatusBadge } from "@/components/admin/StatusBadge";
 import { buttonVariants } from "@/components/ui/button";
 import {
   Table,
@@ -32,14 +33,16 @@ function PatientRow({
   patient,
   group,
   isCalling,
+  isResultReview,
 }: {
   patient: TodayPatient;
   group: TodayGroup;
   isCalling: boolean;
+  isResultReview: boolean;
 }) {
   const open = canOpenVisit(patient);
   // UC32: bệnh nhân quay lại đọc kết quả mở thẳng mục cận lâm sàng.
-  const section = group === "REVIEW_READY" ? "paraclinical" : undefined;
+  const section = isResultReview ? "paraclinical" : undefined;
   return (
     <TableRow>
       <TableCell className="w-[5%] whitespace-nowrap tabular-nums">
@@ -58,7 +61,14 @@ function PatientRow({
         {patient.scheduledAt ? formatDateTime(patient.scheduledAt) : "—"}
       </TableCell>
       <TableCell className="w-[10%] whitespace-normal">
-        <TodayStatusBadge status={patient.status} />
+        <div className="flex flex-wrap gap-1">
+          {group === "WAITING_QUEUE" ? (
+            <StatusBadge tone={isResultReview ? "info" : "neutral"}>
+              {isResultReview ? "Đọc kết quả" : "Khám mới"}
+            </StatusBadge>
+          ) : null}
+          <TodayStatusBadge status={patient.status} />
+        </div>
       </TableCell>
       <TableCell className="w-[14%] whitespace-normal text-right">
         {open ? (
@@ -103,9 +113,11 @@ function GroupRow({ group, count }: { group: TodayGroup; count: number }) {
 export function TodayPatientTable({
   groups,
   callingVisitId,
+  reviewVisitIds,
 }: {
   groups: TodayGroups;
   callingVisitId: string | null;
+  reviewVisitIds: ReadonlySet<string>;
 }) {
   return (
     <div className="rounded-lg border bg-card">
@@ -147,6 +159,10 @@ export function TodayPatientTable({
                     isCalling={
                       callingVisitId !== null &&
                       patient.visitId === callingVisitId
+                    }
+                    isResultReview={
+                      patient.visitId !== null &&
+                      reviewVisitIds.has(patient.visitId)
                     }
                   />
                 ))}

@@ -5,6 +5,7 @@ import fu.fa26.sep490.g58.otcms_be.billing.model.dto.request.PaymentAttemptReque
 import fu.fa26.sep490.g58.otcms_be.billing.model.dto.response.PaymentAttemptResponse;
 import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface PaymentService {
@@ -22,6 +23,7 @@ public interface PaymentService {
         return createOnlineAttempt(invoiceId, null, actor, idempotencyKey);
     }
     PaymentAttemptResponse getAttempt(UUID attemptId, AuthenticatedAccount actor);
+    Optional<PaymentAttemptResponse> findActivePendingAttempt(UUID invoiceId, AuthenticatedAccount actor);
     void handleVerifiedGatewayEvent(PaymentGateway.VerifiedGatewayEvent event);
     void recordRejectedGatewayEvent(String provider, Object payload);
     PaymentAttemptResponse reconcile(UUID attemptId, AuthenticatedAccount actor);
