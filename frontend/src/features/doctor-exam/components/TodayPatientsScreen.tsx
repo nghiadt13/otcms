@@ -78,6 +78,7 @@ export function TodayPatientsScreen() {
 
       <TodayCallPanel
         board={room.board}
+        patients={activePatients}
         error={room.error}
         onCalled={onCalled}
         onMarkedAbsent={onMarkedAbsent}

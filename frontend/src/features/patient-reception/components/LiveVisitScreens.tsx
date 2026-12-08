@@ -2,6 +2,7 @@
 import { useCallback, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
+import { RefreshButton } from "@/components/RefreshButton";
 import { Button } from "@/components/ui/button";
 import { useAdminRemoteData } from "@/hooks/useAdminRemoteData";
 import { apiRequest } from "@/lib/api/client";
@@ -165,6 +166,9 @@ export function VisitScreen() {
       <PageHeader
         title="Tiến trình lượt khám"
         description="Theo dõi trạng thái và tiến trình của lượt khám."
+        actions={
+          <RefreshButton loading={result.loading} onClick={result.refresh} />
+        }
       />
       <form
         className="mb-4 flex flex-wrap items-end gap-3"

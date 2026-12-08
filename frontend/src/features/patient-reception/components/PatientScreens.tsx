@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Search } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { RefreshButton } from "@/components/RefreshButton";
 import { Button } from "@/components/ui/button";
 import { isApiError, toFieldErrorMap } from "@/lib/api/apiError";
 import { minBirthDate } from "@/lib/domain/dateRules";
@@ -410,9 +411,36 @@ export function PatientSearchScreen() {
         title="Hồ sơ bệnh nhân"
         description="Tìm và đối chiếu thông tin bệnh nhân."
         actions={
-          <Button variant="outline" disabled={pending} onClick={() => setCreate(true)}>
-            Tạo hồ sơ
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {results !== null ? (
+              <RefreshButton
+                loading={searching}
+                onClick={() => {
+                  if (!keyword.trim() || pending) return;
+                  setPending(true);
+                  setSearching(true);
+                  setError("");
+                  void searchReceptionPatients(keyword)
+                    .then((items) => setResults(items))
+                    .catch((cause) => {
+                      setError(errorText(cause, "read"));
+                      setResults(null);
+                    })
+                    .finally(() => {
+                      setPending(false);
+                      setSearching(false);
+                    });
+                }}
+              />
+            ) : null}
+            <Button
+              variant="outline"
+              disabled={pending}
+              onClick={() => setCreate(true)}
+            >
+              Tạo hồ sơ
+            </Button>
+          </div>
         }
       />
       <form

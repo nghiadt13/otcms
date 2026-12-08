@@ -5,6 +5,7 @@ import { TableFrame } from "@/components/admin/TableFrame";
 import { TablePagination } from "@/components/admin/TablePagination";
 import { TableStateRows } from "@/components/admin/TableStateRows";
 import { PageHeader } from "@/components/PageHeader";
+import { RefreshButton } from "@/components/RefreshButton";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -59,6 +60,9 @@ export function RefundsManagement({
           isReception
             ? "Khoản đã thu nhưng phòng khám phải hoàn. Gửi yêu cầu để admin duyệt trước khi hoàn tiền."
             : "Khoản đã thu nhưng phòng khám phải hoàn. Duyệt yêu cầu của lễ tân: hoàn tiền ngoài hệ thống, rồi bấm xác nhận."
+        }
+        actions={
+          <RefreshButton loading={refunds.loading} onClick={refunds.reload} />
         }
       />
       <div

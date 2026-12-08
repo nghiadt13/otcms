@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
+import { RefreshButton } from "@/components/RefreshButton";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { useAdminRemoteData } from "@/hooks/useAdminRemoteData";
@@ -43,6 +44,9 @@ export function ReferenceScreen() {
       <PageHeader
         title="Danh mục dịch vụ"
         description="Tra cứu dịch vụ và giá hiện hành từ danh mục của phòng khám."
+        actions={
+          <RefreshButton loading={result.loading} onClick={result.refresh} />
+        }
       />
       <div className="mb-4 grid gap-3 sm:grid-cols-2">
         <TextField

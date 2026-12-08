@@ -45,10 +45,11 @@ function PatientRow({
     isCalling ||
     patient.status === "IN_EXAMINATION" ||
     patient.status === "AWAITING_CONCLUSION";
+  const highlightRow = isCalling || patient.status === "IN_EXAMINATION";
   // UC32: bệnh nhân quay lại đọc kết quả mở thẳng mục cận lâm sàng.
   const section = isResultReview ? "paraclinical" : undefined;
   return (
-    <TableRow>
+    <TableRow className={highlightRow ? "bg-primary/5 hover:bg-primary/10" : undefined}>
       <TableCell className="w-[5%] whitespace-nowrap tabular-nums">
         <span>{patient.queueNumber ?? "—"}</span>
       </TableCell>

@@ -223,6 +223,32 @@ describe("Bệnh nhân hôm nay: gọi bệnh nhân theo 1 luồng duy nhất", 
     expect(
       screen.getByRole("button", { name: "Đánh dấu vắng" }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Gọi bệnh nhân tiếp theo/ }),
+    ).toBeDisabled();
+  });
+
+  it("khi đang khám dở một bệnh nhân thì hiện thẻ Đang khám hiện tại và khóa nút gọi", async () => {
+    api.listTodayPatients.mockResolvedValue([
+      patient("v-exam", {
+        name: "Phạm Minh Đức",
+        status: "IN_EXAMINATION",
+        queueNumber: 5,
+      }),
+    ]);
+    unifiedQueue = [
+      entry("v-wait", { queueNumber: 6, status: "WAITING", sortOrder: 1 }),
+    ];
+    render(<TodayPatientsScreen />);
+    expect(await screen.findByText("Đang khám hiện tại")).toBeInTheDocument();
+    const callSection = screen.getByRole("region", { name: "Gọi bệnh nhân" });
+    expect(within(callSection).getByText("Phạm Minh Đức")).toBeInTheDocument();
+    expect(
+      within(callSection).getByRole("link", { name: /Mở lượt khám/ }),
+    ).toHaveAttribute("href", "/doctor/visits/v-exam");
+    expect(
+      screen.getByRole("button", { name: /Gọi bệnh nhân tiếp theo/ }),
+    ).toBeDisabled();
   });
 
   it("bấm Đánh dấu vắng gọi API absence và tải lại hàng", async () => {
