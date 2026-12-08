@@ -32,6 +32,8 @@ public class AppointmentResponse {
     private final Integer patientRescheduleCount;
     private final Integer remainingReschedules;
     private final Integer maxPatientReschedules;
+    private final Integer receptionQueueNumber;
+    private final String calledCounterLabel;
     public AppointmentResponse(UUID id, UUID patientProfileId, UUID serviceId, String serviceName, BigDecimal servicePrice, UUID doctorId, String doctorDisplayName, String status, String bookingSource, String purpose, Instant startTime, Instant endTime, int durationMinutes, int bufferMinutes, Instant occupiedUntil, UUID visitId, UUID sourceVisitId, Instant createdAt, Instant updatedAt) {
         this(id, patientProfileId, serviceId, serviceName, servicePrice, doctorId, doctorDisplayName, status,
                 bookingSource, purpose, startTime, endTime, durationMinutes, bufferMinutes, occupiedUntil,
@@ -94,6 +96,18 @@ public class AppointmentResponse {
             Boolean examFeePaid, String patientName, Instant paymentDeadline,
             Integer patientRescheduleCount, Integer remainingReschedules, Integer maxPatientReschedules,
             String patientCode) {
+        this(id, patientProfileId, serviceId, serviceName, servicePrice, doctorId, doctorDisplayName, status,
+                bookingSource, purpose, startTime, endTime, durationMinutes, bufferMinutes, occupiedUntil,
+                visitId, sourceVisitId, createdAt, updatedAt, examFeePaid, patientName, paymentDeadline,
+                patientRescheduleCount, remainingReschedules, maxPatientReschedules, patientCode, null, null);
+    }
+    public AppointmentResponse(UUID id, UUID patientProfileId, UUID serviceId, String serviceName,
+            BigDecimal servicePrice, UUID doctorId, String doctorDisplayName, String status, String bookingSource,
+            String purpose, Instant startTime, Instant endTime, int durationMinutes, int bufferMinutes,
+            Instant occupiedUntil, UUID visitId, UUID sourceVisitId, Instant createdAt, Instant updatedAt,
+            Boolean examFeePaid, String patientName, Instant paymentDeadline,
+            Integer patientRescheduleCount, Integer remainingReschedules, Integer maxPatientReschedules,
+            String patientCode, Integer receptionQueueNumber, String calledCounterLabel) {
         this.paymentDeadline = paymentDeadline;
         this.patientName = patientName;
         this.patientCode = patientCode;
@@ -120,6 +134,8 @@ public class AppointmentResponse {
         this.patientRescheduleCount = patientRescheduleCount;
         this.remainingReschedules = remainingReschedules;
         this.maxPatientReschedules = maxPatientReschedules;
+        this.receptionQueueNumber = receptionQueueNumber;
+        this.calledCounterLabel = calledCounterLabel;
     }
     public UUID getId() { return id; }
     public UUID id() { return id; }
@@ -173,11 +189,16 @@ public class AppointmentResponse {
     public Integer remainingReschedules() { return remainingReschedules; }
     public Integer getMaxPatientReschedules() { return maxPatientReschedules; }
     public Integer maxPatientReschedules() { return maxPatientReschedules; }
+    public Integer getReceptionQueueNumber() { return receptionQueueNumber; }
+    public Integer receptionQueueNumber() { return receptionQueueNumber; }
+    public String getCalledCounterLabel() { return calledCounterLabel; }
+    public String calledCounterLabel() { return calledCounterLabel; }
     public AppointmentResponse withExamFeePaid(Boolean paid) {
         return new AppointmentResponse(id, patientProfileId, serviceId, serviceName, servicePrice, doctorId,
                 doctorDisplayName, status, bookingSource, purpose, startTime, endTime, durationMinutes,
                 bufferMinutes, occupiedUntil, visitId, sourceVisitId, createdAt, updatedAt, paid, patientName,
-                paymentDeadline, patientRescheduleCount, remainingReschedules, maxPatientReschedules, patientCode);
+                paymentDeadline, patientRescheduleCount, remainingReschedules, maxPatientReschedules, patientCode,
+                receptionQueueNumber, calledCounterLabel);
     }
     public AppointmentResponse withPatientRescheduleStats(int count, int max) {
         int safeCount = Math.max(0, count);
@@ -185,6 +206,14 @@ public class AppointmentResponse {
         return new AppointmentResponse(id, patientProfileId, serviceId, serviceName, servicePrice, doctorId,
                 doctorDisplayName, status, bookingSource, purpose, startTime, endTime, durationMinutes,
                 bufferMinutes, occupiedUntil, visitId, sourceVisitId, createdAt, updatedAt, examFeePaid, patientName,
-                paymentDeadline, safeCount, Math.max(0, safeMax - safeCount), safeMax, patientCode);
+                paymentDeadline, safeCount, Math.max(0, safeMax - safeCount), safeMax, patientCode,
+                receptionQueueNumber, calledCounterLabel);
+    }
+    public AppointmentResponse withReceptionQueueInfo(Integer queueNumber, String counterLabel) {
+        return new AppointmentResponse(id, patientProfileId, serviceId, serviceName, servicePrice, doctorId,
+                doctorDisplayName, status, bookingSource, purpose, startTime, endTime, durationMinutes,
+                bufferMinutes, occupiedUntil, visitId, sourceVisitId, createdAt, updatedAt, examFeePaid, patientName,
+                paymentDeadline, patientRescheduleCount, remainingReschedules, maxPatientReschedules, patientCode,
+                queueNumber, counterLabel);
     }
 }

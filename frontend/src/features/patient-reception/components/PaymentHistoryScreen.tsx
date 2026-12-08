@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
+import { RefreshButton } from "@/components/RefreshButton";
 import { Button } from "@/components/ui/button";
 import { usePaymentRecordList } from "@/hooks/usePaymentRecordList";
 import { formatCurrencyVnd } from "@/lib/format/formatCurrencyVnd";
@@ -19,11 +20,15 @@ import { DataLoading, TextField } from "./ReceptionUi";
 /** Lịch sử thu tiền (UC56) cho lễ tân: khoảng ngày, có thể lọc theo một bệnh nhân, mở biên lai. */
 export function PaymentHistoryScreen() {
   const [patient, setPatient] = useState<ReceptionPatient | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
   return (
     <>
       <PageHeader
         title="Lịch sử thanh toán"
         description="Mỗi dòng là một lần thu đã xác nhận. Chọn dòng để xem và in biên lai."
+        actions={
+          <RefreshButton onClick={() => setRefreshKey((value) => value + 1)} />
+        }
       />
       <div className="mb-4 max-w-xl space-y-3">
         <ReceptionPatientPicker
@@ -38,7 +43,7 @@ export function PaymentHistoryScreen() {
         ) : null}
       </div>
       <PaymentHistoryTable
-        key={patient?.patientProfileId ?? "all"}
+        key={`${patient?.patientProfileId ?? "all"}:${refreshKey}`}
         patientId={patient?.patientProfileId}
       />
     </>

@@ -24,6 +24,7 @@ export const doctorLiveApi: DoctorExamApi = {
   getCurrentRoomId: roomQueue.getCurrentRoomId,
   listRoomQueue: roomQueue.listRoomQueue,
   callNextPatient: roomQueue.callNextPatient,
+  markQueueEntryAbsent: roomQueue.markQueueEntryAbsent,
   getVisitContext: queue.getVisitContext,
   startExamination: queue.startExamination,
   finishVisit: queue.finishVisit,

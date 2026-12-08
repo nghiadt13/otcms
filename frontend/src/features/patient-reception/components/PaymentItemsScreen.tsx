@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
+import { RefreshButton } from "@/components/RefreshButton";
 import type { BillingInvoice } from "@/lib/api/billingApi";
 import type { ReceptionPatient } from "../api/receptionLiveApi";
 import { CounterPaymentForm } from "./CounterPaymentForm";
@@ -25,6 +26,11 @@ export function PaymentItemsScreen() {
       <PageHeader
         title="Thu phí tại quầy"
         description="Tìm bệnh nhân, chọn các khoản chờ thanh toán trên một hóa đơn rồi thu tại quầy."
+        actions={
+          patient ? (
+            <RefreshButton onClick={() => setVersion((value) => value + 1)} />
+          ) : null
+        }
       />
       <div className="mb-6 max-w-xl space-y-3">
         <ReceptionPatientPicker

@@ -62,7 +62,12 @@ public class StaffRoomScopeServiceImpl implements StaffRoomScopeService {
         List<VisitRoom> all = rooms.listAll();
         return switch (actor.accountRole()) {
             case ADMIN, OWNER -> all;
-            case RECEPTIONIST -> all.stream().filter(VisitRoom::active).toList();
+            case RECEPTIONIST -> {
+                if (!roomAssignments.hasActiveReceptionShift(actor.accountId(), clock.instant())) {
+                    yield List.of();
+                }
+                yield all.stream().filter(VisitRoom::active).toList();
+            }
             case DOCTOR -> {
                 Set<UUID> allowed = doctorRoomIds(actor.accountId());
                 yield all.stream().filter(room -> allowed.contains(room.id())).toList();

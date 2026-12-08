@@ -105,8 +105,16 @@ public class StaffRoomAssignmentQueryServiceImpl implements StaffRoomAssignmentQ
     }
 
     @Override public boolean hasActiveLabShift(UUID accountId, Instant at) {
+        return hasActiveRoomShift(accountId, AccountType.LAB_TECHNICIAN, at);
+    }
+
+    @Override public boolean hasActiveReceptionShift(UUID accountId, Instant at) {
+        return hasActiveRoomShift(accountId, AccountType.RECEPTIONIST, at);
+    }
+
+    private boolean hasActiveRoomShift(UUID accountId, AccountType expectedRole, Instant at) {
         if (accountId == null || at == null) return false;
-        if (accounts.activeStaff(accountId).filter(a -> a.role() == AccountType.LAB_TECHNICIAN).isEmpty()) return false;
+        if (accounts.activeStaff(accountId).filter(a -> a.role() == expectedRole).isEmpty()) return false;
         var profiles = workShifts.findActiveRoomStaffProfileIds(accountId, at);
         return !profiles.isEmpty() && requests.unavailableStaffProfileIdsAt(profiles, at).isEmpty();
     }

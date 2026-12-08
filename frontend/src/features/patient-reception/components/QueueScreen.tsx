@@ -1,10 +1,13 @@
 "use client";
 
+import { Building2, FlaskConical } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
+import { RefreshButton } from "@/components/RefreshButton";
 import { ServiceRoomQueue } from "@/components/ServiceRoomQueue";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   listReceptionExamQueue,
   type ExamQueueItem,
@@ -30,7 +33,7 @@ import { AttendingDoctorTransferDialog } from "./AttendingDoctorTransferDialog";
 import { QueueReturnDialog } from "./QueueReturnDialog";
 import { QueueRoomPanel } from "./QueueRoomPanel";
 import { WalkInFeeStep } from "./WalkInFeeStep";
-import { DataLoading, DataTable, SelectField } from "./ReceptionUi";
+import { DataLoading, DataTable } from "./ReceptionUi";
 
 const REFRESH_MS = 15_000;
 
@@ -50,6 +53,7 @@ export function QueueScreen() {
   const [error, setError] = useState("");
   const [paying, setPaying] = useState<ExamQueueItem | null>(null);
   const [returning, setReturning] = useState<RoomQueueEntry | null>(null);
+  const [areaTab, setAreaTab] = useState<"EXAM" | "SERVICE">("EXAM");
   const mounted = useRef(false);
   // Phòng đang chọn (đọc được trong bộ hẹn giờ) và số thứ tự yêu cầu: chỉ kết quả của yêu cầu mới nhất được hiện.
   const selectedRoom = useRef<string | null>(null);
@@ -127,124 +131,198 @@ export function QueueScreen() {
         title="Hàng chờ khám"
         description="Chọn phòng để gọi bệnh nhân kế tiếp, đánh dấu vắng hoặc đưa người vắng quay lại hàng. Danh sách tự làm mới mỗi 15 giây."
         actions={
-          <Button
-            variant="outline"
-            disabled={loading}
-            onClick={() => void load()}
-          >
-            {loading ? "Đang tải..." : "Làm mới"}
-          </Button>
+          areaTab === "EXAM" ? (
+            <RefreshButton loading={loading} onClick={() => void load()} />
+          ) : null
         }
       />
-      <div className="mb-6">
-        <ServiceRoomQueue role="reception" />
-      </div>
-      {error && (
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-          <Button variant="outline" onClick={() => void load()}>
-            Thử lại
-          </Button>
-        </div>
-      )}
-      {!loaded ? (
-        <DataLoading />
-      ) : items.length === 0 ? (
-        <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
-          Chưa có bệnh nhân trong hàng chờ hôm nay. Bệnh nhân có lịch hẹn được
-          đưa vào hàng chờ khi tiếp nhận; khách đến trực tiếp thì tạo lượt khám
-          ở mục Tiếp nhận bệnh nhân.
-        </p>
-      ) : (
-        <div className="space-y-8">
-          {awaitingPayment.length > 0 && (
-            <section className="space-y-3">
-              <h2 className="text-lg font-semibold">Chờ thu phí</h2>
-              <DataTable
-                label="Lượt chờ thu phí"
-                headers={["Bệnh nhân", "Bác sĩ", "Thao tác"]}
-                empty="Không có lượt chờ thu phí."
-                rows={awaitingPayment.map((item) => ({
-                  id: item.visitId,
-                  cells: [
-                    item.patientName,
-                    item.doctorName,
-                    item.serviceId ? (
-                      <Button
-                        key="pay"
-                        variant="outline"
-                        onClick={() => setPaying(item)}
-                      >
-                        Thu phí
-                      </Button>
-                    ) : (
-                      "Chưa có dịch vụ"
-                    ),
-                  ],
-                }))}
-              />
-            </section>
+      <div
+        role="tablist"
+        aria-label="Khu vực hàng đợi"
+        className="mb-6 inline-flex rounded-xl border bg-muted/50 p-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={areaTab === "EXAM"}
+          onClick={() => setAreaTab("EXAM")}
+          className={cn(
+            "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors",
+            areaTab === "EXAM"
+              ? "bg-card text-foreground shadow-sm"
+              : "text-muted-foreground hover:text-foreground",
           )}
-
-          {rooms.length > 0 && roomId ? (
-            <section className="space-y-6">
-              <div className="max-w-sm">
-                <SelectField
-                  label="Phòng"
-                  value={roomId}
-                  onChange={(id) => void load(id)}
-                  options={rooms.map((room) => ({
-                    value: room.id,
-                    label: room.label,
-                  }))}
-                  disabled={busy}
-                />
-              </div>
-              <QueueRoomPanel
-                roomLabel={
-                  rooms.find((room) => room.id === roomId)?.label ?? ""
-                }
-                entries={entries}
-                itemOf={itemOf}
-                busy={busy}
-                onCallNext={() =>
-                  void runRoomAction(() => callNextInRoom(roomId))
-                }
-                onAbsent={(entry) =>
-                  void runRoomAction(() => markQueueEntryAbsent(entry.id))
-                }
-                onReturn={setReturning}
-                onTransferDoctor={setTransferring}
-              />
-            </section>
+        >
+          <Building2 aria-hidden className="size-4" />
+          Phòng khám
+          {rooms.length > 0 ? (
+            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary tabular-nums">
+              {rooms.length}
+            </span>
           ) : null}
-
-          {unassigned.length > 0 && (
-            <section className="space-y-3">
-              <h2 className="text-lg font-semibold">Chưa có phòng</h2>
-              <DataTable
-                label="Lượt chưa có phòng"
-                headers={["Số", "Bệnh nhân", "Trạng thái"]}
-                empty="Không có lượt chưa có phòng."
-                rows={unassigned.map((item) => ({
-                  id: item.visitId,
-                  cells: [
-                    item.queueNumber ?? "—",
-                    item.patientName,
-                    <StatusBadge
-                      key="status"
-                      tone={EXAM_QUEUE_STATUS_TONE[item.examStatus]}
-                    >
-                      {EXAM_QUEUE_STATUS_LABELS[item.examStatus]}
-                    </StatusBadge>,
-                  ],
-                }))}
-              />
-            </section>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={areaTab === "SERVICE"}
+          onClick={() => setAreaTab("SERVICE")}
+          className={cn(
+            "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors",
+            areaTab === "SERVICE"
+              ? "bg-card text-foreground shadow-sm"
+              : "text-muted-foreground hover:text-foreground",
           )}
-        </div>
+        >
+          <FlaskConical aria-hidden className="size-4" />
+          Phòng dịch vụ (CLS)
+        </button>
+      </div>
+
+      {areaTab === "SERVICE" ? (
+        <ServiceRoomQueue role="reception" />
+      ) : (
+        <>
+          {error && (
+            <div className="mb-4 flex flex-wrap items-center gap-3">
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+              <Button variant="outline" onClick={() => void load()}>
+                Thử lại
+              </Button>
+            </div>
+          )}
+          {!loaded ? (
+            <DataLoading />
+          ) : items.length === 0 ? (
+            <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
+              Chưa có bệnh nhân trong hàng chờ hôm nay. Bệnh nhân có lịch hẹn
+              được đưa vào hàng chờ khi tiếp nhận; khách đến trực tiếp thì tạo
+              lượt khám ở mục Tiếp nhận bệnh nhân.
+            </p>
+          ) : (
+            <div className="space-y-6">
+              {awaitingPayment.length > 0 && (
+                <section className="space-y-3">
+                  <h2 className="text-lg font-semibold">Chờ thu phí</h2>
+                  <DataTable
+                    label="Lượt chờ thu phí"
+                    headers={["Bệnh nhân", "Bác sĩ", "Thao tác"]}
+                    empty="Không có lượt chờ thu phí."
+                    rows={awaitingPayment.map((item) => ({
+                      id: item.visitId,
+                      cells: [
+                        item.patientName,
+                        item.doctorName,
+                        item.serviceId ? (
+                          <Button
+                            key="pay"
+                            variant="outline"
+                            onClick={() => setPaying(item)}
+                          >
+                            Thu phí
+                          </Button>
+                        ) : (
+                          "Chưa có dịch vụ"
+                        ),
+                      ],
+                    }))}
+                  />
+                </section>
+              )}
+
+              {rooms.length > 0 && roomId ? (
+                <section className="space-y-5">
+                  <div
+                    role="group"
+                    aria-label="Chọn phòng khám"
+                    className="flex flex-wrap gap-2"
+                  >
+                    {rooms.map((room) => {
+                      const roomItems = items.filter(
+                        (item) => item.roomId === room.id,
+                      );
+                      const waitingCount = roomItems.filter(
+                        (item) => item.examStatus === "WAITING",
+                      ).length;
+                      const absentCount = roomItems.filter(
+                        (item) => item.examStatus === "ABSENT",
+                      ).length;
+                      const selected = room.id === roomId;
+                      return (
+                        <button
+                          key={room.id}
+                          type="button"
+                          disabled={busy}
+                          aria-pressed={selected}
+                          onClick={() => void load(room.id)}
+                          className={cn(
+                            "flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-left text-sm transition-colors",
+                            selected
+                              ? "border-primary bg-primary/5 font-semibold text-foreground shadow-xs"
+                              : "bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground",
+                          )}
+                        >
+                          <span>{room.label}</span>
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium tabular-nums">
+                            <span className="rounded-md bg-muted px-1.5 py-0.5 text-foreground">
+                              Chờ {waitingCount}
+                            </span>
+                            {absentCount > 0 ? (
+                              <span className="rounded-md bg-coral-soft px-1.5 py-0.5 text-coral-strong">
+                                Vắng {absentCount}
+                              </span>
+                            ) : null}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <QueueRoomPanel
+                    roomLabel={
+                      rooms.find((room) => room.id === roomId)?.label ?? ""
+                    }
+                    entries={entries}
+                    itemOf={itemOf}
+                    busy={busy}
+                    onCallNext={() =>
+                      void runRoomAction(() => callNextInRoom(roomId))
+                    }
+                    onAbsent={(entry) =>
+                      void runRoomAction(() => markQueueEntryAbsent(entry.id))
+                    }
+                    onReturn={setReturning}
+                    onTransferDoctor={setTransferring}
+                  />
+                </section>
+              ) : null}
+
+              {unassigned.length > 0 && (
+                <section className="space-y-3">
+                  <h2 className="text-lg font-semibold">Chưa có phòng</h2>
+                  <DataTable
+                    label="Lượt chưa có phòng"
+                    headers={["Số", "Bệnh nhân", "Trạng thái"]}
+                    empty="Không có lượt chưa có phòng."
+                    rows={unassigned.map((item) => ({
+                      id: item.visitId,
+                      cells: [
+                        item.queueNumber ?? "—",
+                        item.patientName,
+                        <StatusBadge
+                          key="status"
+                          tone={EXAM_QUEUE_STATUS_TONE[item.examStatus]}
+                        >
+                          {EXAM_QUEUE_STATUS_LABELS[item.examStatus]}
+                        </StatusBadge>,
+                      ],
+                    }))}
+                  />
+                </section>
+              )}
+            </div>
+          )}
+        </>
       )}
       {paying?.serviceId && (
         <WalkInFeeStep

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { PageHeader } from "@/components/PageHeader";
+import { RefreshButton } from "@/components/RefreshButton";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/api/client";
 import { messageFromError } from "@/lib/messages/appMessages";
@@ -56,8 +57,7 @@ export function CounterCareLinksScreen() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
 
-  async function search(event: FormEvent) {
-    event.preventDefault();
+  async function runSearch() {
     if (searching || !query.trim()) return;
     const params = new URLSearchParams({ query: query.trim() });
     setSearching(true);
@@ -73,6 +73,11 @@ export function CounterCareLinksScreen() {
     } finally {
       setSearching(false);
     }
+  }
+
+  async function search(event: FormEvent) {
+    event.preventDefault();
+    await runSearch();
   }
 
   async function confirm(event: FormEvent) {
@@ -107,6 +112,14 @@ export function CounterCareLinksScreen() {
       <PageHeader
         title="Xác minh người thân"
         description="Tìm yêu cầu đang chờ và đối chiếu giấy tờ trước khi liên kết hồ sơ."
+        actions={
+          results !== null ? (
+            <RefreshButton
+              loading={searching}
+              onClick={() => void runSearch()}
+            />
+          ) : null
+        }
       />
       <form
         onSubmit={search}

@@ -1,5 +1,7 @@
 "use client";
 
+import { ArrowLeft } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ProfileScopeSelect } from "@/components/patient/ProfileScopeSelect";
 import { PortalNoProfileState } from "@/components/patient/PortalEmptyState";
@@ -7,6 +9,7 @@ import { PortalPageHeader } from "@/components/patient/PortalPageHeader";
 import { Button } from "@/components/ui/button";
 import { useLinkedProfiles } from "@/hooks/useLinkedProfiles";
 import { messageFromError } from "@/lib/messages/appMessages";
+import { PATIENT_ROUTES } from "@/lib/routes/patientRoutes";
 import {
   listPatientImagingHistory,
   type PatientImagingHistoryItem,
@@ -21,6 +24,7 @@ export function PatientImagingStudyDetailScreen({
   studyRef: string;
   initialProfileId?: string;
 }) {
+  const router = useRouter();
   const linked = useLinkedProfiles();
   const [profileId, setProfileId] = useState(initialProfileId ?? "");
   const [item, setItem] = useState<PatientImagingHistoryItem | null>(null);
@@ -66,9 +70,25 @@ export function PatientImagingStudyDetailScreen({
   if (linked.error) return <p role="alert">{linked.error}</p>;
   if (linked.profiles.length === 0) return <PortalNoProfileState />;
 
+  function handleBack() {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+      return;
+    }
+    router.push(PATIENT_ROUTES.images);
+  }
+
   return (
     <div className="space-y-6">
-      <PortalPageHeader title="Chi tiết study" />
+      <button
+        type="button"
+        onClick={handleBack}
+        className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md text-base font-semibold text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <ArrowLeft aria-hidden className="size-5" />
+        Quay lại
+      </button>
+      <PortalPageHeader title="Chi tiết ảnh xét nghiệm" />
       {visitProfile ? (
         <p className="text-base font-medium">{visitProfile.fullName}</p>
       ) : linked.profiles.length > 1 ? (
@@ -84,7 +104,7 @@ export function PatientImagingStudyDetailScreen({
       ) : null}
       {loading ||
       (selectedProfileId && loadedProfileId !== selectedProfileId && !error) ? (
-        <p role="status">Đang tải chi tiết study…</p>
+        <p role="status">Đang tải chi tiết ảnh xét nghiệm…</p>
       ) : null}
       {error ? (
         <div role="alert" className="space-y-3">

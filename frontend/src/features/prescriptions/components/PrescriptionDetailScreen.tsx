@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLeft } from "lucide-react";
 import { notFound, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { PortalPageHeader } from "@/components/patient/PortalPageHeader";
@@ -42,8 +43,24 @@ export function PrescriptionDetailScreen({
     return <DetailError message={messageFromError(error)} onRetry={reload} />;
   if (loading || !prescription) return <DetailSkeleton />;
 
+  function handleBack() {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+      return;
+    }
+    router.push(PATIENT_ROUTES.prescriptions);
+  }
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
+      <button
+        type="button"
+        onClick={handleBack}
+        className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md text-base font-semibold text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring print:hidden"
+      >
+        <ArrowLeft aria-hidden className="size-5" />
+        Quay lại
+      </button>
       <PortalPageHeader
         title={`Đơn thuốc ngày ${formatDate(prescription.issuedAt)}`}
         description={`${prescription.patient.fullName} (${CARE_RELATIONSHIP_LABELS[prescription.patient.relationship]})`}

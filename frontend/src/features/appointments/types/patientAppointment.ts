@@ -39,6 +39,10 @@ export interface PatientAppointment {
   /** Số lần tự đổi lịch còn lại (tối đa 2). */
   remainingReschedules?: number;
   maxPatientReschedules?: number;
+  /** Số thứ tự tiếp nhận trong ngày (tính theo giờ hẹn trước khi check-in). */
+  receptionQueueNumber?: number | null;
+  /** Vị trí quầy lễ tân đang gọi bệnh nhân vào làm thủ tục (ví dụ "Quầy lễ tân 02"). */
+  calledCounterLabel?: string | null;
   allowedActions: PatientAppointmentAction[];
 }
 

@@ -18,7 +18,7 @@ export function VisitNavigation({
   return (
     <nav
       aria-label="Lượt khám khác của người này"
-      className="flex flex-wrap items-center gap-2"
+      className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end"
     >
       {previousVisitId ? (
         <Link
@@ -32,7 +32,7 @@ export function VisitNavigation({
       {nextVisitId ? (
         <Link
           href={PATIENT_ROUTES.resultDetail(nextVisitId)}
-          className={visitLinkClass}
+          className={cn(visitLinkClass, !previousVisitId && "ml-auto")}
         >
           Lượt sau
           <ChevronRight aria-hidden />

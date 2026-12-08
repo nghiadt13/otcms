@@ -257,7 +257,7 @@ public class PatientVisitResultQueryServiceImpl implements PatientVisitResultQue
             case "FEMALE" -> "FEMALE";
             default -> "OTHER";
         };
-        return new AdministrativeInfo(profile.fullName(), profile.dateOfBirth(), gender, null,
+        return new AdministrativeInfo(profile.fullName(), profile.dateOfBirth(), gender, profile.patientCode(),
                 profile.phoneCanonical(), profile.address());
     }
 

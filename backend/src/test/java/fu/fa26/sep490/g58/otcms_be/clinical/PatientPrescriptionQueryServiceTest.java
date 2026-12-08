@@ -128,11 +128,11 @@ class PatientPrescriptionQueryServiceTest {
         when(exams.findCompletedByVisitIds(List.of(visit))).thenReturn(Map.of(visit,
                 new ClinicalExaminationHistoryQueryService.CompletedRecord(visit,
                         new ClinicalExaminationHistoryQueryService.Examination(null, null, null, null, null, null,
-                                List.of(new ClinicalExaminationHistoryQueryService.Diagnosis("M25", fu.fa26.sep490.g58.otcms_be.clinical.model.DiagnosisType.PRIMARY)), null, null), null)));
+                                List.of(new ClinicalExaminationHistoryQueryService.Diagnosis("M17.1", fu.fa26.sep490.g58.otcms_be.clinical.model.DiagnosisType.PRIMARY)), null, null), null)));
         when(items.findByPrescriptionIdOrderByLineNumberAsc(id)).thenReturn(List.of(
                 new ClinicalPrescriptionItemJpaEntity(id, 1, "Medicine", "Dose", "Frequency", "Usage")));
         var result = service.detail(actor, id);
-        assertEquals("M25", result.diagnosis()); assertEquals("Historical Doctor", result.doctorName());
+        assertEquals("M17.1 – " + Icd10Catalog.nameOf("M17.1"), result.diagnosis()); assertEquals("Historical Doctor", result.doctorName());
         assertEquals(dependent, result.patient().id()); assertEquals("Medicine", result.items().getFirst().medicine());
         assertEquals("BN-000123", result.patient().patientCode());
         assertNull(result.clinicName());

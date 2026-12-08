@@ -72,6 +72,8 @@ export interface DoctorExamApi {
     roomId: string,
     stage?: RoomQueueStage,
   ): Promise<RoomCallResult>;
+  /** Đánh dấu người đang được gọi (CALLED) là vắng mặt (ABSENT). */
+  markQueueEntryAbsent?(entryId: string): Promise<RoomCallResult>;
   getVisitContext(visitId: string, signal?: AbortSignal): Promise<VisitContext>;
   /** Bác sĩ bắt đầu khám: hẹn đặt trước → IN_PROGRESS, vãng lai → bước chăm sóc. */
   startExamination(context: VisitContext): Promise<void>;

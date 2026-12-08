@@ -59,23 +59,26 @@ describe("ResultDetailScreen", () => {
     );
   });
 
-  it("lượt Đã hoàn tất có đủ sáu khối theo thứ tự và cờ bất thường có chữ Cao, Thấp", async () => {
+  it("lượt Đã hoàn tất có đủ sáu khối theo thứ tự mới, ban đầu thu gọn, mở ra thấy cờ Cao, Thấp", async () => {
     render(<ResultDetailScreen visitId="vis-an-done" />);
     const headings = await screen.findAllByRole("heading", { level: 2 });
     expect(headings.map((heading) => heading.textContent)).toEqual([
+      "Thông tin hành chính",
       "Kết quả khám",
       "Hình ảnh",
       "Xét nghiệm",
       "Đơn thuốc",
-      "Thông tin hành chính",
       "Phiếu kết quả",
     ]);
+    // Ban đầu mọi mục đều thu gọn.
+    expect(screen.queryByText("Cao")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Mở tất cả" }));
     expect(screen.getByText("Cao")).toBeInTheDocument();
     expect(screen.getByText("Thấp")).toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
-  it("giữ mục lục, các cột xét nghiệm và đường dẫn xem kết quả liên quan", async () => {
+  it("giữ mục lục đối xứng, bấm mục lục mở đúng khối, hiện các cột xét nghiệm và đường dẫn liên quan", async () => {
     render(
       <ResultDetailScreen
         reviewAction={
@@ -94,6 +97,7 @@ describe("ResultDetailScreen", () => {
       expect(anchor).toMatch(/^#/);
       expect(document.getElementById(anchor.slice(1))).toBeInTheDocument();
     }
+    fireEvent.click(screen.getByRole("button", { name: "Mở tất cả" }));
     const laboratory = screen.getByRole("table", { name: "Xét nghiệm máu" });
     const uricAcid = within(laboratory).getByRole("row", { name: /Acid uric/ });
     expect(
@@ -120,6 +124,9 @@ describe("ResultDetailScreen", () => {
 
   it("phiếu kết quả: bản cũ ghi Đã thay thế, bản hiện hành mở PDF ở tab mới", async () => {
     render(<ResultDetailScreen visitId="vis-an-done" />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Phiếu kết quả" }),
+    );
     expect(await screen.findByText("Đã thay thế")).toBeInTheDocument();
     expect(screen.getByText("Hiện hành")).toBeInTheDocument();
     const links = screen.getAllByRole("link", { name: /Xem PDF/ });
@@ -153,6 +160,9 @@ describe("ResultDetailScreen", () => {
       .spyOn(URL, "revokeObjectURL")
       .mockImplementation(() => {});
     render(<ResultDetailScreen visitId="vis-an-done" />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Phiếu kết quả" }),
+    );
     fireEvent.click(
       await screen.findByRole("link", { name: /Xem phiếu kết quả/ }),
     );
@@ -189,6 +199,9 @@ describe("ResultDetailScreen", () => {
       ],
     });
     render(<ResultDetailScreen visitId="vis-an-done" />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Phiếu kết quả" }),
+    );
     await screen.findByRole("link", { name: /Xem phiếu kết quả/ });
     const links = screen
       .getAllByRole("link", { name: /phiên bản/ })
@@ -225,6 +238,9 @@ describe("ResultDetailScreen", () => {
       formatAppMessage("MSG-04"),
     );
     fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Phiếu kết quả" }),
+    );
     expect(
       await screen.findByRole("link", { name: /Xem phiếu kết quả/ }),
     ).toBeInTheDocument();

@@ -125,57 +125,97 @@ export function PatientPortalNav({
                 <Menu aria-hidden className="size-6" />
                 <span>Menu</span>
               </SheetTrigger>
-              <SheetContent className="w-80 gap-0" side="right">
-                <SheetHeader className="border-b px-6 py-5">
+              <SheetContent
+                className="w-[min(22rem,calc(100vw-1.5rem))] gap-0"
+                side="right"
+              >
+                <SheetHeader className="border-b px-5 py-4">
                   <SheetTitle className="text-lg">Menu</SheetTitle>
                 </SheetHeader>
                 <nav
                   aria-label="Danh mục khu bệnh nhân"
-                  className="overflow-y-auto px-3 py-3"
+                  className="space-y-5 overflow-y-auto px-4 py-4"
                 >
+                  {groups.map(({ group, items }) => {
+                    const odd = items.length % 2 === 1;
+                    return (
+                      <section className="space-y-2" key={group}>
+                        <p className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                          {group}
+                        </p>
+                        <ul className="grid grid-cols-2 gap-2">
+                          {items.map((item, index) => {
+                            const active = isActiveSiteLink(
+                              item.href,
+                              pathname,
+                            );
+                            const spanFull = odd && index === items.length - 1;
+                            return (
+                              <li
+                                className={spanFull ? "col-span-2" : undefined}
+                                key={item.href}
+                              >
+                                <Link
+                                  aria-current={active ? "page" : undefined}
+                                  className={cn(
+                                    "flex min-h-14 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none",
+                                    active
+                                      ? "border-primary bg-primary/10 text-primary"
+                                      : "border-border bg-card text-foreground hover:border-primary/40 hover:bg-secondary/60",
+                                  )}
+                                  href={item.href}
+                                  onClick={() => setOpen(false)}
+                                >
+                                  <span
+                                    className={cn(
+                                      "grid size-8 shrink-0 place-items-center rounded-lg",
+                                      active
+                                        ? "bg-primary text-primary-foreground"
+                                        : "bg-secondary text-primary",
+                                    )}
+                                  >
+                                    <item.icon aria-hidden className="size-4" />
+                                  </span>
+                                  <span className="min-w-0 leading-snug break-words">
+                                    {item.label}
+                                  </span>
+                                </Link>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </section>
+                    );
+                  })}
                   {siteLinks.length > 0 && (
-                    <ul className="border-b pb-2">
-                      {siteLinks.map((link) => {
-                        const active = isActiveSiteLink(link.href, pathname);
-                        return (
-                          <li key={link.href}>
-                            <Link
-                              aria-current={active ? "page" : undefined}
-                              className={cn(
-                                "flex h-12 items-center rounded-md px-3 text-base font-medium outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50",
-                                active && "bg-accent text-accent-foreground",
-                              )}
-                              href={link.href}
-                              onClick={() => setOpen(false)}
-                            >
-                              {link.label}
-                            </Link>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                  {groups.map(({ group, items }) => (
-                    <div className="py-2" key={group}>
-                      <p className="px-3 pb-1 text-sm font-medium text-muted-foreground">
-                        {group}
+                    <section className="space-y-2 border-t pt-4">
+                      <p className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                        Thông tin phòng khám
                       </p>
-                      <ul>
-                        {items.map((item) => (
-                          <li key={item.href}>
-                            <Link
-                              className="flex h-12 items-center gap-3 rounded-md px-3 text-base font-medium outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none"
-                              href={item.href}
-                              onClick={() => setOpen(false)}
-                            >
-                              <item.icon aria-hidden className="size-5" />
-                              {item.label}
-                            </Link>
-                          </li>
-                        ))}
+                      <ul className="grid grid-cols-2 gap-1.5">
+                        {siteLinks.map((link) => {
+                          const active = isActiveSiteLink(link.href, pathname);
+                          return (
+                            <li key={link.href}>
+                              <Link
+                                aria-current={active ? "page" : undefined}
+                                className={cn(
+                                  "flex min-h-11 cursor-pointer items-center rounded-lg px-3 py-2 text-sm font-medium outline-none transition-colors hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50",
+                                  active
+                                    ? "bg-secondary text-primary"
+                                    : "text-muted-foreground hover:text-foreground",
+                                )}
+                                href={link.href}
+                                onClick={() => setOpen(false)}
+                              >
+                                {link.label}
+                              </Link>
+                            </li>
+                          );
+                        })}
                       </ul>
-                    </div>
-                  ))}
+                    </section>
+                  )}
                 </nav>
               </SheetContent>
             </Sheet>

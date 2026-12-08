@@ -22,5 +22,7 @@ public interface StaffRoomAssignmentQueryService {
 
     boolean hasActiveLabShift(UUID accountId, Instant at);
 
+    boolean hasActiveReceptionShift(UUID accountId, Instant at);
+
     java.util.Set<UUID> assignedRoomIdsInWindow(UUID accountId, Instant from, Instant to);
 }

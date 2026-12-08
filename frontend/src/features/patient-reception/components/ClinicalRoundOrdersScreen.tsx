@@ -8,6 +8,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { RefreshButton } from "@/components/RefreshButton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -556,13 +557,10 @@ export function ClinicalRoundOrdersScreen() {
         title="Chỉ định cận lâm sàng"
         description="Thu tiền theo lượt khám. Sau khi thanh toán, hệ thống tự xếp bệnh nhân vào phòng dịch vụ phù hợp khi có kỹ thuật viên trực."
         actions={
-          <Button
-            variant="outline"
-            disabled={pending}
+          <RefreshButton
+            loading={pending}
             onClick={() => void action(() => reload())}
-          >
-            {pending ? "Đang xử lý..." : "Tải lại"}
-          </Button>
+          />
         }
       />
 

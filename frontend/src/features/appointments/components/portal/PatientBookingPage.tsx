@@ -75,7 +75,13 @@ function SignedInBooking({
 }) {
   const [booked, setBooked] = useState<BookedAppointment | null>(null);
   const linked = useLinkedProfiles();
-  if (booked) return <PatientBookingResult appointment={booked} />;
+  if (booked)
+    return (
+      <PatientBookingResult
+        appointment={booked}
+        onBookAnother={() => setBooked(null)}
+      />
+    );
   if (linked.loading) return <BookingSkeleton />;
   if (linked.error)
     return <PatientLoadError message={linked.error} onRetry={linked.reload} />;

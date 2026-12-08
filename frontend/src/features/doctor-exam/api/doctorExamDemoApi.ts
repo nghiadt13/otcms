@@ -173,6 +173,9 @@ export const doctorDemoApi: DoctorExamApi = {
   async callNextPatient() {
     return mockFail(409, "MSG-42");
   },
+  async markQueueEntryAbsent() {
+    return mockFail(409, "MSG-42");
+  },
   async getVisitContext(visitId, signal) {
     await wait(signal);
     return clone(visitOf(visitId).context);

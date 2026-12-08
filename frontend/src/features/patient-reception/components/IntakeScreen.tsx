@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { UserRoundPlus } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { RefreshButton } from "@/components/RefreshButton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/apiError";
@@ -294,6 +295,7 @@ export function IntakeScreen() {
         description="Theo dõi lịch hẹn và trạng thái QR check-in hôm nay; hỗ trợ tiếp nhận tại quầy khi cần."
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
+            <RefreshButton onClick={() => void reload()} />
             <Button variant="outline" onClick={() => setQrOpen(true)}>
               Check-in
             </Button>
@@ -354,6 +356,7 @@ export function IntakeScreen() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-left">
+              <th className="p-3">STT</th>
               <th className="p-3">Giờ hẹn</th>
               <th className="p-3">Bệnh nhân</th>
               <th className="p-3">Bác sĩ</th>
@@ -366,6 +369,11 @@ export function IntakeScreen() {
           <tbody>
             {visible.map((appointment) => (
               <tr key={appointment.id} className="border-b last:border-0">
+                <td className="p-3 font-semibold tabular-nums text-foreground">
+                  {appointment.receptionQueueNumber != null
+                    ? `#${appointment.receptionQueueNumber}`
+                    : "—"}
+                </td>
                 <td className="p-3">{timeText(appointment.startTime)}</td>
                 <td className="p-3">
                   <PatientName
@@ -451,7 +459,7 @@ export function IntakeScreen() {
             {visible.length === 0 && (
               <tr>
                 <td
-                  colSpan={7}
+                  colSpan={8}
                   className="p-6 text-center text-muted-foreground"
                 >
                   {laneFilter === "CHECKED_IN"

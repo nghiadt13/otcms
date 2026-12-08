@@ -3,6 +3,7 @@
 import { useEffect, useState, type ComponentType } from "react";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
+import { RefreshButton } from "@/components/RefreshButton";
 import { Button } from "@/components/ui/button";
 import { isApiError } from "@/lib/api/apiError";
 import {
@@ -182,7 +183,12 @@ export function AppointmentScreen({
       <PageHeader
         title="Lịch hẹn"
         description="Xem lịch hẹn của phòng khám theo ngày và trạng thái; tiếp nhận bệnh nhân đã đến."
-        actions={<Button onClick={() => setBooking(true)}>Đặt lịch hộ</Button>}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <RefreshButton onClick={() => setReloadKey((k) => k + 1)} />
+            <Button onClick={() => setBooking(true)}>Đặt lịch hộ</Button>
+          </div>
+        }
       />
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         <TextField

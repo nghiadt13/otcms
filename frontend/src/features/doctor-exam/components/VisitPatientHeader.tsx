@@ -39,7 +39,8 @@ function Fact({ label, value }: { label: string; value: string | null }) {
 }
 
 export function VisitPatientHeader() {
-  const { context, loading, error, refresh } = useVisitWorkspace();
+  const { context, isCalledInRoom, loading, error, refresh } =
+    useVisitWorkspace();
   const [starting, setStarting] = useState(false);
 
   if (loading)
@@ -61,7 +62,8 @@ export function VisitPatientHeader() {
       </Alert>
     );
 
-  const canStart = context.status === "WAITING_FOR_EXAMINATION";
+  const canStart =
+    context.status === "WAITING_FOR_EXAMINATION" && isCalledInRoom;
   async function start() {
     if (!context) return;
     setStarting(true);

@@ -467,4 +467,18 @@ describe("PatientAppointmentDetail: số thứ tự khám", () => {
       screen.getByRole("link", { name: "Xem tiến độ lượt khám" }),
     ).toBeInTheDocument();
   });
+
+  it("hiện STT tiếp nhận và vị trí quầy lễ tân khi đang được gọi", async () => {
+    const base = await getMyAppointment("apt-1001");
+    vi.mocked(getMyAppointment).mockResolvedValueOnce({
+      ...base,
+      receptionQueueNumber: 4,
+      calledCounterLabel: "Quầy lễ tân 02",
+    });
+    render(<PatientAppointmentDetail id="apt-1001" />);
+    expect(await screen.findAllByText("#4")).toHaveLength(2);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Đang gọi tới Quầy lễ tân 02. Vui lòng di chuyển đến quầy để làm thủ tục tiếp nhận.",
+    );
+  });
 });

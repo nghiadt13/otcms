@@ -41,10 +41,15 @@ function PatientRow({
   isResultReview: boolean;
 }) {
   const open = canOpenVisit(patient);
+  const activeForExam =
+    isCalling ||
+    patient.status === "IN_EXAMINATION" ||
+    patient.status === "AWAITING_CONCLUSION";
+  const highlightRow = isCalling || patient.status === "IN_EXAMINATION";
   // UC32: bệnh nhân quay lại đọc kết quả mở thẳng mục cận lâm sàng.
   const section = isResultReview ? "paraclinical" : undefined;
   return (
-    <TableRow>
+    <TableRow className={highlightRow ? "bg-primary/5 hover:bg-primary/10" : undefined}>
       <TableCell className="w-[5%] whitespace-nowrap tabular-nums">
         <span>{patient.queueNumber ?? "—"}</span>
       </TableCell>
@@ -76,11 +81,11 @@ function PatientRow({
             href={doctorVisitHref(patient.visitId!, section)}
             className={buttonVariants({
               size: "sm",
-              variant: patient.status === "COMPLETED" ? "outline" : "default",
+              variant: activeForExam ? "default" : "outline",
             })}
           >
             <Stethoscope aria-hidden />
-            {patient.status === "COMPLETED" ? "Xem lượt khám" : "Mở lượt khám"}
+            {activeForExam ? "Mở lượt khám" : "Xem lượt khám"}
           </Link>
         ) : (
           <span className="text-xs text-muted-foreground">

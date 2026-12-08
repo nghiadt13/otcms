@@ -233,7 +233,7 @@ it("shows queue errors with retry instead of inventing empty data", async () => 
   request.mockRejectedValueOnce(new Error("unavailable"));
   mount();
   await screen.findByRole("alert");
-  await userEvent.click(screen.getByRole("button", { name: "Tải lại" }));
+  await userEvent.click(screen.getByRole("button", { name: "Làm mới" }));
   await screen.findByRole("heading", { level: 2, name: "Patient A" });
 });
 

@@ -160,8 +160,20 @@ function mount() {
 
 const tableNamed = (name: string) => screen.findByRole("table", { name });
 const waitingTable = () => tableNamed("Hàng chờ ở Phòng 101");
-const servingTable = () => tableNamed("Đang phục vụ ở Phòng 101");
-const absentTable = () => tableNamed("Vắng mặt ở Phòng 101");
+const servingSection = () =>
+  screen.findByRole("region", { name: "Đang phục vụ ở Phòng 101" });
+const absentTable = async (user?: ReturnType<typeof userEvent.setup>) => {
+  await (user ?? userEvent.setup()).click(
+    await screen.findByRole("tab", { name: /Vắng mặt/ }),
+  );
+  return tableNamed("Vắng mặt ở Phòng 101");
+};
+const awaitingTable = async (user?: ReturnType<typeof userEvent.setup>) => {
+  await (user ?? userEvent.setup()).click(
+    await screen.findByRole("tab", { name: /Chờ kết luận/ }),
+  );
+  return tableNamed("Chờ kết luận ở Phòng 101");
+};
 /** Dòng của bảng chứa tên bệnh nhân đã cho. */
 const rowOf = (table: HTMLElement, name: string) =>
   within(table).getByText(name).closest("tr") as HTMLElement;
@@ -193,16 +205,14 @@ describe("QueueScreen (hàng chờ theo phòng, UC-32/UC-33)", () => {
     expect(within(rows[2]).getByText("Đọc kết quả")).toBeInTheDocument();
 
     expect(
-      within(await servingTable()).getByText("Nguyễn Minh Anh"),
+      within(await servingSection()).getByText("Nguyễn Minh Anh"),
     ).toBeInTheDocument();
     expect(screen.getByText("Đang gọi: Số 1 – Khám")).toBeInTheDocument();
     expect(
       within(await absentTable()).getByRole("button", { name: "Đưa lại" }),
     ).toBeEnabled();
     expect(
-      within(await tableNamed("Chờ kết luận ở Phòng 101")).getByText(
-        "Hoàng Nam",
-      ),
+      within(await awaitingTable()).getByText("Hoàng Nam"),
     ).toBeInTheDocument();
 
     expect(
@@ -238,7 +248,7 @@ describe("QueueScreen (hàng chờ theo phòng, UC-32/UC-33)", () => {
       within(pending).getByRole("button", { name: "Thu phí" }),
     ).toBeEnabled();
     expect(await tableNamed("Lượt chưa có phòng")).toHaveTextContent("Mai Anh");
-    expect(await servingTable()).not.toHaveTextContent("Võ Lan");
+    expect(await servingSection()).not.toHaveTextContent("Võ Lan");
   });
 
   it("Gọi tiếp khi phòng trống gửi call-next không kèm hàng (BE chọn hàng) và báo MSG-43", async () => {
@@ -289,7 +299,7 @@ describe("QueueScreen (hàng chờ theo phòng, UC-32/UC-33)", () => {
       await screen.findByText("Đang gọi: Số 7 – Đọc KQ"),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Gọi tiếp" })).toBeDisabled();
-    const serving = await servingTable();
+    const serving = await servingSection();
     expect(within(serving).getByText("Đinh Quang")).toBeInTheDocument();
     expect(within(serving).getByText("Đọc KQ")).toBeInTheDocument();
   });
@@ -300,7 +310,7 @@ describe("QueueScreen (hàng chờ theo phòng, UC-32/UC-33)", () => {
     mount();
 
     await user.click(
-      within(rowOf(await servingTable(), "Đinh Quang")).getByRole("button", {
+      within(await servingSection()).getByRole("button", {
         name: "Vắng",
       }),
     );
@@ -359,7 +369,7 @@ describe("QueueScreen (hàng chờ theo phòng, UC-32/UC-33)", () => {
     mount();
 
     await user.click(
-      within(await servingTable()).getByRole("button", { name: "Vắng" }),
+      within(await servingSection()).getByRole("button", { name: "Vắng" }),
     );
 
     await waitFor(() =>
