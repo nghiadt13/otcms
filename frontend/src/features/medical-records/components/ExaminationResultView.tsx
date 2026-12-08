@@ -1,9 +1,19 @@
-import { ArrowLeft, CalendarDays, CircleAlert, UserRound } from "lucide-react";
+"use client";
+
+import {
+  ArrowLeft,
+  CalendarDays,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  CircleAlert,
+  UserRound,
+} from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { PortalPageHeader } from "@/components/patient/PortalPageHeader";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { CARE_RELATIONSHIP_LABELS } from "@/lib/domain/careRelationship";
 import {
   VISIT_STATUS_LABELS,
@@ -11,6 +21,7 @@ import {
 } from "@/lib/domain/clinicVisit";
 import { formatDate } from "@/lib/format/formatDate";
 import { PATIENT_ROUTES } from "@/lib/routes/patientRoutes";
+import { cn } from "@/lib/utils";
 import type { ExaminationResult } from "../types/examinationResult";
 import {
   ExaminationResultBlocks,
@@ -31,6 +42,39 @@ export function ExaminationResultView({
 }) {
   const sections = buildResultSections(result);
   const incomplete = result.status === "INCOMPLETE";
+  const [openIds, setOpenIds] = useState<Set<string>>(() => new Set());
+  const allOpen =
+    sections.length > 0 && sections.every((section) => openIds.has(section.id));
+  const hasOddSections = sections.length % 2 === 1;
+
+  function toggleSection(id: string) {
+    setOpenIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function openAndScrollTo(id: string) {
+    setOpenIds((current) => {
+      if (current.has(id)) return current;
+      const next = new Set(current);
+      next.add(id);
+      return next;
+    });
+    window.requestAnimationFrame(() => {
+      document
+        .getElementById(id)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+
+  function toggleAll() {
+    setOpenIds(
+      allOpen ? new Set() : new Set(sections.map((section) => section.id)),
+    );
+  }
   return (
     <div className="min-w-0 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -104,25 +148,80 @@ export function ExaminationResultView({
       ) : null}
 
       {sections.length > 0 ? (
-        <nav aria-label="Mục lục kết quả" className="flex flex-wrap gap-2">
-          {sections.map((section) => (
-            <a
-              key={section.id}
-              href={`#${section.id}`}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-primary/15 bg-secondary px-3 text-base font-medium text-primary hover:border-primary/40 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none"
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-medium text-muted-foreground">
+              Chọn mục cần xem
+            </p>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-9 cursor-pointer gap-1.5 px-2.5 text-sm font-medium text-primary hover:bg-secondary hover:text-primary"
+              onClick={toggleAll}
             >
-              <section.icon aria-hidden className="size-4 shrink-0" />
-              {section.shortTitle}
-            </a>
-          ))}
-        </nav>
+              {allOpen ? (
+                <>
+                  <ChevronsDownUp aria-hidden className="size-4" />
+                  Thu gọn tất cả
+                </>
+              ) : (
+                <>
+                  <ChevronsUpDown aria-hidden className="size-4" />
+                  Mở tất cả
+                </>
+              )}
+            </Button>
+          </div>
+          <nav
+            aria-label="Mục lục kết quả"
+            className="grid grid-cols-2 gap-2.5 sm:grid-cols-3"
+          >
+            {sections.map((section, index) => {
+              const isOpen = openIds.has(section.id);
+              const spanFullOnMobile =
+                hasOddSections && index === sections.length - 1;
+              return (
+                <a
+                  key={section.id}
+                  href={`#${section.id}`}
+                  aria-current={isOpen ? "true" : undefined}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    openAndScrollTo(section.id);
+                  }}
+                  className={cn(
+                    "flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-center text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none sm:text-base",
+                    isOpen
+                      ? "border-primary bg-primary/10 text-primary shadow-xs"
+                      : "border-primary/15 bg-card text-foreground hover:border-primary/40 hover:bg-secondary/60",
+                    spanFullOnMobile && "col-span-2 sm:col-span-1",
+                  )}
+                >
+                  <section.icon
+                    aria-hidden
+                    className={cn(
+                      "size-4 shrink-0",
+                      isOpen ? "text-primary" : "text-primary/80",
+                    )}
+                  />
+                  <span className="truncate">{section.shortTitle}</span>
+                </a>
+              );
+            })}
+          </nav>
+        </div>
       ) : (
         <p className="text-base text-muted-foreground">
           Lượt khám này chưa có nội dung để hiển thị.
         </p>
       )}
 
-      <ExaminationResultBlocks sections={sections} />
+      <ExaminationResultBlocks
+        sections={sections}
+        openIds={openIds}
+        onToggle={toggleSection}
+      />
     </div>
   );
 }

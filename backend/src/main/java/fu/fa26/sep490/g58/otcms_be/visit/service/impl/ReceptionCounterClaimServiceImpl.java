@@ -53,13 +53,16 @@ public class ReceptionCounterClaimServiceImpl implements ReceptionCounterClaimSe
     public CounterClaimsStateResponse getState(AuthenticatedAccount actor) {
         requireReceptionist(actor);
         Instant now = clock.instant();
-        String assignedLabel = findTodayAssignedCounterLabel(actor.accountId(), now);
-        List<ActiveClaim> activeClaims;
-        synchronized (claimLock) {
-            evictExpired(now);
-            activeClaims = List.copyOf(claimsByAppointment.values());
+        boolean onActiveShift = roomAssignments.hasActiveReceptionShift(actor.accountId(), now);
+        String assignedLabel = onActiveShift ? findActiveAssignedCounterLabel(actor.accountId(), now) : null;
+        List<ActiveClaim> activeClaims = List.of();
+        if (onActiveShift) {
+            synchronized (claimLock) {
+                evictExpired(now);
+                activeClaims = List.copyOf(claimsByAppointment.values());
+            }
         }
-        return new CounterClaimsStateResponse(actor.accountId(), assignedLabel, activeClaims);
+        return new CounterClaimsStateResponse(actor.accountId(), assignedLabel, activeClaims, onActiveShift);
     }
 
     @Override
@@ -69,7 +72,7 @@ public class ReceptionCounterClaimServiceImpl implements ReceptionCounterClaimSe
             return Optional.empty();
         }
         Instant now = clock.instant();
-        String holderLabel = Optional.ofNullable(findTodayAssignedCounterLabel(actor.accountId(), now))
+        String holderLabel = Optional.ofNullable(findActiveAssignedCounterLabel(actor.accountId(), now))
                 .orElse(DEFAULT_HOLDER_LABEL);
         synchronized (claimLock) {
             evictExpired(now);
@@ -98,7 +101,7 @@ public class ReceptionCounterClaimServiceImpl implements ReceptionCounterClaimSe
             throw new VisitOperationException("MSG-50");
         }
         Instant now = clock.instant();
-        String holderLabel = Optional.ofNullable(findTodayAssignedCounterLabel(actor.accountId(), now))
+        String holderLabel = Optional.ofNullable(findActiveAssignedCounterLabel(actor.accountId(), now))
                 .orElse(DEFAULT_HOLDER_LABEL);
         synchronized (claimLock) {
             evictExpired(now);
@@ -130,6 +133,26 @@ public class ReceptionCounterClaimServiceImpl implements ReceptionCounterClaimSe
         }
     }
 
+    @Override
+    public java.util.Map<UUID, String> activeCounterLabels(java.util.Collection<UUID> appointmentIds) {
+        if (appointmentIds == null || appointmentIds.isEmpty()) {
+            return java.util.Map.of();
+        }
+        Instant now = clock.instant();
+        synchronized (claimLock) {
+            evictExpired(now);
+            java.util.Map<UUID, String> result = new java.util.HashMap<>();
+            for (UUID appointmentId : appointmentIds) {
+                if (appointmentId == null) continue;
+                ActiveClaim claim = claimsByAppointment.get(appointmentId);
+                if (claim != null && claim.holderLabel() != null && !claim.holderLabel().isBlank()) {
+                    result.put(appointmentId, claim.holderLabel());
+                }
+            }
+            return java.util.Map.copyOf(result);
+        }
+    }
+
     private void evictExpired(Instant now) {
         claimsByAppointment.entrySet().removeIf(entry -> !entry.getValue().expiresAt().isAfter(now));
     }
@@ -140,7 +163,7 @@ public class ReceptionCounterClaimServiceImpl implements ReceptionCounterClaimSe
                         && !entry.getKey().equals(keepAppointmentId));
     }
 
-    private String findTodayAssignedCounterLabel(UUID accountId, Instant now) {
+    private String findActiveAssignedCounterLabel(UUID accountId, Instant now) {
         List<VisitRoom> receptionRooms = rooms.listAll().stream()
                 .filter(VisitRoom::active)
                 .filter(room -> "RECEPTION".equals(room.type()))
@@ -148,11 +171,7 @@ public class ReceptionCounterClaimServiceImpl implements ReceptionCounterClaimSe
                         .thenComparing(VisitRoom::id))
                 .toList();
         if (receptionRooms.isEmpty()) return null;
-        var zone = booking.clinicTimeZone();
-        var today = now.atZone(zone).toLocalDate();
-        Instant dayStart = today.atStartOfDay(zone).toInstant();
-        Instant dayEnd = today.plusDays(1).atStartOfDay(zone).toInstant();
-        Set<UUID> assignedRoomIds = roomAssignments.assignedRoomIdsInWindow(accountId, dayStart, dayEnd);
+        Set<UUID> assignedRoomIds = roomAssignments.assignedRoomIdsInWindow(accountId, now, now.plusSeconds(1));
         return receptionRooms.stream()
                 .filter(room -> assignedRoomIds.contains(room.id()))
                 .map(room -> room.displayLabel() != null && !room.displayLabel().isBlank()

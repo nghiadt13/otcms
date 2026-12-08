@@ -15,6 +15,15 @@ export function PatientAppointmentFacts({
   appointment: PatientAppointment;
 }) {
   const items: { label: string; value: string; numeric?: boolean }[] = [
+    ...(appointment.receptionQueueNumber != null
+      ? [
+          {
+            label: "STT tiếp nhận",
+            value: `#${appointment.receptionQueueNumber}`,
+            numeric: true,
+          },
+        ]
+      : []),
     {
       label: "Giờ khám",
       value: appointmentWhenLabel(appointment.startAt),

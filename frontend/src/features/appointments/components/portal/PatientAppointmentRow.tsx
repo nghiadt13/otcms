@@ -1,4 +1,4 @@
-import { Stethoscope, UserRound } from "lucide-react";
+import { BellRing, Stethoscope, UserRound } from "lucide-react";
 import Link from "next/link";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { publicButtonClass } from "@/components/brand/publicButtonStyles";
@@ -28,6 +28,10 @@ export function PatientAppointmentRow({
   const { status, examFee } = appointment;
   const date = appointmentDateParts(appointment.startAt);
   const service = splitServiceName(appointment.service.name);
+  const showReceptionNumber =
+    status === "BOOKED" && appointment.receptionQueueNumber != null;
+  const isCalledAtCounter =
+    showReceptionNumber && Boolean(appointment.calledCounterLabel);
 
   return (
     <li>
@@ -44,7 +48,21 @@ export function PatientAppointmentRow({
           ) : null}
         </div>
 
-        <div className="flex items-start gap-4">
+        {isCalledAtCounter ? (
+          <div
+            role="status"
+            className="flex items-center gap-2.5 rounded-lg border border-coral bg-coral-soft px-3.5 py-2.5 text-sm font-semibold text-coral-strong"
+          >
+            <span
+              aria-hidden
+              className="size-2 shrink-0 rounded-full bg-coral-strong motion-safe:animate-pulse"
+            />
+            <BellRing aria-hidden className="size-4 shrink-0" />
+            <span>Đang gọi tại {appointment.calledCounterLabel}</span>
+          </div>
+        ) : null}
+
+        <div className="flex items-start gap-3.5 sm:gap-4">
           <div
             aria-hidden
             className="flex w-16 shrink-0 flex-col items-center rounded-lg bg-muted/70 px-2 py-2 text-center"
@@ -75,6 +93,46 @@ export function PatientAppointmentRow({
               </p>
             ) : null}
           </div>
+          {showReceptionNumber ? (
+            <div
+              aria-label={`Số thứ tự tiếp nhận ${appointment.receptionQueueNumber}`}
+              className={cn(
+                "flex min-w-[4.75rem] shrink-0 flex-col items-center justify-center rounded-xl border px-3 py-2 text-center",
+                isCalledAtCounter
+                  ? "border-coral bg-coral-soft"
+                  : "border-primary/25 bg-primary/5",
+              )}
+            >
+              <span
+                className={cn(
+                  "text-[0.6875rem] font-semibold tracking-wider uppercase",
+                  isCalledAtCounter
+                    ? "text-coral-ink/75"
+                    : "text-muted-foreground",
+                )}
+              >
+                STT
+              </span>
+              <span
+                className={cn(
+                  "text-2xl leading-tight font-bold tabular-nums",
+                  isCalledAtCounter ? "text-coral-strong" : "text-primary",
+                )}
+              >
+                #{appointment.receptionQueueNumber}
+              </span>
+              <span
+                className={cn(
+                  "text-[0.6875rem] font-medium",
+                  isCalledAtCounter
+                    ? "text-coral-ink/80"
+                    : "text-muted-foreground",
+                )}
+              >
+                Tiếp nhận
+              </span>
+            </div>
+          ) : null}
         </div>
 
         <ul className="grid gap-2.5 border-t pt-4 text-base">

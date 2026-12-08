@@ -8,6 +8,10 @@ spring:
       - optional:file:backend/.env[.properties]
   application:
     name: OTCMS_BE
+  devtools:
+    restart:
+      poll-interval: 3s
+      quiet-period: 2s
   servlet:
     multipart:
       max-file-size: 2MB
@@ -15,9 +19,9 @@ spring:
       resolve-lazily: true
 
   datasource:
-    url: jdbc:postgresql://127.0.0.1:${OTCMS_DB_PORT:5433}/${OTCMS_DB_NAME:otcms_dev}
-    username: ${OTCMS_DB_USERNAME:postgres}
-    password: ${OTCMS_DB_PASSWORD:otcms_local}
+    url: jdbc:postgresql://127.0.0.1:${OTCMS_DB_PORT}/${OTCMS_DB_NAME}
+    username: ${OTCMS_DB_USERNAME}
+    password: ${OTCMS_DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
     hikari:
       connection-timeout: 10000
@@ -57,6 +61,8 @@ otcms:
     orthanc-base-uri: ${OTCMS_IMAGING_ORTHANC_BASE_URI:}
     orthanc-connect-timeout: ${OTCMS_IMAGING_ORTHANC_CONNECT_TIMEOUT:0s}
     orthanc-response-timeout: ${OTCMS_IMAGING_ORTHANC_RESPONSE_TIMEOUT:0s}
+    identity:
+      skip-verification: ${OTCMS_IMAGING_IDENTITY_SKIP_VERIFICATION:false}
 
 app:
   storage:
@@ -70,74 +76,80 @@ app:
       secret-key: ${APP_STORAGE_SUPABASE_S3_SECRET_KEY:}
   diagnostic:
     report-storage:
-      provider: ${APP_DIAGNOSTIC_REPORT_STORAGE_PROVIDER:local}
+      provider: ${APP_DIAGNOSTIC_REPORT_STORAGE_PROVIDER}
       minio:
-        endpoint: ${APP_DIAGNOSTIC_REPORT_STORAGE_MINIO_ENDPOINT:http://127.0.0.1:9000}
-        region: ${APP_DIAGNOSTIC_REPORT_STORAGE_MINIO_REGION:us-east-1}
-        bucket: ${APP_DIAGNOSTIC_REPORT_STORAGE_MINIO_BUCKET:otcms-diagnostic-reports}
+        endpoint: ${APP_DIAGNOSTIC_REPORT_STORAGE_MINIO_ENDPOINT}
+        region: ${APP_DIAGNOSTIC_REPORT_STORAGE_MINIO_REGION}
+        bucket: ${APP_DIAGNOSTIC_REPORT_STORAGE_MINIO_BUCKET}
         access-key: ${MINIO_ROOT_USER:}
         secret-key: ${MINIO_ROOT_PASSWORD:}
     report-validation:
-      provider: ${APP_DIAGNOSTIC_REPORT_VALIDATION_PROVIDER:clamav-local}
+      provider: ${APP_DIAGNOSTIC_REPORT_VALIDATION_PROVIDER}
       clamav:
-        host: ${APP_DIAGNOSTIC_CLAMAV_HOST:127.0.0.1}
-        port: ${APP_DIAGNOSTIC_CLAMAV_PORT:3310}
-        connect-timeout-ms: ${APP_DIAGNOSTIC_CLAMAV_CONNECT_TIMEOUT_MS:1000}
-        read-timeout-ms: ${APP_DIAGNOSTIC_CLAMAV_READ_TIMEOUT_MS:15000}
+        host: ${APP_DIAGNOSTIC_CLAMAV_HOST}
+        port: ${APP_DIAGNOSTIC_CLAMAV_PORT}
+        connect-timeout-ms: ${APP_DIAGNOSTIC_CLAMAV_CONNECT_TIMEOUT_MS}
+        read-timeout-ms: ${APP_DIAGNOSTIC_CLAMAV_READ_TIMEOUT_MS}
   arrival-qr:
-    clinic-id: ${APP_ARRIVAL_QR_CLINIC_ID:single-clinic}
-    hmac-secret: ${APP_ARRIVAL_QR_HMAC_SECRET:}
-    ttl-seconds: ${APP_ARRIVAL_QR_TTL_SECONDS:60}
-    refresh-seconds: ${APP_ARRIVAL_QR_REFRESH_SECONDS:30}
+    clinic-id: ${APP_ARRIVAL_QR_CLINIC_ID}
+    hmac-secret: ${APP_ARRIVAL_QR_HMAC_SECRET}
+    ttl-seconds: ${APP_ARRIVAL_QR_TTL_SECONDS}
+    refresh-seconds: ${APP_ARRIVAL_QR_REFRESH_SECONDS}
   email:
-    enabled: ${APP_EMAIL_ENABLED:false}
-    host: ${APP_EMAIL_HOST:smtp.gmail.com}
-    port: ${APP_EMAIL_PORT:587}
+    enabled: ${APP_EMAIL_ENABLED}
+    host: ${APP_EMAIL_HOST}
+    port: ${APP_EMAIL_PORT}
     username: ${APP_EMAIL_USERNAME:}
     password: ${APP_EMAIL_PASSWORD:}
     from: ${APP_EMAIL_FROM:}
-    connect-timeout-ms: ${APP_EMAIL_CONNECT_TIMEOUT_MS:5000}
-    read-timeout-ms: ${APP_EMAIL_READ_TIMEOUT_MS:10000}
-    write-timeout-ms: ${APP_EMAIL_WRITE_TIMEOUT_MS:10000}
-    max-attempts: ${APP_EMAIL_MAX_ATTEMPTS:2}
+    connect-timeout-ms: ${APP_EMAIL_CONNECT_TIMEOUT_MS}
+    read-timeout-ms: ${APP_EMAIL_READ_TIMEOUT_MS}
+    write-timeout-ms: ${APP_EMAIL_WRITE_TIMEOUT_MS}
+    max-attempts: ${APP_EMAIL_MAX_ATTEMPTS}
   payment:
     payos:
-      enabled: ${APP_PAYMENT_PAYOS_ENABLED:false}
-      client-id: ${APP_PAYMENT_PAYOS_CLIENT_ID:}
-      api-key: ${APP_PAYMENT_PAYOS_API_KEY:}
-      checksum-key: ${APP_PAYMENT_PAYOS_CHECKSUM_KEY:}
-      return-url: ${APP_PAYMENT_PAYOS_RETURN_URL:http://localhost:3000/portal/payments/result}
-      cancel-url: ${APP_PAYMENT_PAYOS_CANCEL_URL:http://localhost:3000/portal/payments/result}
-      link-ttl-seconds: ${APP_PAYMENT_PAYOS_LINK_TTL_SECONDS:900}
-      timeout-ms: ${APP_PAYMENT_PAYOS_TIMEOUT_MS:5000}
+      enabled: ${APP_PAYMENT_PAYOS_ENABLED}
+      client-id: ${APP_PAYMENT_PAYOS_CLIENT_ID}
+      api-key: ${APP_PAYMENT_PAYOS_API_KEY}
+      checksum-key: ${APP_PAYMENT_PAYOS_CHECKSUM_KEY}
+      return-url: ${APP_PAYMENT_PAYOS_RETURN_URL}
+      cancel-url: ${APP_PAYMENT_PAYOS_CANCEL_URL}
+      link-ttl-seconds: ${APP_PAYMENT_PAYOS_LINK_TTL_SECONDS}
+      timeout-ms: ${APP_PAYMENT_PAYOS_TIMEOUT_MS}
+  rate-limit:
+    enabled: ${APP_RATE_LIMIT_ENABLED}
+    window-seconds: ${APP_RATE_LIMIT_WINDOW_SECONDS}
+    read-requests: ${APP_RATE_LIMIT_READ_REQUESTS}
+    write-requests: ${APP_RATE_LIMIT_WRITE_REQUESTS}
   auth:
-    password-reset-url: ${APP_AUTH_PASSWORD_RESET_URL:http://localhost:3000/reset-password}
+    password-reset-url: ${APP_AUTH_PASSWORD_RESET_URL}
     rate-limit-hmac-secret: ${APP_AUTH_RATE_LIMIT_HMAC_SECRET:}
     staff-network:
-      allowed-cidrs: ${APP_AUTH_STAFF_ALLOWED_CIDRS:127.0.0.1/32,::1/128}
-      trusted-proxy-cidrs: ${APP_AUTH_STAFF_TRUSTED_PROXY_CIDRS:}
+      allowed-cidrs: ${APP_AUTH_STAFF_ALLOWED_CIDRS}
+      trusted-proxy-cidrs: ${APP_AUTH_STAFF_TRUSTED_PROXY_CIDRS}
     session-security:
-      jwt-secret: ${APP_AUTH_JWT_SECRET:}
-      access-token-seconds: ${APP_AUTH_ACCESS_TOKEN_SECONDS:900}
-      refresh-token-seconds: ${APP_AUTH_REFRESH_TOKEN_SECONDS:604800}
-      cookie-same-site: ${APP_AUTH_COOKIE_SAME_SITE:Strict}
-      cookie-secure: ${APP_AUTH_COOKIE_SECURE:true}
-      patient-origins: ${APP_AUTH_PATIENT_ORIGINS:https://patient.otcms.local}
-      staff-origins: ${APP_AUTH_STAFF_ORIGINS:https://staff.otcms.local}
+      jwt-secret: ${APP_AUTH_JWT_SECRET}
+      access-token-seconds: ${APP_AUTH_ACCESS_TOKEN_SECONDS}
+      refresh-token-seconds: ${APP_AUTH_REFRESH_TOKEN_SECONDS}
+      cookie-same-site: ${APP_AUTH_COOKIE_SAME_SITE}
+      cookie-secure: ${APP_AUTH_COOKIE_SECURE}
+      patient-origins: ${APP_AUTH_PATIENT_ORIGINS}
+      staff-origins: ${APP_AUTH_STAFF_ORIGINS}
 
 appointment:
   booking:
-    max-horizon-days: ${APPOINTMENT_BOOKING_MAX_HORIZON_DAYS:30}
-    patient-change-deadline-minutes: ${APPOINTMENT_BOOKING_PATIENT_CHANGE_DEADLINE_MINUTES:120}
-    check-in-early-minutes: ${APPOINTMENT_BOOKING_CHECK_IN_EARLY_MINUTES:30}
-    check-in-late-grace-minutes: ${APPOINTMENT_BOOKING_CHECK_IN_LATE_GRACE_MINUTES:15}
-    slot-interval-minutes: ${APPOINTMENT_BOOKING_SLOT_INTERVAL_MINUTES:15}
-    clinic-time-zone: ${APPOINTMENT_BOOKING_CLINIC_TIME_ZONE:Asia/Ho_Chi_Minh}
-    payment-hold-minutes: ${APPOINTMENT_BOOKING_PAYMENT_HOLD_MINUTES:15}
-    payment-hold-sweep-ms: ${APPOINTMENT_BOOKING_PAYMENT_HOLD_SWEEP_MS:30000}
-    payment-hold-sweep-enabled: ${APPOINTMENT_BOOKING_PAYMENT_HOLD_SWEEP_ENABLED:true}
-    no-show-sweep-ms: ${APPOINTMENT_BOOKING_NO_SHOW_SWEEP_MS:600000}
-    no-show-sweep-enabled: ${APPOINTMENT_BOOKING_NO_SHOW_SWEEP_ENABLED:true}
+    max-horizon-days: ${APPOINTMENT_BOOKING_MAX_HORIZON_DAYS}
+    patient-change-deadline-minutes: ${APPOINTMENT_BOOKING_PATIENT_CHANGE_DEADLINE_MINUTES:}
+    check-in-early-minutes: ${APPOINTMENT_BOOKING_CHECK_IN_EARLY_MINUTES}
+    check-in-late-grace-minutes: ${APPOINTMENT_BOOKING_CHECK_IN_LATE_GRACE_MINUTES}
+    slot-interval-minutes: ${APPOINTMENT_BOOKING_SLOT_INTERVAL_MINUTES}
+    default-end-buffer-minutes: ${APPOINTMENT_BOOKING_DEFAULT_END_BUFFER_MINUTES}
+    clinic-time-zone: ${APPOINTMENT_BOOKING_CLINIC_TIME_ZONE}
+    payment-hold-minutes: ${APPOINTMENT_BOOKING_PAYMENT_HOLD_MINUTES}
+    payment-hold-sweep-ms: ${APPOINTMENT_BOOKING_PAYMENT_HOLD_SWEEP_MS}
+    payment-hold-sweep-enabled: ${APPOINTMENT_BOOKING_PAYMENT_HOLD_SWEEP_ENABLED}
+    no-show-sweep-ms: ${APPOINTMENT_BOOKING_NO_SHOW_SWEEP_MS}
+    no-show-sweep-enabled: ${APPOINTMENT_BOOKING_NO_SHOW_SWEEP_ENABLED}
     public-rate-limit:
       requests: ${APPOINTMENT_BOOKING_PUBLIC_RATE_LIMIT_REQUESTS:60}
       window-seconds: ${APPOINTMENT_BOOKING_PUBLIC_RATE_LIMIT_WINDOW_SECONDS:60}

@@ -91,7 +91,11 @@ public class PatientPrescriptionQueryServiceImpl implements PatientPrescriptionQ
         var profile = profiles.findProfile(prescription.getPatientProfileId()).orElseThrow(() -> error("MSG-41"));
         var completed = examinations.findCompletedByVisitIds(List.of(prescription.getVisitId())).get(prescription.getVisitId());
         String diagnosis = completed == null ? null : completed.examination().diagnoses().stream()
-                .map(d -> d.code()).collect(Collectors.joining(", "));
+                .map(d -> {
+                    String name = Icd10Catalog.nameOf(d.code());
+                    return name == null || name.isBlank() ? d.code() : d.code() + " – " + name;
+                })
+                .collect(Collectors.joining("; "));
         var contact = clinic.publicContact();
         var lines = items.findByPrescriptionIdOrderByLineNumberAsc(prescriptionId).stream()
                 .map(i -> new PrescriptionLine(i.getLineNumber(), i.getMedicine(), i.getDose(), i.getFrequency(), i.getUsage())).toList();

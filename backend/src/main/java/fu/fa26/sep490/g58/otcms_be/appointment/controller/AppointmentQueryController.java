@@ -1,5 +1,7 @@
 package fu.fa26.sep490.g58.otcms_be.appointment.controller;
 
+import fu.fa26.sep490.g58.otcms_be.appointment.service.AppointmentReceptionQueueQueryService;
+import fu.fa26.sep490.g58.otcms_be.appointment.service.AppointmentReceptionQueueQueryService.AppointmentSlotKey;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.AppointmentRescheduleCountQueryService;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.AppointmentSearchFilter;
 import fu.fa26.sep490.g58.otcms_be.billing.service.AppointmentInvoicePaidStatusQueryService;
@@ -14,7 +16,9 @@ import fu.fa26.sep490.g58.otcms_be.common.security.AccountRole;
 import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
 import fu.fa26.sep490.g58.otcms_be.common.web.CorrelationIdFilter;
 import fu.fa26.sep490.g58.otcms_be.config.AppointmentBookingProperties;
+import fu.fa26.sep490.g58.otcms_be.visit.service.ReceptionCounterClaimService;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -23,6 +27,7 @@ import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -33,12 +38,25 @@ public class AppointmentQueryController {
     private final AppointmentBookingProperties properties;
     private final AppointmentInvoicePaidStatusQueryService billingStatus;
     private final AppointmentRescheduleCountQueryService rescheduleCounts;
+    private final AppointmentReceptionQueueQueryService receptionQueues;
+    private final ReceptionCounterClaimService counterClaims;
     private final java.time.Clock clock;
+
     public AppointmentQueryController(GetAppointmentsService handler, AppointmentBookingProperties properties,
             AppointmentInvoicePaidStatusQueryService billingStatus,
             AppointmentRescheduleCountQueryService rescheduleCounts, java.time.Clock clock) {
+        this(handler, properties, billingStatus, rescheduleCounts, clock, ignored -> Map.of(), null);
+    }
+
+    @Autowired
+    public AppointmentQueryController(GetAppointmentsService handler, AppointmentBookingProperties properties,
+            AppointmentInvoicePaidStatusQueryService billingStatus,
+            AppointmentRescheduleCountQueryService rescheduleCounts, java.time.Clock clock,
+            AppointmentReceptionQueueQueryService receptionQueues,
+            ReceptionCounterClaimService counterClaims) {
         this.handler = handler; this.properties = properties; this.billingStatus = billingStatus;
         this.rescheduleCounts = rescheduleCounts; this.clock = clock;
+        this.receptionQueues = receptionQueues; this.counterClaims = counterClaims;
     }
 
     @GetMapping("/api/v1/appointments")
@@ -69,13 +87,21 @@ public class AppointmentQueryController {
         var ids = responses.stream().map(AppointmentResponse::getId).toList();
         var paidByAppointment = billingStatus.paidStatus(ids);
         var reschedulesByAppointment = rescheduleCounts.countPatientReschedules(ids);
+        var queueKeys = responses.stream()
+                .map(item -> new AppointmentSlotKey(item.getId(), item.getStartTime(), item.getStatus()))
+                .toList();
+        var receptionQueueNumbers = receptionQueues.receptionQueueNumbers(queueKeys);
+        var counterLabels = counterClaims == null ? Map.<UUID, String>of() : counterClaims.activeCounterLabels(ids);
         var items = responses.stream()
                 .map(item -> item
                         .withExamFeePaid(item.getServicePrice() == null
                                 ? null : paidByAppointment.getOrDefault(item.getId(), false))
                         .withPatientRescheduleStats(
                                 reschedulesByAppointment.getOrDefault(item.getId(), 0),
-                                AppointmentRescheduleCountQueryService.MAX_PATIENT_RESCHEDULES))
+                                AppointmentRescheduleCountQueryService.MAX_PATIENT_RESCHEDULES)
+                        .withReceptionQueueInfo(
+                                receptionQueueNumbers.get(item.getId()),
+                                counterLabels.get(item.getId())))
                 .toList();
         return ResponseEntity.ok().header(CorrelationIdFilter.HEADER, CorrelationIdFilter.current(request))
                 .body(new AppointmentPageResponse(items, result.page(), result.size(), result.totalElements(), result.totalPages()));
@@ -90,9 +116,16 @@ public class AppointmentQueryController {
         Boolean paid = response.getServicePrice() == null ? null
                 : billingStatus.paidStatus(java.util.List.of(response.getId())).getOrDefault(response.getId(), false);
         int rescheduleCount = rescheduleCounts.countPatientReschedules(response.getId());
+        Integer receptionQueueNumber = receptionQueues
+                .receptionQueueNumbers(List.of(new AppointmentSlotKey(
+                        response.getId(), response.getStartTime(), response.getStatus())))
+                .get(response.getId());
+        String calledCounterLabel = counterClaims == null ? null
+                : counterClaims.activeCounterLabels(List.of(response.getId())).get(response.getId());
         return ResponseEntity.ok().header(CorrelationIdFilter.HEADER, CorrelationIdFilter.current(request))
-                .body(response.withExamFeePaid(paid).withPatientRescheduleStats(
-                        rescheduleCount, AppointmentRescheduleCountQueryService.MAX_PATIENT_RESCHEDULES));
+                .body(response.withExamFeePaid(paid)
+                        .withPatientRescheduleStats(rescheduleCount, AppointmentRescheduleCountQueryService.MAX_PATIENT_RESCHEDULES)
+                        .withReceptionQueueInfo(receptionQueueNumber, calledCounterLabel));
     }
 
     private static int integer(String raw, int fallback) {

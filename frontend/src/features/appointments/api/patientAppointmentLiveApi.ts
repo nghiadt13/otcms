@@ -44,6 +44,8 @@ interface AppointmentDto {
   patientRescheduleCount?: number | null;
   remainingReschedules?: number | null;
   maxPatientReschedules?: number | null;
+  receptionQueueNumber?: number | null;
+  calledCounterLabel?: string | null;
 }
 
 interface AppointmentPageDto {
@@ -161,6 +163,8 @@ function toPatientAppointment(
     patientRescheduleCount,
     remainingReschedules,
     maxPatientReschedules,
+    receptionQueueNumber: dto.receptionQueueNumber ?? null,
+    calledCounterLabel: dto.calledCounterLabel ?? null,
     allowedActions: allowedActionsOf(status, dto, now),
   };
 }

@@ -16,7 +16,15 @@ public final class ReceptionCounterClaimDtos {
     public record CounterClaimsStateResponse(
             UUID currentAccountId,
             String assignedCounterLabel,
-            List<ActiveClaim> claims) {}
+            List<ActiveClaim> claims,
+            boolean onActiveShift) {
+        public CounterClaimsStateResponse(
+                UUID currentAccountId,
+                String assignedCounterLabel,
+                List<ActiveClaim> claims) {
+            this(currentAccountId, assignedCounterLabel, claims, true);
+        }
+    }
 
     public record ClaimNextRequest(List<UUID> candidateAppointmentIds) {}
 

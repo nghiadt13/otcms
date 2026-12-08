@@ -11,8 +11,10 @@ import { BookingResult } from "../BookingResult";
 
 export function PatientBookingResult({
   appointment,
+  onBookAnother,
 }: {
   appointment: BookedAppointment;
+  onBookAnother?: () => void;
 }) {
   const canPay =
     appointment.status === "BOOKED" &&
@@ -37,6 +39,18 @@ export function PatientBookingResult({
             >
               Thanh toán phí khám
             </Link>
+          ) : null}
+          {onBookAnother ? (
+            <button
+              className={cn(
+                publicButtonClass("secondary"),
+                "w-full cursor-pointer sm:w-auto",
+              )}
+              onClick={onBookAnother}
+              type="button"
+            >
+              Đặt thêm lịch khám
+            </button>
           ) : null}
         </>
       }

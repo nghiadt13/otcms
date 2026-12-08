@@ -54,3 +54,11 @@ export function callNextPatient(
     { method: "POST" },
   );
 }
+
+/** Đánh dấu bệnh nhân đang được gọi (CALLED) là vắng mặt (ABSENT). */
+export function markQueueEntryAbsent(entryId: string): Promise<RoomCallResult> {
+  return apiRequest<RoomCallResult>(
+    `/api/v1/queue/entries/${encodeURIComponent(entryId)}/absence`,
+    { method: "POST" },
+  );
+}

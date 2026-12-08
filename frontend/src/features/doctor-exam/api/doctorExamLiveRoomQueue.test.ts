@@ -3,6 +3,7 @@ import {
   callNextPatient,
   getCurrentRoomId,
   listRoomQueue,
+  markQueueEntryAbsent,
 } from "./doctorExamLiveRoomQueue";
 
 // Khóa hợp đồng hàng chờ phòng với BE (UC32): đường dẫn, khoảng thời gian kiểm tra ca như BE, và lệnh gọi
@@ -87,6 +88,19 @@ describe("hàng chờ phòng của bác sĩ đang trực", () => {
     await callNextPatient("room-7", "EXAM");
     expect(request).toHaveBeenCalledWith(
       "/api/v1/queue/rooms/room-7/call-next?stage=EXAM",
+      { method: "POST" },
+    );
+  });
+
+  it("đánh dấu vắng gửi POST /api/v1/queue/entries/{id}/absence", async () => {
+    request.mockResolvedValueOnce({
+      message: "MSG-44",
+      entry: { id: "entry-9", stage: "EXAM", status: "ABSENT" },
+    });
+
+    await markQueueEntryAbsent("entry-9");
+    expect(request).toHaveBeenCalledWith(
+      "/api/v1/queue/entries/entry-9/absence",
       { method: "POST" },
     );
   });

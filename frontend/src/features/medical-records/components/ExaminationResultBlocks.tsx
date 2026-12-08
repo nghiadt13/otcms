@@ -44,6 +44,18 @@ export function buildResultSections(
     body: ReactNode;
   }[] = [
     {
+      block: "ADMINISTRATIVE",
+      view: {
+        id: "hanh-chinh",
+        title: "Thông tin hành chính",
+        shortTitle: "Hành chính",
+        icon: IdCard,
+      },
+      body: result.administrative && (
+        <AdministrativeBlock info={result.administrative} />
+      ),
+    },
+    {
       block: "EXAMINATION",
       view: {
         id: "kham",
@@ -90,18 +102,6 @@ export function buildResultSections(
       ),
     },
     {
-      block: "ADMINISTRATIVE",
-      view: {
-        id: "hanh-chinh",
-        title: "Thông tin hành chính",
-        shortTitle: "Hành chính",
-        icon: IdCard,
-      },
-      body: result.administrative && (
-        <AdministrativeBlock info={result.administrative} />
-      ),
-    },
-    {
       block: "RESULT_SHEET",
       view: {
         id: "phieu-ket-qua",
@@ -119,20 +119,30 @@ export function buildResultSections(
     .map(({ view, body }) => ({ ...view, body }));
 }
 
-/** Các khối của lượt khám, mỗi khối một mục h2 có id neo cho mục lục. */
+/** Các khối của lượt khám dạng accordion, mỗi khối một mục h2 có id neo cho mục lục. */
 export function ExaminationResultBlocks({
   sections,
+  openIds,
+  onToggle,
 }: {
   sections: ResultSectionView[];
+  openIds: ReadonlySet<string>;
+  onToggle: (id: string) => void;
 }) {
-  return sections.map((section) => (
-    <ResultSection
-      key={section.id}
-      id={section.id}
-      title={section.title}
-      icon={section.icon}
-    >
-      {section.body}
-    </ResultSection>
-  ));
+  return (
+    <div className="space-y-3">
+      {sections.map((section) => (
+        <ResultSection
+          key={section.id}
+          id={section.id}
+          title={section.title}
+          icon={section.icon}
+          open={openIds.has(section.id)}
+          onToggle={() => onToggle(section.id)}
+        >
+          {section.body}
+        </ResultSection>
+      ))}
+    </div>
+  );
 }

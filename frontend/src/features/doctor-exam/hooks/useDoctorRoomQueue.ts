@@ -85,11 +85,23 @@ export function useDoctorRoomQueue() {
     [],
   );
 
+  /** Xóa trạng thái đang gọi ngay sau khi đánh dấu vắng để UI cập nhật tức thì. */
+  const clearCalling = useCallback(
+    () =>
+      setResult((cur) =>
+        cur.board
+          ? { ...cur, board: { ...cur.board, calling: null } }
+          : cur,
+      ),
+    [],
+  );
+
   return {
     board: result.board,
     error: result.error,
     loading: !result.settled,
     refresh,
     markCalled,
+    clearCalling,
   };
 }

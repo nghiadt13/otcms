@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { ChevronLeft } from "lucide-react";
+import { BellRing, ChevronLeft } from "lucide-react";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { PortalPageHeader } from "@/components/patient/PortalPageHeader";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -90,6 +90,66 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
             {appointment.examFee.status === "PAID"
               ? ` ${refundNotice(appointment.examFee)}`
               : ""}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {appointment.status === "BOOKED" &&
+      appointment.receptionQueueNumber != null ? (
+        <section
+          aria-label="Số thứ tự tiếp nhận"
+          role={appointment.calledCounterLabel ? "status" : undefined}
+          className={
+            appointment.calledCounterLabel
+              ? "flex items-center gap-4 rounded-xl border border-coral bg-coral-soft p-4 sm:p-5"
+              : "flex items-center gap-4 rounded-xl border border-primary/25 bg-primary/5 p-4 sm:p-5"
+          }
+        >
+          <div
+            className={
+              appointment.calledCounterLabel
+                ? "flex min-w-20 shrink-0 flex-col items-center justify-center rounded-lg border border-coral bg-card px-3 py-2 text-center"
+                : "flex min-w-20 shrink-0 flex-col items-center justify-center rounded-lg border border-primary/20 bg-card px-3 py-2 text-center"
+            }
+          >
+            <span className="text-[0.6875rem] font-semibold tracking-wider text-muted-foreground uppercase">
+              STT
+            </span>
+            <span
+              className={
+                appointment.calledCounterLabel
+                  ? "text-3xl leading-tight font-bold text-coral-strong tabular-nums"
+                  : "text-3xl leading-tight font-bold text-primary tabular-nums"
+              }
+            >
+              #{appointment.receptionQueueNumber}
+            </span>
+          </div>
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-sm font-medium text-muted-foreground">
+              Số thứ tự tiếp nhận tại quầy
+            </p>
+            {appointment.calledCounterLabel ? (
+              <p className="flex items-start gap-2 text-base font-semibold text-coral-strong">
+                <BellRing aria-hidden className="mt-0.5 size-5 shrink-0" />
+                <span>
+                  Đang gọi tới {appointment.calledCounterLabel}. Vui lòng di
+                  chuyển đến quầy để làm thủ tục tiếp nhận.
+                </span>
+              </p>
+            ) : (
+              <p className="text-base text-foreground">
+                {paid
+                  ? "Bạn đã thanh toán phí khám — có thể quét mã QR khi đến phòng khám để nhận STT vào phòng bác sĩ."
+                  : "Vui lòng theo dõi số thứ tự để lên quầy lễ tân thanh toán và check-in."}
+              </p>
+            )}
+          </div>
+        </section>
+      ) : appointment.status === "BOOKED" && appointment.calledCounterLabel ? (
+        <Alert role="status">
+          <AlertDescription className="text-base font-medium">
+            Đang gọi tới {appointment.calledCounterLabel}. Vui lòng di chuyển đến
+            quầy để làm thủ tục tiếp nhận.
           </AlertDescription>
         </Alert>
       ) : null}

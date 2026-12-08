@@ -41,6 +41,10 @@ function PatientRow({
   isResultReview: boolean;
 }) {
   const open = canOpenVisit(patient);
+  const activeForExam =
+    isCalling ||
+    patient.status === "IN_EXAMINATION" ||
+    patient.status === "AWAITING_CONCLUSION";
   // UC32: bệnh nhân quay lại đọc kết quả mở thẳng mục cận lâm sàng.
   const section = isResultReview ? "paraclinical" : undefined;
   return (
@@ -76,11 +80,11 @@ function PatientRow({
             href={doctorVisitHref(patient.visitId!, section)}
             className={buttonVariants({
               size: "sm",
-              variant: patient.status === "COMPLETED" ? "outline" : "default",
+              variant: activeForExam ? "default" : "outline",
             })}
           >
             <Stethoscope aria-hidden />
-            {patient.status === "COMPLETED" ? "Xem lượt khám" : "Mở lượt khám"}
+            {activeForExam ? "Mở lượt khám" : "Xem lượt khám"}
           </Link>
         ) : (
           <span className="text-xs text-muted-foreground">

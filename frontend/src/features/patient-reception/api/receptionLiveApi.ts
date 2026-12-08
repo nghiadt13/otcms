@@ -122,6 +122,8 @@ export type ReceptionAppointment = {
   startTime: string;
   visitId: string | null;
   examFeePaid: boolean | null;
+  receptionQueueNumber?: number | null;
+  calledCounterLabel?: string | null;
 };
 
 export type ReceptionAppointmentPage = {
@@ -608,6 +610,7 @@ export type ReceptionCounterClaimsState = {
   currentAccountId: string;
   assignedCounterLabel: string | null;
   claims: ReceptionCounterClaim[];
+  onActiveShift?: boolean;
 };
 
 export type ReceptionClaimResult = {

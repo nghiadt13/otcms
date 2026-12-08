@@ -69,6 +69,7 @@ class ReceptionCounterClaimServiceImplTest {
                 new VisitRoom(COUNTER_2, "QUAY-02", "Quầy lễ tân 02", "RECEPTION", "", List.of(), List.of(), true, Instant.EPOCH, Instant.EPOCH)));
         when(roomAssignments.assignedRoomIdsInWindow(eq(REC_1_ID), any(), any())).thenReturn(Set.of(COUNTER_1));
         when(roomAssignments.assignedRoomIdsInWindow(eq(REC_2_ID), any(), any())).thenReturn(Set.of(COUNTER_2));
+        when(roomAssignments.hasActiveReceptionShift(any(), any())).thenReturn(true);
 
         service = new ReceptionCounterClaimServiceImpl(rooms, roomAssignments, booking, clock);
     }
@@ -135,6 +136,32 @@ class ReceptionCounterClaimServiceImplTest {
         var state = service.getState(receptionist(REC_1_ID));
         assertThat(state.currentAccountId()).isEqualTo(REC_1_ID);
         assertThat(state.assignedCounterLabel()).isEqualTo("Quầy lễ tân 01");
+        assertThat(state.onActiveShift()).isTrue();
+    }
+
+    @Test
+    void getStateHidesCounterAndClaimsWhenOffShift() {
+        UUID apt = UUID.randomUUID();
+        service.claimSpecific(receptionist(REC_2_ID), apt);
+        when(roomAssignments.hasActiveReceptionShift(eq(REC_1_ID), any())).thenReturn(false);
+
+        var state = service.getState(receptionist(REC_1_ID));
+        assertThat(state.onActiveShift()).isFalse();
+        assertThat(state.assignedCounterLabel()).isNull();
+        assertThat(state.claims()).isEmpty();
+    }
+
+    @Test
+    void activeCounterLabelsReturnsHolderLabelsOnlyForUnexpiredClaims() {
+        UUID apt1 = UUID.randomUUID();
+        UUID apt2 = UUID.randomUUID();
+        service.claimSpecific(receptionist(REC_1_ID), apt1);
+
+        var active = service.activeCounterLabels(List.of(apt1, apt2));
+        assertThat(active).containsEntry(apt1, "Quầy lễ tân 01").doesNotContainKey(apt2);
+
+        now.set(now.get().plus(Duration.ofMinutes(6)));
+        assertThat(service.activeCounterLabels(List.of(apt1))).isEmpty();
     }
 
     private static AuthenticatedAccount receptionist(UUID id) {

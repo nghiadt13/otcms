@@ -4,6 +4,7 @@ import {
   FileText,
   History,
   Pill,
+  Receipt,
   ScanLine,
   Star,
   Stethoscope,
@@ -74,6 +75,12 @@ export const PATIENT_NAV_ITEMS: readonly PatientNavItem[] = [
     label: "Ảnh chụp",
     href: "/portal/images",
     icon: ScanLine,
+    group: "Khám bệnh",
+  },
+  {
+    label: "Thanh toán",
+    href: PATIENT_ROUTES.payments,
+    icon: Receipt,
     group: "Khám bệnh",
   },
   {

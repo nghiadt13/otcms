@@ -12,14 +12,36 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface AppointmentQueryRepository extends JpaRepository<AppointmentJpaEntity, UUID>,
         JpaSpecificationExecutor<AppointmentJpaEntity> {
+    interface ReceptionOrderRow {
+        UUID getId();
+        Instant getStartTime();
+        Instant getCreatedAt();
+    }
+
+    @Query("""
+            select a.id as id, a.startTime as startTime, a.createdAt as createdAt
+            from AppointmentJpaEntity a
+            where a.startTime >= :from
+              and a.startTime < :to
+              and a.status not in :excludedStatuses
+            order by a.startTime asc, a.createdAt asc, a.id asc
+            """)
+    List<ReceptionOrderRow> findReceptionOrderRows(
+            @Param("from") Instant from,
+            @Param("to") Instant to,
+            @Param("excludedStatuses") Collection<String> excludedStatuses);
     default Page find(Scope scope, Filter filter, int page, int size) {
         Sort.Direction direction = "UPCOMING".equals(filter.patientWindow())
                 ? Sort.Direction.ASC : Sort.Direction.DESC;

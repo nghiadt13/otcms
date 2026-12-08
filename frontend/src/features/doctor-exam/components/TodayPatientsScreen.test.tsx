@@ -144,7 +144,7 @@ describe("Bệnh nhân hôm nay: nhóm", () => {
       within(rowOf("Lê Quang Huy")).getByRole("link", { name: /Mở lượt khám/ }),
     ).toHaveAttribute("href", "/doctor/visits/v-review/examination#paraclinical");
     expect(
-      within(rowOf("Nguyễn Văn An")).getByRole("link", { name: /Mở lượt khám/ }),
+      within(rowOf("Nguyễn Văn An")).getByRole("link", { name: /Xem lượt khám/ }),
     ).toHaveAttribute("href", "/doctor/visits/v-wait");
   });
 
@@ -196,7 +196,13 @@ describe("Bệnh nhân hôm nay: gọi bệnh nhân theo 1 luồng duy nhất", 
     expect(
       await screen.findByText("Đang gọi: Số 2 – Đọc kết quả"),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Đánh dấu vắng" }),
+    ).toBeInTheDocument();
     expect(within(rowOf("Lê Quang Huy")).getByText("Đang gọi")).toBeInTheDocument();
+    expect(
+      within(rowOf("Lê Quang Huy")).getByRole("link", { name: /Mở lượt khám/ }),
+    ).toBeInTheDocument();
     expect(api.listTodayPatients.mock.calls.length).toBeGreaterThan(1);
     expect(api.listRoomQueue).toHaveBeenCalledWith(
       "room-1",
@@ -214,6 +220,36 @@ describe("Bệnh nhân hôm nay: gọi bệnh nhân theo 1 luồng duy nhất", 
     expect(
       await screen.findByText("Đang gọi: Số 3 – Khám"),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Đánh dấu vắng" }),
+    ).toBeInTheDocument();
+  });
+
+  it("bấm Đánh dấu vắng gọi API absence và tải lại hàng", async () => {
+    const calledEntry = entry("v-wait", {
+      id: "entry-wait-3",
+      queueNumber: 3,
+      status: "CALLED",
+      sortOrder: 1,
+    });
+    unifiedQueue = [calledEntry];
+    api.markQueueEntryAbsent = vi.fn().mockImplementation(async () => {
+      unifiedQueue = [{ ...calledEntry, status: "ABSENT" }];
+      return {
+        message: "MSG-44",
+        entry: { ...calledEntry, status: "ABSENT" },
+      };
+    });
+    render(<TodayPatientsScreen />);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Đánh dấu vắng" }),
+    );
+
+    expect(api.markQueueEntryAbsent).toHaveBeenCalledWith("entry-wait-3");
+    await waitFor(() =>
+      expect(screen.queryByText("Đang gọi: Số 3 – Khám")).not.toBeInTheDocument(),
+    );
   });
 
   it.each([

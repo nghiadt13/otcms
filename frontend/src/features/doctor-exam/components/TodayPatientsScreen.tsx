@@ -53,6 +53,11 @@ export function TodayPatientsScreen() {
     refreshAll();
   }
 
+  function onMarkedAbsent() {
+    room.clearCalling();
+    refreshAll();
+  }
+
   return (
     <>
       <PageHeader
@@ -75,6 +80,7 @@ export function TodayPatientsScreen() {
         board={room.board}
         error={room.error}
         onCalled={onCalled}
+        onMarkedAbsent={onMarkedAbsent}
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">

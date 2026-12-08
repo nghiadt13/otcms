@@ -4,6 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -24,6 +25,7 @@ import { useDoctorDemoMode } from "../hooks/useDoctorData";
 type VisitWorkspaceValue = {
   visitId: string;
   context: VisitContext | undefined;
+  isCalledInRoom: boolean;
   loading: boolean;
   error: unknown;
   refresh: () => void;
@@ -44,12 +46,36 @@ export function VisitWorkspaceProvider({
   visitId: string;
   children: ReactNode;
 }) {
+  const demo = useDoctorDemoMode();
   const { data, error, loading, refresh } = useAdminRemoteData(
     useCallback(
       (signal) => getDoctorExamApi().getVisitContext(visitId, signal),
       [visitId],
     ),
   );
+  const [calledVisitId, setCalledVisitId] = useState<string | null>(null);
+  useEffect(() => {
+    if (demo || data?.status !== "WAITING_FOR_EXAMINATION") return;
+    const controller = new AbortController();
+    const api = getDoctorExamApi();
+    api
+      .getCurrentRoomId(controller.signal)
+      .then((roomId) =>
+        roomId ? api.listRoomQueue(roomId, undefined, controller.signal) : [],
+      )
+      .then((entries) => {
+        if (controller.signal.aborted) return;
+        const called = entries.some(
+          (entry) => entry.visitId === visitId && entry.status === "CALLED",
+        );
+        setCalledVisitId(called ? visitId : null);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setCalledVisitId(null);
+      });
+    return () => controller.abort();
+  }, [demo, data?.status, visitId]);
+  const isCalledInRoom = demo || calledVisitId === visitId;
   const [submittedOrders, setSubmitted] = useState<ParaclinicalOrder[]>([]);
   const [completedFindings, setCompleted] = useState<ReadonlySet<string>>(
     () => new Set(),
@@ -71,6 +97,7 @@ export function VisitWorkspaceProvider({
     () => ({
       visitId,
       context: data,
+      isCalledInRoom,
       loading,
       error,
       refresh,
@@ -83,6 +110,7 @@ export function VisitWorkspaceProvider({
     [
       visitId,
       data,
+      isCalledInRoom,
       loading,
       error,
       refresh,

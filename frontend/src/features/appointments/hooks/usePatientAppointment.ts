@@ -50,17 +50,25 @@ export function usePatientAppointment(id: string) {
     setReloadToken((count) => count + 1);
   }, []);
 
+  const silentReload = useCallback(() => {
+    setReloadToken((count) => count + 1);
+  }, []);
+
   useEffect(() => {
     const refreshOnFocus = () => {
-      if (document.visibilityState === "visible") reload();
+      if (document.visibilityState === "visible") silentReload();
     };
     window.addEventListener("focus", refreshOnFocus);
     document.addEventListener("visibilitychange", refreshOnFocus);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") silentReload();
+    }, 10_000);
     return () => {
       window.removeEventListener("focus", refreshOnFocus);
       document.removeEventListener("visibilitychange", refreshOnFocus);
+      window.clearInterval(interval);
     };
-  }, [reload]);
+  }, [silentReload]);
 
   const replace = useCallback(
     (next: PatientAppointment) =>

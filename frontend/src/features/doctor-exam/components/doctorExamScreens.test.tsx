@@ -69,18 +69,45 @@ describe("Bệnh nhân hôm nay", () => {
     );
   });
 
-  it("walk-in đang chờ có lối mở lượt khám", async () => {
+  it("walk-in đang chờ có lối xem lượt khám", async () => {
     render(<TodayPatientsScreen />);
     const table = await screen.findByRole("table");
     const walkIn = within(table).getByText("Đỗ Thanh Bình").closest("tr");
     expect(
-      within(walkIn!).getByRole("link", { name: /Mở lượt khám/ }),
+      within(walkIn!).getByRole("link", { name: /Xem lượt khám/ }),
     ).toHaveAttribute("href", "/doctor/visits/demo-visit-6");
   });
 });
 
 describe("Bắt đầu khám", () => {
-  it("walk-in đang chờ bắt đầu được khám: báo MSG-43 và chuyển sang đang khám", async () => {
+  it("lượt chưa được gọi (WAITING): chỉ cho xem, ẩn nút Bắt đầu khám", async () => {
+    render(
+      <VisitWorkspaceProvider visitId="demo-visit-6">
+        <VisitPatientHeader />
+      </VisitWorkspaceProvider>,
+    );
+    expect(await screen.findByText("Chờ khám")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Bắt đầu khám" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("walk-in đang được gọi bắt đầu được khám: báo MSG-43 và chuyển sang đang khám", async () => {
+    const roomSpy = vi
+      .spyOn(doctorDemoApi, "getCurrentRoomId")
+      .mockResolvedValue("room-1");
+    const queueSpy = vi
+      .spyOn(doctorDemoApi, "listRoomQueue")
+      .mockResolvedValue([
+        {
+          id: "entry-6",
+          visitId: "demo-visit-6",
+          queueNumber: 4,
+          stage: "EXAM",
+          status: "CALLED",
+          sortOrder: 1,
+        },
+      ]);
     render(
       <VisitWorkspaceProvider visitId="demo-visit-6">
         <VisitPatientHeader />
@@ -91,9 +118,26 @@ describe("Bắt đầu khám", () => {
     );
     await waitFor(() => expect(notify.success).toHaveBeenCalledWith("MSG-43"));
     expect(await screen.findByText("Đang khám")).toBeInTheDocument();
+    roomSpy.mockRestore();
+    queueSpy.mockRestore();
   });
 
   it("bác sĩ đang khám người khác: bắt đầu bị từ chối và báo MSG-42", async () => {
+    const roomSpy = vi
+      .spyOn(doctorDemoApi, "getCurrentRoomId")
+      .mockResolvedValue("room-1");
+    const queueSpy = vi
+      .spyOn(doctorDemoApi, "listRoomQueue")
+      .mockResolvedValue([
+        {
+          id: "entry-6",
+          visitId: "demo-visit-6",
+          queueNumber: 4,
+          stage: "EXAM",
+          status: "CALLED",
+          sortOrder: 1,
+        },
+      ]);
     const start = vi
       .spyOn(doctorDemoApi, "startExamination")
       .mockRejectedValueOnce(
@@ -111,6 +155,8 @@ describe("Bắt đầu khám", () => {
     expect(notify.error.mock.calls[0][0]).toMatchObject({ code: "MSG-42" });
     expect(notify.success).not.toHaveBeenCalled();
     start.mockRestore();
+    roomSpy.mockRestore();
+    queueSpy.mockRestore();
   });
 });
 
