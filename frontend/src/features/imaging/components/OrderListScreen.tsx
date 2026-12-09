@@ -25,6 +25,7 @@ import { Icon } from "./Icon";
 import { PageHeading } from "./PageHeading";
 import { Panel } from "./Panel";
 import { PatientAvatar } from "./PatientAvatar";
+import { formatImagingDisplayCode } from "./patientIdentityPresentation";
 
 /** UC-52 (chụp): trạng thái từng chỉ định của phòng từ API thật. Chỉ định chưa thanh toán không vào phòng (D7). */
 const statusLabels: Record<AssignedImagingUploadWork["status"], string> = {
@@ -85,7 +86,7 @@ export function OrderListScreen({
     () =>
       items.filter(
         (item) =>
-          `${item.requestId} ${item.patient.fullName} ${item.serviceName ?? ""}`
+          `${item.requestId} ${formatImagingDisplayCode("CD", item.requestId)} ${item.patient.fullName} ${item.serviceName ?? ""}`
             .toLocaleLowerCase("vi")
             .includes(query) &&
           (status === "all" || item.status === status) &&
@@ -187,7 +188,7 @@ export function OrderListScreen({
                   <TableRow key={item.requestId}>
                     <TableCell>
                       <span className="im-id-link">
-                        {item.requestId.slice(0, 8)}
+                        {formatImagingDisplayCode("CD", item.requestId)}
                       </span>
                       <small>
                         {new Date(item.createdAt).toLocaleString("vi-VN")}

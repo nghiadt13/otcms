@@ -5,4 +5,4 @@ import java.util.UUID;
 
 /** Minimal patient identity shown only with imaging work assigned to the authenticated technician. */
 public record DiagnosticPatientIdentity(UUID patientProfileId, String fullName,
-        LocalDate dateOfBirth, String gender) { }
+        LocalDate dateOfBirth, String gender, String patientCode) { }

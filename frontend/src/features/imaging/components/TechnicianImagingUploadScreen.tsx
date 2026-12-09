@@ -728,10 +728,7 @@ export function TechnicianImagingUploadScreen({
                 <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
                   Mã hồ sơ OTCMS:{" "}
                   <span title={work.patient.patientProfileId}>
-                    {formatImagingDisplayCode(
-                      "BN",
-                      work.patient.patientProfileId,
-                    )}
+                    {work.patient.patientCode?.trim() || "—"}
                   </span>
                 </p>
               </div>
@@ -772,10 +769,7 @@ export function TechnicianImagingUploadScreen({
                           </p>
                           <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
                             <span title={work.patient.patientProfileId}>
-                              {formatImagingDisplayCode(
-                                "BN",
-                                work.patient.patientProfileId,
-                              )}
+                              {work.patient.patientCode?.trim() || "—"}
                             </span>
                           </p>
                           <p className="text-xs text-muted-foreground">
@@ -825,10 +819,7 @@ export function TechnicianImagingUploadScreen({
                           </p>
                           <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
                             <span title={work.patient.patientProfileId}>
-                              {formatImagingDisplayCode(
-                                "BN",
-                                work.patient.patientProfileId,
-                              )}
+                              {work.patient.patientCode?.trim() || "—"}
                             </span>
                           </p>
                           <p className="text-xs text-muted-foreground">

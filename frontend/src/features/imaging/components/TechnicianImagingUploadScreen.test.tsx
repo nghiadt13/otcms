@@ -19,6 +19,7 @@ const work = {
   visitId: "v1",
   patient: {
     patientProfileId: "p1",
+    patientCode: "BN-000001",
     fullName: "Nguyễn Văn A",
     dateOfBirth: null,
     gender: null,
@@ -50,6 +51,11 @@ async function renderScreen() {
   render(<TechnicianImagingUploadScreen requestId="req-1" />);
   await screen.findByRole("button", { name: "Chọn file" });
 }
+
+it("shows the patient profile code supplied by the backend", async () => {
+  await renderScreen();
+  expect(screen.getAllByText("BN-000001").length).toBeGreaterThan(0);
+});
 
 function selectFiles(files: File[]) {
   fireEvent.change(screen.getByLabelText("Chọn file DICOM hoặc ZIP"), {
