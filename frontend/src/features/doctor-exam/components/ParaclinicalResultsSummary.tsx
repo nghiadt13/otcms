@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -10,9 +11,25 @@ import { OrderStatusBadge } from "./doctorStatus";
 // Kết quả cận lâm sàng đã có, hiện cạnh form khám để bác sĩ đối chiếu khi chẩn đoán (R3 UC37
 // bước 2): chỉ định kèm trạng thái, kết luận hình ảnh và giá trị xét nghiệm bất thường.
 
-export function ParaclinicalResultsSummary({ visitId }: { visitId: string }) {
+export function ParaclinicalResultsSummary({
+  visitId,
+  ordersRevision = 0,
+  anchorHref,
+}: {
+  visitId: string;
+  ordersRevision?: number;
+  anchorHref?: string;
+}) {
   const orders = useOrders(visitId);
   const labs = useLabResults(visitId);
+
+  useEffect(() => {
+    if (ordersRevision > 0) {
+      orders.refresh();
+      labs.refresh();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ordersRevision]);
   const abnormal = (labs.data ?? []).flatMap((lab) =>
     lab.lines.filter((line) => line.abnormal).map((line) => ({ lab, line })),
   );
@@ -26,12 +43,21 @@ export function ParaclinicalResultsSummary({ visitId }: { visitId: string }) {
         <h2 id="results-title" className="text-lg font-semibold">
           Kết quả cận lâm sàng
         </h2>
-        <Link
-          href={doctorVisitHref(visitId, "paraclinical")}
-          className="text-sm text-primary underline-offset-4 hover:underline"
-        >
-          Mở tab Cận lâm sàng
-        </Link>
+        {anchorHref ? (
+          <a
+            href={anchorHref}
+            className="text-xs font-medium text-primary underline-offset-4 hover:underline"
+          >
+            Đến mục Cận lâm sàng
+          </a>
+        ) : (
+          <Link
+            href={doctorVisitHref(visitId, "paraclinical")}
+            className="text-sm text-primary underline-offset-4 hover:underline"
+          >
+            Mở tab Cận lâm sàng
+          </Link>
+        )}
       </div>
       {orders.data === undefined ? (
         <Skeleton className="mt-4 h-16 w-full" />

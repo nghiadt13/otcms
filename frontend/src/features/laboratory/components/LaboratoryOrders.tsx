@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Activity,
@@ -10,9 +10,13 @@ import {
   ListOrdered,
   Search,
 } from "lucide-react";
+import { StatusBadge } from "@/components/admin/StatusBadge";
 import { apiRequest } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
-import { ServiceRoomQueue } from "@/components/ServiceRoomQueue";
+import {
+  ServiceRoomQueue,
+  type ServiceRoomQueueEntry,
+} from "@/components/ServiceRoomQueue";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -87,11 +91,23 @@ function laboratoryReturnUrl(
   return `/laboratory?view=${view}`;
 }
 
+function mapEntriesToQueueStatus(entries: ServiceRoomQueueEntry[]) {
+  const statusMap: Record<string, string> = {};
+  for (const entry of entries) {
+    for (const order of entry.orders ?? []) {
+      statusMap[order.orderId] = entry.status;
+    }
+  }
+  return statusMap;
+}
+
 function CollectionActions({
   order,
+  queueStatus,
   onChanged,
 }: {
   order: Order;
+  queueStatus?: string;
   onChanged: () => void;
 }) {
   const [verified, setVerified] = useState(false);
@@ -99,6 +115,7 @@ function CollectionActions({
   const [status, setStatus] = useState(order.labStatus);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const blockedByQueue = queueStatus === "WAITING" || queueStatus === "ABSENT";
   useEffect(() => {
     if (order.labStatus !== "COLLECTED") return;
     const controller = new AbortController();
@@ -141,17 +158,35 @@ function CollectionActions({
     <div className="space-y-3 border-t pt-4">
       {status === "ASSIGNED" && (
         <>
+          {blockedByQueue && (
+            <p
+              role="status"
+              className="rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning"
+            >
+              Bệnh nhân{" "}
+              {queueStatus === "ABSENT"
+                ? "đang ở trạng thái vắng mặt"
+                : "chưa được gọi vào phòng"}
+              . Vui lòng nhấn <strong>Gọi tiếp</strong> trong Hàng đợi dịch vụ
+              trước khi xác nhận lấy mẫu.
+            </p>
+          )}
           <label className="flex items-start gap-2">
             <input
               type="checkbox"
               checked={verified}
+              disabled={blockedByQueue}
               onChange={(event) => setVerified(event.target.checked)}
             />
             <span>Tôi đã đối chiếu họ tên và ngày sinh với bệnh nhân.</span>
           </label>
           <Button
             disabled={
-              !verified || !order.patientName || !order.dateOfBirth || pending
+              blockedByQueue ||
+              !verified ||
+              !order.patientName ||
+              !order.dateOfBirth ||
+              pending
             }
             onClick={() => void collect()}
           >
@@ -302,6 +337,47 @@ export function LaboratoryOrders({
   const [historyPage, setHistoryPage] = useState(1);
   const [selected, setSelected] = useState<Order | null>(null);
   const [selectedHistory, setSelectedHistory] = useState<Order | null>(null);
+  const [queueStatusByOrderId, setQueueStatusByOrderId] = useState<
+    Record<string, string>
+  >({});
+  const handleQueueEntriesChange = useCallback(
+    (entries: ServiceRoomQueueEntry[]) => {
+      setQueueStatusByOrderId(mapEntriesToQueueStatus(entries));
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!orderId && screen === "Danh sách chờ") return;
+    const controller = new AbortController();
+    apiRequest<{
+      items: Array<{ id: string; type: string; active: boolean }>;
+    }>("/api/v1/staff/rooms?size=100&active=true", {
+      signal: controller.signal,
+    })
+      .then(async ({ items }) => {
+        if (controller.signal.aborted) return;
+        const labRooms = items.filter(
+          (room) => room.active && room.type === "LABORATORY",
+        );
+        const worklists = await Promise.all(
+          labRooms.map((room) =>
+            apiRequest<{ entries: ServiceRoomQueueEntry[] }>(
+              `/api/v1/queue/rooms/${encodeURIComponent(room.id)}/service-worklist`,
+              { signal: controller.signal },
+            ).catch(() => ({ entries: [] })),
+          ),
+        );
+        if (!controller.signal.aborted) {
+          setQueueStatusByOrderId(
+            mapEntriesToQueueStatus(worklists.flatMap((w) => w.entries)),
+          );
+        }
+      })
+      .catch(() => {
+        // Bỏ qua khi không tải được hàng đợi phòng (tránh chặn xem danh sách chỉ định).
+      });
+    return () => controller.abort();
+  }, [orderId, revision, screen]);
   useEffect(() => {
     const controller = new AbortController();
     apiRequest<{ items: Order[] }>("/api/v1/laboratory/orders", {
@@ -533,13 +609,19 @@ export function LaboratoryOrders({
         <CollectionActions
           key={selected.id}
           order={selected}
+          queueStatus={queueStatusByOrderId[selected.id]}
           onChanged={() => setRevision((n) => n + 1)}
         />
       </section>
     );
   return (
     <div className="space-y-5">
-      {screen === "Danh sách chờ" && <ServiceRoomQueue role="laboratory" />}
+      {screen === "Danh sách chờ" && (
+        <ServiceRoomQueue
+          role="laboratory"
+          onEntriesChange={handleQueueEntriesChange}
+        />
+      )}
       {screen === "Tổng quan" && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card p-5 shadow-sm sm:p-6">
@@ -739,15 +821,23 @@ export function LaboratoryOrders({
                         {displayOrderCode(order.code)} · {order.serviceName}
                       </span>
                     </span>
-                    <span className="shrink-0 rounded-full bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground">
-                      {order.orderStatus === "RESULTS_AVAILABLE"
-                        ? "Đã có kết quả"
-                        : order.orderStatus === "CANCELLED"
-                          ? "Đã hủy"
-                          : order.paymentStatus === "PAID"
-                            ? "Đang chờ"
-                            : "Chờ thanh toán"}
-                    </span>
+                    {order.orderStatus === "RESULTS_AVAILABLE" ? (
+                      <StatusBadge tone="success">Đã có kết quả</StatusBadge>
+                    ) : order.orderStatus === "CANCELLED" ? (
+                      <StatusBadge tone="danger">Đã hủy</StatusBadge>
+                    ) : order.paymentStatus !== "PAID" ? (
+                      <StatusBadge tone="warning">Chờ thanh toán</StatusBadge>
+                    ) : queueStatusByOrderId[order.id] === "CALLED" ? (
+                      <StatusBadge tone="info">Đã gọi</StatusBadge>
+                    ) : queueStatusByOrderId[order.id] === "IN_EXAMINATION" ? (
+                      <StatusBadge tone="info">Đang thực hiện</StatusBadge>
+                    ) : queueStatusByOrderId[order.id] === "ABSENT" ? (
+                      <StatusBadge tone="warning">Vắng mặt</StatusBadge>
+                    ) : queueStatusByOrderId[order.id] === "WAITING" ? (
+                      <StatusBadge tone="neutral">Chờ gọi</StatusBadge>
+                    ) : (
+                      <StatusBadge tone="neutral">Đang chờ</StatusBadge>
+                    )}
                     <ArrowRight
                       aria-hidden
                       className="size-4 shrink-0 text-muted-foreground"

@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
+  ArrowRight,
   Building2,
   Megaphone,
   RefreshCw,
@@ -11,7 +13,7 @@ import {
 } from "lucide-react";
 import { StatusBadge, type StatusTone } from "@/components/admin/StatusBadge";
 import { apiRequest } from "@/lib/api/client";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   NativeSelect,
   NativeSelectOption,
@@ -25,21 +27,32 @@ const ENTRY_STATUS_META: Record<string, { label: string; tone: StatusTone }> = {
 };
 
 type Room = { id: string; displayLabel: string; type: string; active: boolean };
-type Entry = {
+type WorklistOrder = {
+  orderId: string;
+  orderCode: string;
+  serviceName: string;
+  status: string;
+  paid: boolean;
+};
+
+export type ServiceRoomQueueEntry = {
   entryId: string;
   queueNumber: number | null;
   status: string;
   patient: { fullName: string | null };
+  orders?: WorklistOrder[];
 };
 
 export function ServiceRoomQueue({
   role,
+  onEntriesChange,
 }: {
   role: "laboratory" | "reception";
+  onEntriesChange?: (entries: ServiceRoomQueueEntry[]) => void;
 }) {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [roomId, setRoomId] = useState("");
-  const [entries, setEntries] = useState<Entry[]>([]);
+  const [entries, setEntries] = useState<ServiceRoomQueueEntry[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [roomsLoaded, setRoomsLoaded] = useState(false);
@@ -75,18 +88,20 @@ export function ServiceRoomQueue({
     async (signal?: AbortSignal) => {
       if (!roomId) return;
       try {
-        const result = await apiRequest<{ entries: Entry[] }>(
+        const result = await apiRequest<{ entries: ServiceRoomQueueEntry[] }>(
           `/api/v1/queue/rooms/${encodeURIComponent(roomId)}/service-worklist`,
           { signal },
         );
         if (!signal?.aborted) {
           setEntries(result.entries);
+          onEntriesChange?.(result.entries);
           setError("");
           setQueueLoaded(true);
         }
       } catch {
         if (!signal?.aborted) {
           setEntries([]);
+          onEntriesChange?.([]);
           setQueueLoaded(true);
           setError(
             "Không thể tải hàng đợi. Kiểm tra phân công phòng và thử lại.",
@@ -94,7 +109,7 @@ export function ServiceRoomQueue({
         }
       }
     },
-    [roomId],
+    [onEntriesChange, roomId],
   );
   useEffect(() => {
     const controller = new AbortController();
@@ -273,6 +288,9 @@ export function ServiceRoomQueue({
                 label: entry.status,
                 tone: "neutral" as StatusTone,
               };
+              const activeOrders = (entry.orders ?? []).filter(
+                (order) => order.paid && order.status !== "CANCELLED",
+              );
               return (
                 <div
                   key={entry.entryId}
@@ -294,20 +312,36 @@ export function ServiceRoomQueue({
                       </p>
                     </div>
                   </div>
-                  {role === "laboratory" && entry.status === "CALLED" && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() =>
-                        void action(
-                          `/api/v1/queue/entries/${encodeURIComponent(entry.entryId)}/absence`,
-                        )
-                      }
-                    >
-                      <UserX aria-hidden className="size-4" />
-                      Đánh dấu vắng
-                    </Button>
+                  {role === "laboratory" && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {activeOrders.map((order) => (
+                        <Link
+                          key={order.orderId}
+                          href={`/laboratory/orders/${encodeURIComponent(order.orderId)}?from=queue`}
+                          className={buttonVariants({ size: "sm" })}
+                        >
+                          {activeOrders.length === 1
+                            ? "Chi tiết chỉ định"
+                            : `Chi tiết: ${order.serviceName}`}
+                          <ArrowRight aria-hidden className="size-4" />
+                        </Link>
+                      ))}
+                      {entry.status === "CALLED" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() =>
+                            void action(
+                              `/api/v1/queue/entries/${encodeURIComponent(entry.entryId)}/absence`,
+                            )
+                          }
+                        >
+                          <UserX aria-hidden className="size-4" />
+                          Đánh dấu vắng
+                        </Button>
+                      )}
+                    </div>
                   )}
                 </div>
               );

@@ -1,4 +1,5 @@
 "use client";
+import { useEffect } from "react";
 import { CircleCheck, CircleX } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { cn } from "@/lib/utils";
@@ -21,13 +22,25 @@ import {
   useVisitWorkspace,
 } from "./VisitWorkspaceProvider";
 /** Điều kiện hoàn tất phần khám (BR-33) và nút bác sĩ kết thúc lượt (plan 261111-0208 A9). */
-export function ClosingScreen() {
+export function ClosingScreen({
+  embedded = false,
+}: { embedded?: boolean } = {}) {
   const workspace = useVisitWorkspace();
-  const { visitId, context } = workspace;
+  const { visitId, context, examinationRevision, ordersRevision } = workspace;
   const examination = useExamination(visitId);
   const orders = useOrders(visitId);
   const api = useDoctorExamApi();
   const demo = useDoctorDemoMode();
+
+  useEffect(() => {
+    if (examinationRevision > 0) examination.refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [examinationRevision]);
+
+  useEffect(() => {
+    if (ordersRevision > 0) orders.refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ordersRevision]);
   const closed = isVisitClosed(context?.status ?? null);
   // Bác sĩ kết thúc lượt khi đang khám hoặc chờ kết luận; lượt đã xong thì chỉ xem.
   const finishable =
@@ -54,10 +67,12 @@ export function ClosingScreen() {
   };
   return (
     <>
-      <PageHeader
-        title="Điều kiện hoàn tất phần khám"
-        description="Bác sĩ kiểm tra phần khám, rồi kết thúc lượt khám khi đủ điều kiện."
-      />
+      {!embedded ? (
+        <PageHeader
+          title="Điều kiện hoàn tất phần khám"
+          description="Bác sĩ kiểm tra phần khám, rồi kết thúc lượt khám khi đủ điều kiện."
+        />
+      ) : null}
       {examination.loading || orders.loading ? (
         <DoctorLoadState loading retry={() => undefined} />
       ) : (

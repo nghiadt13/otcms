@@ -16,8 +16,17 @@ const queue = vi.hoisted(() => ({
   reportCannotPerform: vi.fn(),
 }));
 const rooms = vi.hoisted(() => ({ listImagingRooms: vi.fn() }));
+const ingest = vi.hoisted(() => ({
+  listAssignedImagingUploadWork: vi.fn(),
+  startImagingAcquisition: vi.fn(),
+}));
+const push = vi.hoisted(() => vi.fn());
 vi.mock("../api/imagingQueueApi", () => queue);
 vi.mock("../api/imagingRoomApi", () => rooms);
+vi.mock("../api/imagingIngestApi", () => ingest);
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push }),
+}));
 
 const entry = (overrides: Record<string, unknown> = {}) => ({
   entryId: "e1",
@@ -109,7 +118,8 @@ it("marks a called patient absent and directs an absent patient to reception", a
     entries: [entry({ status: "CALLED" })],
   });
   render(<WorklistScreen />);
-  fireEvent.click(await screen.findByRole("button", { name: "Đánh dấu vắng" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Thao tác khác" }));
+  fireEvent.click(await screen.findByText("Đánh dấu vắng"));
   await waitFor(() =>
     expect(queue.markServiceEntryAbsent).toHaveBeenCalledWith("e1"),
   );
@@ -134,14 +144,45 @@ it("reports that a called patient's order cannot be performed with a reason", as
     entries: [entry({ status: "CALLED" })],
   });
   render(<WorklistScreen />);
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Không thực hiện được" }),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: "Thao tác khác" }));
+  fireEvent.click(await screen.findByText("Không thực hiện được"));
   fireEvent.change(screen.getByLabelText("Lý do không thực hiện được"), {
     target: { value: "Có kim loại" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }));
   await waitFor(() =>
     expect(queue.reportCannotPerform).toHaveBeenCalledWith("o1", "Có kim loại"),
+  );
+});
+
+it("starts imaging acquisition directly from a called worklist row", async () => {
+  queue.getServiceWorklist.mockResolvedValue({
+    roomId: "r1",
+    entries: [entry({ status: "CALLED" })],
+  });
+  ingest.listAssignedImagingUploadWork.mockResolvedValue({
+    items: [
+      {
+        requestId: "o1",
+        version: 3,
+        attemptId: null,
+        status: "PENDING",
+      },
+    ],
+  });
+  ingest.startImagingAcquisition.mockResolvedValue({});
+
+  render(<WorklistScreen />);
+  fireEvent.click(await screen.findByRole("button", { name: "Bắt đầu chụp" }));
+
+  await waitFor(() =>
+    expect(ingest.startImagingAcquisition).toHaveBeenCalledWith(
+      "o1",
+      3,
+      expect.any(String),
+    ),
+  );
+  await waitFor(() =>
+    expect(push).toHaveBeenCalledWith("/imaging/orders/o1/upload"),
   );
 });

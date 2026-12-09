@@ -634,7 +634,7 @@ test.describe("Luồng thanh toán chỉ định tại phòng bác sĩ & Luồng
 
     await page.goto(`doctor/visits/${VISIT_QR_ID}/paraclinical`);
     await expect(
-      page.getByRole("heading", { name: "Cận lâm sàng", exact: true }),
+      page.getByRole("heading", { name: "2. Chỉ định & Kết quả cận lâm sàng" }),
     ).toBeVisible();
 
     await page.getByRole("button", { name: /Chỉ định mới/i }).click();

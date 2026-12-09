@@ -45,17 +45,29 @@ async function searchFor(text: string) {
 }
 
 describe("StaffProfileManagement", () => {
-  it("hiện cột chính và dấu — cho vai trò không phải bác sĩ", async () => {
+  it("hiện cột chính, trạng thái Nội bộ và 2 nút Xem / Sửa trực tiếp cho vai trò không phải bác sĩ", async () => {
     render(<StaffProfileManagement />);
     await screen.findByText("BS. Lê Minh Quân", {}, TIMEOUT);
+    expect(
+      screen.getByRole("columnheader", { name: "Thao tác" }),
+    ).toBeInTheDocument();
     await searchFor("le.tan.hoa");
     const row = (await screen.findByText("Trần Thị Hoa", {}, TIMEOUT)).closest(
       "tr",
     )!;
     expect(within(row).getByText("Lễ tân")).toBeInTheDocument();
     expect(within(row).getByText("le.tan.hoa")).toBeInTheDocument();
-    expect(within(row).getByLabelText("Không áp dụng")).toHaveTextContent("—");
+    expect(within(row).getByText("Nội bộ")).toBeInTheDocument();
     expect(within(row).getByText("Đang hoạt động")).toBeInTheDocument();
+    expect(
+      within(row).getByRole("button", { name: "Xem" }),
+    ).toBeInTheDocument();
+    expect(
+      within(row).getByRole("button", { name: "Sửa" }),
+    ).toBeInTheDocument();
+    expect(
+      within(row).getByRole("button", { name: "Vô hiệu hóa" }),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /^Xóa/ }),
     ).not.toBeInTheDocument();

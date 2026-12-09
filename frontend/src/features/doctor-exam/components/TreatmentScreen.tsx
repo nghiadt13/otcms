@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { DoctorLoadState } from "./DoctorLoadState";
 import {
@@ -15,23 +16,44 @@ import { useVisitWorkspace } from "./VisitWorkspaceProvider";
 
 // Tab Điều trị: lời dặn & mốc tái khám dự kiến (UC42), đơn thuốc (UC43).
 
-export function TreatmentScreen() {
-  const { visitId, context } = useVisitWorkspace();
+export function TreatmentScreen({
+  embedded = false,
+}: { embedded?: boolean } = {}) {
+  const { visitId, context, examinationRevision } = useVisitWorkspace();
   const examination = useExamination(visitId);
   const advice = useAdvice(visitId);
   const prescription = usePrescription(visitId);
   const api = useDoctorExamApi();
   const closed = isVisitClosed(context?.status ?? null);
+
+  useEffect(() => {
+    if (examinationRevision > 0) {
+      examination.refresh();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [examinationRevision]);
+
   const loading = examination.loading || advice.loading || prescription.loading;
   const error = examination.error ?? advice.error ?? prescription.error;
   const noExamination = examination.data?.status === null;
 
   return (
     <>
-      <PageHeader
-        title="Điều trị và đơn thuốc"
-        description="Lời dặn sau khám, mốc ngày tái khám dự kiến và kê đơn điện tử cho bệnh nhân."
-      />
+      {embedded ? (
+        <div className="mb-4">
+          <h2 className="text-lg font-semibold tracking-tight">
+            3. Điều trị & Đơn thuốc điện tử
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Lời dặn sau khám, mốc tái khám dự kiến và kê đơn thuốc cho bệnh nhân.
+          </p>
+        </div>
+      ) : (
+        <PageHeader
+          title="Điều trị và đơn thuốc"
+          description="Lời dặn sau khám, mốc ngày tái khám dự kiến và kê đơn điện tử cho bệnh nhân."
+        />
+      )}
       {loading || error ? (
         <DoctorLoadState
           loading={loading}
