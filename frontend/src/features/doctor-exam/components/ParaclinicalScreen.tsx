@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardPlus } from "lucide-react";
+import { ClipboardPlus, QrCode } from "lucide-react";
 import { useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { doctorErrorMessage } from "../schema/doctorErrors";
 import type { ImagingResult, ParaclinicalOrder } from "../types/doctorExam";
 import { BackendGapNotice } from "./BackendGapNotice";
 import { CancelOrderDialog } from "./CancelOrderDialog";
+import { ClinicalOrderPaymentDialog } from "./ClinicalOrderPaymentDialog";
 import { ImagingFindingsDialog } from "./ImagingFindingsDialog";
 import { LabResultsPanel } from "./LabResultsPanel";
 import { OrderServicesSheet } from "./OrderServicesSheet";
@@ -33,6 +34,7 @@ export function ParaclinicalScreen() {
   const orders = useOrders(visitId);
   const catalog = useCatalog();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [cancelling, setCancelling] = useState<ParaclinicalOrder | null>(null);
   // Giữ bản chụp của chỉ định đang mở kết luận: tải lại danh sách làm `orders.data` trống trong
   // chốc lát, nếu chỉ giữ mã thì hộp thoại (và bản nháp đang gõ) biến mất.
@@ -44,6 +46,9 @@ export function ParaclinicalScreen() {
     orders.data ?? [],
     workspace.submittedOrders,
     workspace.completedFindings,
+  );
+  const hasUnpaidOrders = merged.some(
+    (order) => order.status === "PENDING_PAYMENT",
   );
   const focus = focused
     ? (merged.find((order) => order.id === focused.id) ?? focused)
@@ -63,13 +68,24 @@ export function ParaclinicalScreen() {
         title="Cận lâm sàng"
         description="Chỉ định chẩn đoán hình ảnh và xét nghiệm, theo dõi trạng thái, đọc ảnh và ghi kết luận."
         actions={
-          <Button
-            disabled={closed || !catalog.data}
-            onClick={() => setSheetOpen(true)}
-          >
-            <ClipboardPlus aria-hidden />
-            Chỉ định mới
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {!closed && hasUnpaidOrders ? (
+              <Button
+                variant="outline"
+                onClick={() => setPaymentDialogOpen(true)}
+              >
+                <QrCode aria-hidden />
+                Thanh toán chỉ định
+              </Button>
+            ) : null}
+            <Button
+              disabled={closed || !catalog.data}
+              onClick={() => setSheetOpen(true)}
+            >
+              <ClipboardPlus aria-hidden />
+              Chỉ định mới
+            </Button>
+          </div>
         }
       />
       <div className="space-y-8">
@@ -138,6 +154,18 @@ export function ParaclinicalScreen() {
           orders.refresh();
           // BE chuyển lượt sang chờ kết luận khi có chỉ định CĐHA: đọc lại ngữ cảnh để header đúng trạng thái.
           workspace.refresh();
+        }}
+      />
+      <ClinicalOrderPaymentDialog
+        key={`payment-dialog-${paymentDialogOpen ? "open" : "closed"}`}
+        open={paymentDialogOpen}
+        visitId={visitId}
+        onClose={() => {
+          setPaymentDialogOpen(false);
+          workspace.refresh();
+        }}
+        onCompleted={() => {
+          orders.refresh();
         }}
       />
       <CancelOrderDialog

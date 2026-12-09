@@ -112,10 +112,12 @@ describe("reception appointment list (live API)", () => {
     expect(screen.queryByText("Lê Thị Hạnh")).not.toBeInTheDocument();
     const row = screen.getByText("Phạm Quốc Bảo").closest("tr")!;
     fireEvent.click(within(row).getByRole("button", { name: "Chi tiết" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("Khám xương khớp")).toBeInTheDocument();
+    const detail = await screen.findByRole("region", {
+      name: "Chi tiết lịch hẹn",
+    });
+    expect(within(detail).getByText("Khám xương khớp")).toBeInTheDocument();
     expect(
-      within(dialog).queryByRole("button", { name: /hủy|đổi/i }),
+      within(detail).queryByRole("button", { name: /hủy|đổi/i }),
     ).not.toBeInTheDocument();
   });
 });

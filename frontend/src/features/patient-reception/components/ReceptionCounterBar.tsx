@@ -1,81 +1,40 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowRight, Headphones, Layers } from "lucide-react";
-import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
 
-export type CounterMode = "INTAKE" | "BILLING" | "HYBRID";
-export type IntakeLaneFilter = "ALL" | "PAID" | "UNPAID" | "CHECKED_IN";
+export type IntakeLaneFilter = "QUEUE" | "CHECKED_IN" | "PAID_QR";
 
-const STORAGE_MODE_KEY = "otcms:reception-counter-mode";
-
-function readStoredMode(): CounterMode {
-  if (typeof window === "undefined") return "INTAKE";
-  try {
-    const raw = window.localStorage.getItem(STORAGE_MODE_KEY) as CounterMode | null;
-    return raw === "INTAKE" || raw === "BILLING" || raw === "HYBRID" ? raw : "INTAKE";
-  } catch {
-    return "INTAKE";
-  }
-}
-
+/**
+ * Thanh điều phối quầy lễ tân theo mô hình 1 luồng gộp FIFO duy nhất:
+ * - Luồng chờ quầy: xếp xen kẽ FIFO giữa Đặt lịch chưa thanh toán phí khám + Thu phí chỉ định tiền mặt.
+ * - Bệnh nhân đã thanh toán phí khám đi thẳng quét QR; chỉ giữ tab phụ "Chờ quét QR · Đã TT" cho ca ngoại lệ.
+ */
 export function ReceptionCounterBar({
   assignedCounterLabel,
-  paidCount,
   unpaidCount,
+  cashClinicalCount,
   checkedInCount = 0,
-  clinicalBillingCount,
+  paidQrCount = 0,
   laneFilter,
   onLaneFilterChange,
-  onCallNextIntake,
+  onCallNext,
   busy = false,
 }: {
   assignedCounterLabel: string | null;
-  paidCount: number;
   unpaidCount: number;
+  cashClinicalCount: number;
   checkedInCount?: number;
-  clinicalBillingCount: number;
+  paidQrCount?: number;
   laneFilter: IntakeLaneFilter;
   onLaneFilterChange: (lane: IntakeLaneFilter) => void;
-  onCallNextIntake: () => void;
+  onCallNext: () => void;
   busy?: boolean;
 }) {
-  const router = useRouter();
-  const [mode, setMode] = useState<CounterMode>(readStoredMode);
-
-  function selectMode(next: CounterMode) {
-    setMode(next);
-    try {
-      window.localStorage.setItem(STORAGE_MODE_KEY, next);
-    } catch {
-      /* ignore storage errors */
-    }
-  }
-
-  const hasIntake = paidCount + unpaidCount > 0;
-  const canCallNext =
-    !busy &&
-    (mode === "INTAKE"
-      ? hasIntake
-      : mode === "BILLING"
-        ? clinicalBillingCount > 0
-        : hasIntake || clinicalBillingCount > 0);
-
-  function handleCallNext() {
-    if (mode === "BILLING") {
-      router.push("/reception/orders");
-      return;
-    }
-    if (mode === "HYBRID" && clinicalBillingCount > 0) {
-      router.push("/reception/orders");
-      return;
-    }
-    onCallNextIntake();
-  }
+  const counterQueueCount = unpaidCount + cashClinicalCount;
+  const canCallNext = !busy && counterQueueCount > 0;
 
   return (
     <section
@@ -89,22 +48,16 @@ export function ReceptionCounterBar({
           {assignedCounterLabel && (
             <Badge variant="secondary">{assignedCounterLabel}</Badge>
           )}
-          <NativeSelect
-            aria-label="Chế độ quầy"
-            value={mode}
-            onChange={(event) => selectMode(event.target.value as CounterMode)}
-          >
-            <option value="INTAKE">Chế độ: Tiếp nhận (A → B)</option>
-            <option value="BILLING">Chế độ: Thu phí chỉ định (C)</option>
-            <option value="HYBRID">Chế độ: Linh hoạt (C → A → B)</option>
-          </NativeSelect>
+          {/* <span className="text-xs text-muted-foreground">
+            Luồng gộp FIFO: Dịch vụ khám ({unpaidCount}) + Dịch vụ chỉ định ({cashClinicalCount})
+          </span> */}
         </div>
 
         <Button
           type="button"
           size="sm"
           disabled={!canCallNext}
-          onClick={handleCallNext}
+          onClick={onCallNext}
         >
           Gọi lượt tiếp theo
           <ArrowRight className="ml-1.5 size-4" aria-hidden="true" />
@@ -119,31 +72,12 @@ export function ReceptionCounterBar({
         <Button
           type="button"
           size="sm"
-          variant={laneFilter === "ALL" ? "secondary" : "outline"}
-          onClick={() => onLaneFilterChange("ALL")}
+          variant={laneFilter === "QUEUE" ? "secondary" : "outline"}
+          onClick={() => onLaneFilterChange("QUEUE")}
         >
-          Tất cả ({paidCount + unpaidCount})
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={laneFilter === "PAID" ? "secondary" : "outline"}
-          onClick={() => onLaneFilterChange("PAID")}
-        >
-          Hàng A · Đã thanh toán
+          Luồng chờ quầy
           <Badge variant="secondary" className="ml-1.5">
-            {paidCount}
-          </Badge>
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={laneFilter === "UNPAID" ? "secondary" : "outline"}
-          onClick={() => onLaneFilterChange("UNPAID")}
-        >
-          Hàng B · Chưa thanh toán
-          <Badge variant="secondary" className="ml-1.5">
-            {unpaidCount}
+            {counterQueueCount}
           </Badge>
         </Button>
         <Button
@@ -160,14 +94,22 @@ export function ReceptionCounterBar({
         <Button
           type="button"
           size="sm"
+          variant={laneFilter === "PAID_QR" ? "secondary" : "outline"}
+          onClick={() => onLaneFilterChange("PAID_QR")}
+        >
+          Chờ quét QR · Đã TT
+          <Badge variant="secondary" className="ml-1.5">
+            {paidQrCount}
+          </Badge>
+        </Button>
+        <Button
+          type="button"
+          size="sm"
           variant="outline"
           nativeButton={false}
           render={<Link href="/reception/orders" />}
         >
-          Hàng C · Thu phí chỉ định
-          <Badge variant="secondary" className="ml-1.5">
-            {clinicalBillingCount}
-          </Badge>
+          Tra cứu tất cả chỉ định
         </Button>
       </div>
     </section>

@@ -28,8 +28,10 @@ public interface AppointmentRescheduleRepository extends JpaRepository<Appointme
 
     @Modifying
     @Query(value = """
-            update appointments set doctor_profile_id = :doctorId, start_time = :start, end_time = :end, updated_at = :updated
-            where id = :id and status = 'CONFIRMED'
+            update appointments
+            set doctor_profile_id = :doctorId, start_time = :start, end_time = :end,
+                status = 'CONFIRMED', visit_id = null, updated_at = :updated
+            where id = :id and status in ('CONFIRMED', 'NO_SHOW', 'CHECKED_IN', 'IN_PROGRESS')
             """, nativeQuery = true)
     int updateSchedule(@Param("id") UUID id, @Param("doctorId") UUID doctorId, @Param("start") Timestamp start,
             @Param("end") Timestamp end, @Param("updated") Timestamp updated);

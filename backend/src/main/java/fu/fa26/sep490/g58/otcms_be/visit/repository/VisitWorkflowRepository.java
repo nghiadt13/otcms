@@ -85,6 +85,22 @@ public class VisitWorkflowRepository {
                 .setParameter("now", Timestamp.from(now)).setParameter("visitId", visitId).executeUpdate();
     }
 
+    public boolean closeReschedulableVisit(ScheduledCarePersistenceData command) {
+        Number changed = (Number) entityManager.createNativeQuery("""
+                update visits v set status = 'CLOSED', updated_at = :now
+                where v.id = :visitId and v.originating_appointment_id = :appointmentId and v.patient_profile_id = :patientId
+                  and v.source = 'SCHEDULED' and v.status = 'OPEN'
+                  and not exists (select 1 from visit_assignments c where c.visit_id = v.id and c.status = 'COMPLETED')
+                """).setParameter("now", Timestamp.from(command.occurredAt())).setParameter("visitId", command.visitId())
+                .setParameter("appointmentId", command.appointmentId()).setParameter("patientId", command.patientProfileId()).executeUpdate();
+        return changed.intValue() == 1;
+    }
+
+    public void releaseActiveOrReservedCare(UUID visitId, Instant now) {
+        entityManager.createNativeQuery("update visit_assignments set status = 'RELEASED', released_at = :now where visit_id = :visitId and status in ('RESERVED', 'IN_PROGRESS')")
+                .setParameter("now", Timestamp.from(now)).setParameter("visitId", visitId).executeUpdate();
+    }
+
     public UUID findActiveAssignment(UUID visitId, UUID doctorId) {
         return (UUID) entityManager.createNativeQuery("select id from visit_assignments where visit_id = :visitId and doctor_profile_id = :doctorId and status = 'IN_PROGRESS' order by assigned_at desc, id desc limit 1")
                 .setParameter("visitId", visitId).setParameter("doctorId", doctorId).getSingleResult();

@@ -49,13 +49,6 @@ export const receptionNavigation = [
     group: "Tiếp nhận",
   },
   {
-    section: "shift-requests",
-    title: "Báo nghỉ / báo bận",
-    description: "Gửi yêu cầu và theo dõi quyết định của quản trị viên.",
-    icon: CalendarClock,
-    group: "Cá nhân",
-  },
-  {
     section: "queues",
     title: "Hàng đợi phòng",
     description: "Gọi bệnh nhân, xử lý vắng mặt và điều phối hàng đợi.",
@@ -113,6 +106,13 @@ export const receptionNavigation = [
     description: "Tra cứu dịch vụ và giá hiện tại để hướng dẫn bệnh nhân.",
     icon: Search,
     group: "Tra cứu",
+  },
+  {
+    section: "shift-requests",
+    title: "Báo nghỉ / báo bận",
+    description: "Gửi yêu cầu và theo dõi quyết định của quản trị viên.",
+    icon: CalendarClock,
+    group: "Cá nhân",
   },
   {
     section: "notifications",

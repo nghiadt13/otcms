@@ -1,7 +1,7 @@
 "use client";
 
 import { Building2, FlaskConical } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { RefreshButton } from "@/components/RefreshButton";
 import { ServiceRoomQueue } from "@/components/ServiceRoomQueue";
@@ -42,10 +42,26 @@ const REFRESH_MS = 15_000;
  * Mỗi phòng có hai hàng: khám và đọc kết quả; Gọi tiếp để BE chọn hàng. Lượt chờ thu phí nằm riêng để
  * lễ tân thu tiếp. Thứ tự hàng và trạng thái lấy từ BE.
  */
-export function QueueScreen() {
+export type QueueRescheduleDialogProps = {
+  appointmentId: string;
+  currentDoctorId?: string | null;
+  open: boolean;
+  onClose: () => void;
+  onChanged: () => void;
+};
+
+export function QueueScreen({
+  RescheduleDialog,
+}: {
+  RescheduleDialog?: ComponentType<QueueRescheduleDialogProps>;
+} = {}) {
   const [items, setItems] = useState<ExamQueueItem[]>([]);
   const [roomId, setRoomId] = useState<string | null>(null);
   const [transferring, setTransferring] = useState<RoomQueueEntry | null>(null);
+  const [rescheduling, setRescheduling] = useState<{
+    appointmentId: string;
+    doctorProfileId: string | null;
+  } | null>(null);
   const [entries, setEntries] = useState<RoomQueueEntry[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -293,6 +309,18 @@ export function QueueScreen() {
                     }
                     onReturn={setReturning}
                     onTransferDoctor={setTransferring}
+                    onRescheduleAppointment={
+                      RescheduleDialog
+                        ? (entry) => {
+                            const item = itemOf(entry.visitId);
+                            if (!item?.appointmentId) return;
+                            setRescheduling({
+                              appointmentId: item.appointmentId,
+                              doctorProfileId: item.doctorProfileId ?? null,
+                            });
+                          }
+                        : undefined
+                    }
                   />
                 </section>
               ) : null}
@@ -361,6 +389,18 @@ export function QueueScreen() {
             void load();
           }}
           onFailed={() => void load()}
+        />
+      )}
+      {rescheduling && RescheduleDialog && (
+        <RescheduleDialog
+          appointmentId={rescheduling.appointmentId}
+          currentDoctorId={rescheduling.doctorProfileId}
+          open
+          onClose={() => setRescheduling(null)}
+          onChanged={() => {
+            setRescheduling(null);
+            void load();
+          }}
         />
       )}
     </>

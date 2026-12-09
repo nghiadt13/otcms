@@ -42,10 +42,18 @@ export function RescheduleAppointmentDialog({
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-  // Ngày quá khứ (gõ tay, bỏ qua thuộc tính min) không tải khung giờ và báo lỗi dưới ô.
-  const pastDate = date !== "" && date < todayIsoDate();
+  const today = todayIsoDate();
+  const maxDate = (() => {
+    const [y, m, d] = today.split("-").map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + 7));
+    return dt.toISOString().slice(0, 10);
+  })();
+  // Ngày quá khứ hoặc vượt quá 7 ngày không tải khung giờ và báo lỗi dưới ô.
+  const pastDate = date !== "" && date < today;
+  const tooFarDate = date !== "" && date > maxDate;
+  const invalidDate = pastDate || tooFarDate;
   useEffect(() => {
-    if (!open || !date || date < todayIsoDate()) return;
+    if (!open || !date || invalidDate) return;
     const controller = new AbortController();
     loadSlots(date, controller.signal)
       .then((items) => {
@@ -56,12 +64,12 @@ export function RescheduleAppointmentDialog({
         if (!controller.signal.aborted) setError(messageFromError(cause));
       });
     return () => controller.abort();
-  }, [open, date, loadSlots]);
+  }, [open, date, invalidDate, loadSlots]);
   async function submit() {
     const slot = slots?.find(
       (item) => `${item.doctorId}|${item.startTime}` === selection,
     );
-    if (!slot || pastDate || (requireReason && !reason.trim())) return;
+    if (!slot || invalidDate || (requireReason && !reason.trim())) return;
     setPending(true);
     try {
       await onConfirm(slot, reason.trim());
@@ -84,7 +92,7 @@ export function RescheduleAppointmentDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Đổi giờ hẹn</DialogTitle>
+          <DialogTitle>Đổi lịch hẹn</DialogTitle>
           <DialogDescription>
             {requireReason
               ? "Chọn giờ và bác sĩ còn trống, rồi nhập lý do."
@@ -95,7 +103,8 @@ export function RescheduleAppointmentDialog({
           Ngày khám
           <Input
             type="date"
-            min={todayIsoDate()}
+            min={today}
+            max={maxDate}
             value={date}
             onChange={(e) => {
               setDate(e.target.value);
@@ -106,6 +115,10 @@ export function RescheduleAppointmentDialog({
         </label>
         {pastDate ? (
           <p role="alert">Chọn ngày từ hôm nay.</p>
+        ) : tooFarDate ? (
+          <p role="alert">
+            Chỉ hỗ trợ dời lịch trong phạm vi tối đa 7 ngày kể từ hôm nay.
+          </p>
         ) : error ? (
           <p role="alert">{error}</p>
         ) : !slots ? (
@@ -150,7 +163,7 @@ export function RescheduleAppointmentDialog({
           <Button
             disabled={
               pending ||
-              pastDate ||
+              invalidDate ||
               !selection ||
               (requireReason && !reason.trim())
             }

@@ -88,6 +88,20 @@ public interface AppointmentQueryRepository extends JpaRepository<AppointmentJpa
             }
             if (filter.doctorId() != null) predicates.add(builder.equal(root.get("doctorProfileId"), filter.doctorId()));
             if (filter.patientProfileId() != null) predicates.add(builder.equal(root.get("patientProfileId"), filter.patientProfileId()));
+            boolean hasPatientIds = filter.matchingPatientIds() != null && !filter.matchingPatientIds().isEmpty();
+            boolean hasCodePrefix = filter.appointmentCodePrefix() != null && !filter.appointmentCodePrefix().isBlank();
+            if (hasPatientIds || hasCodePrefix) {
+                var keywordBranches = new ArrayList<Predicate>();
+                if (hasPatientIds) {
+                    keywordBranches.add(root.get("patientProfileId").in(filter.matchingPatientIds()));
+                }
+                if (hasCodePrefix) {
+                    keywordBranches.add(builder.like(
+                            builder.lower(root.get("id").as(String.class)),
+                            filter.appointmentCodePrefix().toLowerCase(java.util.Locale.ROOT) + "%"));
+                }
+                predicates.add(builder.or(keywordBranches.toArray(Predicate[]::new)));
+            }
             return builder.and(predicates.toArray(Predicate[]::new));
         };
     }

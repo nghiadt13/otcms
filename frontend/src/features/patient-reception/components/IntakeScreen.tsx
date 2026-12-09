@@ -8,6 +8,13 @@ import { RefreshButton } from "@/components/RefreshButton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/apiError";
+import {
+  getClinicalVisitOrderPaymentItems,
+  type BillingInvoice,
+  type ClinicalVisitOrderPaymentItems,
+  type PayOsPaymentAttempt,
+} from "@/lib/api/billingApi";
+import { formatVisitDisplayId } from "@/lib/format/visitDisplayId";
 import { messageFromError } from "@/lib/messages/appMessages";
 import {
   claimNextReceptionAppointment,
@@ -17,6 +24,7 @@ import {
   listReceptionAppointments,
   listReceptionArrivals,
   releaseReceptionAppointmentClaim,
+  type ClinicalOrderingRound,
   type ReceptionAppointment,
   type ReceptionArrival,
   type ReceptionCounterClaim,
@@ -27,7 +35,9 @@ import {
   receptionStatusValue,
 } from "../schema/intakeAppointmentStatus";
 import { CheckInDialog } from "./CheckInDialog";
+import { CounterPaymentForm } from "./CounterPaymentForm";
 import { IntakeAppointmentDetail } from "./IntakeAppointmentDetail";
+import { PaymentReceiptDialog } from "./PaymentReceiptDialog";
 import { ReceptionArrivalQr } from "./ReceptionArrivalQr";
 import {
   ReceptionCounterBar,
@@ -35,6 +45,7 @@ import {
 } from "./ReceptionCounterBar";
 import {
   dateText,
+  money,
   PatientName,
   RouteLink,
   Status,
@@ -45,18 +56,121 @@ import {
 
 const CHECKED_IN_STATUSES = new Set(["CHECKED_IN", "IN_PROGRESS", "COMPLETED"]);
 
-type CheckInTarget = { patientId?: string; appointmentId?: string; patientCode?: string | null };
+type CheckInTarget = {
+  patientId?: string;
+  appointmentId?: string;
+  patientCode?: string | null;
+};
 
-/** Màn tiếp nhận hôm nay: lịch hẹn trong ngày, trạng thái đến và điểm mở hộp thoại tiếp nhận. */
+type CashClinicalVisit = {
+  visitId: string;
+  patientProfileId: string;
+  patientName: string;
+  queuedAt: string;
+  queuedAtMs: number;
+  unpaidOrderCount: number;
+  amountDue: number;
+  serviceSummary: string;
+};
+
+type UnifiedCounterItem =
+  | {
+      kind: "UNPAID_APPOINTMENT";
+      targetId: string;
+      hasActiveQueueTime: boolean;
+      queuedAtMs: number;
+      appointment: ReceptionAppointment;
+    }
+  | {
+      kind: "CASH_CLINICAL_ORDER";
+      targetId: string;
+      hasActiveQueueTime: true;
+      queuedAtMs: number;
+      clinical: CashClinicalVisit;
+    };
+
+type VisitCashPaymentModal = {
+  visitId: string;
+  patientName: string;
+  invoice: BillingInvoice;
+  blockedReason: string | null;
+  resumableAttempt: PayOsPaymentAttempt | null;
+  resumableItemIds: string[];
+};
+
+function buildCashClinicalVisits(
+  rounds: ClinicalOrderingRound[],
+): CashClinicalVisit[] {
+  const byVisit = new Map<string, ClinicalOrderingRound[]>();
+  for (const round of rounds) {
+    const list = byVisit.get(round.visitId) ?? [];
+    list.push(round);
+    byVisit.set(round.visitId, list);
+  }
+  const entries: CashClinicalVisit[] = [];
+  for (const [visitId, visitRounds] of byVisit.entries()) {
+    const unpaidOrders = visitRounds.flatMap((round) =>
+      round.orders.filter(
+        (order) =>
+          order.orderStatus !== "CANCELLED" && order.paymentStatus !== "PAID",
+      ),
+    );
+    if (unpaidOrders.length === 0) continue;
+
+    // Chỉ xếp số thứ tự ở quầy lễ tân khi bác sĩ đã bấm xác nhận "Ra quầy trả tiền mặt".
+    const queuedTimestamps = visitRounds
+      .filter((round) =>
+        round.orders.some(
+          (order) =>
+            order.orderStatus !== "CANCELLED" && order.paymentStatus !== "PAID",
+        ),
+      )
+      .map((round) => round.cashCounterQueuedAt)
+      .filter((value): value is string => Boolean(value))
+      .map((iso) => ({ iso, ms: Date.parse(iso) }))
+      .filter((entry) => Number.isFinite(entry.ms))
+      .sort((a, b) => a.ms - b.ms);
+
+    if (queuedTimestamps.length === 0) continue;
+
+    const first = visitRounds[0];
+    const names = unpaidOrders.map((order) => order.serviceName);
+    const serviceSummary =
+      names.length <= 2
+        ? names.join(", ")
+        : `${names.slice(0, 2).join(", ")} +${names.length - 2}`;
+
+    entries.push({
+      visitId,
+      patientProfileId: first.patientProfileId,
+      patientName: first.patientName ?? "Chưa có tên bệnh nhân",
+      queuedAt: queuedTimestamps[0].iso,
+      queuedAtMs: queuedTimestamps[0].ms,
+      unpaidOrderCount: unpaidOrders.length,
+      amountDue: unpaidOrders.reduce(
+        (sum, order) => sum + (order.priceSnapshot ?? 0),
+        0,
+      ),
+      serviceSummary,
+    });
+  }
+  return entries;
+}
+
+/** Màn tiếp nhận hôm nay: 1 luồng gộp FIFO (Chưa TT phí khám + Thu phí chỉ định tiền mặt) & tab phụ hỗ trợ. */
 export function IntakeScreen() {
   const params = useSearchParams();
   const [search, setSearch] = useState("");
-  const [laneFilter, setLaneFilter] = useState<IntakeLaneFilter>("ALL");
+  const [laneFilter, setLaneFilter] = useState<IntakeLaneFilter>("QUEUE");
   const [appointments, setAppointments] = useState<ReceptionAppointment[]>([]);
   const [arrivals, setArrivals] = useState<ReceptionArrival[]>([]);
-  const [clinicalBillingCount, setClinicalBillingCount] = useState(0);
+  const [clinicalRounds, setClinicalRounds] = useState<ClinicalOrderingRound[]>(
+    [],
+  );
   const [currentAccountId, setCurrentAccountId] = useState<string>("");
-  const [assignedCounterLabel, setAssignedCounterLabel] = useState<string | null>(null);
+  const [assignedCounterLabel, setAssignedCounterLabel] = useState<
+    string | null
+  >(null);
   const [activeClaims, setActiveClaims] = useState<ReceptionCounterClaim[]>([]);
   const [claiming, setClaiming] = useState(false);
   const [claimNotice, setClaimNotice] = useState("");
@@ -68,30 +182,35 @@ export function IntakeScreen() {
         }
       : null,
   );
+  const [cashPayment, setCashPayment] = useState<VisitCashPaymentModal | null>(
+    null,
+  );
+  const [receiptPaymentId, setReceiptPaymentId] = useState<string | null>(null);
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Ho_Chi_Minh",
   }).format(new Date());
   const [error, setError] = useState("");
   const [qrOpen, setQrOpen] = useState(false);
   const [detail, setDetail] = useState<ReceptionAppointment | null>(null);
+
   const reload = useCallback(async () => {
-    const [appointmentsResult, arrivalsResult, clinicalResult, counterStateResult] =
-      await Promise.allSettled([
-        listReceptionAppointments({ from: today, to: today }),
-        listReceptionArrivals({ date: today }),
-        listClinicalOrderingRounds(0),
-        getReceptionCounterClaimsState(),
-      ]);
+    const [
+      appointmentsResult,
+      arrivalsResult,
+      clinicalResult,
+      counterStateResult,
+    ] = await Promise.allSettled([
+      listReceptionAppointments({ from: today, to: today }),
+      listReceptionArrivals({ date: today }),
+      listClinicalOrderingRounds(0, undefined, 50),
+      getReceptionCounterClaimsState(),
+    ]);
     if (appointmentsResult.status === "fulfilled")
       setAppointments(appointmentsResult.value.items);
     if (arrivalsResult.status === "fulfilled")
       setArrivals(arrivalsResult.value.items);
-    if (clinicalResult.status === "fulfilled") {
-      const unpaidRounds = clinicalResult.value.items.filter((round) =>
-        round.orders.some((order) => order.paymentStatus !== "PAID"),
-      ).length;
-      setClinicalBillingCount(unpaidRounds);
-    }
+    if (clinicalResult.status === "fulfilled")
+      setClinicalRounds(clinicalResult.value.items);
     if (counterStateResult.status === "fulfilled") {
       const state = counterStateResult.value;
       setCurrentAccountId(state.currentAccountId);
@@ -103,6 +222,7 @@ export function IntakeScreen() {
     );
     setError(failed ? messageFromError(failed.reason) : "");
   }, [today]);
+
   useEffect(() => {
     const initialLoad = window.setTimeout(() => void reload(), 0);
     const interval = window.setInterval(() => void reload(), 10_000);
@@ -111,6 +231,7 @@ export function IntakeScreen() {
       window.clearInterval(interval);
     };
   }, [reload]);
+
   const arrivalTimeByAppointmentId = new Map<string, number>();
   for (const arrival of arrivals) {
     const timestamp = Date.parse(arrival.arrivedAt);
@@ -121,10 +242,15 @@ export function IntakeScreen() {
       }
     }
   }
+
   const orderedAppointments = [...appointments].sort((a, b) => {
     const aArrived = arrivalTimeByAppointmentId.get(a.id);
     const bArrived = arrivalTimeByAppointmentId.get(b.id);
-    if (aArrived !== undefined && bArrived !== undefined && aArrived !== bArrived) {
+    if (
+      aArrived !== undefined &&
+      bArrived !== undefined &&
+      aArrived !== bArrived
+    ) {
       return aArrived - bArrived;
     }
     if (aArrived !== undefined && bArrived === undefined) return -1;
@@ -133,6 +259,7 @@ export function IntakeScreen() {
     if (Number.isFinite(startDiff) && startDiff !== 0) return startDiff;
     return a.id.localeCompare(b.id);
   });
+
   const pendingCheckIn = orderedAppointments.filter(
     (appointment) =>
       effectiveReceptionStatus(
@@ -141,10 +268,10 @@ export function IntakeScreen() {
         appointment.examFeePaid,
       ) === "CONFIRMED",
   );
-  const paidLaneItems = pendingCheckIn.filter(
+  const paidQrAppointments = pendingCheckIn.filter(
     (appointment) => appointment.examFeePaid === true,
   );
-  const unpaidLaneItems = pendingCheckIn.filter(
+  const unpaidAppointments = pendingCheckIn.filter(
     (appointment) => appointment.examFeePaid !== true,
   );
   const checkedInItems = orderedAppointments.filter((appointment) =>
@@ -156,28 +283,77 @@ export function IntakeScreen() {
       ),
     ),
   );
-  const visible = orderedAppointments.filter((item) => {
-    const status = effectiveReceptionStatus(
-      item.status,
-      item.startTime,
-      item.examFeePaid,
-    );
-    if (laneFilter === "CHECKED_IN") {
-      if (!CHECKED_IN_STATUSES.has(status)) return false;
-    } else if (laneFilter === "PAID") {
-      if (status !== "CONFIRMED" || item.examFeePaid !== true) return false;
-    } else if (laneFilter === "UNPAID") {
-      if (status !== "CONFIRMED" || item.examFeePaid === true) return false;
-    } else if (status !== "CONFIRMED" && status !== "NO_SHOW") {
-      return false;
+
+  const cashClinicalVisits = buildCashClinicalVisits(clinicalRounds);
+
+  // Luồng gộp FIFO duy nhất: xếp xen kẽ Đặt lịch chưa thanh toán phí khám + Thu phí chỉ định tiền mặt.
+  const unifiedQueue: UnifiedCounterItem[] = [
+    ...unpaidAppointments.map((appointment): UnifiedCounterItem => {
+      const arrivedMs = arrivalTimeByAppointmentId.get(appointment.id);
+      const startMs = Date.parse(appointment.startTime);
+      return {
+        kind: "UNPAID_APPOINTMENT",
+        targetId: appointment.id,
+        hasActiveQueueTime: arrivedMs !== undefined,
+        queuedAtMs:
+          arrivedMs !== undefined
+            ? arrivedMs
+            : Number.isFinite(startMs)
+              ? startMs
+              : Number.MAX_SAFE_INTEGER,
+        appointment,
+      };
+    }),
+    ...cashClinicalVisits.map(
+      (clinical): UnifiedCounterItem => ({
+        kind: "CASH_CLINICAL_ORDER",
+        targetId: clinical.visitId,
+        hasActiveQueueTime: true,
+        queuedAtMs: clinical.queuedAtMs,
+        clinical,
+      }),
+    ),
+  ].sort((a, b) => {
+    if (a.hasActiveQueueTime !== b.hasActiveQueueTime) {
+      return a.hasActiveQueueTime ? -1 : 1;
     }
-    if (!search) return true;
-    return [item.patientName, item.patientProfileId]
+    if (a.queuedAtMs !== b.queuedAtMs) {
+      return a.queuedAtMs - b.queuedAtMs;
+    }
+    return a.targetId.localeCompare(b.targetId);
+  });
+
+  const normalizedSearch = search.trim().toLocaleLowerCase();
+  const matchesSearch = (values: (string | null | undefined)[]) =>
+    !normalizedSearch ||
+    values
       .filter((value): value is string => Boolean(value))
       .some((value) =>
-        value.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+        value.toLocaleLowerCase().includes(normalizedSearch),
       );
-  });
+
+  const visibleQueue = unifiedQueue
+    .map((entry, index) => ({ entry, queueNumber: index + 1 }))
+    .filter(({ entry }) =>
+      entry.kind === "UNPAID_APPOINTMENT"
+        ? matchesSearch([
+            entry.appointment.patientName,
+            entry.appointment.patientProfileId,
+            entry.appointment.patientCode,
+          ])
+        : matchesSearch([
+            entry.clinical.patientName,
+            entry.clinical.patientProfileId,
+            entry.clinical.visitId,
+          ]),
+    );
+
+  const visibleSecondaryAppointments = (
+    laneFilter === "CHECKED_IN" ? checkedInItems : paidQrAppointments
+  ).filter((item) =>
+    matchesSearch([item.patientName, item.patientProfileId, item.patientCode]),
+  );
+
   const notCheckedInCount = pendingCheckIn.length;
   const appointmentCount = appointments.filter((item) =>
     DAILY_RECEPTION_STATUSES.has(
@@ -185,38 +361,80 @@ export function IntakeScreen() {
     ),
   ).length;
 
-  function claimOf(appointmentId: string): ReceptionCounterClaim | undefined {
-    return activeClaims.find((c) => c.appointmentId === appointmentId);
+  function claimOf(targetId: string): ReceptionCounterClaim | undefined {
+    return activeClaims.find((c) => c.appointmentId === targetId);
   }
 
-  async function callNextIntake() {
-    const orderedCandidates =
-      laneFilter === "PAID"
-        ? paidLaneItems
-        : laneFilter === "UNPAID"
-          ? unpaidLaneItems
-          : [...paidLaneItems, ...unpaidLaneItems];
-    if (orderedCandidates.length === 0) return;
+  async function loadCashPaymentModal(clinical: CashClinicalVisit) {
+    const preview: ClinicalVisitOrderPaymentItems =
+      await getClinicalVisitOrderPaymentItems(clinical.visitId);
+    const total = preview.items.reduce((sum, item) => sum + item.lineTotal, 0);
+    setCashPayment({
+      visitId: clinical.visitId,
+      patientName: clinical.patientName,
+      blockedReason: preview.blockedReason,
+      resumableAttempt: preview.resumableAttempt,
+      resumableItemIds: preview.resumableItemIds,
+      invoice: {
+        id: clinical.visitId,
+        invoiceNumber: "Lượt khám " + formatVisitDisplayId(clinical.visitId),
+        appointmentId: null,
+        visitId: clinical.visitId,
+        status: "OPEN",
+        totalAmount: total,
+        paidAmount: 0,
+        outstandingBalance: total,
+        issuedAt: new Date().toISOString(),
+        items: preview.items.map((item, index) => ({
+          id: item.itemId,
+          lineNumber: index + 1,
+          serviceId: null,
+          description:
+            item.serviceName +
+            " · " +
+            (item.serviceType === "IMAGING" ? "CĐHA" : "Xét nghiệm") +
+            " · Đợt " +
+            item.roundNumber,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          lineTotal: item.lineTotal,
+          status: item.status,
+        })),
+      },
+    });
+  }
+
+  async function callNextFromQueue() {
+    if (unifiedQueue.length === 0) return;
     setClaimNotice("");
     setClaiming(true);
     try {
       const granted = await claimNextReceptionAppointment(
-        orderedCandidates.map((item) => item.id),
+        unifiedQueue.map((item) => item.targetId),
       );
       if (!granted) {
         setClaimNotice("Các hồ sơ đang chờ hiện đã có quầy khác tiếp nhận.");
         void reload();
         return;
       }
-      const picked = orderedCandidates.find(
-        (item) => item.id === granted.appointmentId,
+      const picked = unifiedQueue.find(
+        (item) => item.targetId === granted.appointmentId,
       );
-      if (picked) {
+      if (picked?.kind === "UNPAID_APPOINTMENT") {
         setCheckIn({
-          patientId: picked.patientProfileId,
-          appointmentId: picked.id,
-          patientCode: picked.patientCode,
+          patientId: picked.appointment.patientProfileId,
+          appointmentId: picked.appointment.id,
+          patientCode: picked.appointment.patientCode,
         });
+      } else if (picked?.kind === "CASH_CLINICAL_ORDER") {
+        try {
+          await loadCashPaymentModal(picked.clinical);
+        } catch (cause) {
+          void releaseReceptionAppointmentClaim(picked.targetId).catch(
+            () => {},
+          );
+          setClaimNotice(messageFromError(cause));
+        }
       }
       void reload();
     } catch (cause) {
@@ -247,9 +465,42 @@ export function IntakeScreen() {
       void reload();
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409) {
-        const body = cause.body as { conflictMessage?: string } | null;
         setClaimNotice(
-          body?.conflictMessage ?? "Hồ sơ đang được xử lý tại một quầy khác.",
+          cause.message || "Hồ sơ đang được xử lý tại một quầy khác.",
+        );
+        void reload();
+      } else {
+        setClaimNotice(messageFromError(cause));
+      }
+    } finally {
+      setClaiming(false);
+    }
+  }
+
+  async function openClinicalCashPayment(clinical: CashClinicalVisit) {
+    setClaimNotice("");
+    setClaiming(true);
+    try {
+      const result = await claimReceptionAppointment(clinical.visitId);
+      if (!result.claimed) {
+        setClaimNotice(
+          result.conflictMessage ??
+            "Hồ sơ đang được xử lý tại một quầy khác.",
+        );
+        void reload();
+        return;
+      }
+      try {
+        await loadCashPaymentModal(clinical);
+      } catch (cause) {
+        void releaseReceptionAppointmentClaim(clinical.visitId).catch(() => {});
+        setClaimNotice(messageFromError(cause));
+      }
+      void reload();
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 409) {
+        setClaimNotice(
+          cause.message || "Hồ sơ đang được xử lý tại một quầy khác.",
         );
         void reload();
       } else {
@@ -265,6 +516,16 @@ export function IntakeScreen() {
     setCheckIn(null);
     if (closingAppointmentId) {
       void releaseReceptionAppointmentClaim(closingAppointmentId)
+        .catch(() => {})
+        .finally(() => void reload());
+    }
+  }
+
+  function closeCashPayment() {
+    const closingVisitId = cashPayment?.visitId;
+    setCashPayment(null);
+    if (closingVisitId) {
+      void releaseReceptionAppointmentClaim(closingVisitId)
         .catch(() => {})
         .finally(() => void reload());
     }
@@ -292,7 +553,7 @@ export function IntakeScreen() {
     <>
       <PageHeader
         title="Tiếp nhận bệnh nhân"
-        description="Theo dõi lịch hẹn và trạng thái QR check-in hôm nay; hỗ trợ tiếp nhận tại quầy khi cần."
+        description="Luồng gộp FIFO tại quầy cho bệnh nhân chưa thanh toán phí khám và thu tiền mặt chỉ định cận lâm sàng."
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <RefreshButton onClick={() => void reload()} />
@@ -311,13 +572,13 @@ export function IntakeScreen() {
       />
       <ReceptionCounterBar
         assignedCounterLabel={assignedCounterLabel}
-        paidCount={paidLaneItems.length}
-        unpaidCount={unpaidLaneItems.length}
+        unpaidCount={unpaidAppointments.length}
+        cashClinicalCount={cashClinicalVisits.length}
         checkedInCount={checkedInItems.length}
-        clinicalBillingCount={clinicalBillingCount}
+        paidQrCount={paidQrAppointments.length}
         laneFilter={laneFilter}
         onLaneFilterChange={setLaneFilter}
-        onCallNextIntake={() => void callNextIntake()}
+        onCallNext={() => void callNextFromQueue()}
         busy={claiming}
       />
       {claimNotice && (
@@ -352,125 +613,287 @@ export function IntakeScreen() {
           {error}
         </p>
       )}
-      <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b text-left">
-              <th className="p-3">STT</th>
-              <th className="p-3">Giờ hẹn</th>
-              <th className="p-3">Bệnh nhân</th>
-              <th className="p-3">Bác sĩ</th>
-              <th className="p-3">Phí khám</th>
-              <th className="p-3">Trạng thái</th>
-              <th className="p-3">Check-in</th>
-              <th className="p-3">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((appointment) => (
-              <tr key={appointment.id} className="border-b last:border-0">
-                <td className="p-3 font-semibold tabular-nums text-foreground">
-                  {appointment.receptionQueueNumber != null
-                    ? `#${appointment.receptionQueueNumber}`
-                    : "—"}
-                </td>
-                <td className="p-3">{timeText(appointment.startTime)}</td>
-                <td className="p-3">
-                  <PatientName
-                    name={appointment.patientName ?? "Chưa có tên bệnh nhân"}
-                    code={appointment.patientCode ?? ""}
-                  />
-                </td>
-                <td className="p-3">
-                  {appointment.doctorDisplayName ?? "Chưa phân bác sĩ"}
-                </td>
-                <td className="p-3">
-                  {appointment.examFeePaid === true
-                    ? "Đã thanh toán"
-                    : appointment.examFeePaid === false
-                      ? "Chưa thanh toán"
-                      : "Chưa rõ"}
-                </td>
-                <td className="p-3">
-                  <Status
-                    value={receptionStatusValue(
-                      effectiveReceptionStatus(
-                        appointment.status,
-                        appointment.startTime,
-                        appointment.examFeePaid,
-                      ),
-                    )}
-                  />
-                </td>
-                <td className="p-3">
-                  {appointment.visitId
-                    ? "Đã check-in"
-                    : arrivals.find(
-                          (arrival) => arrival.appointmentId === appointment.id,
-                        )?.source === "PATIENT_QR"
-                      ? "Đã quét QR"
-                      : arrivals.some(
-                            (arrival) =>
-                              arrival.appointmentId === appointment.id,
-                          )
-                        ? "Đã xác nhận tại quầy"
-                        : "Chưa quét"}
-                </td>
-                <td className="p-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      variant="outline"
-                      onClick={() => setDetail(appointment)}
+
+      {laneFilter === "QUEUE" ? (
+        <div className="overflow-x-auto rounded-lg border">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b text-left">
+                <th className="p-3">STT quầy</th>
+                <th className="p-3">Phân loại</th>
+                <th className="p-3">Thời gian</th>
+                <th className="p-3">Bệnh nhân</th>
+                <th className="p-3">Chi tiết</th>
+                <th className="p-3">Trạng thái</th>
+                <th className="p-3">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibleQueue.map(({ entry, queueNumber }) => {
+                const held = claimOf(entry.targetId);
+                const heldByOther =
+                  held &&
+                  currentAccountId &&
+                  held.claimedByAccountId !== currentAccountId;
+
+                if (entry.kind === "CASH_CLINICAL_ORDER") {
+                  const { clinical } = entry;
+                  return (
+                    <tr
+                      key={`clinical-${clinical.visitId}`}
+                      className="border-b last:border-0"
                     >
-                      Xem chi tiết
-                    </Button>
-                    {["CONFIRMED", "NO_SHOW"].includes(
-                      effectiveReceptionStatus(
-                        appointment.status,
-                        appointment.startTime,
-                        appointment.examFeePaid,
-                      ),
-                    ) && (() => {
-                      const held = claimOf(appointment.id);
-                      const heldByOther =
-                        held &&
-                        currentAccountId &&
-                        held.claimedByAccountId !== currentAccountId;
-                      if (heldByOther) {
-                        return (
+                      <td className="p-3 font-semibold tabular-nums text-foreground">
+                        #{queueNumber}
+                      </td>
+                      <td className="p-3">
+                        <Badge variant="secondary">Dịch vụ chỉ định</Badge>
+                      </td>
+                      <td className="p-3">{timeText(clinical.queuedAt)}</td>
+                      <td className="p-3">
+                        <PatientName
+                          name={clinical.patientName}
+                          code={formatVisitDisplayId(clinical.visitId)}
+                        />
+                      </td>
+                      <td className="p-3">
+                        <p className="font-medium">
+                          {clinical.unpaidOrderCount} chỉ định ·{" "}
+                          {money(clinical.amountDue)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {clinical.serviceSummary}
+                        </p>
+                      </td>
+                      <td className="p-3">
+                        <Badge variant="outline">Chờ thu tiền mặt</Badge>
+                      </td>
+                      <td className="p-3">
+                        {heldByOther ? (
                           <Badge variant="secondary">
                             Đang xử lý tại {held.holderLabel}
                           </Badge>
-                        );
-                      }
-                      return (
+                        ) : (
+                          <Button
+                            disabled={claiming}
+                            onClick={() =>
+                              void openClinicalCashPayment(clinical)
+                            }
+                          >
+                            Thu tiền mặt
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                }
+
+                const { appointment } = entry;
+                const arrivalRecord = arrivals.find(
+                  (arrival) => arrival.appointmentId === appointment.id,
+                );
+                return (
+                  <tr
+                    key={`appt-${appointment.id}`}
+                    className="border-b last:border-0"
+                  >
+                    <td className="p-3 font-semibold tabular-nums text-foreground">
+                      #{queueNumber}
+                    </td>
+                    <td className="p-3">
+                      <Badge variant="outline">Dịch vụ khám</Badge>
+                    </td>
+                    <td className="p-3">{timeText(appointment.startTime)}</td>
+                    <td className="p-3">
+                      <PatientName
+                        name={
+                          appointment.patientName ?? "Chưa có tên bệnh nhân"
+                        }
+                        code={appointment.patientCode ?? ""}
+                      />
+                    </td>
+                    <td className="p-3">
+                      <p>
+                        {appointment.doctorDisplayName ?? "Chưa phân bác sĩ"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {arrivalRecord?.source === "PATIENT_QR"
+                          ? "Đã quét QR"
+                          : arrivalRecord
+                            ? "Đã xác nhận tại quầy"
+                            : "Chưa quét QR"}
+                      </p>
+                    </td>
+                    <td className="p-3">
+                      <Status
+                        value={receptionStatusValue(
+                          effectiveReceptionStatus(
+                            appointment.status,
+                            appointment.startTime,
+                            appointment.examFeePaid,
+                          ),
+                        )}
+                      />
+                    </td>
+                    <td className="p-3">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Button
-                          disabled={claiming}
-                          onClick={() => void openAppointmentCheckIn(appointment)}
+                          variant="outline"
+                          onClick={() => setDetail(appointment)}
                         >
-                          Hỗ trợ tiếp nhận
+                          Xem chi tiết
                         </Button>
-                      );
-                    })()}
-                  </div>
-                </td>
+                        {heldByOther ? (
+                          <Badge variant="secondary">
+                            Đang xử lý tại {held.holderLabel}
+                          </Badge>
+                        ) : (
+                          <Button
+                            disabled={claiming}
+                            onClick={() =>
+                              void openAppointmentCheckIn(appointment)
+                            }
+                          >
+                            Hỗ trợ tiếp nhận
+                          </Button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {visibleQueue.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="p-6 text-center text-muted-foreground"
+                  >
+                    Không có lượt chờ nào tại quầy.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b text-left">
+                <th className="p-3">STT</th>
+                <th className="p-3">Giờ hẹn</th>
+                <th className="p-3">Bệnh nhân</th>
+                <th className="p-3">Bác sĩ</th>
+                <th className="p-3">Phí khám</th>
+                <th className="p-3">Trạng thái</th>
+                <th className="p-3">Check-in</th>
+                <th className="p-3">Thao tác</th>
               </tr>
-            ))}
-            {visible.length === 0 && (
-              <tr>
-                <td
-                  colSpan={8}
-                  className="p-6 text-center text-muted-foreground"
-                >
-                  {laneFilter === "CHECKED_IN"
-                    ? "Chưa có bệnh nhân nào được tiếp nhận hôm nay."
-                    : "Không có lịch hẹn cần tiếp nhận."}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {visibleSecondaryAppointments.map((appointment) => {
+                const held = claimOf(appointment.id);
+                const heldByOther =
+                  held &&
+                  currentAccountId &&
+                  held.claimedByAccountId !== currentAccountId;
+                return (
+                  <tr key={appointment.id} className="border-b last:border-0">
+                    <td className="p-3 font-semibold tabular-nums text-foreground">
+                      {appointment.receptionQueueNumber != null
+                        ? `#${appointment.receptionQueueNumber}`
+                        : "—"}
+                    </td>
+                    <td className="p-3">{timeText(appointment.startTime)}</td>
+                    <td className="p-3">
+                      <PatientName
+                        name={
+                          appointment.patientName ?? "Chưa có tên bệnh nhân"
+                        }
+                        code={appointment.patientCode ?? ""}
+                      />
+                    </td>
+                    <td className="p-3">
+                      {appointment.doctorDisplayName ?? "Chưa phân bác sĩ"}
+                    </td>
+                    <td className="p-3">
+                      {appointment.examFeePaid === true
+                        ? "Đã thanh toán"
+                        : appointment.examFeePaid === false
+                          ? "Chưa thanh toán"
+                          : "Chưa rõ"}
+                    </td>
+                    <td className="p-3">
+                      <Status
+                        value={receptionStatusValue(
+                          effectiveReceptionStatus(
+                            appointment.status,
+                            appointment.startTime,
+                            appointment.examFeePaid,
+                          ),
+                        )}
+                      />
+                    </td>
+                    <td className="p-3">
+                      {appointment.visitId
+                        ? "Đã check-in"
+                        : arrivals.find(
+                              (arrival) =>
+                                arrival.appointmentId === appointment.id,
+                            )?.source === "PATIENT_QR"
+                          ? "Đã quét QR"
+                          : arrivals.some(
+                                (arrival) =>
+                                  arrival.appointmentId === appointment.id,
+                              )
+                            ? "Đã xác nhận tại quầy"
+                            : "Chờ quét QR"}
+                    </td>
+                    <td className="p-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          variant="outline"
+                          onClick={() => setDetail(appointment)}
+                        >
+                          Xem chi tiết
+                        </Button>
+                        {laneFilter === "PAID_QR" &&
+                          (heldByOther ? (
+                            <Badge variant="secondary">
+                              Đang xử lý tại {held.holderLabel}
+                            </Badge>
+                          ) : (
+                            <Button
+                              disabled={claiming}
+                              onClick={() =>
+                                void openAppointmentCheckIn(appointment)
+                              }
+                            >
+                              Hỗ trợ tiếp nhận
+                            </Button>
+                          ))}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {visibleSecondaryAppointments.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={8}
+                    className="p-6 text-center text-muted-foreground"
+                  >
+                    {laneFilter === "CHECKED_IN"
+                      ? "Chưa có bệnh nhân nào được tiếp nhận hôm nay."
+                      : "Không có lịch hẹn đã thanh toán nào đang chờ quét QR."}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
       {detail && (
         <IntakeAppointmentDetail
           appointment={detail}
@@ -482,6 +905,32 @@ export function IntakeScreen() {
         />
       )}
       {qrOpen && <ReceptionArrivalQr onClose={() => setQrOpen(false)} />}
+      {cashPayment && (
+        <CounterPaymentForm
+          invoice={cashPayment.invoice}
+          clinicalVisitId={cashPayment.visitId}
+          title={`Thu tiền mặt chỉ định · ${cashPayment.patientName}`}
+          description="Thu tiền mặt các chỉ định cận lâm sàng bác sĩ đã chuyển ra quầy. Sau khi xác nhận, hệ thống tự động đẩy vào hàng chờ phòng cận lâm sàng."
+          blockedReason={cashPayment.blockedReason}
+          initialQrAttempt={cashPayment.resumableAttempt}
+          initialSelectedItemIds={cashPayment.resumableItemIds}
+          allowedMethods={["CASH"]}
+          onClose={closeCashPayment}
+          onPaid={async (paymentId) => {
+            const paidVisitId = cashPayment.visitId;
+            setCashPayment(null);
+            setReceiptPaymentId(paymentId);
+            await releaseReceptionAppointmentClaim(paidVisitId).catch(() => {});
+            await reload();
+          }}
+        />
+      )}
+      {receiptPaymentId && (
+        <PaymentReceiptDialog
+          paymentId={receiptPaymentId}
+          onClose={() => setReceiptPaymentId(null)}
+        />
+      )}
     </>
   );
 }

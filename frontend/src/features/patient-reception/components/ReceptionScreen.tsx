@@ -10,7 +10,7 @@ import { IntakeScreen } from "./IntakeScreen";
 import { PatientSearchScreen } from "./PatientScreens";
 import { CounterCareLinksScreen } from "./CounterCareLinksScreen";
 import { AppointmentScreen } from "./AppointmentScreen";
-import { QueueScreen } from "./QueueScreen";
+import { QueueScreen, type QueueRescheduleDialogProps } from "./QueueScreen";
 import { PaymentHistoryScreen } from "./PaymentHistoryScreen";
 import { PaymentItemsScreen } from "./PaymentItemsScreen";
 import { VisitScreen } from "./LiveVisitScreens";
@@ -21,6 +21,7 @@ import { StaffRoomsScreen } from "@/components/rooms/StaffRoomsScreen";
 export function ReceptionScreen({
   section,
   appointmentActions,
+  queueRescheduleDialog,
   accountComponent: AccountComponent,
   notificationsComponent: NotificationsComponent,
 }: {
@@ -29,6 +30,7 @@ export function ReceptionScreen({
     appointment: ReceptionAppointment;
     onChanged: () => void;
   }>;
+  queueRescheduleDialog?: ComponentType<QueueRescheduleDialogProps>;
   accountComponent?: ComponentType;
   notificationsComponent?: ComponentType;
 }) {
@@ -43,7 +45,7 @@ export function ReceptionScreen({
     case "appointments":
       return <AppointmentScreen Actions={appointmentActions} />;
     case "queues":
-      return <QueueScreen />;
+      return <QueueScreen RescheduleDialog={queueRescheduleDialog} />;
     case "visits":
       return <VisitScreen />;
     case "orders":

@@ -12,11 +12,16 @@ public class AppointmentSearchFilter {
     private final UUID patientProfileId;
     private final String patientWindow;
     private final Instant evaluatedAt;
+    private final String keyword;
     public AppointmentSearchFilter(Instant fromInclusive, Instant toExclusive, String status, UUID doctorId, UUID patientProfileId) {
-        this(fromInclusive, toExclusive, status, doctorId, patientProfileId, null, null);
+        this(fromInclusive, toExclusive, status, doctorId, patientProfileId, null, null, null);
     }
     public AppointmentSearchFilter(Instant fromInclusive, Instant toExclusive, String status, UUID doctorId,
             UUID patientProfileId, String patientWindow, Instant evaluatedAt) {
+        this(fromInclusive, toExclusive, status, doctorId, patientProfileId, patientWindow, evaluatedAt, null);
+    }
+    public AppointmentSearchFilter(Instant fromInclusive, Instant toExclusive, String status, UUID doctorId,
+            UUID patientProfileId, String patientWindow, Instant evaluatedAt, String keyword) {
         this.fromInclusive = fromInclusive;
         this.toExclusive = toExclusive;
         this.status = status;
@@ -24,6 +29,7 @@ public class AppointmentSearchFilter {
         this.patientProfileId = patientProfileId;
         this.patientWindow = patientWindow;
         this.evaluatedAt = evaluatedAt;
+        this.keyword = keyword;
     }
     public Instant getFromInclusive() { return fromInclusive; }
     public Instant fromInclusive() { return fromInclusive; }
@@ -37,4 +43,5 @@ public class AppointmentSearchFilter {
     public UUID patientProfileId() { return patientProfileId; }
     public String patientWindow() { return patientWindow; }
     public Instant evaluatedAt() { return evaluatedAt; }
+    public String keyword() { return keyword; }
 }

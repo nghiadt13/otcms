@@ -65,6 +65,7 @@ public class AppointmentQueryController {
             @RequestParam(required=false) String from, @RequestParam(required=false) String to,
             @RequestParam(required=false) String status, @RequestParam(required=false) String doctorId,
             @RequestParam(required=false) String patientProfileId,
+            @RequestParam(required=false) String keyword,
             @RequestParam(required=false) String window, HttpServletRequest request) {
         int p = integer(page, 0), s = integer(size, 3);
         // p > 100000: offset phải nằm trong int của JPA (size <= 100), tránh 500 khi page cực lớn.
@@ -77,12 +78,14 @@ public class AppointmentQueryController {
         catch (DateTimeException ex) { throw invalid(); }
         String normalizedStatus = status == null ? null : status.toUpperCase(java.util.Locale.ROOT);
         if (normalizedStatus != null && !STATUSES.contains(normalizedStatus)) throw invalid();
+        String normalizedKeyword = keyword == null || keyword.isBlank() ? null : keyword.trim();
+        if (normalizedKeyword != null && normalizedKeyword.length() > 120) throw invalid();
         String patientWindow = window == null ? null : window.toUpperCase(java.util.Locale.ROOT);
         if (patientWindow != null && (!Set.of("UPCOMING", "PAST").contains(patientWindow)
                 || account.accountRole() != AccountRole.PATIENT || normalizedStatus != null
                 || doctorId != null)) throw invalid();
         AppointmentSearchPage result = handler.list(account.accountId(), account.accountRole(), new AppointmentSearchFilter(lower, upper, normalizedStatus,
-                uuid(doctorId), uuid(patientProfileId), patientWindow, patientWindow == null ? null : clock.instant()), p, s);
+                uuid(doctorId), uuid(patientProfileId), patientWindow, patientWindow == null ? null : clock.instant(), normalizedKeyword), p, s);
         var responses = result.items().stream().map(AppointmentMapper::toResponse).toList();
         var ids = responses.stream().map(AppointmentResponse::getId).toList();
         var paidByAppointment = billingStatus.paidStatus(ids);

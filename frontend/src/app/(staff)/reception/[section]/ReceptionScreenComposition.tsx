@@ -13,6 +13,7 @@ import {
   rescheduleReceptionAppointment,
   type ReceptionAppointment,
 } from "@/features/patient-reception/api/receptionLiveApi";
+import type { QueueRescheduleDialogProps } from "@/features/patient-reception/components/QueueScreen";
 import { ReceptionScreen } from "@/features/patient-reception/components/ReceptionScreen";
 import type { ReceptionSection } from "@/features/patient-reception/navigation";
 import { ShiftUnavailabilityRequests } from "@/features/staff-shifts/components/ShiftUnavailabilityRequests";
@@ -63,11 +64,13 @@ function AppointmentActions({
     [appointment.id],
   );
   return (
-    <div className="my-3 flex gap-2">
-      <Button onClick={() => setAction("reschedule")}>Đổi giờ</Button>
-      <Button variant="outline" onClick={() => setAction("cancel")}>
-        Hủy lịch
-      </Button>
+    <div className="flex flex-wrap items-center gap-2">
+      <Button onClick={() => setAction("reschedule")}>Đổi lịch hẹn</Button>
+      {appointment.status === "CONFIRMED" ? (
+        <Button variant="outline" onClick={() => setAction("cancel")}>
+          Hủy lịch
+        </Button>
+      ) : null}
       <CancelAppointmentWithReasonDialog
         open={action === "cancel"}
         onClose={() => setAction(null)}
@@ -99,6 +102,39 @@ function AppointmentActions({
   );
 }
 
+function QueueAppointmentRescheduleDialog({
+  appointmentId,
+  currentDoctorId,
+  open,
+  onClose,
+  onChanged,
+}: QueueRescheduleDialogProps) {
+  const loadSlots = useCallback(
+    (date: string, signal: AbortSignal) =>
+      getReceptionRescheduleAvailability(appointmentId, date, date, signal).then(
+        (result) => result.slots,
+      ),
+    [appointmentId],
+  );
+  return (
+    <RescheduleAppointmentDialog
+      currentDoctorId={currentDoctorId}
+      open={open}
+      onClose={onClose}
+      loadSlots={loadSlots}
+      onConfirm={async (slot, reason) => {
+        await rescheduleReceptionAppointment({
+          appointmentId,
+          doctorId: slot.doctorId,
+          startTime: slot.startTime,
+          reason,
+        });
+        onChanged();
+      }}
+    />
+  );
+}
+
 export function ReceptionScreenComposition({
   section,
 }: {
@@ -109,6 +145,7 @@ export function ReceptionScreenComposition({
     <ReceptionScreen
       section={section}
       appointmentActions={AppointmentActions}
+      queueRescheduleDialog={QueueAppointmentRescheduleDialog}
       accountComponent={MyAccountProfile}
       notificationsComponent={ReceptionNotifications}
     />

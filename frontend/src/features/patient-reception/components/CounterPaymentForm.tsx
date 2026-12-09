@@ -40,6 +40,7 @@ export function CounterPaymentForm({
   initialQrAttempt,
   initialSelectedItemIds,
   renewQrIdempotencyKey,
+  allowedMethods = ["CASH", "COUNTER_QR"],
 }: {
   invoice: BillingInvoice;
   title: string;
@@ -57,6 +58,8 @@ export function CounterPaymentForm({
   initialSelectedItemIds?: readonly string[];
   /** A prior QR attempt is known to be closed, so its stored idempotency key must not be replayed. */
   renewQrIdempotencyKey?: boolean;
+  /** Restricts available counter payment methods (e.g. ["CASH"] for doctor-routed cash clinical orders). */
+  allowedMethods?: readonly Method[];
 }) {
   const [lineItems, setLineItems] = useState(invoice.items);
   const payable = lineItems.filter((item) => item.status === "PENDING");
@@ -69,7 +72,7 @@ export function CounterPaymentForm({
       : payable.map((item) => item.id),
   );
   const [localBlockedReason, setLocalBlockedReason] = useState(blockedReason);
-  const [method, setMethod] = useState<Method>("CASH");
+  const [method, setMethod] = useState<Method>(allowedMethods[0] ?? "CASH");
   const [received, setReceived] = useState(false);
   const [pending, setPending] = useState(false);
   const [qrAttempt, setQrAttempt] = useState<PayOsPaymentAttempt | null>(
@@ -337,19 +340,31 @@ export function CounterPaymentForm({
         ) : null}
         {payable.length > 0 && qrAttempt === null && !localBlockedReason ? (
           <>
-            <SelectField
-              label="Phương thức thanh toán"
-              value={method}
-              onChange={(value) => {
-                setMethod(value as Method);
-                setReceived(false);
-              }}
-              disabled={pending}
-              options={[
-                { value: "CASH", label: "Tiền mặt tại quầy" },
-                { value: "COUNTER_QR", label: "Mã QR PayOS tại quầy" },
-              ]}
-            />
+            {allowedMethods.length > 1 ? (
+              <SelectField
+                label="Phương thức thanh toán"
+                value={method}
+                onChange={(value) => {
+                  setMethod(value as Method);
+                  setReceived(false);
+                }}
+                disabled={pending}
+                options={allowedMethods.map((m) =>
+                  m === "CASH"
+                    ? { value: "CASH", label: "Tiền mặt tại quầy" }
+                    : { value: "COUNTER_QR", label: "Mã QR PayOS tại quầy" },
+                )}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Phương thức thanh toán:{" "}
+                <strong className="text-foreground">
+                  {method === "CASH"
+                    ? "Tiền mặt tại quầy"
+                    : "Mã QR PayOS tại quầy"}
+                </strong>
+              </p>
+            )}
             <p>
               Số tiền thu: <strong>{money(total)}</strong>
             </p>

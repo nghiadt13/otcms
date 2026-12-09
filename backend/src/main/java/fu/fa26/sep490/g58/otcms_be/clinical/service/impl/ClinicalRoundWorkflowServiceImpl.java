@@ -4,6 +4,7 @@ import fu.fa26.sep490.g58.otcms_be.clinical.exception.ClinicalOperationException
 import fu.fa26.sep490.g58.otcms_be.clinical.model.*;
 import fu.fa26.sep490.g58.otcms_be.clinical.model.entity.*;
 import fu.fa26.sep490.g58.otcms_be.clinical.repository.*;
+import fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalOrderPaymentBillingPort;
 import fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalRoundWorkflowService;
 import fu.fa26.sep490.g58.otcms_be.common.security.AccountRole;
 import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
@@ -12,8 +13,11 @@ import fu.fa26.sep490.g58.otcms_be.diagnostic.service.DiagnosticImagingRequestRe
 import fu.fa26.sep490.g58.otcms_be.diagnostic.service.DiagnosticOrderStatusQueryService;
 import fu.fa26.sep490.g58.otcms_be.diagnostic.service.DiagnosticOrderStatusQueryService.OrderDiagnosticStatus;
 import fu.fa26.sep490.g58.otcms_be.patient.service.PatientClinicalIdentityQueryService;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,14 +33,30 @@ public class ClinicalRoundWorkflowServiceImpl implements ClinicalRoundWorkflowSe
     private final CoordinationGuardService guard;
     private final fu.fa26.sep490.g58.otcms_be.visit.service.ImagingRoomQueueService rooms;
     private final fu.fa26.sep490.g58.otcms_be.clinical.service.VisitClinicalContextPort visits;
+    private final ClinicalOrderPaymentBillingPort billingPayments;
+    private final Clock clock;
+
+    @Autowired
+    public ClinicalRoundWorkflowServiceImpl(ServiceOrderRepository orders, ClinicalOrderingRoundRepository rounds,
+            ClinicalOrderPreparationService preparation, PatientClinicalIdentityQueryService patients,
+            DiagnosticOrderStatusQueryService statuses, DiagnosticImagingRequestRegistration registration,
+            CoordinationGuardService guard,
+            fu.fa26.sep490.g58.otcms_be.visit.service.ImagingRoomQueueService rooms,
+            fu.fa26.sep490.g58.otcms_be.clinical.service.VisitClinicalContextPort visits,
+            ClinicalOrderPaymentBillingPort billingPayments,
+            Clock clock) {
+        this.orders = orders; this.rounds = rounds; this.preparation = preparation; this.patients = patients;
+        this.statuses = statuses; this.registration = registration; this.guard = guard; this.rooms = rooms;
+        this.visits = visits; this.billingPayments = billingPayments; this.clock = clock;
+    }
+
     public ClinicalRoundWorkflowServiceImpl(ServiceOrderRepository orders, ClinicalOrderingRoundRepository rounds,
             ClinicalOrderPreparationService preparation, PatientClinicalIdentityQueryService patients,
             DiagnosticOrderStatusQueryService statuses, DiagnosticImagingRequestRegistration registration,
             CoordinationGuardService guard,
             fu.fa26.sep490.g58.otcms_be.visit.service.ImagingRoomQueueService rooms,
             fu.fa26.sep490.g58.otcms_be.clinical.service.VisitClinicalContextPort visits) {
-        this.orders = orders; this.rounds = rounds; this.preparation = preparation; this.patients = patients;
-        this.statuses = statuses; this.registration = registration; this.guard = guard; this.rooms = rooms; this.visits = visits;
+        this(orders, rounds, preparation, patients, statuses, registration, guard, rooms, visits, null, Clock.systemUTC());
     }
     @Override
     @Transactional(readOnly = true)
@@ -93,7 +113,8 @@ public class ClinicalRoundWorkflowServiceImpl implements ClinicalRoundWorkflowSe
             var patientId = patientByRound.get(round.getId());
             return new Round(round.getId(), round.getVisitId(), patientId,
                     identity.containsKey(patientId) ? identity.get(patientId).fullName() : null,
-                    round.getRoundNumber(), round.getOrderedAt(), grouped.getOrDefault(round.getId(), List.of()).stream()
+                    round.getRoundNumber(), round.getOrderedAt(), round.getCashCounterQueuedAt(),
+                    grouped.getOrDefault(round.getId(), List.of()).stream()
                             .map(order -> view(order, round.getRoundNumber(), diagnostic, laboratoryAssignments.get(order.getId())))
                             .sorted(Comparator.comparing(Order::orderCode)).toList());
         }).toList();
@@ -234,6 +255,48 @@ public class ClinicalRoundWorkflowServiceImpl implements ClinicalRoundWorkflowSe
                 new DiagnosticImagingRequestRegistration.RegisterImagingOrder(order.getId(), order.getVisitId(), order.getPatientId(),
                         order.getRequestingDoctorId(), order.getServiceId(), selected.get(order.getId()),
                         order.getBodyArea(), order.getClinicalReason())).requestId()).toList();
+    }
+
+    @Override
+    @Transactional
+    public CashCounterQueueResult queueVisitForCashCounter(UUID visitId, UUID doctorProfileId,
+            AuthenticatedAccount actor) {
+        if (visitId == null || actor == null || actor.accountId() == null) {
+            throw new ClinicalOperationException("MSG-39");
+        }
+        preparation.requireCurrentCare(visitId, doctorProfileId);
+        if (billingPayments != null) {
+            boolean paidDuringCancel = billingPayments.cancelActiveVisitQrIfPresent(visitId, actor);
+            if (paidDuringCancel) {
+                boolean anyStillUnpaid = orders.findByVisitId(visitId).stream()
+                        .anyMatch(order -> order.getOrderStatus() == ServiceOrderStatus.ORDERED
+                                && order.getPaymentStatus() == ServiceOrderPaymentStatus.PENDING_PAYMENT);
+                if (!anyStillUnpaid) {
+                    return new CashCounterQueueResult(visitId, null, true, 0);
+                }
+            }
+        }
+        guard.acquire();
+        Set<UUID> unpaidRoundIds = orders.findByVisitId(visitId).stream()
+                .filter(order -> order.getOrderStatus() == ServiceOrderStatus.ORDERED
+                        && order.getPaymentStatus() == ServiceOrderPaymentStatus.PENDING_PAYMENT)
+                .map(ServiceOrderJpaEntity::getOrderingRoundId)
+                .collect(Collectors.toSet());
+        if (unpaidRoundIds.isEmpty()) {
+            return new CashCounterQueueResult(visitId, null, true, 0);
+        }
+        Instant now = clock.instant();
+        List<ClinicalOrderingRoundJpaEntity> targetRounds = rounds.findAllById(unpaidRoundIds);
+        for (ClinicalOrderingRoundJpaEntity round : targetRounds) {
+            round.queueForCashCounter(actor.accountId(), now);
+        }
+        rounds.saveAllAndFlush(targetRounds);
+        Instant earliestQueuedAt = targetRounds.stream()
+                .map(ClinicalOrderingRoundJpaEntity::getCashCounterQueuedAt)
+                .filter(Objects::nonNull)
+                .min(Comparator.naturalOrder())
+                .orElse(now);
+        return new CashCounterQueueResult(visitId, earliestQueuedAt, false, targetRounds.size());
     }
     private Map<UUID, ClinicalOrderingRoundJpaEntity> loadRoundsById(List<UUID> roundIds) {
         return rounds.findAllById(roundIds).stream().collect(Collectors.toMap(ClinicalOrderingRoundJpaEntity::getId, round -> round));

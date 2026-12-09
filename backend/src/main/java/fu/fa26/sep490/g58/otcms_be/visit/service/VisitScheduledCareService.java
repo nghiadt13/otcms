@@ -8,6 +8,7 @@ public interface VisitScheduledCareService {
     void startScheduledCare(ScheduledCareCommand command);
     void completeScheduledCare(ScheduledCareCommand command);
     void cancelCheckedInVisit(ScheduledCareCommand command);
+    void cancelVisitForReschedule(ScheduledCareCommand command);
 
     class ScheduledCareCommand {
         private final UUID appointmentId;

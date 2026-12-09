@@ -1,6 +1,7 @@
 package fu.fa26.sep490.g58.otcms_be.billing.service.impl;
 
 import fu.fa26.sep490.g58.otcms_be.billing.exception.BillingException;
+import fu.fa26.sep490.g58.otcms_be.billing.integration.ClinicalRoundBillingPort;
 import fu.fa26.sep490.g58.otcms_be.billing.mapper.BillingMapper;
 import fu.fa26.sep490.g58.otcms_be.billing.model.InvoiceStatus;
 import fu.fa26.sep490.g58.otcms_be.billing.model.PaymentAttemptStatus;
@@ -55,13 +56,15 @@ public class PaymentServiceImpl implements PaymentService {
     private final TransactionTemplate transactions;
     private final Clock clock;
     private final IdempotencyService idempotency;
+    private final ClinicalRoundBillingPort clinicalRounds;
 
     @Autowired
     public PaymentServiceImpl(InvoiceRepository invoices, PaymentAttemptRepository attempts,
             AuditLogWriter audit, PaymentGatewayRegistry gateways,
             AuthorizePatientBillingProfileService patientAuthorization, BillingMapper mapper,
             PlatformTransactionManager transactionManager, Clock clock, InvoiceSettlementSupport settlement,
-            IdempotencyService idempotency, InvoiceItemRepository items, InvoiceService invoiceService) {
+            IdempotencyService idempotency, InvoiceItemRepository items, InvoiceService invoiceService,
+            ClinicalRoundBillingPort clinicalRounds) {
         this.settlement = settlement;
         this.invoices = invoices;
         this.items = items;
@@ -74,6 +77,17 @@ public class PaymentServiceImpl implements PaymentService {
         this.transactions = new TransactionTemplate(transactionManager);
         this.clock = clock;
         this.idempotency = idempotency;
+        this.clinicalRounds = clinicalRounds;
+    }
+
+    /** Compatibility constructor for focused service tests without doctor visit authorization port. */
+    public PaymentServiceImpl(InvoiceRepository invoices, PaymentAttemptRepository attempts,
+            AuditLogWriter audit, PaymentGatewayRegistry gateways,
+            AuthorizePatientBillingProfileService patientAuthorization, BillingMapper mapper,
+            PlatformTransactionManager transactionManager, Clock clock, InvoiceSettlementSupport settlement,
+            IdempotencyService idempotency, InvoiceItemRepository items, InvoiceService invoiceService) {
+        this(invoices, attempts, audit, gateways, patientAuthorization, mapper, transactionManager, clock,
+                settlement, idempotency, items, invoiceService, null);
     }
 
     /** Compatibility constructor for focused service tests that do not exercise visit-level payment batches. */
@@ -83,7 +97,7 @@ public class PaymentServiceImpl implements PaymentService {
             PlatformTransactionManager transactionManager, Clock clock, InvoiceSettlementSupport settlement,
             IdempotencyService idempotency) {
         this(invoices, attempts, audit, gateways, patientAuthorization, mapper, transactionManager, clock,
-                settlement, idempotency, null, null);
+                settlement, idempotency, null, null, null);
     }
 
     @Override
@@ -159,7 +173,12 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     public PaymentAttemptResponse createClinicalVisitCounterQrAttempt(UUID visitId, List<UUID> itemIds,
             AuthenticatedAccount actor, String idempotencyKey) {
-        requireRole(actor, AccountRole.RECEPTIONIST);
+        if (actor != null && actor.accountRole() == AccountRole.DOCTOR) {
+            if (clinicalRounds == null) throw new BillingException("ACCESS_DENIED");
+            clinicalRounds.requireDoctorVisitAccess(visitId, actor);
+        } else {
+            requireRole(actor, AccountRole.RECEPTIONIST);
+        }
         requireVisitItemIds(itemIds);
         PaymentGateway gateway = gateways.require(PROVIDER);
         String fingerprint = hash("CLINICAL_VISIT|" + visitId + "|COUNTER_QR|" + sorted(itemIds));
@@ -525,7 +544,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     public PaymentAttemptResponse cancelCounterQr(UUID attemptId, AuthenticatedAccount actor) {
-        requireRole(actor, AccountRole.RECEPTIONIST);
+        requireAnyRole(actor, AccountRole.RECEPTIONIST, AccountRole.DOCTOR);
         var attempt = attempts.findById(attemptId)
                 .orElseThrow(() -> new BillingException("PAYMENT_ATTEMPT_NOT_FOUND"));
         authorizeInvoice(invoices.findById(attempt.getInvoiceId())
@@ -553,6 +572,23 @@ public class PaymentServiceImpl implements PaymentService {
             throw new BillingException("PAYMENT_RECONCILIATION_FAILED");
         }
         return applyProviderStatus(attemptId, providerStatus);
+    }
+
+    @Override
+    public boolean cancelActiveClinicalVisitQrIfPresent(UUID visitId, AuthenticatedAccount actor) {
+        if (visitId == null || invoiceService == null) return false;
+        var preview = invoiceService.clinicalVisitOrderItems(visitId, actor);
+        var active = preview.resumableAttempt();
+        if (active == null) return false;
+        if ("PENDING".equals(active.status()) && "COUNTER_QR".equals(active.channel())) {
+            PaymentAttemptResponse result = cancelCounterQr(active.id(), actor);
+            return "CONFIRMED".equals(result.status());
+        }
+        if ("RECONCILIATION_REQUIRED".equals(active.status())) {
+            PaymentAttemptResponse result = reconcile(active.id(), actor);
+            return "CONFIRMED".equals(result.status());
+        }
+        return false;
     }
 
     @Override
@@ -661,6 +697,14 @@ public class PaymentServiceImpl implements PaymentService {
         if (actor.accountRole() == AccountRole.PATIENT) {
             try { patientAuthorization.authorize(actor.accountId(), invoice.getPatientProfileId()); }
             catch (PatientAuthorizationDeniedException exception) { throw new BillingException("ACCESS_DENIED", exception); }
+        } else if (actor.accountRole() == AccountRole.DOCTOR) {
+            if (clinicalRounds == null) throw new BillingException("ACCESS_DENIED");
+            UUID visitId = invoice.getVisitId();
+            if (visitId == null && invoice.getClinicalOrderingRoundId() != null) {
+                visitId = clinicalRounds.findVisitIdByRoundId(invoice.getClinicalOrderingRoundId()).orElse(null);
+            }
+            if (visitId == null) throw new BillingException("ACCESS_DENIED");
+            clinicalRounds.requireDoctorVisitAccess(visitId, actor);
         } else requireAnyRole(actor, AccountRole.RECEPTIONIST, AccountRole.ADMIN, AccountRole.OWNER);
     }
     private static void requireRole(AuthenticatedAccount actor, AccountRole role) {

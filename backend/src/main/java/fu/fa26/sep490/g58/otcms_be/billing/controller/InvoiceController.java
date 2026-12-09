@@ -30,7 +30,7 @@ public class InvoiceController {
     }
 
     @GetMapping("/visits/{visitId}/clinical-order-payment-items")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAuthority('ROLE_RECEPTIONIST')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyAuthority('ROLE_RECEPTIONIST', 'ROLE_DOCTOR')")
     public InvoiceService.ClinicalVisitOrderItems clinicalVisitOrderItems(@PathVariable UUID visitId,
             @AuthenticationPrincipal AuthenticatedAccount actor) {
         return invoices.clinicalVisitOrderItems(visitId, actor);
