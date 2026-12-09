@@ -12,7 +12,11 @@ public class AppointmentChange {
     private final Instant startTime;
     private final int durationMinutes;
     private final int bufferMinutes;
+    private final UUID visitId;
     public AppointmentChange(UUID id, UUID patientProfileId, UUID serviceId, UUID doctorProfileId, String status, Instant startTime, int durationMinutes, int bufferMinutes) {
+        this(id, patientProfileId, serviceId, doctorProfileId, status, startTime, durationMinutes, bufferMinutes, null);
+    }
+    public AppointmentChange(UUID id, UUID patientProfileId, UUID serviceId, UUID doctorProfileId, String status, Instant startTime, int durationMinutes, int bufferMinutes, UUID visitId) {
         this.id = id;
         this.patientProfileId = patientProfileId;
         this.serviceId = serviceId;
@@ -21,7 +25,10 @@ public class AppointmentChange {
         this.startTime = startTime;
         this.durationMinutes = durationMinutes;
         this.bufferMinutes = bufferMinutes;
+        this.visitId = visitId;
     }
+    public UUID getVisitId() { return visitId; }
+    public UUID visitId() { return visitId; }
     public UUID getId() { return id; }
     public UUID id() { return id; }
     public UUID getPatientProfileId() { return patientProfileId; }

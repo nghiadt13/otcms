@@ -18,10 +18,14 @@ import fu.fa26.sep490.g58.otcms_be.appointment.service.RescheduleAppointmentServ
 import fu.fa26.sep490.g58.otcms_be.appointment.model.SlotAvailabilityRequest;
 import fu.fa26.sep490.g58.otcms_be.appointment.model.SlotServiceContext;
 import fu.fa26.sep490.g58.otcms_be.billing.service.AppointmentInvoicePaidStatusQueryService;
+import fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalVisitOrderQueryService;
 import fu.fa26.sep490.g58.otcms_be.config.AppointmentBookingProperties;
 import fu.fa26.sep490.g58.otcms_be.common.service.CoordinationGuardService;
 import fu.fa26.sep490.g58.otcms_be.patient.exception.PatientAuthorizationDeniedException;
 import fu.fa26.sep490.g58.otcms_be.patient.service.AuthorizePatientProfileService;
+import fu.fa26.sep490.g58.otcms_be.visit.exception.VisitWorkflowException;
+import fu.fa26.sep490.g58.otcms_be.visit.service.VisitScheduledCareService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +40,8 @@ import java.util.UUID;
 
 @Service
 public class RescheduleAppointmentServiceImpl implements RescheduleAppointmentService {
+    private static final long MAX_RESCHEDULE_HORIZON_DAYS = 7;
+
     private final AuditLogWriter auditLogWriter;
     private final CoordinationGuardService guard;
     private final AppointmentRescheduleRepository appointments;
@@ -48,6 +54,8 @@ public class RescheduleAppointmentServiceImpl implements RescheduleAppointmentSe
     private final ServiceDoctorAssignmentQueryService assignments;
     private final AppointmentInvoicePaidStatusQueryService invoicePaidStatus;
     private final AppointmentRescheduleCountQueryService rescheduleCounts;
+    private final VisitScheduledCareService visitScheduledCare;
+    private final ClinicalVisitOrderQueryService clinicalOrders;
 
     public RescheduleAppointmentServiceImpl(CoordinationGuardService guard, AppointmentRescheduleRepository appointments,
             AuthorizePatientProfileService patientAuthorization, GenerateAvailableSlotsService slotEngine,
@@ -55,6 +63,19 @@ public class RescheduleAppointmentServiceImpl implements RescheduleAppointmentSe
             NotificationPublisher notifications, StaffAvailabilityProviderQueryService doctors, AuditLogWriter auditLogWriter,
             ServiceDoctorAssignmentQueryService assignments, AppointmentInvoicePaidStatusQueryService invoicePaidStatus,
             AppointmentRescheduleCountQueryService rescheduleCounts) {
+        this(guard, appointments, patientAuthorization, slotEngine, properties, clock, notifications, doctors,
+                auditLogWriter, assignments, invoicePaidStatus, rescheduleCounts, null, ignored -> List.of());
+    }
+
+    @Autowired
+    public RescheduleAppointmentServiceImpl(CoordinationGuardService guard, AppointmentRescheduleRepository appointments,
+            AuthorizePatientProfileService patientAuthorization, GenerateAvailableSlotsService slotEngine,
+            AppointmentBookingProperties properties, Clock clock,
+            NotificationPublisher notifications, StaffAvailabilityProviderQueryService doctors, AuditLogWriter auditLogWriter,
+            ServiceDoctorAssignmentQueryService assignments, AppointmentInvoicePaidStatusQueryService invoicePaidStatus,
+            AppointmentRescheduleCountQueryService rescheduleCounts,
+            VisitScheduledCareService visitScheduledCare,
+            ClinicalVisitOrderQueryService clinicalOrders) {
         this.assignments = assignments;
         this.auditLogWriter = auditLogWriter;
         this.guard = guard;
@@ -67,6 +88,8 @@ public class RescheduleAppointmentServiceImpl implements RescheduleAppointmentSe
         this.doctors = doctors;
         this.invoicePaidStatus = invoicePaidStatus;
         this.rescheduleCounts = rescheduleCounts;
+        this.visitScheduledCare = visitScheduledCare;
+        this.clinicalOrders = clinicalOrders;
     }
 
     @Override
@@ -97,7 +120,21 @@ public class RescheduleAppointmentServiceImpl implements RescheduleAppointmentSe
                 throw new AppointmentBookingException("APPOINTMENT_NOT_FOUND", denied);
             }
         }
-        if (!"CONFIRMED".equals(current.status())) throw new AppointmentBookingException("APPOINTMENT_NOT_CHANGEABLE");
+        String status = current.status();
+        boolean fromVisit = "CHECKED_IN".equals(status) || "IN_PROGRESS".equals(status);
+        if ("CONFIRMED".equals(status)) {
+            // always allowed (subject to patient checks below)
+        } else if ("NO_SHOW".equals(status) && !isPatient) {
+            boolean paid = Boolean.TRUE.equals(
+                    invoicePaidStatus.paidStatus(List.of(appointmentId)).get(appointmentId));
+            if (!paid) throw new AppointmentBookingException("APPOINTMENT_NOT_CHANGEABLE");
+        } else if (fromVisit && !isPatient) {
+            if (current.visitId() != null && !clinicalOrders.findByVisit(current.visitId()).isEmpty()) {
+                throw new AppointmentBookingException("APPOINTMENT_NOT_CHANGEABLE");
+            }
+        } else {
+            throw new AppointmentBookingException("APPOINTMENT_NOT_CHANGEABLE");
+        }
         Instant now = Instant.now(clock);
         if (isPatient) {
             boolean paid = Boolean.TRUE.equals(
@@ -122,8 +159,9 @@ public class RescheduleAppointmentServiceImpl implements RescheduleAppointmentSe
             throw new AppointmentBookingException("VALIDATION_FAILED");
         }
         LocalDate today = LocalDate.ofInstant(now, properties.clinicTimeZone());
+        long maxHorizon = Math.min(MAX_RESCHEDULE_HORIZON_DAYS, properties.maxHorizonDays());
         if (clinicStart.toLocalDate().isBefore(today)
-                || clinicStart.toLocalDate().isAfter(today.plusDays(properties.maxHorizonDays()))) {
+                || clinicStart.toLocalDate().isAfter(today.plusDays(maxHorizon))) {
             throw new AppointmentBookingException("BOOKING_WINDOW_VIOLATION");
         }
         LocalDate targetDate = clinicStart.toLocalDate();
@@ -142,10 +180,20 @@ public class RescheduleAppointmentServiceImpl implements RescheduleAppointmentSe
                 start.plusSeconds((current.durationMinutes() + (long) current.bufferMinutes()) * 60L));
         var slot = slotEngine.generate(requested).stream().filter(candidate -> candidate.doctorProfileId().equals(doctorId) && candidate.startTime().equals(start))
                 .findFirst().orElseThrow(() -> new AppointmentBookingException("DOCTOR_NOT_ELIGIBLE"));
+        if (fromVisit && current.visitId() != null && visitScheduledCare != null) {
+            try {
+                visitScheduledCare.cancelVisitForReschedule(new VisitScheduledCareService.ScheduledCareCommand(
+                        current.id(), current.visitId(), current.patientProfileId(), current.doctorProfileId(),
+                        current.endTime(), now, command.actorAccountId(), current.durationMinutes(),
+                        command.correlationId()));
+            } catch (VisitWorkflowException failure) {
+                throw new AppointmentBookingException("APPOINTMENT_NOT_CHANGEABLE", failure);
+            }
+        }
         var changed = appointments.reschedule(current, doctorId, slot.startTime(), slot.endTime(), command.actorAccountId(),
                 command.actor().name(), normalizedReason, now, command.correlationId());
         AppointmentAuditEntries.record(auditLogWriter, AppointmentAuditEntries.changed(current.id(), command.actorAccountId(),
-                command.actor().name(), "RESCHEDULED", "CONFIRMED", "CONFIRMED", current.doctorProfileId(),
+                command.actor().name(), "RESCHEDULED", status, "CONFIRMED", current.doctorProfileId(),
                 doctorId, current.startTime(), slot.startTime(), current.endTime(), slot.endTime(),
                 null, null, normalizedReason, null, now), command.correlationId());
         notifications.publishToPatient(current.patientProfileId(), NotificationMessages.appointmentRescheduled(

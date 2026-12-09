@@ -37,6 +37,14 @@ public class ClinicalRoundWorkflowController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new OrderPage(
                 workflow.listDoctorLaboratoryOrders(visitId, doctors.requireDoctorProfile(actor))));
     }
+    @PostMapping("/api/v1/visits/{visitId}/clinical-orders/cash-counter-queue")
+    @PreAuthorize("hasAuthority('ROLE_DOCTOR')")
+    public ResponseEntity<ClinicalRoundWorkflowService.CashCounterQueueResult> queueVisitForCashCounter(
+            @PathVariable UUID visitId,
+            @AuthenticationPrincipal AuthenticatedAccount actor) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
+                workflow.queueVisitForCashCounter(visitId, doctors.requireDoctorProfile(actor), actor));
+    }
     @GetMapping("/api/v1/reception/clinical-ordering-rounds")
     @PreAuthorize("hasAuthority('ROLE_RECEPTIONIST')")
     public ResponseEntity<ClinicalRoundWorkflowService.RoundPage> queue(@AuthenticationPrincipal AuthenticatedAccount actor,

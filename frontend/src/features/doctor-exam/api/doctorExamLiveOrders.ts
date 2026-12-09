@@ -73,6 +73,22 @@ export async function listLabResults(visitId: string, signal?: AbortSignal) {
   }));
 }
 
+export type CashCounterQueueResult = {
+  visitId: string;
+  queuedAt: string | null;
+  alreadyPaid: boolean;
+  queuedRoundCount: number;
+};
+
+export async function queueClinicalOrdersForCashCounter(
+  visitId: string,
+): Promise<CashCounterQueueResult> {
+  return apiRequest<CashCounterQueueResult>(
+    `/api/v1/visits/${encodeURIComponent(visitId)}/clinical-orders/cash-counter-queue`,
+    { method: "POST" },
+  );
+}
+
 export async function assessLabResult(
   visitId: string,
   orderId: string,

@@ -206,6 +206,7 @@ export function listReceptionAppointments(
     to?: string;
     patientProfileId?: string;
     status?: string;
+    keyword?: string;
     page?: number;
     size?: number;
   },
@@ -434,6 +435,7 @@ export type ClinicalOrderingRound = {
   patientName: string | null;
   roundNumber: number;
   orderedAt: string;
+  cashCounterQueuedAt?: string | null;
   orders: ClinicalRoundOrder[];
 };
 const CLINICAL_ORDERING_VISITS_PAGE_SIZE = 5;
@@ -445,13 +447,17 @@ export type ClinicalRoundVisitCounts = {
   sent: number;
 };
 
-export function listClinicalOrderingRounds(page = 0, signal?: AbortSignal) {
+export function listClinicalOrderingRounds(
+  page = 0,
+  signal?: AbortSignal,
+  size = CLINICAL_ORDERING_VISITS_PAGE_SIZE,
+) {
   return apiRequest<{
     items: ClinicalOrderingRound[];
     hasMore: boolean;
     counts?: ClinicalRoundVisitCounts | null;
   }>(
-    `/api/v1/reception/clinical-ordering-rounds?page=${page}&size=${CLINICAL_ORDERING_VISITS_PAGE_SIZE}`,
+    `/api/v1/reception/clinical-ordering-rounds?page=${page}&size=${size}`,
     { signal },
   );
 }

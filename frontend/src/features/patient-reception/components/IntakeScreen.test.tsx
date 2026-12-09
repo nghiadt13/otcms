@@ -18,8 +18,36 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("../api/receptionLiveApi", () => api);
 vi.mock("./CheckInDialog", () => ({ CheckInDialog: () => <div data-testid="checkin-dialog" /> }));
+vi.mock("./CounterPaymentForm", () => ({
+  CounterPaymentForm: ({ title }: { title: string }) => (
+    <div data-testid="cash-payment-form">{title}</div>
+  ),
+}));
+vi.mock("./PaymentReceiptDialog", () => ({ PaymentReceiptDialog: () => null }));
 vi.mock("./IntakeAppointmentDetail", () => ({ IntakeAppointmentDetail: () => null }));
 vi.mock("./ReceptionArrivalQr", () => ({ ReceptionArrivalQr: () => null }));
+vi.mock("@/lib/api/billingApi", () => ({
+  getClinicalVisitOrderPaymentItems: vi.fn().mockResolvedValue({
+    visitId: "visit-cash-1",
+    payable: true,
+    blockedReason: null,
+    resumableAttempt: null,
+    resumableItemIds: [],
+    items: [
+      {
+        itemId: "item-1",
+        serviceOrderId: "order-1",
+        serviceName: "Chụp X-quang khớp gối",
+        serviceType: "IMAGING",
+        roundNumber: 1,
+        quantity: 1,
+        unitPrice: 250000,
+        lineTotal: 250000,
+        status: "PENDING",
+      },
+    ],
+  }),
+}));
 
 import { IntakeScreen } from "./IntakeScreen";
 
@@ -148,4 +176,112 @@ it("moves checked-in appointments out of waiting list into the 'Đã tiếp nh�
   await user.click(screen.getByRole("button", { name: /Đã tiếp nhận/i }));
   expect(await screen.findByText("Bệnh Nhân Đã Tiếp Nhận")).toBeInTheDocument();
   expect(screen.queryByText("Nguyễn Xuân Long")).not.toBeInTheDocument();
+});
+
+it("interleaves unpaid appointments and doctor-routed cash clinical orders in FIFO order and opens inline cash payment", async () => {
+  const user = userEvent.setup();
+  api.listReceptionAppointments.mockResolvedValue({
+    items: [
+      makeAppointment("appt-unpaid-1", "Bệnh Nhân Chưa TT 1", "2028-12-07T14:00:00Z"),
+      {
+        ...makeAppointment("appt-paid-qr", "Bệnh Nhân Đã TT QR", "2028-12-07T13:00:00Z"),
+        examFeePaid: true,
+      },
+    ],
+  });
+  api.listReceptionArrivals.mockResolvedValue({
+    items: [
+      {
+        appointmentId: "appt-unpaid-1",
+        patientProfileId: "patient-appt-unpaid-1",
+        source: "RECEPTIONIST",
+        arrivedAt: "2028-12-07T13:30:00Z",
+        state: "ARRIVED",
+        recordedAt: "2028-12-07T13:30:00Z",
+      },
+    ],
+  });
+  api.listClinicalOrderingRounds.mockResolvedValue({
+    items: [
+      {
+        roundId: "round-cash-1",
+        visitId: "visit-cash-1",
+        patientProfileId: "patient-cash-1",
+        patientName: "Bệnh Nhân Chỉ Định Tiền Mặt",
+        roundNumber: 1,
+        orderedAt: "2028-12-07T13:20:00Z",
+        cashCounterQueuedAt: "2028-12-07T13:25:00Z",
+        orders: [
+          {
+            orderId: "order-1",
+            orderCode: "ORD-1",
+            orderingRoundId: "round-cash-1",
+            roundNumber: 1,
+            serviceId: "svc-img",
+            serviceName: "Chụp X-quang khớp gối",
+            serviceType: "IMAGING",
+            clinicalReason: "Đau gối",
+            bodyArea: "Khớp gối",
+            priceSnapshot: 250000,
+            orderStatus: "ORDERED",
+            paymentStatus: "PENDING_PAYMENT",
+            diagnostic: null,
+            laboratoryAssignment: null,
+          },
+        ],
+      },
+      {
+        roundId: "round-qr-only",
+        visitId: "visit-qr-only",
+        patientProfileId: "patient-qr-only",
+        patientName: "Bệnh Nhân Đang Quét QR Ở Phòng BS",
+        roundNumber: 1,
+        orderedAt: "2028-12-07T13:10:00Z",
+        cashCounterQueuedAt: null,
+        orders: [
+          {
+            orderId: "order-2",
+            orderCode: "ORD-2",
+            orderingRoundId: "round-qr-only",
+            roundNumber: 1,
+            serviceId: "svc-img",
+            serviceName: "Siêu âm",
+            serviceType: "IMAGING",
+            clinicalReason: "Đau vai",
+            bodyArea: "Vai",
+            priceSnapshot: 150000,
+            orderStatus: "ORDERED",
+            paymentStatus: "PENDING_PAYMENT",
+            diagnostic: null,
+            laboratoryAssignment: null,
+          },
+        ],
+      },
+    ],
+  });
+  api.claimNextReceptionAppointment.mockResolvedValue({ appointmentId: "visit-cash-1" });
+
+  render(<IntakeScreen />);
+
+  await screen.findByText("Bệnh Nhân Chỉ Định Tiền Mặt");
+  // Bệnh nhân đang quét QR ở phòng BS (cashCounterQueuedAt === null) KHÔNG xuất hiện ở luồng quầy
+  expect(screen.queryByText("Bệnh Nhân Đang Quét QR Ở Phòng BS")).not.toBeInTheDocument();
+  // Bệnh nhân đã thanh toán phí khám KHÔNG nằm trong luồng chờ chính
+  expect(screen.queryByText("Bệnh Nhân Đã TT QR")).not.toBeInTheDocument();
+
+  const rows = screen.getAllByRole("row").slice(1);
+  // 13:25 (cash clinical) trước 13:30 (unpaid appointment)
+  expect(rows[0]).toHaveTextContent("Bệnh Nhân Chỉ Định Tiền Mặt");
+  expect(rows[1]).toHaveTextContent("Bệnh Nhân Chưa TT 1");
+
+  await user.click(screen.getByRole("button", { name: /Gọi lượt tiếp theo/i }));
+  await waitFor(() =>
+    expect(api.claimNextReceptionAppointment).toHaveBeenCalledWith([
+      "visit-cash-1",
+      "appt-unpaid-1",
+    ]),
+  );
+  expect(await screen.findByTestId("cash-payment-form")).toHaveTextContent(
+    "Thu tiền mặt chỉ định · Bệnh Nhân Chỉ Định Tiền Mặt",
+  );
 });

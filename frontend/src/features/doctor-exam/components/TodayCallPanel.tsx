@@ -72,14 +72,7 @@ export function TodayCallPanel({
       {roomId ? (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <Button
-                onClick={() => void callNext(roomId)}
-                disabled={callDisabled}
-              >
-                <Megaphone aria-hidden />
-                Gọi bệnh nhân tiếp theo ({waitingCount})
-              </Button>
+            <div>
               {calling ? (
                 <p className="text-sm text-muted-foreground">
                   Hoàn tất tiếp nhận hoặc đánh dấu vắng lượt đang gọi trước khi
@@ -96,6 +89,14 @@ export function TodayCallPanel({
                 </p>
               ) : null}
             </div>
+            <Button
+              className="ml-auto"
+              onClick={() => void callNext(roomId)}
+              disabled={callDisabled}
+            >
+              <Megaphone aria-hidden />
+              Gọi bệnh nhân tiếp theo ({waitingCount})
+            </Button>
           </div>
 
           {calling ? (

@@ -123,6 +123,22 @@ public class VisitWorkflowServiceImpl implements VisitWorkflowService, Reception
         }
     }
 
+    @Override
+    @Transactional
+    public void cancelVisitForReschedule(ScheduledCareCommand command) {
+        validateScheduledCare(command);
+        if (!workflowRepository.lockScheduledVisit(command.visitId(), command.appointmentId(), command.patientProfileId()))
+            throw new VisitWorkflowException("VISIT_LINK_CONFLICT");
+        if (!workflowRepository.closeReschedulableVisit(persistenceData(command)))
+            throw new VisitWorkflowException("VISIT_CANCELLATION_NOT_ALLOWED");
+        workflowRepository.releaseActiveOrReservedCare(command.visitId(), command.occurredAt());
+        try {
+            examQueue.cancel(command.visitId(), command.occurredAt());
+        } catch (VisitOperationException failure) {
+            throw new VisitWorkflowException(failure.code(), failure);
+        }
+    }
+
     /** End of the care interval: the scheduled end, or {@link #MINIMUM_CARE_INTERVAL} from start if that has passed. */
     private static Instant careEnd(Instant scheduledEnd, Instant now) {
         Instant minimum = now.plus(MINIMUM_CARE_INTERVAL);

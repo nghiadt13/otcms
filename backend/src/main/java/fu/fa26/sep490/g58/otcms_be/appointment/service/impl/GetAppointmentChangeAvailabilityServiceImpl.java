@@ -13,10 +13,12 @@ import fu.fa26.sep490.g58.otcms_be.appointment.model.AvailableSlot;
 import fu.fa26.sep490.g58.otcms_be.appointment.model.SlotAvailabilityRequest;
 import fu.fa26.sep490.g58.otcms_be.appointment.model.SlotServiceContext;
 import fu.fa26.sep490.g58.otcms_be.billing.service.AppointmentInvoicePaidStatusQueryService;
+import fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalVisitOrderQueryService;
 import fu.fa26.sep490.g58.otcms_be.config.AppointmentBookingProperties;
 import fu.fa26.sep490.g58.otcms_be.patient.service.AuthorizePatientProfileService;
 import fu.fa26.sep490.g58.otcms_be.servicecatalog.service.ServiceDoctorAssignmentQueryService;
 import fu.fa26.sep490.g58.otcms_be.staff.service.StaffAvailabilityProviderQueryService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +33,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class GetAppointmentChangeAvailabilityServiceImpl implements GetAppointmentChangeAvailabilityService {
+    private static final long MAX_RESCHEDULE_HORIZON_DAYS = 7;
+
     private final AppointmentChangeRepository appointments;
     private final AuthorizePatientProfileService patientAuthorization;
     private final ServiceDoctorAssignmentQueryService assignments;
@@ -40,6 +44,7 @@ public class GetAppointmentChangeAvailabilityServiceImpl implements GetAppointme
     private final Clock clock;
     private final AppointmentInvoicePaidStatusQueryService invoicePaidStatus;
     private final AppointmentRescheduleCountQueryService rescheduleCounts;
+    private final ClinicalVisitOrderQueryService clinicalOrders;
 
     public GetAppointmentChangeAvailabilityServiceImpl(AppointmentChangeRepository appointments,
             AuthorizePatientProfileService patientAuthorization,
@@ -47,6 +52,18 @@ public class GetAppointmentChangeAvailabilityServiceImpl implements GetAppointme
             GenerateAvailableSlotsService slotEngine, AppointmentBookingProperties properties, Clock clock,
             AppointmentInvoicePaidStatusQueryService invoicePaidStatus,
             AppointmentRescheduleCountQueryService rescheduleCounts) {
+        this(appointments, patientAuthorization, assignments, providers, slotEngine, properties, clock,
+                invoicePaidStatus, rescheduleCounts, ignored -> List.of());
+    }
+
+    @Autowired
+    public GetAppointmentChangeAvailabilityServiceImpl(AppointmentChangeRepository appointments,
+            AuthorizePatientProfileService patientAuthorization,
+            ServiceDoctorAssignmentQueryService assignments, StaffAvailabilityProviderQueryService providers,
+            GenerateAvailableSlotsService slotEngine, AppointmentBookingProperties properties, Clock clock,
+            AppointmentInvoicePaidStatusQueryService invoicePaidStatus,
+            AppointmentRescheduleCountQueryService rescheduleCounts,
+            ClinicalVisitOrderQueryService clinicalOrders) {
         this.appointments = appointments;
         this.patientAuthorization = patientAuthorization;
         this.assignments = assignments;
@@ -56,6 +73,7 @@ public class GetAppointmentChangeAvailabilityServiceImpl implements GetAppointme
         this.clock = clock;
         this.invoicePaidStatus = invoicePaidStatus;
         this.rescheduleCounts = rescheduleCounts;
+        this.clinicalOrders = clinicalOrders;
     }
 
     @Override
@@ -72,7 +90,7 @@ public class GetAppointmentChangeAvailabilityServiceImpl implements GetAppointme
         } else if (actor != AppointmentAvailabilityQuery.Audience.STAFF) {
             throw new AppointmentAvailabilityException("ACCESS_DENIED");
         }
-        requireConfirmed(appointment);
+        requireReschedulable(appointment, actor);
         Instant now = Instant.now(clock);
         if (actor == AppointmentAvailabilityQuery.Audience.PUBLIC) {
             boolean paid = Boolean.TRUE.equals(
@@ -88,7 +106,7 @@ public class GetAppointmentChangeAvailabilityServiceImpl implements GetAppointme
                 throw new AppointmentAvailabilityException("APPOINTMENT_CHANGE_TOO_LATE");
             }
         }
-        validateWindow(fromDate, toDate);
+        validateWindow(fromDate, toDate, MAX_RESCHEDULE_HORIZON_DAYS);
         Set<UUID> assigned = Set.copyOf(assignments.findActiveDoctorProfileIds(appointment.serviceId()));
         Set<UUID> eligible = providers.findAcceptingDoctorsInActiveDirectory().stream()
                 .map(StaffAvailabilityProviderQueryService.AvailabilityProvider::doctorProfileId)
@@ -136,6 +154,27 @@ public class GetAppointmentChangeAvailabilityServiceImpl implements GetAppointme
         }
     }
 
+    private void requireReschedulable(AppointmentChange appointment, AppointmentAvailabilityQuery.Audience actor) {
+        String status = appointment.status();
+        if ("CONFIRMED".equals(status)) return;
+        if (actor != AppointmentAvailabilityQuery.Audience.STAFF) {
+            throw new AppointmentAvailabilityException("APPOINTMENT_NOT_CHANGEABLE");
+        }
+        if ("NO_SHOW".equals(status)) {
+            boolean paid = Boolean.TRUE.equals(
+                    invoicePaidStatus.paidStatus(List.of(appointment.id())).get(appointment.id()));
+            if (paid) return;
+            throw new AppointmentAvailabilityException("APPOINTMENT_NOT_CHANGEABLE");
+        }
+        if ("CHECKED_IN".equals(status) || "IN_PROGRESS".equals(status)) {
+            if (appointment.visitId() == null || clinicalOrders.findByVisit(appointment.visitId()).isEmpty()) {
+                return;
+            }
+            throw new AppointmentAvailabilityException("APPOINTMENT_NOT_CHANGEABLE");
+        }
+        throw new AppointmentAvailabilityException("APPOINTMENT_NOT_CHANGEABLE");
+    }
+
     private List<AppointmentAvailabilitySlot> generate(AppointmentChange appointment,
             Set<UUID> doctors, LocalDate from, LocalDate to) {
         List<AvailableSlot> slots = slotEngine.generate(new SlotAvailabilityRequest(doctors, from, to,
@@ -159,12 +198,17 @@ public class GetAppointmentChangeAvailabilityServiceImpl implements GetAppointme
     }
 
     private void validateWindow(LocalDate from, LocalDate to) {
+        validateWindow(from, to, properties.maxHorizonDays());
+    }
+
+    private void validateWindow(LocalDate from, LocalDate to, long maxDays) {
+        long horizon = Math.min(maxDays, properties.maxHorizonDays());
         if (from == null || to == null || from.isAfter(to)
-                || ChronoUnit.DAYS.between(from, to) + 1 > (long) properties.maxHorizonDays() + 1) {
+                || ChronoUnit.DAYS.between(from, to) + 1 > horizon + 1) {
             throw new AppointmentAvailabilityException("VALIDATION_FAILED");
         }
         LocalDate today = LocalDate.now(clock.withZone(properties.clinicTimeZone()));
-        if (from.isBefore(today) || to.isAfter(today.plusDays(properties.maxHorizonDays()))) {
+        if (from.isBefore(today) || to.isAfter(today.plusDays(horizon))) {
             throw new AppointmentAvailabilityException("BOOKING_WINDOW_VIOLATION");
         }
     }

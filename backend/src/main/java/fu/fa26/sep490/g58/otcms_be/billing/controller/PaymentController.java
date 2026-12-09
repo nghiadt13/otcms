@@ -48,7 +48,7 @@ public class PaymentController {
     }
 
     @PostMapping("/visits/{visitId}/clinical-order-payment-attempts")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAuthority('ROLE_RECEPTIONIST')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyAuthority('ROLE_RECEPTIONIST', 'ROLE_DOCTOR')")
     public PaymentAttemptResponse clinicalVisitCounterQr(@PathVariable UUID visitId,
             @RequestBody(required = false) PaymentAttemptRequest request,
             @RequestHeader("Idempotency-Key") String key,

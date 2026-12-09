@@ -29,6 +29,13 @@ public interface PaymentService {
     PaymentAttemptResponse reconcile(UUID attemptId, AuthenticatedAccount actor);
     PaymentAttemptResponse cancelCounterQr(UUID attemptId, AuthenticatedAccount actor);
     /**
+     * Cancels any active pending clinical-visit QR attempt before queueing for cash at reception.
+     * Returns {@code true} if the attempt was actually paid at PayOS during cancellation/reconciliation.
+     */
+    default boolean cancelActiveClinicalVisitQrIfPresent(UUID visitId, AuthenticatedAccount actor) {
+        return false;
+    }
+    /**
      * Internal (no controller): applies a provider status that the caller queried outside any transaction, under
      * the invoice lock. A PAID status for a VOID invoice is flagged RECONCILIATION_REQUIRED, never applied.
      */

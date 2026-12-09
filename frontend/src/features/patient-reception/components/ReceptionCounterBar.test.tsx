@@ -2,47 +2,49 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ReceptionCounterBar } from "./ReceptionCounterBar";
 
-const push = vi.fn();
-
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push }),
-}));
-
 describe("ReceptionCounterBar", () => {
-  it("chỉ hiển thị nhãn quầy theo ca (read-only), 1 dropdown chọn chế độ và điều hướng đúng theo chế độ", () => {
-    window.localStorage.clear();
-    push.mockClear();
+  it("hiển thị nhãn quầy theo ca (read-only), không còn dropdown chế độ 3 luồng và gọi lượt tiếp theo từ luồng gộp FIFO", () => {
     const onLaneFilterChange = vi.fn();
-    const onCallNextIntake = vi.fn();
+    const onCallNext = vi.fn();
 
     render(
       <ReceptionCounterBar
         assignedCounterLabel="Quầy lễ tân 01"
-        paidCount={2}
         unpaidCount={3}
-        clinicalBillingCount={4}
-        laneFilter="ALL"
+        cashClinicalCount={2}
+        checkedInCount={4}
+        paidQrCount={5}
+        laneFilter="QUEUE"
         onLaneFilterChange={onLaneFilterChange}
-        onCallNextIntake={onCallNextIntake}
+        onCallNext={onCallNext}
       />,
     );
 
     expect(screen.getByText("Quầy lễ tân 01")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Chọn quầy làm việc")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Chế độ quầy")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Luồng chờ quầy/i })).toHaveTextContent("5");
 
-    // Chế độ mặc định Tiếp nhận (A -> B): gọi tiếp nhận
     fireEvent.click(screen.getByRole("button", { name: /Gọi lượt tiếp theo/i }));
-    expect(onCallNextIntake).toHaveBeenCalledTimes(1);
+    expect(onCallNext).toHaveBeenCalledTimes(1);
 
-    // Chuyển sang chế độ Thu phí chỉ định (C): điều hướng sang /reception/orders
-    fireEvent.change(screen.getByLabelText("Chế độ quầy"), {
-      target: { value: "BILLING" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /Gọi lượt tiếp theo/i }));
-    expect(push).toHaveBeenCalledWith("/reception/orders");
+    fireEvent.click(screen.getByRole("button", { name: /Chờ quét QR · Đã TT/i }));
+    expect(onLaneFilterChange).toHaveBeenCalledWith("PAID_QR");
+  });
 
-    // Bấm lọc Hàng A
-    fireEvent.click(screen.getByRole("button", { name: /Hàng A · Đã thanh toán/i }));
-    expect(onLaneFilterChange).toHaveBeenCalledWith("PAID");
+  it("vô hiệu hóa nút Gọi lượt tiếp theo khi luồng gộp trống kể cả khi còn bệnh nhân đã thanh toán chờ quét QR", () => {
+    render(
+      <ReceptionCounterBar
+        assignedCounterLabel="Quầy lễ tân 01"
+        unpaidCount={0}
+        cashClinicalCount={0}
+        checkedInCount={1}
+        paidQrCount={4}
+        laneFilter="QUEUE"
+        onLaneFilterChange={vi.fn()}
+        onCallNext={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: /Gọi lượt tiếp theo/i })).toBeDisabled();
   });
 });

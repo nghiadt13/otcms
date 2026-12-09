@@ -55,6 +55,7 @@ export function QueueRoomPanel({
   onAbsent,
   onReturn,
   onTransferDoctor,
+  onRescheduleAppointment,
 }: {
   roomLabel: string;
   /** Hàng chờ gộp 1:1 (EXAM + RESULT_REVIEW) của phòng theo đúng thứ tự gọi. */
@@ -66,6 +67,8 @@ export function QueueRoomPanel({
   onReturn: (entry: RoomQueueEntry) => void;
   /** Đổi bác sĩ phụ trách cho người đang chờ khám (UC-30). Không truyền thì không hiện nút. */
   onTransferDoctor?: (entry: RoomQueueEntry) => void;
+  /** Dời lịch hẹn sang ngày/giờ khác khi chưa có chỉ định CLS. Không áp dụng cho đọc KQ hoặc vãng lai. */
+  onRescheduleAppointment?: (entry: RoomQueueEntry) => void;
 }) {
   const [tab, setTab] = useState<RoomQueueTab>("WAITING");
   const groups = splitRoomEntries(entries);
@@ -79,6 +82,11 @@ export function QueueRoomPanel({
     serving.find((entry) => entry.status === "CALLED") ?? serving[0];
   const nameOf = (entry: RoomQueueEntry) =>
     itemOf(entry.visitId)?.patientName ?? "—";
+  const canReschedule = (entry: RoomQueueEntry) => {
+    if (!onRescheduleAppointment || entry.stage !== "EXAM") return false;
+    const item = itemOf(entry.visitId);
+    return item?.source === "SCHEDULED" && Boolean(item.appointmentId);
+  };
 
   return (
     <div className="space-y-5">
@@ -133,6 +141,15 @@ export function QueueRoomPanel({
           )}
 
           <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+            {current && canReschedule(current) ? (
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => onRescheduleAppointment?.(current)}
+              >
+                Dời lịch
+              </Button>
+            ) : null}
             {current?.status === "CALLED" ? (
               <Button
                 variant="outline"
@@ -222,7 +239,7 @@ export function QueueRoomPanel({
         <DataTable
           label={`Hàng chờ ở ${roomLabel}`}
           headers={
-            onTransferDoctor
+            onTransferDoctor || onRescheduleAppointment
               ? ["Thứ tự", "Số", "Loại", "Bệnh nhân", "Nguồn", "Thao tác"]
               : ["Thứ tự", "Số", "Loại", "Bệnh nhân", "Nguồn"]
           }
@@ -242,18 +259,31 @@ export function QueueRoomPanel({
               </StatusBadge>,
               nameOf(entry),
               sourceLabel(itemOf(entry.visitId)?.source),
-              ...(onTransferDoctor
+              ...(onTransferDoctor || onRescheduleAppointment
                 ? [
                     entry.stage === "EXAM" ? (
-                      <Button
-                        key="transfer"
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => onTransferDoctor(entry)}
-                      >
-                        Đổi bác sĩ
-                      </Button>
+                      <div key="actions" className="flex flex-wrap gap-1.5">
+                        {onTransferDoctor ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => onTransferDoctor(entry)}
+                          >
+                            Đổi bác sĩ
+                          </Button>
+                        ) : null}
+                        {canReschedule(entry) ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => onRescheduleAppointment?.(entry)}
+                          >
+                            Dời lịch
+                          </Button>
+                        ) : null}
+                      </div>
                     ) : (
                       "—"
                     ),

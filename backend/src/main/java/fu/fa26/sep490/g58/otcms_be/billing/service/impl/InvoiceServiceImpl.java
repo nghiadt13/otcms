@@ -110,7 +110,13 @@ public class InvoiceServiceImpl implements InvoiceService {
 
     @Override
     public ClinicalVisitOrderItems clinicalVisitOrderItems(UUID visitId, AuthenticatedAccount actor) {
-        requireReceptionist(actor);
+        if (actor == null) throw new BillingException("ACCESS_DENIED");
+        if (actor.accountRole() == AccountRole.DOCTOR) {
+            if (visitId == null) throw new BillingException("VALIDATION_FAILED");
+            clinicalRounds.requireDoctorVisitAccess(visitId, actor);
+        } else {
+            requireReceptionist(actor);
+        }
         if (visitId == null) throw new BillingException("VALIDATION_FAILED");
         List<ResumableClinicalVisitAttempt> activeBatchAttempts = findActiveClinicalVisitAttempts(visitId);
         var orders = clinicalRounds.findUnpaidOrders(visitId);

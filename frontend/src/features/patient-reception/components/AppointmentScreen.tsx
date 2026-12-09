@@ -1,21 +1,24 @@
 "use client";
 
+import { ArrowLeft } from "lucide-react";
 import { useEffect, useState, type ComponentType } from "react";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
 import { RefreshButton } from "@/components/RefreshButton";
+import { TablePagination } from "@/components/admin/TablePagination";
 import { Button } from "@/components/ui/button";
 import { isApiError } from "@/lib/api/apiError";
+import { formatCurrencyVnd } from "@/lib/format/formatCurrencyVnd";
 import {
   listReceptionAppointments,
   type ReceptionAppointment,
 } from "../api/receptionLiveApi";
+import { formatReceptionDisplayCode } from "../format/receptionDisplayCode";
 import { effectiveReceptionStatus } from "../schema/intakeAppointmentStatus";
 import {
   clinicLocal,
   DataTable,
   dateText,
-  FormModal,
   InfoRow,
   PatientName,
   RouteLink,
@@ -28,6 +31,7 @@ import {
 import { ReceptionBookingDialog } from "./ReceptionBookingDialog";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PAGE_SIZE = 10;
 const REFRESH_MS = 10_000;
 const STATUS_OPTIONS = [
   { value: "", label: "Tất cả" },
@@ -64,49 +68,114 @@ const canCheckIn = (a: ReceptionAppointment) =>
 const checkInHref = (a: ReceptionAppointment) =>
   `/reception?patientId=${a.patientProfileId}&appointmentId=${a.id}`;
 
+function ExamFeeSummary({
+  appointment: a,
+  showAmount = true,
+}: {
+  appointment: ReceptionAppointment;
+  showAmount?: boolean;
+}) {
+  if ((a.servicePrice == null || !showAmount) && a.examFeePaid == null) {
+    return <span className="text-muted-foreground">Chưa rõ</span>;
+  }
+  const amount =
+    showAmount && a.servicePrice != null
+      ? `${formatCurrencyVnd(a.servicePrice)} · `
+      : "";
+  if (a.examFeePaid === true) {
+    return (
+      <span className="font-medium text-success tabular-nums">
+        {amount}Đã thanh toán
+      </span>
+    );
+  }
+  if (a.examFeePaid === false) {
+    return (
+      <span className="font-medium text-warning tabular-nums">
+        {amount}Chưa thanh toán
+      </span>
+    );
+  }
+  return showAmount && a.servicePrice != null ? (
+    <span className="tabular-nums">{formatCurrencyVnd(a.servicePrice)}</span>
+  ) : (
+    <span className="text-muted-foreground">Chưa rõ</span>
+  );
+}
+
 function AppointmentDetails({
   appointment: a,
-  onClose,
+  onBack,
   Actions,
   onChanged,
 }: {
   appointment: ReceptionAppointment;
-  onClose: () => void;
+  onBack: () => void;
   Actions?: ComponentType<{
     appointment: ReceptionAppointment;
     onChanged: () => void;
   }>;
   onChanged: () => void;
 }) {
+  const showActions =
+    (effectiveStatus(a) === "CONFIRMED" ||
+      (effectiveStatus(a) === "NO_SHOW" && a.examFeePaid === true) ||
+      ["CHECKED_IN", "IN_PROGRESS"].includes(effectiveStatus(a))) &&
+    Boolean(Actions);
+  const showCheckIn = canCheckIn(a);
+
   return (
-    <FormModal
-      title="Chi tiết lịch hẹn"
-      description="Thông tin lịch hẹn lấy trực tiếp từ hệ thống."
-      onClose={onClose}
-    >
-      <dl>
-        <InfoRow label="Bệnh nhân">{a.patientName ?? "Chưa có tên"}</InfoRow>
-        <InfoRow label="Ngày / giờ">{timeText(a.startTime)}</InfoRow>
-        <InfoRow label="Dịch vụ">
-          {a.serviceName ?? "Chưa có thông tin"}
-        </InfoRow>
-        <InfoRow label="Bác sĩ">
-          {a.doctorDisplayName ?? "Chưa phân bác sĩ"}
-        </InfoRow>
-        {a.purpose && <InfoRow label="Lý do khám">{a.purpose}</InfoRow>}
-        <InfoRow label="Trạng thái">
-          <Status value={badgeKey(effectiveStatus(a))} />
-        </InfoRow>
-      </dl>
-      {effectiveStatus(a) === "CONFIRMED" && Actions && (
-        <Actions appointment={a} onChanged={onChanged} />
-      )}
-      {canCheckIn(a) && (
-        <div className="flex justify-end">
-          <RouteLink href={checkInHref(a)}>Tiếp nhận</RouteLink>
-        </div>
-      )}
-    </FormModal>
+    <>
+      <PageHeader
+        title="Chi tiết lịch hẹn"
+        description="Thông tin lịch hẹn lấy trực tiếp từ hệ thống."
+        actions={
+          <Button variant="outline" onClick={onBack}>
+            <ArrowLeft aria-hidden />
+            Quay lại danh sách
+          </Button>
+        }
+      />
+      <section
+        aria-label="Chi tiết lịch hẹn"
+        className="space-y-6 rounded-xl border bg-card p-5 sm:p-6"
+      >
+        <dl>
+          <InfoRow label="Mã lịch hẹn">
+            <span className="font-mono">
+              {formatReceptionDisplayCode("AP", a.id)}
+            </span>
+          </InfoRow>
+          <InfoRow label="Bệnh nhân">{a.patientName ?? "Chưa có tên"}</InfoRow>
+          <InfoRow label="Ngày / giờ">{timeText(a.startTime)}</InfoRow>
+          <InfoRow label="Dịch vụ">
+            {a.serviceName ?? "Chưa có thông tin"}
+          </InfoRow>
+          <InfoRow label="Bác sĩ">
+            {a.doctorDisplayName ?? "Chưa phân bác sĩ"}
+          </InfoRow>
+          <InfoRow label="Phí khám">
+            <ExamFeeSummary appointment={a} />
+          </InfoRow>
+          {a.purpose && <InfoRow label="Lý do khám">{a.purpose}</InfoRow>}
+          <InfoRow label="Trạng thái">
+            <Status value={badgeKey(effectiveStatus(a))} />
+          </InfoRow>
+        </dl>
+        {showActions || showCheckIn ? (
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+            {showActions && Actions ? (
+              <Actions appointment={a} onChanged={onChanged} />
+            ) : null}
+            {showCheckIn ? (
+              <RouteLink href={checkInHref(a)} size="default">
+                Tiếp nhận
+              </RouteLink>
+            ) : null}
+          </div>
+        ) : null}
+      </section>
+    </>
   );
 }
 
@@ -128,7 +197,10 @@ export function AppointmentScreen({
   const [date, setDate] = useState(patientProfileId ? "" : today);
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
   const [items, setItems] = useState<ReceptionAppointment[]>([]);
+  const [totalElements, setTotalElements] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const [detail, setDetail] = useState<ReceptionAppointment | null>(null);
@@ -144,11 +216,16 @@ export function AppointmentScreen({
           to: date || undefined,
           status: status && status !== "CANCELLED" ? status : undefined,
           patientProfileId,
+          keyword: search.trim() || undefined,
+          page,
+          size: PAGE_SIZE,
         },
         controller.signal,
       )
-        .then((page) => {
-          setItems(page.items);
+        .then((result) => {
+          setItems(result.items);
+          setTotalElements(result.totalElements ?? result.items.length);
+          setTotalPages(result.totalPages ?? 1);
           setError("");
           setLoaded(true);
         })
@@ -165,7 +242,7 @@ export function AppointmentScreen({
       controller.abort();
       window.clearInterval(timer);
     };
-  }, [date, status, patientProfileId, reloadKey]);
+  }, [date, status, patientProfileId, search, page, reloadKey]);
 
   const keyword = search.trim().toLocaleLowerCase();
   const rows = items
@@ -174,9 +251,26 @@ export function AppointmentScreen({
       (a) =>
         !keyword ||
         (a.patientName ?? "").toLocaleLowerCase().includes(keyword) ||
-        a.id.toLowerCase().startsWith(keyword),
+        a.id.toLowerCase().startsWith(keyword) ||
+        formatReceptionDisplayCode("AP", a.id)
+          .toLocaleLowerCase()
+          .includes(keyword),
     )
     .sort((a, b) => a.startTime.localeCompare(b.startTime));
+
+  if (detail) {
+    return (
+      <AppointmentDetails
+        appointment={detail}
+        onBack={() => setDetail(null)}
+        Actions={Actions}
+        onChanged={() => {
+          setDetail(null);
+          setReloadKey((value) => value + 1);
+        }}
+      />
+    );
+  }
 
   return (
     <>
@@ -195,18 +289,27 @@ export function AppointmentScreen({
           label="Ngày hẹn (để trống để xem tất cả)"
           type="date"
           value={date}
-          onChange={setDate}
+          onChange={(value) => {
+            setDate(value);
+            setPage(0);
+          }}
         />
         <TextField
           label="Tên bệnh nhân / mã lịch"
           value={search}
           maxLength={SEARCH_MAX_LENGTH}
-          onChange={setSearch}
+          onChange={(value) => {
+            setSearch(value);
+            setPage(0);
+          }}
         />
         <SelectField
           label="Trạng thái"
           value={status}
-          onChange={setStatus}
+          onChange={(value) => {
+            setStatus(value);
+            setPage(0);
+          }}
           options={STATUS_OPTIONS}
         />
       </div>
@@ -227,10 +330,11 @@ export function AppointmentScreen({
         key={`${date}-${search}-${status}`}
         label="Lịch hẹn"
         headers={[
+          "Mã lịch",
           "Giờ hẹn",
           "Bệnh nhân",
           "Bác sĩ",
-          "Dịch vụ",
+          "Phí khám",
           "Trạng thái",
           "Thao tác",
         ]}
@@ -242,6 +346,9 @@ export function AppointmentScreen({
         rows={rows.map((a) => ({
           id: a.id,
           cells: [
+            <span key="code" className="font-mono whitespace-nowrap">
+              {formatReceptionDisplayCode("AP", a.id)}
+            </span>,
             <div key="time">
               <p className="font-medium">
                 {clinicLocal(a.startTime).slice(11, 16)}
@@ -253,10 +360,14 @@ export function AppointmentScreen({
             <PatientName
               key="patient"
               name={a.patientName ?? "Chưa có tên"}
-              code={`Mã lịch ${a.id.slice(0, 8)}`}
+              code={
+                a.patientCode
+                  ? formatReceptionDisplayCode("BN", a.patientCode)
+                  : ""
+              }
             />,
             a.doctorDisplayName ?? "Chưa phân bác sĩ",
-            a.serviceName ?? "—",
+            <ExamFeeSummary key="fee" appointment={a} showAmount={false} />,
             <Status key="status" value={badgeKey(effectiveStatus(a))} />,
             <div key="actions" className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={() => setDetail(a)}>
@@ -270,17 +381,12 @@ export function AppointmentScreen({
           ],
         }))}
       />
-      {detail && (
-        <AppointmentDetails
-          appointment={detail}
-          onClose={() => setDetail(null)}
-          Actions={Actions}
-          onChanged={() => {
-            setDetail(null);
-            setReloadKey((value) => value + 1);
-          }}
-        />
-      )}
+      <TablePagination
+        page={page}
+        totalPages={Math.max(1, totalPages)}
+        totalItems={totalElements}
+        onPageChange={setPage}
+      />
       {booking && (
         <ReceptionBookingDialog
           onBooked={() => {

@@ -14,6 +14,8 @@ public class ClinicalOrderingRoundJpaEntity {
     @Column(name = "ordered_by_doctor_id", nullable = false) private UUID orderedByDoctorId;
     @Column(name = "ordered_at", nullable = false) private Instant orderedAt;
     @Column(name = "created_at", nullable = false) private Instant createdAt;
+    @Column(name = "cash_counter_queued_at") private Instant cashCounterQueuedAt;
+    @Column(name = "cash_counter_queued_by") private UUID cashCounterQueuedBy;
 
     protected ClinicalOrderingRoundJpaEntity() { }
 
@@ -27,4 +29,13 @@ public class ClinicalOrderingRoundJpaEntity {
     public int getRoundNumber() { return roundNumber; }
     public UUID getOrderedByDoctorId() { return orderedByDoctorId; }
     public Instant getOrderedAt() { return orderedAt; }
+    public Instant getCashCounterQueuedAt() { return cashCounterQueuedAt; }
+    public UUID getCashCounterQueuedBy() { return cashCounterQueuedBy; }
+
+    public void queueForCashCounter(UUID doctorAccountId, Instant now) {
+        if (this.cashCounterQueuedAt == null) {
+            this.cashCounterQueuedAt = now;
+            this.cashCounterQueuedBy = doctorAccountId;
+        }
+    }
 }

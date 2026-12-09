@@ -14,7 +14,7 @@ import java.util.UUID;
 public interface AppointmentChangeRepository extends JpaRepository<AppointmentJpaEntity, UUID> {
     @Query(value = """
             select id, patient_profile_id, service_id, doctor_profile_id,
-                   status, start_time, duration_minutes, buffer_minutes
+                   status, start_time, duration_minutes, buffer_minutes, visit_id
             from appointments where id = :id
             """, nativeQuery = true)
     List<Object[]> findChangeRows(@Param("id") UUID id);
@@ -24,6 +24,7 @@ public interface AppointmentChangeRepository extends JpaRepository<AppointmentJp
                 AppointmentRowMapper.uuid(row[0]), AppointmentRowMapper.uuid(row[1]),
                 AppointmentRowMapper.uuid(row[2]), AppointmentRowMapper.uuid(row[3]),
                 (String) row[4], AppointmentRowMapper.instant(row[5]),
-                AppointmentRowMapper.integer(row[6]), AppointmentRowMapper.integer(row[7])));
+                AppointmentRowMapper.integer(row[6]), AppointmentRowMapper.integer(row[7]),
+                row.length > 8 ? AppointmentRowMapper.uuid(row[8]) : null));
     }
 }

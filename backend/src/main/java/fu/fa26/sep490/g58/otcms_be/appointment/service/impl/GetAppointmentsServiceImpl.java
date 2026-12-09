@@ -57,9 +57,28 @@ public class GetAppointmentsServiceImpl implements GetAppointmentsService {
     public AppointmentSearchPage list(UUID accountId, AccountRole role, AppointmentSearchFilter filter, int page, int size) {
         Scope scope = resolve(accountId, role);
         if (scope == null) return new AppointmentSearchPage(java.util.List.of(), page, size, 0, 0);
+        List<UUID> matchingPatientIds = null;
+        String codePrefix = null;
+        if (filter.keyword() != null && !filter.keyword().isBlank()) {
+            String trimmed = filter.keyword().trim();
+            matchingPatientIds = patients
+                    .search(trimmed, null, org.springframework.data.domain.PageRequest.of(0, 200))
+                    .stream()
+                    .map(ProfileRecord::id)
+                    .toList();
+            String candidateCode = trimmed.toUpperCase(java.util.Locale.ROOT).startsWith("AP-")
+                    ? trimmed.substring(3).trim()
+                    : trimmed;
+            if (!candidateCode.isEmpty() && candidateCode.matches("[0-9a-fA-F-]+")) {
+                codePrefix = candidateCode.toLowerCase(java.util.Locale.ROOT);
+            }
+            if (matchingPatientIds.isEmpty() && codePrefix == null) {
+                return new AppointmentSearchPage(java.util.List.of(), page, size, 0, 0);
+            }
+        }
         var result = queries.find(scope, new Filter(filter.fromInclusive(), filter.toExclusive(),
                 filter.status(), filter.doctorId(), filter.patientProfileId(), filter.patientWindow(),
-                filter.evaluatedAt()), page, size);
+                filter.evaluatedAt(), matchingPatientIds, codePrefix), page, size);
         return new AppointmentSearchPage(summaries(result.items()),
                 result.page(), result.size(), result.totalElements(), result.totalPages());
     }
