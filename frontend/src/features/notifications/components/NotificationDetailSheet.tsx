@@ -1,11 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
 import { Route } from "lucide-react";
 import { StatusBadge } from "@/components/admin/StatusBadge";
-import { VisitProcessGuideDialog } from "@/components/patient/VisitProcessGuideDialog";
 import { PATIENT_ROUTES } from "@/lib/routes/patientRoutes";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
@@ -51,7 +50,6 @@ export function NotificationDetailSheet({
   resolveRecordHref = adminRecordHref,
 }: NotificationDetailSheetProps) {
   const portal = size === "portal";
-  const [guideOpen, setGuideOpen] = useState(false);
   const { pendingId, markRead } = useMarkNotificationRead();
   const record = item?.relatedRecord ?? null;
   const isReviewInvite =
@@ -119,15 +117,16 @@ export function NotificationDetailSheet({
                 {item.content}
               </p>
               {showVisitGuide ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-12 w-full gap-2 border-primary/30 text-base text-primary hover:bg-primary/5"
-                  onClick={() => setGuideOpen(true)}
+                <Link
+                  href={PATIENT_ROUTES.visitGuide(isPaidNotice)}
+                  className={cn(
+                    buttonVariants({ variant: "outline" }),
+                    "h-12 w-full gap-2 border-primary/30 text-base text-primary hover:bg-primary/5",
+                  )}
                 >
                   <Route aria-hidden className="size-4" />
                   Xem quy trình khám bệnh
-                </Button>
+                </Link>
               ) : null}
               {record ? (
                 <NotificationRecordLink
@@ -140,7 +139,7 @@ export function NotificationDetailSheet({
             <SheetFooter
               className={cn(portal ? "gap-3" : "sm:flex-row sm:justify-end")}
             >
-              {canMarkRead ? (
+              {!portal && canMarkRead ? (
                 <Button
                   variant="outline"
                   className={largeButton}
@@ -161,13 +160,6 @@ export function NotificationDetailSheet({
           </>
         ) : null}
       </SheetContent>
-      {showVisitGuide && item ? (
-        <VisitProcessGuideDialog
-          open={guideOpen}
-          onOpenChange={setGuideOpen}
-          prepaid={isPaidNotice}
-        />
-      ) : null}
     </Sheet>
   );
 }

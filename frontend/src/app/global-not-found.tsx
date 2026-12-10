@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function GlobalNotFound() {
   return (
-    <html lang="vi" className={appFont.variable}>
+    <html lang="vi" className={appFont.variable} suppressHydrationWarning>
       <body>
         <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-canvas px-6 text-center text-slate-900">
           <p className="text-sm font-semibold tracking-[0.2em] text-brand">

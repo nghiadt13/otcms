@@ -111,7 +111,7 @@ export function PatientAppointmentRow({
                     : "text-muted-foreground",
                 )}
               >
-                STT
+                Số thứ tự
               </span>
               <span
                 className={cn(

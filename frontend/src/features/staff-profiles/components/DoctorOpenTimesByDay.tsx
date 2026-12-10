@@ -13,10 +13,14 @@ export function DoctorOpenTimesByDay({
   days: readonly DoctorOpenDay[];
 }) {
   return (
-    <ul className="grid grid-flow-col auto-cols-[minmax(8.5rem,1fr)] gap-3 overflow-x-auto pb-2 xl:grid-cols-7">
+    <ul className="grid grid-cols-1 gap-3 xl:grid-cols-7">
       {days.map((day) => (
         <li
-          className="flex min-w-0 flex-col items-start gap-3 rounded-2xl border bg-card p-3"
+          className={
+            day.times.length > 0
+              ? "flex min-w-0 flex-col items-start gap-3 rounded-2xl border bg-card p-3.5"
+              : "flex min-w-0 flex-row items-center justify-between gap-3 rounded-2xl border bg-card p-3.5 xl:flex-col xl:items-start"
+          }
           key={day.date}
         >
           <span className="font-semibold whitespace-nowrap tabular-nums">
