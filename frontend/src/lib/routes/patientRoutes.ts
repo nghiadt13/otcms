@@ -4,6 +4,8 @@ const enc = encodeURIComponent;
 
 export const PATIENT_ROUTES = {
   appointments: "/portal/appointments",
+  visitGuide: (prepaid: boolean) =>
+    `/portal/visit-guide?type=${prepaid ? "prepaid" : "postpaid"}`,
   newAppointment: "/portal/appointments/new",
   appointmentDetail: (id: string) => `/portal/appointments/${enc(id)}`,
 

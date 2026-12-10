@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import { BellRing, ChevronLeft, Info, Route } from "lucide-react";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { PortalPageHeader } from "@/components/patient/PortalPageHeader";
-import { VisitProcessGuideDialog } from "@/components/patient/VisitProcessGuideDialog";
+import { buttonVariants } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Dialog,
@@ -61,7 +61,6 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
   const [refundError, setRefundError] = useState("");
   const [refundBusy, setRefundBusy] = useState(false);
   const [refundNoticeText, setRefundNoticeText] = useState("");
-  const [guideOpen, setGuideOpen] = useState(false);
 
   if (error && isApiError(error) && error.code === "MSG-29") notFound();
 
@@ -119,19 +118,37 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
           role={appointment.calledCounterLabel ? "status" : undefined}
           className={
             appointment.calledCounterLabel
-              ? "flex items-center gap-4 rounded-xl border border-coral bg-coral-soft p-4 sm:p-5"
-              : "flex items-center gap-4 rounded-xl border border-primary/25 bg-primary/5 p-4 sm:p-5"
+              ? "flex items-center justify-between gap-4 rounded-xl border border-coral bg-coral-soft p-4 sm:p-5"
+              : "flex items-center justify-between gap-4 rounded-xl border border-primary/25 bg-primary/5 p-4 sm:p-5"
           }
         >
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-base font-semibold text-foreground">
+              Số thứ tự tiếp nhận
+            </p>
+            {appointment.calledCounterLabel ? (
+              <p className="flex items-start gap-2 text-sm font-semibold text-coral-strong">
+                <BellRing aria-hidden className="mt-0.5 size-4 shrink-0" />
+                <span>
+                  Đang gọi tới {appointment.calledCounterLabel}. Vui lòng di
+                  chuyển đến quầy để làm thủ tục tiếp nhận.
+                </span>
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Thứ tự ưu tiên tại phòng khám
+              </p>
+            )}
+          </div>
           <div
             className={
               appointment.calledCounterLabel
-                ? "flex min-w-20 shrink-0 flex-col items-center justify-center rounded-lg border border-coral bg-card px-3 py-2 text-center"
-                : "flex min-w-20 shrink-0 flex-col items-center justify-center rounded-lg border border-primary/20 bg-card px-3 py-2 text-center"
+                ? "flex min-w-22 shrink-0 flex-col items-center justify-center rounded-xl border border-coral bg-card px-4 py-2.5 text-center shadow-2xs"
+                : "flex min-w-22 shrink-0 flex-col items-center justify-center rounded-xl border border-primary/25 bg-card px-4 py-2.5 text-center shadow-2xs"
             }
           >
             <span className="text-[0.6875rem] font-semibold tracking-wider text-muted-foreground uppercase">
-              STT
+              Số thứ tự
             </span>
             <span
               className={
@@ -143,20 +160,6 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
               #{appointment.receptionQueueNumber}
             </span>
           </div>
-          {appointment.calledCounterLabel ? (
-            <div className="min-w-0 flex-1 space-y-1">
-              <p className="text-sm font-medium text-muted-foreground">
-                Số thứ tự tiếp nhận tại quầy
-              </p>
-              <p className="flex items-start gap-2 text-base font-semibold text-coral-strong">
-                <BellRing aria-hidden className="mt-0.5 size-5 shrink-0" />
-                <span>
-                  Đang gọi tới {appointment.calledCounterLabel}. Vui lòng di
-                  chuyển đến quầy để làm thủ tục tiếp nhận.
-                </span>
-              </p>
-            </div>
-          ) : null}
         </section>
       ) : appointment.status === "BOOKED" && appointment.calledCounterLabel ? (
         <Alert role="status">
@@ -212,21 +215,17 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
         <AppointmentNotice>{paidNote}</AppointmentNotice>
       ) : null}
       {appointment.status === "BOOKED" ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="h-11 w-full gap-2 border-primary/30 text-primary hover:bg-primary/5 sm:w-auto"
-          onClick={() => setGuideOpen(true)}
+        <Link
+          href={PATIENT_ROUTES.visitGuide(paid)}
+          className={
+            buttonVariants({ variant: "outline" }) +
+            " h-11 w-full gap-2 border-primary/30 text-primary hover:bg-primary/5 sm:w-auto"
+          }
         >
           <Route aria-hidden className="size-4" />
           Xem quy trình khám bệnh
-        </Button>
+        </Link>
       ) : null}
-      <VisitProcessGuideDialog
-        open={guideOpen}
-        onOpenChange={setGuideOpen}
-        prepaid={paid}
-      />
       <PatientAppointmentActions
         appointment={appointment}
         onRequestCancel={() => setCancelOpen(true)}

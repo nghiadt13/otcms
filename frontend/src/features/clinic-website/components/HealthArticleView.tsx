@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
 import { PublicPageHeader } from "@/components/brand/PublicPageHeader";
 import { formatDate } from "@/lib/format/formatDate";
 import type { PublicHealthArticle } from "../types/websiteContent";
@@ -12,6 +14,13 @@ export function HealthArticleView({
 }) {
   return (
     <article className="max-w-3xl">
+      <Link
+        href="/bai-viet"
+        className="mb-4 inline-flex min-h-11 items-center gap-1 text-base font-medium text-primary underline-offset-4 hover:underline"
+      >
+        <ChevronLeft aria-hidden className="size-5" />
+        Quay lại bài viết
+      </Link>
       <PublicPageHeader title={article.title}>
         <time
           className="mt-6 block text-base text-muted-foreground"
