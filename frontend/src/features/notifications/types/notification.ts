@@ -25,6 +25,7 @@ export interface NotificationRelatedRecord {
 
 export interface NotificationItem {
   id: string;
+  type?: string;
   title: string;
   /** Nội dung đầy đủ, hiện trong Sheet chi tiết. */
   content: string;

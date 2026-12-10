@@ -1,0 +1,2 @@
+ALTER TABLE appointments
+    ADD COLUMN IF NOT EXISTS refund_eligible BOOLEAN NOT NULL DEFAULT FALSE;

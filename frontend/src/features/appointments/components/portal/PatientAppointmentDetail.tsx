@@ -3,10 +3,21 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { BellRing, ChevronLeft, Info } from "lucide-react";
+import { BellRing, ChevronLeft, Info, Route } from "lucide-react";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { PortalPageHeader } from "@/components/patient/PortalPageHeader";
+import { VisitProcessGuideDialog } from "@/components/patient/VisitProcessGuideDialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isApiError } from "@/lib/api/apiError";
 import {
@@ -16,10 +27,16 @@ import {
 import { todayIsoDate } from "@/lib/format/formatDate";
 import { formatAppMessage, messageFromError } from "@/lib/messages/appMessages";
 import { PATIENT_ROUTES } from "@/lib/routes/patientRoutes";
+import {
+  getMyRescheduleSlots,
+  requestUnavailabilityRefund,
+  rescheduleMyAppointment,
+} from "../../api/patientAppointmentLiveApi";
 import { usePatientAppointment } from "../../hooks/usePatientAppointment";
 import { usePatientExamQueueEntry } from "../../hooks/usePatientExamQueueEntry";
 import { dateOfStart } from "../../schema/bookingTime";
 import type { PatientAppointment } from "../../types/patientAppointment";
+import { RescheduleAppointmentDialog } from "../RescheduleAppointmentDialog";
 import { PatientAppointmentActions } from "./PatientAppointmentActions";
 import { PatientArrivalQrCheckIn } from "./PatientArrivalQrCheckIn";
 import { PatientAppointmentFacts } from "./PatientAppointmentFacts";
@@ -28,7 +45,6 @@ import { PatientExamQueueStatus } from "./PatientExamQueueStatus";
 import { PatientLoadError } from "./PatientLoadError";
 import {
   appointmentDetailTitle,
-  refundNotice,
 } from "./patientAppointmentPresentation";
 
 // Chi tiết một lịch hẹn (UC23, UC24). Lịch không có hoặc ngoài phạm vi (404/403 MSG-29) đi tới
@@ -39,6 +55,13 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
     usePatientAppointment(id);
   const queue = usePatientExamQueueEntry(appointment?.visitId ?? null);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [rescheduleOpen, setRescheduleOpen] = useState(false);
+  const [refundOpen, setRefundOpen] = useState(false);
+  const [refundDate, setRefundDate] = useState("");
+  const [refundError, setRefundError] = useState("");
+  const [refundBusy, setRefundBusy] = useState(false);
+  const [refundNoticeText, setRefundNoticeText] = useState("");
+  const [guideOpen, setGuideOpen] = useState(false);
 
   if (error && isApiError(error) && error.code === "MSG-29") notFound();
 
@@ -82,14 +105,10 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
       title={appointmentDetailTitle(appointment.startAt)}
       status={appointment}
     >
-      {appointment.doctorUnavailable && appointment.status === "BOOKED" ? (
-        <Alert variant="destructive">
-          <AlertDescription className="text-base">
-            Bác sĩ của lịch hẹn này không thể khám và chưa có bác sĩ thay thế.
-            Bạn có thể hủy lịch hẹn.
-            {appointment.examFee.status === "PAID"
-              ? ` ${refundNotice(appointment.examFee)}`
-              : ""}
+      {refundNoticeText ? (
+        <Alert>
+          <AlertDescription className="text-base font-medium text-primary">
+            {refundNoticeText}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -124,11 +143,11 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
               #{appointment.receptionQueueNumber}
             </span>
           </div>
-          <div className="min-w-0 flex-1 space-y-1">
-            <p className="text-sm font-medium text-muted-foreground">
-              Số thứ tự tiếp nhận tại quầy
-            </p>
-            {appointment.calledCounterLabel ? (
+          {appointment.calledCounterLabel ? (
+            <div className="min-w-0 flex-1 space-y-1">
+              <p className="text-sm font-medium text-muted-foreground">
+                Số thứ tự tiếp nhận tại quầy
+              </p>
               <p className="flex items-start gap-2 text-base font-semibold text-coral-strong">
                 <BellRing aria-hidden className="mt-0.5 size-5 shrink-0" />
                 <span>
@@ -136,14 +155,8 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
                   chuyển đến quầy để làm thủ tục tiếp nhận.
                 </span>
               </p>
-            ) : (
-              <p className="text-base text-foreground">
-                {paid
-                  ? "Bạn đã thanh toán phí khám — có thể quét mã QR khi đến phòng khám để nhận STT vào phòng bác sĩ."
-                  : "Vui lòng theo dõi số thứ tự để lên quầy lễ tân thanh toán và check-in."}
-              </p>
-            )}
-          </div>
+            </div>
+          ) : null}
         </section>
       ) : appointment.status === "BOOKED" && appointment.calledCounterLabel ? (
         <Alert role="status">
@@ -198,9 +211,113 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
       {appointment.status === "BOOKED" && !started && paid ? (
         <AppointmentNotice>{paidNote}</AppointmentNotice>
       ) : null}
+      {appointment.status === "BOOKED" ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 w-full gap-2 border-primary/30 text-primary hover:bg-primary/5 sm:w-auto"
+          onClick={() => setGuideOpen(true)}
+        >
+          <Route aria-hidden className="size-4" />
+          Xem quy trình khám bệnh
+        </Button>
+      ) : null}
+      <VisitProcessGuideDialog
+        open={guideOpen}
+        onOpenChange={setGuideOpen}
+        prepaid={paid}
+      />
       <PatientAppointmentActions
         appointment={appointment}
         onRequestCancel={() => setCancelOpen(true)}
+        onRequestReschedule={() => setRescheduleOpen(true)}
+        onRequestRefund={() => {
+          setRefundError("");
+          setRefundOpen(true);
+        }}
+      />
+      <Dialog open={refundOpen} onOpenChange={setRefundOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Chọn ngày đến nhận hoàn tiền</DialogTitle>
+            <DialogDescription>
+              Vui lòng chọn ngày đến phòng khám để nhận lại tiền (trừ Thứ 7 và Chủ nhật).
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <label className="block space-y-1.5 text-sm font-medium">
+              <span>Ngày đến nhận tiền</span>
+              <Input
+                type="date"
+                value={refundDate}
+                onChange={(e) => {
+                  setRefundDate(e.target.value);
+                  setRefundError("");
+                }}
+              />
+            </label>
+            {refundError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {refundError}
+              </p>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setRefundOpen(false)}
+              disabled={refundBusy}
+            >
+              Đóng
+            </Button>
+            <Button
+              type="button"
+              disabled={refundBusy}
+              onClick={async () => {
+                const err = validatePatientRefundDate(refundDate);
+                if (err) {
+                  setRefundError(err);
+                  return;
+                }
+                setRefundBusy(true);
+                setRefundError("");
+                try {
+                  await requestUnavailabilityRefund(appointment.id, {
+                    refundDate,
+                  });
+                  setRefundOpen(false);
+                  setRefundNoticeText(
+                    `Đã xác nhận yêu cầu hoàn tiền. Vui lòng đến phòng khám vào ngày ${refundDate} để nhận lại tiền.`,
+                  );
+                  await reload();
+                } catch (cause) {
+                  setRefundError(messageFromError(cause));
+                } finally {
+                  setRefundBusy(false);
+                }
+              }}
+            >
+              Xác nhận hoàn tiền
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <RescheduleAppointmentDialog
+        open={rescheduleOpen}
+        onClose={() => setRescheduleOpen(false)}
+        requireReason={false}
+        loadSlots={(date, signal) =>
+          getMyRescheduleSlots(appointment.id, date, signal)
+        }
+        onConfirm={async (slot) => {
+          const updated = await rescheduleMyAppointment(appointment.id, {
+            startTime: slot.startTime,
+            doctorId: slot.doctorId,
+          });
+          replace(updated);
+          setRescheduleOpen(false);
+        }}
       />
       <PatientCancelDialog
         appointment={appointment}
@@ -211,6 +328,18 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
       />
     </DetailFrame>
   );
+}
+
+function validatePatientRefundDate(value: string): string | null {
+  if (!value) return "Vui lòng chọn ngày đến nhận hoàn tiền.";
+  const today = todayIsoDate();
+  if (value <= today) return "Ngày đến nhận hoàn tiền phải sau ngày hôm nay.";
+  const [y, m, d] = value.split("-").map(Number);
+  const day = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  if (day === 0 || day === 6) {
+    return "Không thể chọn Thứ 7 hoặc Chủ nhật để đến nhận hoàn tiền.";
+  }
+  return null;
 }
 
 function AppointmentNotice({ children }: { children: ReactNode }) {

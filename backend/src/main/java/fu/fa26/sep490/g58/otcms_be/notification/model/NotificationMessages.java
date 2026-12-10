@@ -47,6 +47,11 @@ public final class NotificationMessages {
         return appointment(APPOINTMENT_BOOKED, "Đặt lịch khám thành công", "Lịch khám ngày " + TIME.format(at)
                 + doctor(doctor) + " đã được xác nhận.", id);
     }
+    public static NotificationMessage appointmentPaid(UUID id) {
+        return appointment("APPOINTMENT_PAID", "Thanh toán phí khám thành công",
+                "Bạn đã thanh toán phí khám — có thể quét mã QR khi đến phòng khám để nhận STT vào phòng bác sĩ.",
+                id);
+    }
     public static NotificationMessage appointmentCancelled(UUID id, Instant at, String doctor) {
         return appointment(APPOINTMENT_CANCELLED, "Lịch khám đã được hủy", "Phòng khám đã hủy lịch khám ngày "
                 + TIME.format(at) + doctor(doctor) + ".", id);
@@ -58,6 +63,24 @@ public final class NotificationMessages {
     public static NotificationMessage appointmentRescheduled(UUID id, Instant at, String doctor) {
         return appointment(APPOINTMENT_RESCHEDULED, "Thay đổi giờ khám", "Lịch khám được chuyển sang ngày "
                 + TIME.format(at) + doctor(doctor) + ".", id);
+    }
+    public static NotificationMessage appointmentDoctorUnavailable(UUID id, Instant at, String doctor) {
+        return appointment("APPOINTMENT_DOCTOR_UNAVAILABLE", "Bác sĩ báo bận — cần xử lý lịch khám",
+                "Lịch khám ngày " + TIME.format(at) + doctor(doctor)
+                        + " bị ảnh hưởng do bác sĩ có việc đột xuất. Vui lòng chọn đổi lịch hoặc hủy lịch.",
+                id);
+    }
+    public static NotificationMessage appointmentRefundOffered(UUID id, Instant at) {
+        return appointment("APPOINTMENT_REFUND_OFFERED", "Không có bác sĩ thay thế — có thể hoàn tiền",
+                "Lịch khám ngày " + TIME.format(at)
+                        + " hiện không có bác sĩ thay thế. Bạn có thể chọn hoàn tiền (tự chọn ngày đến phòng khám nhận tiền) hoặc đổi lịch khác.",
+                id);
+    }
+    public static NotificationMessage appointmentRefundScheduled(UUID id, Instant refundAt) {
+        return appointment("APPOINTMENT_REFUND_SCHEDULED", "Lịch hẹn đã hủy — hẹn đến nhận hoàn tiền",
+                "Lịch khám đã được hủy do bác sĩ báo bận và không có bác sĩ thay thế. Vui lòng đến phòng khám vào "
+                        + TIME.format(refundAt) + " để nhận lại tiền.",
+                id);
     }
     public static NotificationMessage visitClosedReviewInvite(UUID id, Instant at, String doctor) {
         return new NotificationMessage(VISIT_CLOSED_REVIEW_INVITE, "Mời bạn đánh giá phòng khám",

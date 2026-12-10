@@ -15,7 +15,10 @@ import fu.fa26.sep490.g58.otcms_be.billing.model.entity.PaymentAttemptJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.billing.repository.InvoiceItemRepository;
 import fu.fa26.sep490.g58.otcms_be.billing.repository.InvoiceRepository;
 import fu.fa26.sep490.g58.otcms_be.billing.repository.PaymentAttemptRepository;
+import fu.fa26.sep490.g58.otcms_be.notification.model.NotificationMessages;
+import fu.fa26.sep490.g58.otcms_be.notification.service.NotificationPublisher;
 import jakarta.persistence.EntityManager;
+import org.springframework.beans.factory.annotation.Autowired;
 import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -55,6 +58,7 @@ public class InvoiceSettlementSupport {
     private final VisitFeeSettlementPort visitFees;
     private final EntityManager entityManager;
     private final ApplicationEventPublisher events;
+    private NotificationPublisher notifications;
 
     public InvoiceSettlementSupport(InvoiceRepository invoices, InvoiceItemRepository items,
             PaymentAttemptRepository attempts, ClinicalRoundBillingPort clinicalRounds,
@@ -68,6 +72,11 @@ public class InvoiceSettlementSupport {
         this.visitFees = visitFees;
         this.entityManager = entityManager;
         this.events = events;
+    }
+
+    @Autowired(required = false)
+    public void setNotifications(NotificationPublisher notifications) {
+        this.notifications = notifications;
     }
 
     /**
@@ -150,6 +159,12 @@ public class InvoiceSettlementSupport {
         invoices.save(invoice);
         if ("CLINICAL_ROUND".equals(invoice.getSourceType())) clinicalRounds.markRoundPaid(invoice.getClinicalOrderingRoundId());
         if ("VISIT".equals(invoice.getSourceType())) visitFees.onVisitInvoicePaid(invoice.getVisitId());
+        if ("APPOINTMENT".equals(invoice.getSourceType()) && result == Settled.PAID
+                && notifications != null && invoice.getAppointmentId() != null
+                && invoice.getPatientProfileId() != null) {
+            notifications.publishToPatient(invoice.getPatientProfileId(),
+                    NotificationMessages.appointmentPaid(invoice.getAppointmentId()));
+        }
         return result;
     }
 

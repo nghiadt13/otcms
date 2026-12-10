@@ -3,6 +3,7 @@ package fu.fa26.sep490.g58.otcms_be.appointment.controller;
 import fu.fa26.sep490.g58.otcms_be.appointment.exception.AppointmentQueryException;
 import fu.fa26.sep490.g58.otcms_be.appointment.model.dto.response.AdminAppointmentPageResponse;
 import fu.fa26.sep490.g58.otcms_be.appointment.model.dto.response.AdminAppointmentResponse;
+import fu.fa26.sep490.g58.otcms_be.appointment.service.AppointmentMutationImpactService;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.AppointmentSearchFilter;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.GetAdminAppointmentsService;
 import fu.fa26.sep490.g58.otcms_be.billing.service.AppointmentInvoicePaidStatusQueryService;
@@ -17,6 +18,9 @@ import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -28,12 +32,15 @@ public class AdminAppointmentQueryController {
     private final GetAdminAppointmentsService appointments;
     private final AppointmentBookingProperties properties;
     private final AppointmentInvoicePaidStatusQueryService billingStatus;
+    private final AppointmentMutationImpactService impactService;
 
     public AdminAppointmentQueryController(GetAdminAppointmentsService appointments,
-            AppointmentBookingProperties properties, AppointmentInvoicePaidStatusQueryService billingStatus) {
+            AppointmentBookingProperties properties, AppointmentInvoicePaidStatusQueryService billingStatus,
+            AppointmentMutationImpactService impactService) {
         this.appointments = appointments;
         this.properties = properties;
         this.billingStatus = billingStatus;
+        this.impactService = impactService;
     }
 
     @GetMapping("/api/v1/admin/appointments")
@@ -102,6 +109,33 @@ public class AdminAppointmentQueryController {
             throw invalid();
         }
     }
+
+    @PostMapping("/api/v1/admin/appointments/{appointmentId}/unavailability-refund-offer")
+    public ResponseEntity<Void> offerUnavailabilityRefund(@PathVariable UUID appointmentId) {
+        try {
+            impactService.enableRefundForUnavailability(appointmentId);
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            throw invalid();
+        }
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/api/v1/admin/appointments/{appointmentId}/unavailability-refund")
+    public ResponseEntity<Void> scheduleUnavailabilityRefund(
+            @PathVariable UUID appointmentId,
+            @RequestBody UnavailabilityRefundRequest body) {
+        if (body == null || body.refundAppointmentTime() == null) {
+            throw invalid();
+        }
+        try {
+            impactService.scheduleRefundForUnavailability(appointmentId, body.refundAppointmentTime(), body.reason());
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            throw invalid();
+        }
+        return ResponseEntity.noContent().build();
+    }
+
+    public record UnavailabilityRefundRequest(Instant refundAppointmentTime, String reason) { }
 
     private static AppointmentQueryException invalid() {
         return new AppointmentQueryException("VALIDATION_FAILED");

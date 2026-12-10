@@ -85,6 +85,7 @@ export function AdminShiftUnavailabilityReview() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
+  const [refundSuccess, setRefundSuccess] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -163,6 +164,26 @@ export function AdminShiftUnavailabilityReview() {
       setError(errorText(cause));
       if (cause instanceof ApiError && cause.status === 409)
         void inspect(impact.request);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function offerRefund(appointmentId: string) {
+    setBusy(true);
+    setError("");
+    setRefundSuccess("");
+    try {
+      await apiRequest<void>(
+        `/api/v1/admin/appointments/${appointmentId}/unavailability-refund-offer`,
+        { method: "POST" },
+      );
+      setRefundSuccess("Đã gửi thông báo cho phép hoàn tiền đến bệnh nhân.");
+      if (impact) {
+        await inspect(impact.request);
+      }
+    } catch (cause) {
+      setError(errorText(cause));
     } finally {
       setBusy(false);
     }
@@ -313,35 +334,57 @@ export function AdminShiftUnavailabilityReview() {
               </section>
             ) : null}
             {impact.appointments.length ? (
-              <section className="space-y-1">
+              <section className="space-y-2">
                 <h3 className="text-sm font-semibold">
-                  Lịch hẹn cần xử lý trước
+                  Lịch hẹn bị ảnh hưởng
                 </h3>
+                {impact.canApprove ? (
+                  <p className="text-sm text-muted-foreground">
+                    Khi duyệt yêu cầu, hệ thống sẽ gửi thông báo để bệnh nhân tự chọn đổi lịch hoặc hủy lịch. Nếu không có bác sĩ thay thế cho lịch đã thanh toán, hãy tạo yêu cầu hoàn tiền.
+                  </p>
+                ) : null}
+                {refundSuccess ? (
+                  <p role="status" className="text-sm font-medium text-primary">
+                    {refundSuccess}
+                  </p>
+                ) : null}
                 {impact.appointments.map((appointment, index) => (
                   <div
                     key={`${appointment.startsAt}-${index}`}
-                    className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground"
+                    className="space-y-2 rounded-md border p-2.5 text-sm text-muted-foreground"
                   >
-                    <span>
-                      {formatDateTime(appointment.startsAt)} –{" "}
-                      {formatDateTime(appointment.occupiedUntil)} · {appointment.status} · Mã{" "}
-                      <span title={appointment.appointmentId}>
-                        {appointment.appointmentId.slice(0, 8)}
-                      </span>
-                    </span>
-                    {appointment.status === "AWAITING_PAYMENT" ? (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span>
-                        Đang chờ thanh toán; lịch này chưa hiển thị trong danh
-                        sách Admin.
+                        {formatDateTime(appointment.startsAt)} –{" "}
+                        {formatDateTime(appointment.occupiedUntil)} · {appointment.status} · Mã{" "}
+                        <span title={appointment.appointmentId}>
+                          {appointment.appointmentId.slice(0, 8)}
+                        </span>
                       </span>
-                    ) : (
-                      <Link
-                        className="font-medium text-primary underline-offset-4 hover:underline"
-                        href={appointmentListHref(impact.request, appointment.startsAt)}
-                      >
-                        Mở danh sách lịch hẹn
-                      </Link>
-                    )}
+                      {appointment.status === "AWAITING_PAYMENT" ? (
+                        <span>
+                          Đang chờ thanh toán; lịch này chưa hiển thị trong danh sách Admin.
+                        </span>
+                      ) : (
+                        <>
+                          <Link
+                            className="font-medium text-primary underline-offset-4 hover:underline"
+                            href={appointmentListHref(impact.request, appointment.startsAt)}
+                          >
+                            Mở danh sách lịch hẹn
+                          </Link>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => void offerRefund(appointment.appointmentId)}
+                          >
+                            Thông báo cho phép hoàn tiền
+                          </Button>
+                        </>
+                      )}
+                    </div>
                   </div>
                 ))}
               </section>
@@ -352,10 +395,9 @@ export function AdminShiftUnavailabilityReview() {
                 trước khi duyệt.
               </p>
             ) : null}
-            {!impact.canApprove ? (
+            {!impact.canApprove && !impact.activeCareCount ? (
               <p role="alert" className="text-sm text-destructive">
-                Hãy chuyển hoặc hủy lịch hẹn bị ảnh hưởng bằng luồng điều phối
-                hiện có trước khi duyệt.
+                Yêu cầu hiện không thể duyệt. Vui lòng tải lại tác động.
               </p>
             ) : null}
             <label className="block space-y-1.5 text-sm font-medium">

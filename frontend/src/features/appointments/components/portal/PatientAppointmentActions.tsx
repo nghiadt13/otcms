@@ -14,14 +14,34 @@ import { visitHrefOf } from "./patientAppointmentPresentation";
 export function PatientAppointmentActions({
   appointment,
   onRequestCancel,
+  onRequestReschedule,
+  onRequestRefund,
 }: {
   appointment: PatientAppointment;
   onRequestCancel: () => void;
+  onRequestReschedule?: () => void;
+  onRequestRefund?: () => void;
 }) {
   const canPay = appointment.allowedActions.includes("payExamFee");
   const canCancel = appointment.allowedActions.includes("cancel");
+  const canRescheduleForUnavailability =
+    Boolean(appointment.doctorUnavailable || appointment.refundEligible) &&
+    appointment.status === "BOOKED" &&
+    Boolean(onRequestReschedule);
+  const canRefundForUnavailability =
+    Boolean(appointment.refundEligible) &&
+    appointment.status === "BOOKED" &&
+    appointment.examFee.status === "PAID" &&
+    Boolean(onRequestRefund);
   const visitHref = visitHrefOf(appointment.visitId);
-  if (!canPay && !canCancel && !visitHref) return null;
+  if (
+    !canPay &&
+    !canCancel &&
+    !canRescheduleForUnavailability &&
+    !canRefundForUnavailability &&
+    !visitHref
+  )
+    return null;
 
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -32,6 +52,30 @@ export function PatientAppointmentActions({
         >
           Xem tiến độ lượt khám
         </Link>
+      ) : null}
+      {canRescheduleForUnavailability ? (
+        <button
+          className={cn(
+            publicButtonClass("primary"),
+            "min-w-48 flex-1 sm:flex-none",
+          )}
+          onClick={onRequestReschedule}
+          type="button"
+        >
+          Đổi lịch hẹn
+        </button>
+      ) : null}
+      {canRefundForUnavailability ? (
+        <button
+          className={cn(
+            publicButtonClass("secondary"),
+            "min-w-40 flex-1 sm:flex-none",
+          )}
+          onClick={onRequestRefund}
+          type="button"
+        >
+          Hoàn tiền
+        </button>
       ) : null}
       {canPay ? (
         <Link

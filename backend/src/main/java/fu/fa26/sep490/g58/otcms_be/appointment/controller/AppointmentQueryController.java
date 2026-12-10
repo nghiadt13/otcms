@@ -1,5 +1,6 @@
 package fu.fa26.sep490.g58.otcms_be.appointment.controller;
 
+import fu.fa26.sep490.g58.otcms_be.appointment.service.AppointmentMutationImpactService;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.AppointmentReceptionQueueQueryService;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.AppointmentReceptionQueueQueryService.AppointmentSlotKey;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.AppointmentRescheduleCountQueryService;
@@ -40,12 +41,13 @@ public class AppointmentQueryController {
     private final AppointmentRescheduleCountQueryService rescheduleCounts;
     private final AppointmentReceptionQueueQueryService receptionQueues;
     private final ReceptionCounterClaimService counterClaims;
+    private final AppointmentMutationImpactService impactService;
     private final java.time.Clock clock;
 
     public AppointmentQueryController(GetAppointmentsService handler, AppointmentBookingProperties properties,
             AppointmentInvoicePaidStatusQueryService billingStatus,
             AppointmentRescheduleCountQueryService rescheduleCounts, java.time.Clock clock) {
-        this(handler, properties, billingStatus, rescheduleCounts, clock, ignored -> Map.of(), null);
+        this(handler, properties, billingStatus, rescheduleCounts, clock, ignored -> Map.of(), null, null);
     }
 
     @Autowired
@@ -53,10 +55,12 @@ public class AppointmentQueryController {
             AppointmentInvoicePaidStatusQueryService billingStatus,
             AppointmentRescheduleCountQueryService rescheduleCounts, java.time.Clock clock,
             AppointmentReceptionQueueQueryService receptionQueues,
-            ReceptionCounterClaimService counterClaims) {
+            ReceptionCounterClaimService counterClaims,
+            AppointmentMutationImpactService impactService) {
         this.handler = handler; this.properties = properties; this.billingStatus = billingStatus;
         this.rescheduleCounts = rescheduleCounts; this.clock = clock;
         this.receptionQueues = receptionQueues; this.counterClaims = counterClaims;
+        this.impactService = impactService;
     }
 
     @GetMapping("/api/v1/appointments")
@@ -95,6 +99,8 @@ public class AppointmentQueryController {
                 .toList();
         var receptionQueueNumbers = receptionQueues.receptionQueueNumbers(queueKeys);
         var counterLabels = counterClaims == null ? Map.<UUID, String>of() : counterClaims.activeCounterLabels(ids);
+        var unavailableIds = impactService == null ? Set.<UUID>of() : impactService.findUnavailabilityImpactedIds(ids);
+        var refundEligibleIds = impactService == null ? Set.<UUID>of() : impactService.findRefundEligibleIds(ids);
         var items = responses.stream()
                 .map(item -> item
                         .withExamFeePaid(item.getServicePrice() == null
@@ -104,7 +110,9 @@ public class AppointmentQueryController {
                                 AppointmentRescheduleCountQueryService.MAX_PATIENT_RESCHEDULES)
                         .withReceptionQueueInfo(
                                 receptionQueueNumbers.get(item.getId()),
-                                counterLabels.get(item.getId())))
+                                counterLabels.get(item.getId()))
+                        .withDoctorUnavailable(unavailableIds.contains(item.getId()))
+                        .withRefundEligible(refundEligibleIds.contains(item.getId())))
                 .toList();
         return ResponseEntity.ok().header(CorrelationIdFilter.HEADER, CorrelationIdFilter.current(request))
                 .body(new AppointmentPageResponse(items, result.page(), result.size(), result.totalElements(), result.totalPages()));
@@ -125,10 +133,16 @@ public class AppointmentQueryController {
                 .get(response.getId());
         String calledCounterLabel = counterClaims == null ? null
                 : counterClaims.activeCounterLabels(List.of(response.getId())).get(response.getId());
+        boolean doctorUnavailable = impactService != null
+                && impactService.findUnavailabilityImpactedIds(List.of(response.getId())).contains(response.getId());
+        boolean refundEligible = impactService != null
+                && impactService.findRefundEligibleIds(List.of(response.getId())).contains(response.getId());
         return ResponseEntity.ok().header(CorrelationIdFilter.HEADER, CorrelationIdFilter.current(request))
                 .body(response.withExamFeePaid(paid)
                         .withPatientRescheduleStats(rescheduleCount, AppointmentRescheduleCountQueryService.MAX_PATIENT_RESCHEDULES)
-                        .withReceptionQueueInfo(receptionQueueNumber, calledCounterLabel));
+                        .withReceptionQueueInfo(receptionQueueNumber, calledCounterLabel)
+                        .withDoctorUnavailable(doctorUnavailable)
+                        .withRefundEligible(refundEligible));
     }
 
     private static int integer(String raw, int fallback) {

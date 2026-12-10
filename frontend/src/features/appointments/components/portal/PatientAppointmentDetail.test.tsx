@@ -278,11 +278,11 @@ describe("PatientAppointmentDetail: trạng thái đặc biệt", () => {
     expect(getMyAppointment).toHaveBeenCalledTimes(2);
   });
 
-  it("bác sĩ vắng không có người thay: hiện cảnh báo và vẫn cho hủy", async () => {
+  it("bác sĩ vắng không có người thay: vẫn cho đổi lịch hoặc hủy", async () => {
     render(<PatientAppointmentDetail id="apt-2101" />);
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Bác sĩ của lịch hẹn này không thể khám và chưa có bác sĩ thay thế. Bạn có thể hủy lịch hẹn.",
-    );
+    expect(
+      await screen.findByRole("button", { name: "Đổi lịch hẹn" }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Hủy lịch hẹn" }),
     ).toBeInTheDocument();

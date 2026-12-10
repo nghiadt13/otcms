@@ -26,11 +26,18 @@ public interface AppointmentRescheduleRepository extends JpaRepository<Appointme
             """, nativeQuery = true)
     List<Object[]> findReschedulableRowsForUpdate(@Param("id") UUID id);
 
+    @Query(value = "select (unavailability_request_id is not null or refund_eligible = true) from appointments where id = :id", nativeQuery = true)
+    Boolean hasUnavailabilityImpactRaw(@Param("id") UUID id);
+
+    default boolean hasUnavailabilityImpact(UUID id) {
+        return Boolean.TRUE.equals(hasUnavailabilityImpactRaw(id));
+    }
+
     @Modifying
     @Query(value = """
             update appointments
             set doctor_profile_id = :doctorId, start_time = :start, end_time = :end,
-                status = 'CONFIRMED', visit_id = null, updated_at = :updated
+                status = 'CONFIRMED', visit_id = null, unavailability_request_id = null, refund_eligible = false, updated_at = :updated
             where id = :id and status in ('CONFIRMED', 'NO_SHOW', 'CHECKED_IN', 'IN_PROGRESS')
             """, nativeQuery = true)
     int updateSchedule(@Param("id") UUID id, @Param("doctorId") UUID doctorId, @Param("start") Timestamp start,
