@@ -248,7 +248,9 @@ public class PatientVisitResultQueryServiceImpl implements PatientVisitResultQue
         }
         return new ExaminationSection(value(source.reasonForVisit()), value(source.symptoms()), value(source.examinationFindings()),
                 primary, secondary, direction, careAdvice, advice.followUpDate(), followUpNote,
-                source.injuryBodySite(), source.injurySide(), source.injuryMechanism(), source.injuryDescription());
+                source.injuryBodySite(), source.injurySide(), source.injuryMechanism(), source.injuryDescription(),
+                advice.homeCareAdvice(), advice.activityAdvice(), advice.rehabilitationAdvice(),
+                advice.warningSigns(), advice.followUpRecommendation());
     }
 
     private static AdministrativeInfo administrative(ProfileRecord profile) {

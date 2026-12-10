@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { BellRing, ChevronLeft } from "lucide-react";
+import { BellRing, ChevronLeft, Info } from "lucide-react";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { PortalPageHeader } from "@/components/patient/PortalPageHeader";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -153,7 +153,10 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
           </AlertDescription>
         </Alert>
       ) : null}
-      <PatientAppointmentFacts appointment={appointment} />
+      <PatientAppointmentFacts
+        appointment={appointment}
+        hideReceptionQueueNumber={appointment.status === "BOOKED"}
+      />
       {queue.entry ? <PatientExamQueueStatus entry={queue.entry} /> : null}
       {queue.error ? (
         <p className="text-base text-destructive" role="alert">
@@ -166,19 +169,34 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
           onRecorded={() => void reload()}
         />
       ) : null}
+      {appointment.status === "BOOKED" && !started ? (
+        <aside
+          aria-labelledby="appointment-visit-notes"
+          className="rounded-xl border border-warning/25 bg-warning-soft p-4 text-warning"
+        >
+          <div className="flex items-center gap-2">
+            <Info aria-hidden className="size-5 shrink-0" />
+            <h2 className="text-base font-semibold" id="appointment-visit-notes">
+              Lưu ý khi đến khám
+            </h2>
+          </div>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed">
+            <li>Vui lòng có mặt trước 15 phút so với giờ hẹn.</li>
+            <li>Mang theo CCCD/hộ chiếu và thẻ BHYT (nếu có).</li>
+          </ul>
+        </aside>
+      ) : null}
       {appointment.status === "BOOKED" && started && paid ? (
-        <p className="text-base text-muted-foreground">
+        <AppointmentNotice>
           Lịch hẹn đã qua và phí khám đã thanh toán. Vui lòng liên hệ lễ tân để
           được hỗ trợ.
-        </p>
+        </AppointmentNotice>
       ) : null}
       {cancelWindowClosed ? (
-        <p className="text-base text-muted-foreground">
-          {formatAppMessage("MSG-32")}
-        </p>
+        <AppointmentNotice>{formatAppMessage("MSG-32")}</AppointmentNotice>
       ) : null}
       {appointment.status === "BOOKED" && !started && paid ? (
-        <p className="text-base text-muted-foreground">{paidNote}</p>
+        <AppointmentNotice>{paidNote}</AppointmentNotice>
       ) : null}
       <PatientAppointmentActions
         appointment={appointment}
@@ -195,6 +213,15 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
   );
 }
 
+function AppointmentNotice({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex items-start gap-3 rounded-xl border border-border bg-muted/50 p-4 text-base text-muted-foreground">
+      <Info aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
+      <p className="min-w-0 leading-relaxed">{children}</p>
+    </div>
+  );
+}
+
 /** Khung chung: đường về danh sách, tiêu đề (một h1) và nội dung. */
 function DetailFrame({
   title,
@@ -206,24 +233,26 @@ function DetailFrame({
   children: ReactNode;
 }) {
   return (
-    <div className="space-y-8">
-      <Link
-        className="inline-flex min-h-11 items-center gap-1 text-base font-medium text-primary underline-offset-4 hover:underline"
-        href={PATIENT_ROUTES.appointments}
-      >
-        <ChevronLeft aria-hidden className="size-5" />
-        Lịch hẹn
-      </Link>
-      <PortalPageHeader
-        description={
-          status ? (
-            <StatusBadge tone={APPOINTMENT_STATUS_TONE[status.status]}>
-              {APPOINTMENT_STATUS_LABELS[status.status]}
-            </StatusBadge>
-          ) : undefined
-        }
-        title={title}
-      />
+    <div className="space-y-5">
+      <div className="space-y-2">
+        <Link
+          className="inline-flex min-h-11 items-center gap-1 text-base font-medium text-primary underline-offset-4 hover:underline"
+          href={PATIENT_ROUTES.appointments}
+        >
+          <ChevronLeft aria-hidden className="size-5" />
+          Lịch hẹn
+        </Link>
+        <PortalPageHeader
+          description={
+            status ? (
+              <StatusBadge tone={APPOINTMENT_STATUS_TONE[status.status]}>
+                {APPOINTMENT_STATUS_LABELS[status.status]}
+              </StatusBadge>
+            ) : undefined
+          }
+          title={title}
+        />
+      </div>
       {children}
     </div>
   );
@@ -234,11 +263,14 @@ function DetailSkeleton() {
     <div aria-busy="true" className="space-y-4" role="status">
       <span className="sr-only">Đang tải lịch hẹn</span>
       <Skeleton className="h-6 w-24" />
-      <div className="grid gap-5 rounded-lg border px-4 py-5 sm:grid-cols-2">
+      <div className="divide-y divide-border/60 overflow-hidden rounded-xl border">
         {[0, 1, 2, 3, 4, 5].map((row) => (
-          <div className="space-y-2" key={row}>
-            <Skeleton className="h-4 w-20" />
-            <Skeleton className="h-5 w-full" />
+          <div className="flex items-center gap-3 px-4 py-3" key={row}>
+            <Skeleton className="size-4 shrink-0 rounded-full" />
+            <div className="grid flex-1 gap-1.5 sm:grid-cols-[8.5rem_1fr]">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-5 w-full max-w-64" />
+            </div>
           </div>
         ))}
       </div>

@@ -43,6 +43,11 @@ export interface ExaminationSection {
   injuryMechanism?: string | null;
   injuryDescription?: string | null;
   advice: string;
+  homeCareAdvice?: string | null;
+  activityAdvice?: string | null;
+  rehabilitationAdvice?: string | null;
+  warningSigns?: string | null;
+  followUpRecommendation?: string | null;
   /** YYYY-MM-DD, null khi không hẹn tái khám. */
   followUpDate: string | null;
   /** Ghi chú tái khám khi backend chưa lưu được ngày cụ thể. */

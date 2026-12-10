@@ -32,7 +32,7 @@ export function PaymentOfferStep({
       <div className="space-y-2">
         <h3 className="text-lg font-semibold">Thanh toán phí khám</h3>
         <p className="text-base text-muted-foreground">
-          Lịch đã được xác nhận. Bạn có thể thanh toán ngay bằng PayOS, hoặc trả
+          Lịch đã được xác nhận. Bạn có thể thanh toán trực tiếp ngay, hoặc trả
           sau trước giờ khám tại quầy lễ tân hoặc trong khu bệnh nhân.
         </p>
       </div>
