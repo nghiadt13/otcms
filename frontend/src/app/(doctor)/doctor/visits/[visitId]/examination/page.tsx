@@ -10,32 +10,12 @@ export const metadata: Metadata = { title: "Khám bệnh" };
 
 export default function DoctorExaminationPage() {
   return (
-    <div className="space-y-10">
+    <div className="space-y-6">
       <VisitWorkflowScroll />
-      <section aria-label="Khám lâm sàng">
-        <ExaminationScreen />
-      </section>
-      <section
-        id="treatment"
-        aria-label="Điều trị và đơn thuốc"
-        className="scroll-mt-24 border-t pt-8"
-      >
-        <TreatmentScreen />
-      </section>
-      <section
-        id="paraclinical"
-        aria-label="Cận lâm sàng"
-        className="scroll-mt-24 border-t pt-8"
-      >
-        <ParaclinicalScreen />
-      </section>
-      <section
-        id="closing"
-        aria-label="Hoàn tất lượt khám"
-        className="scroll-mt-24 border-t pt-8"
-      >
-        <ClosingScreen />
-      </section>
+      <ExaminationScreen />
+      <TreatmentScreen />
+      <ParaclinicalScreen />
+      <ClosingScreen />
     </div>
   );
 }

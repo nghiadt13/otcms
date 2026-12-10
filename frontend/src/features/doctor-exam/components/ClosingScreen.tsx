@@ -1,6 +1,5 @@
 "use client";
 import { CircleCheck, CircleX } from "lucide-react";
-import { PageHeader } from "@/components/PageHeader";
 import { cn } from "@/lib/utils";
 import {
   useDoctorDemoMode,
@@ -15,7 +14,8 @@ import {
 import { DoctorLoadState } from "./DoctorLoadState";
 import { FinishVisitAction } from "./FinishVisitAction";
 import { ResultSheetPanel } from "./ResultSheetPanel";
-import { isVisitClosed } from "./doctorStatus";
+import { isVisitClosed, TODAY_STATUS_LABELS } from "./doctorStatus";
+import { VisitWorkflowSection } from "./VisitWorkflowSection";
 import {
   mergeWorkspaceOrders,
   useVisitWorkspace,
@@ -53,11 +53,14 @@ export function ClosingScreen() {
     workspace.refresh();
   };
   return (
-    <>
-      <PageHeader
-        title="Điều kiện hoàn tất phần khám"
-        description="Bác sĩ kiểm tra phần khám, rồi kết thúc lượt khám khi đủ điều kiện."
-      />
+    <VisitWorkflowSection
+      id="closing"
+      title="Hoàn tất lượt khám"
+      description="Bác sĩ kiểm tra phần khám, rồi kết thúc lượt khám khi đủ điều kiện."
+      summary={
+        context?.status ? [TODAY_STATUS_LABELS[context.status]] : undefined
+      }
+    >
       {examination.loading || orders.loading ? (
         <DoctorLoadState loading retry={() => undefined} />
       ) : (
@@ -101,7 +104,7 @@ export function ClosingScreen() {
             <div className="mt-4 border-t pt-4">
               <FinishVisitAction
                 context={context}
-                ready={ready}
+                ready={ready && !workspace.loading}
                 onFailed={reloadAll}
                 onCompleted={workspace.refresh}
               />
@@ -128,6 +131,6 @@ export function ClosingScreen() {
       {!demo && context?.status === "COMPLETED" ? (
         <ResultSheetPanel visitId={visitId} />
       ) : null}
-    </>
+    </VisitWorkflowSection>
   );
 }

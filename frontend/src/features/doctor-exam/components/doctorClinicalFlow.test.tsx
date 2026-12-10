@@ -6,6 +6,9 @@ import { PrescriptionForm } from "./PrescriptionForm";
 import { RecordsScreen } from "./RecordsScreen";
 import { TreatmentScreen } from "./TreatmentScreen";
 import { ClosingScreen } from "./ClosingScreen";
+import { ExaminationScreen } from "./ExaminationScreen";
+import { ParaclinicalScreen } from "./ParaclinicalScreen";
+import { VisitPatientHeader } from "./VisitPatientHeader";
 import {
   VisitWorkspaceContent,
   VisitWorkspaceProvider,
@@ -351,6 +354,196 @@ it("TreatmentScreen renders issued prescription read-only", async () => {
     screen.queryByRole("button", { name: /Phát hành/ }),
   ).not.toBeInTheDocument();
 });
+
+it("thu gọn độc lập và giữ nguyên form khám khi mở lại, rồi cập nhật tóm tắt sau khi lưu", async () => {
+  const user = userEvent.setup();
+  const base = request.getMockImplementation()!;
+  let examination = {
+    ...(await base("/api/v1/visits/current/examination")),
+    status: "DRAFT",
+  };
+  request.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (path.endsWith("/examination")) {
+      if (init?.method === "PUT") {
+        examination = {
+          ...examination,
+          ...JSON.parse(String(init.body)),
+          version: 2,
+        };
+      }
+      return examination;
+    }
+    if (path.endsWith("/icd10-codes"))
+      return [{ code: "M54.5", name: "Đau thắt lưng", group: "M" }];
+    if (path.endsWith("/laboratory-orders")) return { items: [] };
+    if (path.endsWith("/medical-history"))
+      return { ...(await base(path, init)), allergies: "Penicillin" };
+    return base(path, init);
+  });
+  workspace(
+    <>
+      <VisitPatientHeader />
+      <VisitWorkspaceContent>
+        <ExaminationScreen />
+        <TreatmentScreen />
+      </VisitWorkspaceContent>
+    </>,
+  );
+  const exam = within(await screen.findByRole("region", { name: "Khám bệnh" }));
+  const treatment = within(
+    screen.getByRole("region", { name: "Điều trị và đơn thuốc" }),
+  );
+  const reason = await exam.findByLabelText("Lý do bệnh nhân đến khám");
+  const symptoms = exam.getByLabelText("Triệu chứng");
+  expect(await treatment.findByLabelText("Tên thuốc")).toBeVisible();
+  expect(reason).toBeVisible();
+  await user.clear(reason);
+  await user.type(reason, "Đau lưng sau khi vận động");
+  await user.type(symptoms, " khi cúi");
+  await user.click(exam.getByRole("button", { name: "Thu gọn Khám bệnh" }));
+
+  expect(
+    exam.getByRole("button", { name: "Mở rộng Khám bệnh" }),
+  ).toHaveAttribute("aria-expanded", "false");
+  expect(reason).toBeInTheDocument();
+  expect(reason).not.toBeVisible();
+  expect(treatment.getByLabelText("Tên thuốc")).toBeVisible();
+  expect(exam.getByText("Lý do khám: Đau lưng sau khi vận động")).toBeVisible();
+  expect(
+    await exam.findByText("Chẩn đoán chính: M54.5 – Đau thắt lưng"),
+  ).toBeVisible();
+  expect(exam.getByText("Chưa lưu")).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Patient" })).toBeVisible();
+  expect(screen.getByText("Penicillin")).toBeVisible();
+
+  await user.click(exam.getByRole("button", { name: "Mở rộng Khám bệnh" }));
+  expect(exam.getByLabelText("Lý do bệnh nhân đến khám")).toBe(reason);
+  expect(reason).toHaveValue("Đau lưng sau khi vận động");
+  expect(symptoms).toHaveValue("Pain khi cúi");
+  expect(treatment.getByLabelText("Tên thuốc")).toBeVisible();
+  await user.click(exam.getByRole("button", { name: "Lưu nháp" }));
+  await user.click(exam.getByRole("button", { name: "Thu gọn Khám bệnh" }));
+  await waitFor(() =>
+    expect(exam.queryByText("Chưa lưu")).not.toBeInTheDocument(),
+  );
+  expect(exam.getByText("Lý do khám: Đau lưng sau khi vận động")).toBeVisible();
+  expect(examination.version).toBe(2);
+});
+
+it("tóm tắt đơn và ngày tái khám, giữ lời dặn đang nhập khi lưu đơn", async () => {
+  const user = userEvent.setup();
+  const base = request.getMockImplementation()!;
+  let advice: unknown;
+  request.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (path.endsWith("/prescription") && init?.method === "PUT")
+      prescription = dto;
+    if (path.endsWith("/after-visit-advice")) {
+      if (init?.method === "PUT") {
+        advice = {
+          ...JSON.parse(String(init.body)),
+          examinationStatus: "COMPLETED",
+          version: 1,
+        };
+      }
+      if (advice) return advice;
+    }
+    return base(path, init);
+  });
+  workspace(<TreatmentScreen />);
+  const treatment = within(
+    screen.getByRole("region", { name: "Điều trị và đơn thuốc" }),
+  );
+  const date = await treatment.findByLabelText("Ngày tái khám dự kiến");
+  await user.click(
+    treatment.getByRole("button", { name: "Thu gọn Điều trị và đơn thuốc" }),
+  );
+  expect(treatment.getByText("Chưa có dữ liệu")).toBeVisible();
+  await user.click(
+    treatment.getByRole("button", { name: "Mở rộng Điều trị và đơn thuốc" }),
+  );
+  await user.click(treatment.getByRole("button", { name: "+2 tuần" }));
+  const expectedDate = (date as HTMLInputElement).value
+    .split("-")
+    .reverse()
+    .join("/");
+  await user.type(treatment.getByLabelText("Tên thuốc"), line.medicine);
+  await user.type(treatment.getByLabelText("Liều dùng"), line.dose);
+  await user.type(treatment.getByLabelText("Tần suất"), line.frequency);
+  await user.type(treatment.getByLabelText("Cách dùng"), line.usage);
+  await user.click(
+    treatment.getByRole("button", { name: "Thu gọn Điều trị và đơn thuốc" }),
+  );
+  expect(date).not.toBeVisible();
+  expect(treatment.getByText("1 thuốc trong đơn")).toBeVisible();
+  expect(treatment.getByText(`Tái khám: ${expectedDate}`)).toBeVisible();
+  expect(treatment.getByText("Chưa lưu")).toBeVisible();
+  await user.click(
+    treatment.getByRole("button", { name: "Mở rộng Điều trị và đơn thuốc" }),
+  );
+  expect(treatment.getByLabelText("Tên thuốc")).toHaveValue(line.medicine);
+  await user.click(treatment.getByRole("button", { name: "Lưu nháp" }));
+  expect(await treatment.findByText("Bản nháp")).toBeVisible();
+  expect(treatment.getByLabelText("Ngày tái khám dự kiến")).toBe(date);
+  await user.click(treatment.getByRole("button", { name: "Lưu lời dặn" }));
+  await user.click(
+    treatment.getByRole("button", { name: "Thu gọn Điều trị và đơn thuốc" }),
+  );
+  await waitFor(() =>
+    expect(treatment.queryByText("Chưa lưu")).not.toBeInTheDocument(),
+  );
+  expect(treatment.getByText("1 thuốc trong đơn")).toBeVisible();
+  expect(treatment.getByText(`Tái khám: ${expectedDate}`)).toBeVisible();
+  expect(advice).toMatchObject({
+    followUpDate: expectedDate.split("/").reverse().join("-"),
+  });
+});
+
+it("tóm tắt số chỉ định có kết quả và trạng thái lượt ở đúng điểm điều hướng", async () => {
+  const user = userEvent.setup();
+  const base = request.getMockImplementation()!;
+  request.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (path.endsWith("/laboratory-orders"))
+      return {
+        items: [
+          {
+            orderId: "lab-1",
+            serviceName: "Xét nghiệm 1",
+            orderStatus: "RESULTS_AVAILABLE",
+            paymentStatus: "PAID",
+          },
+          {
+            orderId: "lab-2",
+            serviceName: "Xét nghiệm 2",
+            orderStatus: "ORDERED",
+            paymentStatus: "PAID",
+          },
+        ],
+      };
+    if (/\/(imaging-orders|laboratory-results|clinic-services)$/.test(path))
+      return { items: [] };
+    return base(path, init);
+  });
+  workspace(
+    <>
+      <ParaclinicalScreen />
+      <ClosingScreen />
+    </>,
+  );
+  const orders = screen.getByRole("region", { name: "Cận lâm sàng" });
+  const closing = screen.getByRole("region", { name: "Hoàn tất lượt khám" });
+  expect(orders).toHaveAttribute("id", "paraclinical");
+  expect(closing).toHaveAttribute("id", "closing");
+  expect(await within(orders).findByText("Xét nghiệm 1")).toBeVisible();
+  await user.click(
+    within(orders).getByRole("button", { name: "Thu gọn Cận lâm sàng" }),
+  );
+  await user.click(
+    within(closing).getByRole("button", { name: "Thu gọn Hoàn tất lượt khám" }),
+  );
+  expect(within(orders).getByText("2 chỉ định, 1 đã có kết quả")).toBeVisible();
+  expect(await within(closing).findByText("Đang khám")).toBeVisible();
+});
+
 it("live readiness uses persisted Clinical orders and cannot mutate Visit", async () => {
   workspace(<ClosingScreen />);
   expect(

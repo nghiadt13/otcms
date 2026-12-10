@@ -1,26 +1,41 @@
 "use client";
 
-import { PageHeader } from "@/components/PageHeader";
+import { useState } from "react";
 import { DoctorLoadState } from "./DoctorLoadState";
 import { useAdvice, useExamination } from "../hooks/useDoctorData";
 import { directionsLockedByAdvice } from "../schema/adviceDirectionRules";
-import { ExaminationForm } from "./ExaminationForm";
+import { ExaminationForm, type ExaminationSummary } from "./ExaminationForm";
 import { ParaclinicalResultsSummary } from "./ParaclinicalResultsSummary";
 import { isVisitClosed } from "./doctorStatus";
 import { useVisitWorkspace } from "./VisitWorkspaceProvider";
+import { VisitWorkflowSection } from "./VisitWorkflowSection";
 
 export function ExaminationScreen() {
   const { visitId, context } = useVisitWorkspace();
   const { data, error, loading, refresh } = useExamination(visitId);
   const advice = useAdvice(visitId);
+  const [summary, setSummary] = useState<ExaminationSummary>();
+  const reason = summary?.reason;
+  const diagnosis = summary?.diagnosis;
 
   return (
-    <>
-      <PageHeader
-        title="Khám bệnh"
-        description="Ghi nhận lý do khám, khám lâm sàng và chẩn đoán ICD-10; xem kèm kết quả cận lâm sàng đã có."
-      />
-      {loading || error || !data ? (
+    <VisitWorkflowSection
+      id="examination"
+      title="Khám bệnh"
+      description="Ghi nhận lý do khám, khám lâm sàng và chẩn đoán ICD-10; xem kèm kết quả cận lâm sàng đã có."
+      summary={
+        reason || diagnosis
+          ? [
+              reason ? `Lý do khám: ${reason}` : "Chưa có lý do khám",
+              diagnosis
+                ? `Chẩn đoán chính: ${diagnosis}`
+                : "Chưa có chẩn đoán chính",
+            ]
+          : undefined
+      }
+      unsaved={summary?.unsaved}
+    >
+      {error || !data ? (
         <DoctorLoadState loading={loading} error={error} retry={refresh} />
       ) : (
         <ExaminationForm
@@ -28,11 +43,13 @@ export function ExaminationScreen() {
           visitId={visitId}
           initial={data}
           locked={isVisitClosed(context?.status ?? null)}
+          refreshing={loading}
           aside={<ParaclinicalResultsSummary visitId={visitId} />}
           lockedDirections={directionsLockedByAdvice(advice.data)}
           onSaved={refresh}
+          onSummaryChange={setSummary}
         />
       )}
-    </>
+    </VisitWorkflowSection>
   );
 }
