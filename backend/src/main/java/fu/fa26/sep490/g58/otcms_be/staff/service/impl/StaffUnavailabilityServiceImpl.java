@@ -162,7 +162,7 @@ public class StaffUnavailabilityServiceImpl implements StaffUnavailabilityServic
                             interval.startsAt(), interval.occupiedUntil())).toList();
             activeCareCount = visits.countActiveCareOverlapping(profile.id(), request.startsAt(), request.endsAt());
         }
-        boolean canApprove = impactedAppointments.isEmpty() && activeCareCount == 0;
+        boolean canApprove = activeCareCount == 0;
         String role = profile == null ? null : profile.isDoctor() ? "DOCTOR" : activeRole(profile);
         return new ShiftUnavailabilityDtos.ImpactResponse(item(request,
                 profile == null ? "Nhân viên không còn hoạt động" : profile.displayName(), role),
@@ -187,11 +187,20 @@ public class StaffUnavailabilityServiceImpl implements StaffUnavailabilityServic
         if (target == AdminRequestStatus.REJECTED && (body.note() == null || body.note().isBlank())) throw invalid();
         coordination.acquire();
         AdminRequestView pending = shiftRequest(requestId);
+        ShiftUnavailabilityDtos.ImpactResponse impact = null;
         if (target == AdminRequestStatus.APPROVED) {
-            ShiftUnavailabilityDtos.ImpactResponse impact = impactForAdmin(requestId);
+            impact = impactForAdmin(requestId);
             if (!impact.canApprove()) throw new StaffProfileException("STAFF_UNAVAILABILITY_IMPACT_CONFLICT");
         }
         AdminRequestView decided = resolve(pending, body.version(), target, actor.accountId(), body.note());
+        StaffProfileJpaEntity profile = profiles.findById(decided.staffProfileId()).orElse(null);
+        if (target == AdminRequestStatus.APPROVED && impact != null && !impact.appointments().isEmpty()) {
+            List<UUID> impactedIds = impact.appointments().stream()
+                    .map(a -> UUID.fromString(a.appointmentId()))
+                    .toList();
+            String doctorName = profile == null ? null : profile.displayName();
+            appointments.markImpactedByUnavailability(impactedIds, decided.id(), doctorName);
+        }
         auditState(target == AdminRequestStatus.APPROVED ? "SHIFT_UNAVAILABILITY_APPROVED"
                         : "SHIFT_UNAVAILABILITY_REJECTED",
                 decided, actor.accountId(), "PENDING", target.name(), body.note());
@@ -200,7 +209,6 @@ public class StaffUnavailabilityServiceImpl implements StaffUnavailabilityServic
                         ? NotificationMessages.shiftUnavailabilityApproved(decided.id())
                         : NotificationMessages.shiftUnavailabilityRejected(decided.id()),
                 eventKey(decided, target.name()));
-        StaffProfileJpaEntity profile = profiles.findById(decided.staffProfileId()).orElse(null);
         return item(decided, profile == null ? "Nhân viên không còn hoạt động" : profile.displayName(),
                 profile == null ? null : profile.isDoctor() ? "DOCTOR" : activeRole(profile));
     }

@@ -11,6 +11,7 @@ import fu.fa26.sep490.g58.otcms_be.appointment.model.dto.request.RescheduleAppoi
 import fu.fa26.sep490.g58.otcms_be.appointment.model.dto.request.UpdateAppointmentStatusRequest;
 import fu.fa26.sep490.g58.otcms_be.appointment.model.dto.response.AppointmentResponse;
 import fu.fa26.sep490.g58.otcms_be.appointment.model.dto.response.CheckInResponse;
+import fu.fa26.sep490.g58.otcms_be.appointment.service.AppointmentMutationImpactService;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.AppointmentRescheduleCountQueryService;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.CancelAppointmentCommand;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.CancelAppointmentService;
@@ -59,6 +60,7 @@ public class AppointmentBookingController {
     private final UpdateAppointmentStatusService updateAppointmentStatus;
     private final AppointmentInvoicePaidStatusQueryService billingStatus;
     private final AppointmentRescheduleCountQueryService rescheduleCounts;
+    private AppointmentMutationImpactService impactService;
 
     public AppointmentBookingController(CreateAppointmentService createAppointment,
             RescheduleAppointmentService rescheduleAppointment, CancelAppointmentService cancelAppointment,
@@ -84,6 +86,11 @@ public class AppointmentBookingController {
         this.updateAppointmentStatus = updateAppointmentStatus;
         this.billingStatus = billingStatus;
         this.rescheduleCounts = rescheduleCounts;
+    }
+
+    @Autowired(required = false)
+    public void setImpactService(AppointmentMutationImpactService impactService) {
+        this.impactService = impactService;
     }
 
     @PatchMapping("/api/v1/appointments/{id}/status")
@@ -202,6 +209,24 @@ public class AppointmentBookingController {
         return ResponseEntity.created(location).header(CorrelationIdFilter.HEADER,
                         CorrelationIdFilter.current(request)).body(AppointmentMapper.toResponse(created));
     }
+
+    @PostMapping("/api/v1/appointments/{id}/unavailability-refund")
+    @PreAuthorize("hasAuthority('ROLE_PATIENT')")
+    public ResponseEntity<Void> requestPatientUnavailabilityRefund(@PathVariable UUID id,
+            @RequestBody PatientRefundRequest body,
+            @AuthenticationPrincipal AuthenticatedAccount account) {
+        if (body == null || body.refundDate() == null || account == null || impactService == null) {
+            throw invalid();
+        }
+        try {
+            impactService.requestRefundByPatient(id, account.accountId(), body.refundDate(), body.reason());
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            throw invalid();
+        }
+        return ResponseEntity.noContent().build();
+    }
+
+    public record PatientRefundRequest(java.time.LocalDate refundDate, String reason) { }
 
     private AppointmentBookingException invalid() {
         return new AppointmentBookingException("VALIDATION_FAILED");
