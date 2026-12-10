@@ -28,7 +28,9 @@ import {
 // Tab Cận lâm sàng: chỉ định (UC45), theo dõi trạng thái (UC52), xem ảnh và kết luận (UC49/50),
 // Clinical ServiceOrders là nguồn danh sách; Diagnostic bổ sung trạng thái sau khi lễ tân gửi KTV.
 
-export function ParaclinicalScreen() {
+export function ParaclinicalScreen({
+  embedded = false,
+}: { embedded?: boolean } = {}) {
   const workspace = useVisitWorkspace();
   const { visitId, context } = workspace;
   const orders = useOrders(visitId);
@@ -64,14 +66,22 @@ export function ParaclinicalScreen() {
 
   return (
     <>
-      <PageHeader
-        title="Cận lâm sàng"
-        description="Chỉ định chẩn đoán hình ảnh và xét nghiệm, theo dõi trạng thái, đọc ảnh và ghi kết luận."
-        actions={
+      {embedded ? (
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight">
+              2. Chỉ định & Kết quả cận lâm sàng
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Chỉ định CĐHA / xét nghiệm, thu QR hoặc chuyển quầy tiền mặt và
+              đọc kết quả.
+            </p>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             {!closed && hasUnpaidOrders ? (
               <Button
                 variant="outline"
+                size="sm"
                 onClick={() => setPaymentDialogOpen(true)}
               >
                 <QrCode aria-hidden />
@@ -79,6 +89,7 @@ export function ParaclinicalScreen() {
               </Button>
             ) : null}
             <Button
+              size="sm"
               disabled={closed || !catalog.data}
               onClick={() => setSheetOpen(true)}
             >
@@ -86,8 +97,33 @@ export function ParaclinicalScreen() {
               Chỉ định mới
             </Button>
           </div>
-        }
-      />
+        </div>
+      ) : (
+        <PageHeader
+          title="Cận lâm sàng"
+          description="Chỉ định chẩn đoán hình ảnh và xét nghiệm, theo dõi trạng thái, đọc ảnh và ghi kết luận."
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              {!closed && hasUnpaidOrders ? (
+                <Button
+                  variant="outline"
+                  onClick={() => setPaymentDialogOpen(true)}
+                >
+                  <QrCode aria-hidden />
+                  Thanh toán chỉ định
+                </Button>
+              ) : null}
+              <Button
+                disabled={closed || !catalog.data}
+                onClick={() => setSheetOpen(true)}
+              >
+                <ClipboardPlus aria-hidden />
+                Chỉ định mới
+              </Button>
+            </div>
+          }
+        />
+      )}
       <div className="space-y-8">
         {!capabilities.orderListing ? (
           <BackendGapNotice title="Danh sách chỉ định chưa đầy đủ">
@@ -152,6 +188,7 @@ export function ParaclinicalScreen() {
         onSubmitted={(created) => {
           workspace.addSubmittedOrders(created);
           orders.refresh();
+          workspace.notifyOrdersChanged();
           // BE chuyển lượt sang chờ kết luận khi có chỉ định CĐHA: đọc lại ngữ cảnh để header đúng trạng thái.
           workspace.refresh();
         }}
@@ -166,6 +203,7 @@ export function ParaclinicalScreen() {
         }}
         onCompleted={() => {
           orders.refresh();
+          workspace.notifyOrdersChanged();
         }}
       />
       <CancelOrderDialog
@@ -174,6 +212,7 @@ export function ParaclinicalScreen() {
         onCancelled={() => {
           if (cancelling) workspace.dropSubmittedOrder(cancelling.id);
           orders.refresh();
+          workspace.notifyOrdersChanged();
         }}
       />
       <ImagingFindingsDialog

@@ -183,6 +183,7 @@ public class LaboratoryCollectionServiceImpl implements LaboratoryCollectionServ
         var assignment = orders.findLaboratoryAssignment(orderId).orElseThrow(() -> new ClinicalOperationException("MSG-41"));
         if (assignment.getRoomId() == null || !assignments.isLabTechnicianAssigned(actor.accountId(), assignment.getRoomId(), now)) throw new ClinicalOperationException("MSG-40");
         if (!expected.equals(assignment.getLabStatus()) || orders.transitionLabStatus(orderId, expected, next, now) != 1) throw new ClinicalOperationException("MSG-42");
+        if ("COLLECTED".equals(next) && serviceQueue != null) serviceQueue.markInProgress(orderId);
         var sample = samples.collect(orderId, actor.accountId(), now);
         if ("COLLECTED".equals(next)) {
             var order = orders.findById(orderId).orElseThrow(() -> new ClinicalOperationException("MSG-41"));

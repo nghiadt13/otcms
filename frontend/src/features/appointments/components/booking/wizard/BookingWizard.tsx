@@ -160,23 +160,21 @@ export function BookingWizard(props: BookingWizardProps) {
               {hint}
             </p>
           ) : null}
-          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
+          <div className="flex items-center gap-3">
             {back ? (
               <Button
                 type="button"
                 variant="outline"
-                className="h-12 px-6 text-base sm:w-auto"
+                className="h-12 shrink-0 px-6 text-base"
                 onClick={() => onStepChange(back)}
               >
                 Quay lại
               </Button>
-            ) : (
-              <span />
-            )}
+            ) : null}
             {next ? (
               <Button
                 type="button"
-                className="h-12 px-8 text-base sm:w-auto"
+                className="h-12 flex-1 px-6 text-base"
                 disabled={!canNext}
                 aria-describedby={hint ? "booking-step-hint" : undefined}
                 onClick={() => onStepChange(next)}
@@ -186,7 +184,7 @@ export function BookingWizard(props: BookingWizardProps) {
             ) : (
               <Button
                 type="button"
-                className="h-12 px-8 text-base sm:w-auto"
+                className="h-12 flex-1 px-6 text-base"
                 disabled={!props.ready || props.submitting}
                 onClick={props.onSubmit}
               >

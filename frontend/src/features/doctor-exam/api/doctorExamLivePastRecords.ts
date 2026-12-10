@@ -99,6 +99,21 @@ export async function listPastVisits(
         value.unit, value.referenceRange ? `Tham chiếu: ${value.referenceRange}` : null,
         value.abnormal === true ? "Bất thường" : null, value.comment].filter(Boolean).join(" · ")),
     ),
+    ...(item.laboratoryResults?.length
+      ? {
+          laboratoryResults: item.laboratoryResults.map((result) => ({
+            serviceName: result.serviceName,
+            values: result.values.map((value) => ({
+              indicator: value.indicator,
+              value: value.value,
+              unit: value.unit,
+              referenceRange: value.referenceRange,
+              comment: value.comment,
+              abnormal: value.abnormal,
+            })),
+          })),
+        }
+      : {}),
   }));
 }
 
@@ -159,5 +174,20 @@ function mapVisits(items: HistoryPage["items"]): PastVisit[] {
         value.unit, value.referenceRange ? `Tham chiếu: ${value.referenceRange}` : null,
         value.abnormal === true ? "Bất thường" : null, value.comment].filter(Boolean).join(" · ")),
     ),
+    ...(item.laboratoryResults?.length
+      ? {
+          laboratoryResults: item.laboratoryResults.map((result) => ({
+            serviceName: result.serviceName,
+            values: result.values.map((value) => ({
+              indicator: value.indicator,
+              value: value.value,
+              unit: value.unit,
+              referenceRange: value.referenceRange,
+              comment: value.comment,
+              abnormal: value.abnormal,
+            })),
+          })),
+        }
+      : {}),
   }));
 }

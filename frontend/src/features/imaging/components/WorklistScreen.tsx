@@ -1,8 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { MoreHorizontal } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -13,6 +21,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatAppMessage, messageFromError } from "@/lib/messages/appMessages";
+import {
+  listAssignedImagingUploadWork,
+  startImagingAcquisition,
+} from "../api/imagingIngestApi";
 import {
   callNextService,
   getServiceWorklist,
@@ -47,11 +59,13 @@ const statusTones: Record<ServiceQueueStatus, string> = {
 
 /** UC-46: hàng chờ thật của phòng chụp (stage SERVICE), thứ tự do hệ thống xếp theo giờ vào hàng. */
 export function WorklistScreen() {
+  const router = useRouter();
   const [rooms, setRooms] = useState<ImagingRoom[]>([]);
   const [roomId, setRoomId] = useState<string | null>(null);
   const [entries, setEntries] = useState<ServiceWorklistEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [startingOrderId, setStartingOrderId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [tab, setTab] = useState<"active" | "absent">("active");
@@ -62,6 +76,7 @@ export function WorklistScreen() {
     reason: string;
   } | null>(null);
   const controller = useRef<AbortController | null>(null);
+  const [startKeys] = useState(() => new Map<string, string>());
 
   const refresh = useCallback(async (room: string) => {
     controller.current?.abort();
@@ -131,6 +146,29 @@ export function WorklistScreen() {
       return false;
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleStartAcquisition(orderId: string) {
+    setStartingOrderId(orderId);
+    setError(null);
+    setNotice(null);
+    const key = startKeys.get(orderId) ?? crypto.randomUUID();
+    startKeys.set(orderId, key);
+    try {
+      const page = await listAssignedImagingUploadWork(0, 100);
+      const work = page.items.find((item) => item.requestId === orderId);
+      if (!work) {
+        router.push(`/imaging/orders/${encodeURIComponent(orderId)}`);
+        return;
+      }
+      if (!work.attemptId) {
+        await startImagingAcquisition(orderId, work.version, key);
+      }
+      router.push(`/imaging/orders/${encodeURIComponent(orderId)}/upload`);
+    } catch (cause) {
+      setError(messageFromError(cause));
+      setStartingOrderId(null);
     }
   }
 
@@ -312,40 +350,98 @@ export function WorklistScreen() {
                       </Badge>
                     </TableCell>
                     <TableCell data-label="Thao tác">
-                      <div className="im-row-actions">
+                      <div className="flex items-center gap-2">
+                        {(entry.status === "CALLED" ||
+                          entry.status === "IN_EXAMINATION") &&
+                          (() => {
+                            const paidOrders = entry.orders.filter(
+                              (order) =>
+                                order.paid && order.status !== "CANCELLED",
+                            );
+                            return paidOrders.map((order) =>
+                              order.executionStatus === "IN_PROGRESS" ? (
+                                <Link
+                                  key={order.orderId}
+                                  className={buttonVariants({ size: "sm" })}
+                                  href={`/imaging/orders/${encodeURIComponent(order.orderId)}/upload`}
+                                >
+                                  {paidOrders.length > 1
+                                    ? `Tải study: ${order.serviceName}`
+                                    : "Tải study"}
+                                </Link>
+                              ) : order.executionStatus === "PENDING" ||
+                                !order.executionStatus ? (
+                                <Button
+                                  key={order.orderId}
+                                  size="sm"
+                                  disabled={busy || startingOrderId !== null}
+                                  onClick={() =>
+                                    void handleStartAcquisition(order.orderId)
+                                  }
+                                >
+                                  {startingOrderId === order.orderId
+                                    ? "Đang bắt đầu…"
+                                    : paidOrders.length > 1
+                                      ? `Bắt đầu chụp: ${order.serviceName}`
+                                      : "Bắt đầu chụp"}
+                                </Button>
+                              ) : null,
+                            );
+                          })()}
                         {entry.status === "CALLED" && (
-                          <>
-                            <Button
-                              variant="ghost"
-                              className="im-text-button im-danger"
-                              disabled={busy}
-                              onClick={() =>
-                                void run(
-                                  () => markServiceEntryAbsent(entry.entryId),
-                                  formatAppMessage("MSG-43"),
-                                )
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="icon-sm"
+                                  aria-label="Thao tác khác"
+                                  disabled={busy || startingOrderId !== null}
+                                />
                               }
                             >
-                              Đánh dấu vắng
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              className="im-text-button"
-                              disabled={busy || entry.orders.length === 0}
-                              onClick={() =>
-                                setReturning({
-                                  mode: "unable",
-                                  id: entry.orders[0]?.orderId ?? "",
-                                  reason: "",
-                                })
-                              }
+                              <MoreHorizontal aria-hidden className="size-4" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                              align="end"
+                              className="w-auto min-w-44"
                             >
-                              Không thực hiện được
-                            </Button>
-                          </>
+                              <DropdownMenuItem
+                                variant="destructive"
+                                disabled={busy || startingOrderId !== null}
+                                onClick={() =>
+                                  void run(
+                                    () => markServiceEntryAbsent(entry.entryId),
+                                    formatAppMessage("MSG-43"),
+                                  )
+                                }
+                              >
+                                Đánh dấu vắng
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                disabled={
+                                  busy ||
+                                  startingOrderId !== null ||
+                                  entry.orders.length === 0
+                                }
+                                onClick={() =>
+                                  setReturning({
+                                    mode: "unable",
+                                    id: entry.orders[0]?.orderId ?? "",
+                                    reason: "",
+                                  })
+                                }
+                              >
+                                Không thực hiện được
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         )}
                         {entry.status === "ABSENT" && (
-                          <span>Liên hệ lễ tân để đưa lại hàng</span>
+                          <span className="text-xs text-muted-foreground">
+                            Liên hệ lễ tân để đưa lại hàng
+                          </span>
                         )}
                       </div>
                     </TableCell>

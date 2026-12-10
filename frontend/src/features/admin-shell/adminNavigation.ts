@@ -61,7 +61,7 @@ export const adminNavGroups: AdminNavGroup[] = [
         description: "Tra cứu và quản lý trạng thái tài khoản bệnh nhân.",
       },
       {
-        title: "Hồ sơ bác sĩ",
+        title: "Hồ sơ nhân viên",
         href: "/admin/staff-profiles",
         icon: Stethoscope,
         ucs: "UC17–UC19",

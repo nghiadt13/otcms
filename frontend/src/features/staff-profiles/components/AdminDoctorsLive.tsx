@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Ban, Eye, Pencil, Plus, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
 import { AdminFormField as Field } from "@/components/admin/AdminFormField";
+import { ConfirmActionDialog } from "@/components/admin/ConfirmActionDialog";
+import { DetailList } from "@/components/admin/DetailList";
 import { RemoteDataState } from "@/components/admin/RemoteDataState";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { TablePagination } from "@/components/admin/TablePagination";
@@ -39,6 +40,12 @@ import {
   saveDoctorProfile,
   type DoctorProfileInput,
 } from "../api/adminDoctorApi";
+import {
+  activateStaffAccount,
+  deactivateStaffAccount,
+  listStaffAccountStatuses,
+  type StaffAccountStatus,
+} from "../api/staffAccountApi";
 import {
   validateAdminDoctorDraft,
   type AdminDoctorFieldErrors,
@@ -87,7 +94,14 @@ export function AdminDoctorsLive() {
     key: string;
     message: string;
   } | null>(null);
+  const [viewing, setViewing] = useState<AdminDoctor | null>(null);
   const [editing, setEditing] = useState<AdminDoctor | "new" | null>(null);
+  const [directoryTarget, setDirectoryTarget] = useState<AdminDoctor | null>(
+    null,
+  );
+  const [accountStatuses, setAccountStatuses] = useState<
+    Record<string, StaffAccountStatus>
+  >({});
   const requestKey = JSON.stringify([search.trim(), status, page, reload]);
   const currentResult = result?.key === requestKey ? result.page : null;
   const currentError = failure?.key === requestKey ? failure.message : null;
@@ -98,18 +112,22 @@ export function AdminDoctorsLive() {
 
   useEffect(() => {
     const controller = new AbortController();
-    searchAdminDoctors(
-      {
-        q: search.trim() || undefined,
-        active: status === "all" ? undefined : status === "active",
-        page,
-        size: PAGE_SIZE,
-      },
-      controller.signal,
-    )
-      .then((response) => {
+    Promise.all([
+      searchAdminDoctors(
+        {
+          q: search.trim() || undefined,
+          active: status === "all" ? undefined : status === "active",
+          page,
+          size: PAGE_SIZE,
+        },
+        controller.signal,
+      ),
+      listStaffAccountStatuses(controller.signal),
+    ])
+      .then(([response, statuses]) => {
         if (controller.signal.aborted) return;
         setResult({ key: requestKey, page: response });
+        setAccountStatuses(statuses);
         setFailure(null);
         if (response.totalPages > 0 && page >= response.totalPages)
           setPage(response.totalPages - 1);
@@ -176,11 +194,16 @@ export function AdminDoctorsLive() {
                   <TableHead>Liên hệ công việc</TableHead>
                   <TableHead>Công khai</TableHead>
                   <TableHead>Nhận lịch mới</TableHead>
+                  <TableHead>Tài khoản</TableHead>
                   <TableHead>Thao tác</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {items.map((d) => (
+                {items.map((d) => {
+                  const accountInactive =
+                    accountStatuses[d.accountId] === "INACTIVE";
+                  const isDeactivated = accountInactive || !d.inActiveDirectory;
+                  return (
                   <TableRow key={d.doctorProfileId}>
                     <TableCell className="min-w-48">
                       <p className="font-medium">{d.fullName}</p>
@@ -213,28 +236,64 @@ export function AdminDoctorsLive() {
                       </StatusBadge>
                     </TableCell>
                     <TableCell>
-                      <div className="flex flex-wrap gap-2">
+                      <StatusBadge
+                        tone={accountInactive ? "neutral" : "success"}
+                      >
+                        {accountInactive ? "Vô hiệu hóa" : "Đang hoạt động"}
+                      </StatusBadge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap items-center gap-2">
                         <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setViewing(d)}
+                        >
+                          <Eye aria-hidden="true" />
+                          Xem
+                        </Button>
+                        <Button
+                          type="button"
                           variant="outline"
                           size="sm"
                           onClick={() => setEditing(d)}
                         >
-                          Xem / sửa
+                          <Pencil aria-hidden="true" />
+                          Sửa
                         </Button>
-                        <Link
-                          className="inline-flex items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
-                          href={`/admin/staff-shifts?doctorId=${encodeURIComponent(d.doctorProfileId)}`}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className={
+                            !isDeactivated
+                              ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              : undefined
+                          }
+                          onClick={() => setDirectoryTarget(d)}
                         >
-                          Xem lịch
-                        </Link>
+                          {!isDeactivated ? (
+                            <>
+                              <Ban aria-hidden="true" />
+                              Vô hiệu hóa
+                            </>
+                          ) : (
+                            <>
+                              <RotateCcw aria-hidden="true" />
+                              Kích hoạt lại
+                            </>
+                          )}
+                        </Button>
                       </div>
                     </TableCell>
                   </TableRow>
-                ))}
+                  );
+                })}
                 {!items.length && (
                   <TableRow>
                     <TableCell
-                      colSpan={5}
+                      colSpan={6}
                       className="h-24 text-center text-muted-foreground"
                     >
                       Không tìm thấy hồ sơ bác sĩ. Hãy đổi bộ lọc hoặc tạo hồ
@@ -253,6 +312,17 @@ export function AdminDoctorsLive() {
           />
         </>
       )}
+      {viewing && (
+        <DoctorDetailDialog
+          doctor={viewing}
+          onClose={() => setViewing(null)}
+          onEdit={() => {
+            const target = viewing;
+            setViewing(null);
+            setEditing(target);
+          }}
+        />
+      )}
       {editing && (
         <DoctorEditor
           doctor={editing === "new" ? undefined : editing}
@@ -264,6 +334,78 @@ export function AdminDoctorsLive() {
           }}
         />
       )}
+      <ConfirmActionDialog
+        open={directoryTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDirectoryTarget(null);
+        }}
+        title={
+          directoryTarget &&
+          accountStatuses[directoryTarget.accountId] !== "INACTIVE" &&
+          directoryTarget.inActiveDirectory
+            ? "Vô hiệu hóa bác sĩ?"
+            : "Kích hoạt lại bác sĩ?"
+        }
+        description={
+          directoryTarget &&
+          accountStatuses[directoryTarget.accountId] !== "INACTIVE" &&
+          directoryTarget.inActiveDirectory
+            ? "Tài khoản sẽ bị khóa đăng nhập, thu hồi phiên làm việc, đồng thời ẩn khỏi trang công khai và ngừng nhận lịch mới. Lịch hẹn và bệnh án vẫn được giữ."
+            : "Tài khoản sẽ được mở khóa đăng nhập, đồng thời bật lại hiển thị công khai và nhận lịch mới."
+        }
+        confirmLabel={
+          directoryTarget &&
+          accountStatuses[directoryTarget.accountId] !== "INACTIVE" &&
+          directoryTarget.inActiveDirectory
+            ? "Vô hiệu hóa"
+            : "Kích hoạt lại"
+        }
+        pendingLabel="Đang cập nhật..."
+        destructive={Boolean(
+          directoryTarget &&
+            accountStatuses[directoryTarget.accountId] !== "INACTIVE" &&
+            directoryTarget.inActiveDirectory,
+        )}
+        onConfirm={async () => {
+          if (!directoryTarget) return;
+          const accountInactive =
+            accountStatuses[directoryTarget.accountId] === "INACTIVE";
+          const willDeactivate =
+            !accountInactive && directoryTarget.inActiveDirectory;
+          try {
+            if (willDeactivate) {
+              if (directoryTarget.accountId) {
+                await deactivateStaffAccount(directoryTarget.accountId);
+              }
+              await saveDoctorDirectory(directoryTarget, {
+                inActiveDirectory: false,
+                publiclyVisible: false,
+                acceptingNewBookings: false,
+              });
+              toast.success(
+                "Đã vô hiệu hóa tài khoản và ẩn hồ sơ bác sĩ.",
+              );
+            } else {
+              if (accountInactive && directoryTarget.accountId) {
+                await activateStaffAccount(directoryTarget.accountId);
+              }
+              await saveDoctorDirectory(directoryTarget, {
+                inActiveDirectory: true,
+                publiclyVisible: true,
+                acceptingNewBookings: true,
+              });
+              toast.success(
+                "Đã kích hoạt lại tài khoản, hiển thị công khai và nhận lịch mới.",
+              );
+            }
+            setResult(null);
+            setReload((value) => value + 1);
+          } catch (failure) {
+            toast.error(adminApiMessage(failure));
+            throw failure;
+          }
+        }}
+      />
     </>
   );
 }
@@ -283,6 +425,7 @@ function DoctorEditor({
   const [directory, setDirectory] = useState({
     publiclyVisible: doctor?.publiclyVisible ?? false,
     acceptingNewBookings: doctor?.acceptingNewBookings ?? false,
+    inActiveDirectory: doctor?.inActiveDirectory ?? true,
   });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -382,7 +525,8 @@ function DoctorEditor({
                 doctor &&
                 (doctor.publiclyVisible !== directory.publiclyVisible ||
                   doctor.acceptingNewBookings !==
-                    directory.acceptingNewBookings)
+                    directory.acceptingNewBookings ||
+                  doctor.inActiveDirectory !== directory.inActiveDirectory)
               )
                 await saveDoctorDirectory(updated, directory);
               toast.success("Đã lưu hồ sơ bác sĩ.");
@@ -443,11 +587,31 @@ function DoctorEditor({
             {input("biography", "Tiểu sử", false, true)}
             {input("consultationInformation", "Thông tin khám", false, true)}
             {doctor && (
-              <div className="grid gap-4 border-t pt-4 sm:grid-cols-2">
+              <div className="grid gap-4 border-t pt-4 sm:grid-cols-3">
+                <Field id="doctor-directory-active" label="Trạng thái danh mục">
+                  <NativeSelect
+                    id="doctor-directory-active"
+                    value={String(directory.inActiveDirectory)}
+                    onChange={(e) => {
+                      const active = e.target.value === "true";
+                      setDirectory((cur) => ({
+                        ...cur,
+                        inActiveDirectory: active,
+                        publiclyVisible: active ? cur.publiclyVisible : false,
+                        acceptingNewBookings: active
+                          ? cur.acceptingNewBookings
+                          : false,
+                      }));
+                    }}
+                  >
+                    <option value="true">Đang hoạt động</option>
+                    <option value="false">Vô hiệu hóa</option>
+                  </NativeSelect>
+                </Field>
                 <Field id="doctor-public" label="Hiển thị công khai">
                   <NativeSelect
                     id="doctor-public"
-                    disabled={!doctor.inActiveDirectory}
+                    disabled={!directory.inActiveDirectory}
                     value={String(directory.publiclyVisible)}
                     onChange={(e) =>
                       setDirectory({
@@ -467,7 +631,7 @@ function DoctorEditor({
                 >
                   <NativeSelect
                     id="doctor-booking"
-                    disabled={!doctor.inActiveDirectory}
+                    disabled={!directory.inActiveDirectory}
                     value={String(directory.acceptingNewBookings)}
                     onChange={(e) =>
                       setDirectory({
@@ -519,3 +683,67 @@ function DoctorEditor({
   );
 }
 const noAccounts = async () => [];
+
+function DoctorDetailDialog({
+  doctor,
+  onClose,
+  onEdit,
+}: {
+  doctor: AdminDoctor;
+  onClose: () => void;
+  onEdit: () => void;
+}) {
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>{doctor.fullName}</DialogTitle>
+          <DialogDescription>
+            Thông tin chi tiết hồ sơ bác sĩ.
+          </DialogDescription>
+        </DialogHeader>
+        <DetailList
+          items={[
+            { label: "Liên hệ công việc", value: doctor.workContact || "—" },
+            { label: "Chuyên khoa", value: doctor.specialties || "—" },
+            { label: "Trình độ", value: doctor.qualifications || "—" },
+            { label: "Tiểu sử", value: doctor.biography || "—" },
+            {
+              label: "Thông tin khám",
+              value: doctor.consultationInformation || "—",
+            },
+            {
+              label: "Trạng thái danh mục",
+              value: doctor.inActiveDirectory
+                ? "Đang hoạt động"
+                : "Vô hiệu hóa",
+            },
+            {
+              label: "Hiển thị công khai",
+              value:
+                doctor.publiclyVisible && doctor.inActiveDirectory
+                  ? "Có"
+                  : "Không",
+            },
+            {
+              label: "Nhận lịch mới",
+              value:
+                doctor.acceptingNewBookings && doctor.inActiveDirectory
+                  ? "Đang nhận"
+                  : "Tạm dừng",
+            },
+          ]}
+        />
+        <div className="flex justify-end gap-2 border-t pt-4">
+          <Button type="button" variant="outline" onClick={onClose}>
+            Đóng
+          </Button>
+          <Button type="button" onClick={onEdit}>
+            <Pencil aria-hidden="true" />
+            Sửa
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

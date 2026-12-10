@@ -124,7 +124,7 @@ public class DiagnosticStatusServiceImpl implements DiagnosticStatusService {
             var detail = details.get(item.serviceOrderId());
             return new DiagnosticAssignedUploadWorkItem(item.requestId(), item.attemptId(), item.visitId(),
                     item.patientProfileId(), new DiagnosticPatientIdentity(identity.patientProfileId(),
-                            identity.fullName(), identity.dateOfBirth(), identity.gender()),
+                            identity.fullName(), identity.dateOfBirth(), identity.gender(), identity.patientCode()),
                     item.serviceOrderId(), item.currentStudyRef(), item.serviceId(),
                     detail == null ? null : detail.serviceName(), detail == null ? null : detail.instructions(),
                     item.imagingType(), item.bodyArea(), item.clinicalReason(), item.roomId(), item.status(),

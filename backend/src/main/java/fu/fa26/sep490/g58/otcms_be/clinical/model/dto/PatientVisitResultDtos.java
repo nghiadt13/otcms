@@ -28,10 +28,21 @@ public final class PatientVisitResultDtos {
     public record ExaminationSection(String reason, String symptoms, String findings,
             List<Icd10Ref> primaryDiagnoses, List<Icd10Ref> secondaryDiagnoses,
             String treatmentDirection, String advice, LocalDate followUpDate, String followUpNote,
-            String injuryBodySite, String injurySide, String injuryMechanism, String injuryDescription) {
+            String injuryBodySite, String injurySide, String injuryMechanism, String injuryDescription,
+            String homeCareAdvice, String activityAdvice, String rehabilitationAdvice,
+            String warningSigns, String followUpRecommendation) {
         public ExaminationSection {
             primaryDiagnoses = List.copyOf(primaryDiagnoses);
             secondaryDiagnoses = List.copyOf(secondaryDiagnoses);
+        }
+        public ExaminationSection(String reason, String symptoms, String findings,
+                List<Icd10Ref> primaryDiagnoses, List<Icd10Ref> secondaryDiagnoses,
+                String treatmentDirection, String advice, LocalDate followUpDate, String followUpNote,
+                String injuryBodySite, String injurySide, String injuryMechanism, String injuryDescription) {
+            this(reason, symptoms, findings, primaryDiagnoses, secondaryDiagnoses,
+                    treatmentDirection, advice, followUpDate, followUpNote,
+                    injuryBodySite, injurySide, injuryMechanism, injuryDescription,
+                    null, null, null, null, null);
         }
         @Override public String toString() { return "ExaminationSection[redacted]"; }
     }

@@ -52,7 +52,7 @@ class DiagnosticStatusT015Test {
             Collection<UUID> ids = invocation.getArgument(0);
             return ids.stream().collect(java.util.stream.Collectors.toMap(
                     id -> id, id -> new PatientClinicalIdentityQueryService.ClinicalIdentity(
-                            id, "Bệnh nhân kiểm thử", LocalDate.of(1990, 1, 1), "FEMALE")));
+                            id, "Bệnh nhân kiểm thử", LocalDate.of(1990, 1, 1), "FEMALE", "BN-000001")));
         });
     }
 
@@ -107,6 +107,9 @@ class DiagnosticStatusT015Test {
 
         assertEquals(1, result.totalItems());
         assertEquals(roomId, result.items().getFirst().roomId());
+        assertEquals("BN-000001", result.items().getFirst().patient().patientCode());
+        assertEquals("BN-000001", new fu.fa26.sep490.g58.otcms_be.diagnostic.mapper.DiagnosticDtoMapper()
+                .toAssignedTechnicianUploadWorkPage(result).items().getFirst().patient().patientCode());
         assertEquals(DiagnosticRequestStatus.PENDING, result.items().getFirst().status());
         assertEquals(null, result.items().getFirst().attemptId());
     }
