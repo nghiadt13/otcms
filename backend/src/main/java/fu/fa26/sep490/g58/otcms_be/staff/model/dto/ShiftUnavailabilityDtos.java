@@ -21,6 +21,8 @@ public final class ShiftUnavailabilityDtos {
 
     public record PageResponse(List<RequestItem> items, int page, int size, long totalItems, int totalPages) { }
 
+    public record StatusCounts(long pending, long approved, long rejected, long withdrawn) { }
+
     public record ShiftImpact(String id, Instant startsAt, Instant endsAt, String roomName) { }
 
     public record AppointmentImpact(String appointmentId, String status, Instant startsAt, Instant occupiedUntil) { }

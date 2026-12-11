@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { isApiError } from "@/lib/api/apiError";
+import { messageFromError } from "@/lib/messages/appMessages";
 import { notifyError, notifySuccess } from "@/lib/messages/notify";
 import {
   Sheet,
@@ -33,6 +34,7 @@ import {
   restoreDutySlot,
   reassignDutySlot,
   previewDutySlotReassignment,
+  listUnavailableStaffIds,
 } from "../api/shiftApi";
 import type { DutySlotReassignmentPreview } from "../api/shiftApi";
 import type {
@@ -410,11 +412,41 @@ export function ShiftDetailSheet({ shift, period, onOpenChange, onEdit, onDelete
   const [reassignPending, setReassignPending] = useState(false);
   const [preview, setPreview] = useState<DutySlotReassignmentPreview | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
-  const [previewError, setPreviewError] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
   const [previewAttempt, setPreviewAttempt] = useState(0);
+  const [unavailableStaffIds, setUnavailableStaffIds] = useState<Set<string>>(() => new Set());
   const sameRoleStaff = shift
     ? staffOptions.filter((staff) => staff.role === shift.role && staff.staffId !== shift.staffId)
     : [];
+
+  useEffect(() => {
+    if (!reassigningSlot) return;
+    const controller = new AbortController();
+    listUnavailableStaffIds(reassigningSlot.startsAt, reassigningSlot.endsAt, controller.signal)
+      .then((ids) => {
+        if (controller.signal.aborted) return;
+        const nextSet = new Set(ids);
+        setUnavailableStaffIds(nextSet);
+        setTargetStaffId((current) => {
+          if (current && !nextSet.has(current)) return current;
+          const fallback = sameRoleStaff.find((staff) => !nextSet.has(staff.staffId))?.staffId ?? "";
+          if (!fallback) {
+            setPreview(null);
+            setPreviewLoading(false);
+          } else if (isDoctorShift) {
+            setPreview(null);
+            setPreviewError(null);
+            setPreviewLoading(true);
+          }
+          return fallback;
+        });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setUnavailableStaffIds(new Set());
+      });
+    return () => controller.abort();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- đồng bộ theo khung đang mở
+  }, [reassigningSlot]);
 
   useEffect(() => {
     if (!isDoctorShift || !reassigningSlot || !targetStaffId) return;
@@ -422,7 +454,15 @@ export function ShiftDetailSheet({ shift, period, onOpenChange, onEdit, onDelete
     previewDutySlotReassignment(reassigningSlot.shiftId, reassigningSlot.startsAt,
       reassigningSlot.endsAt, targetStaffId, controller.signal)
       .then((result) => { if (!controller.signal.aborted) setPreview(result); })
-      .catch(() => { if (!controller.signal.aborted) setPreviewError(true); })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setPreviewError(
+            isApiError(error)
+              ? messageFromError(error)
+              : "Không thể xem trước tác động. Hãy thử lại trước khi chuyển khung trực.",
+          );
+        }
+      })
       .finally(() => { if (!controller.signal.aborted) setPreviewLoading(false); });
     return () => controller.abort();
   }, [isDoctorShift, reassigningSlot, targetStaffId, previewAttempt]);
@@ -471,7 +511,7 @@ export function ShiftDetailSheet({ shift, period, onOpenChange, onEdit, onDelete
       if (isDoctorShift) {
         setPreview(null);
         setPreviewLoading(true);
-        setPreviewError(false);
+        setPreviewError(null);
         setPreviewAttempt((value) => value + 1);
       }
       if (isApiError(error) && error.code === "MSG-33") {
@@ -515,7 +555,8 @@ export function ShiftDetailSheet({ shift, period, onOpenChange, onEdit, onDelete
               onRestore={(slot) => { void handleRestoreSlot(slot); }}
               onReassign={(slot) => {
                 setPreview(null);
-                setPreviewError(false);
+                setPreviewError(null);
+                setUnavailableStaffIds(new Set());
                 setPreviewLoading(Boolean(isDoctorShift && sameRoleStaff[0]));
                 setTargetStaffId(sameRoleStaff[0]?.staffId ?? "");
                 setReassigningSlot(slot);
@@ -579,17 +620,25 @@ export function ShiftDetailSheet({ shift, period, onOpenChange, onEdit, onDelete
               <NativeSelect value={targetStaffId} onChange={(event) => {
                 if (event.target.value === targetStaffId) return;
                 setPreview(null);
-                setPreviewError(false);
+                setPreviewError(null);
                 setPreviewLoading(Boolean(isDoctorShift && event.target.value));
                 setTargetStaffId(event.target.value);
               }} className="w-full">
                 <NativeSelectOption value="">Chọn nhân viên</NativeSelectOption>
-                {sameRoleStaff.map((staff) => (
-                  <NativeSelectOption key={staff.staffId} value={staff.staffId}>
-                    {staff.fullName}
-                  </NativeSelectOption>
-                ))}
+                {sameRoleStaff.map((staff) => {
+                  const isUnavailable = unavailableStaffIds.has(staff.staffId);
+                  return (
+                    <NativeSelectOption key={staff.staffId} value={staff.staffId} disabled={isUnavailable}>
+                      {isUnavailable ? `${staff.fullName} (Đã báo nghỉ/bận)` : staff.fullName}
+                    </NativeSelectOption>
+                  );
+                })}
               </NativeSelect>
+              {sameRoleStaff.every((staff) => unavailableStaffIds.has(staff.staffId)) ? (
+                <p className="text-xs font-normal text-muted-foreground">
+                  Tất cả nhân viên cùng chức vụ đều đã được duyệt báo nghỉ/bận trong khung giờ này.
+                </p>
+              ) : null}
             </label>
           ) : (
             <p className="text-sm text-muted-foreground">Không có nhân viên cùng chức vụ để nhận khung này.</p>
@@ -599,9 +648,9 @@ export function ShiftDetailSheet({ shift, period, onOpenChange, onEdit, onDelete
           ) : null}
           {isDoctorShift && targetStaffId && previewError ? (
             <div role="alert" className="space-y-2 text-sm text-destructive">
-              <p>Không thể xem trước tác động. Hãy thử lại trước khi chuyển khung trực.</p>
+              <p>{previewError}</p>
               <Button variant="outline" size="sm" onClick={() => {
-                setPreviewError(false);
+                setPreviewError(null);
                 setPreviewLoading(true);
                 setPreviewAttempt((value) => value + 1);
               }}>Thử lại</Button>

@@ -11,6 +11,7 @@ import fu.fa26.sep490.g58.otcms_be.staff.service.StaffShiftAdminService;
 import fu.fa26.sep490.g58.otcms_be.staff.service.ShiftBatchService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -46,6 +47,12 @@ public class StaffShiftAdminController {
 
     @GetMapping("/api/v1/admin/staff-shifts/staff-options")
     public StaffOptions staffOptions() { return new StaffOptions(shifts.staffOptions()); }
+
+    @GetMapping("/api/v1/admin/staff-shifts/unavailable-staff")
+    public UnavailableStaffItems unavailableStaff(@RequestParam Instant startsAt, @RequestParam Instant endsAt) {
+        return new UnavailableStaffItems(shifts.findUnavailableStaffIds(startsAt, endsAt).stream()
+                .map(UUID::toString).toList());
+    }
 
     @PostMapping("/api/v1/admin/staff-shifts")
     @ResponseStatus(HttpStatus.CREATED)
@@ -102,4 +109,5 @@ public class StaffShiftAdminController {
 
     public record ShiftItems(List<StaffShiftResponse> items) { }
     public record StaffOptions(List<StaffShiftStaffOption> items) { }
+    public record UnavailableStaffItems(List<String> staffIds) { }
 }

@@ -475,6 +475,7 @@ async function callShift<T>(action: () => Promise<T>): Promise<T> {
               : "MSG-04";
     throw new ApiError(error.status, {
       code,
+      message: error.message,
       errorCode: error.errorCode,
       fieldErrors: error.fieldErrors,
     });
@@ -541,6 +542,13 @@ export const listAffectedAppointments: typeof liveListAffectedAppointments = (
 ) => callShift(() => liveListAffectedAppointments(...args));
 export const listStaffOptions: typeof liveListStaffOptions = (...args) =>
   callShift(() => liveListStaffOptions(...args));
+export function listUnavailableStaffIds(startsAt: string, endsAt: string, signal?: AbortSignal) {
+  const query = new URLSearchParams({ startsAt, endsAt }).toString();
+  return callShift(() =>
+    apiRequest<{ staffIds: string[] }>(`${staffShiftsPath}/unavailable-staff?${query}`, { signal })
+      .then((res) => res.staffIds),
+  );
+}
 export const listRoomOptions: typeof liveListRoomOptions = (...args) =>
   callShift(() => liveListRoomOptions(...args));
 export const mockTomorrow = () => addDays(todayIsoDate(), 1);

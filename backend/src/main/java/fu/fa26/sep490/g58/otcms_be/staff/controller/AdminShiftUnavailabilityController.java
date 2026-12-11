@@ -25,8 +25,14 @@ public class AdminShiftUnavailabilityController {
 
     @GetMapping("/api/v1/admin/shift-unavailability-requests")
     public ShiftUnavailabilityDtos.PageResponse list(@RequestParam(defaultValue = "PENDING") String status,
+            @RequestParam(required = false) String q, @RequestParam(required = false) String role,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "25") int size) {
-        return unavailability.listForAdmin(status, page, size);
+        return unavailability.listForAdmin(status, q, role, page, size);
+    }
+
+    @GetMapping("/api/v1/admin/shift-unavailability-requests/counts")
+    public ShiftUnavailabilityDtos.StatusCounts counts() {
+        return unavailability.countsForAdmin();
     }
 
     @GetMapping("/api/v1/admin/shift-unavailability-requests/{id}/impact")

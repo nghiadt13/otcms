@@ -144,6 +144,24 @@ public class AdminRequestServiceImpl implements AdminRequestService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<AdminRequestView> findAllShiftRequests(AdminRequestStatus status) {
+        if (status == null) throw invalid();
+        return requests.findAllByRequestTypeAndStatusOrderByCreatedAtDescIdDesc(
+                AdminRequestType.SHIFT_UNAVAILABILITY, status).stream().map(AdminRequestServiceImpl::view).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Map<AdminRequestStatus, Long> countShiftRequestsByStatus() {
+        var counts = new java.util.EnumMap<AdminRequestStatus, Long>(AdminRequestStatus.class);
+        for (AdminRequestStatus status : AdminRequestStatus.values()) {
+            counts.put(status, requests.countByRequestTypeAndStatus(AdminRequestType.SHIFT_UNAVAILABILITY, status));
+        }
+        return counts;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<AdminRequestView> findShiftRequestsForStaff(UUID staffProfileId) {
         if (staffProfileId == null) throw invalid();
         return requests.findAllByRequestTypeAndStaffProfileIdOrderByStartsAtAscCreatedAtDesc(

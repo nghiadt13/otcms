@@ -1,5 +1,6 @@
 package fu.fa26.sep490.g58.otcms_be.staff.service.impl;
 
+import fu.fa26.sep490.g58.otcms_be.adminrequest.service.AdminRequestService;
 import fu.fa26.sep490.g58.otcms_be.auth.service.StaffAccountDirectory;
 import fu.fa26.sep490.g58.otcms_be.auth.validation.TextSafety;
 import fu.fa26.sep490.g58.otcms_be.common.service.CoordinationGuardService;
@@ -39,14 +40,22 @@ public class StaffShiftAdminServiceImpl implements StaffShiftAdminService {
     private final CoordinationGuardService guard;
     private final ShiftTemplateService templates;
     private final ManageDoctorResourcesService doctorResources;
+    private final AdminRequestService adminRequests;
 
     @Autowired
     public StaffShiftAdminServiceImpl(StaffShiftAdminRepository shifts,
             StaffAccountDirectory accounts, ManageVisitRoomService rooms,
             CoordinationGuardService guard, ShiftTemplateService templates,
-            ManageDoctorResourcesService doctorResources) {
+            ManageDoctorResourcesService doctorResources, AdminRequestService adminRequests) {
         this.shifts = shifts; this.accounts = accounts; this.rooms = rooms; this.guard = guard; this.templates = templates;
-        this.doctorResources = doctorResources;
+        this.doctorResources = doctorResources; this.adminRequests = adminRequests;
+    }
+
+    public StaffShiftAdminServiceImpl(StaffShiftAdminRepository shifts,
+            StaffAccountDirectory accounts, ManageVisitRoomService rooms,
+            CoordinationGuardService guard, ShiftTemplateService templates,
+            ManageDoctorResourcesService doctorResources) {
+        this(shifts, accounts, rooms, guard, templates, doctorResources, null);
     }
 
     public StaffShiftAdminServiceImpl(StaffShiftAdminRepository shifts,
@@ -93,6 +102,19 @@ public class StaffShiftAdminServiceImpl implements StaffShiftAdminService {
         }).filter(option -> option != null).toList();
     }
 
+    @Transactional(readOnly = true)
+    @Override
+    public List<UUID> findUnavailableStaffIds(Instant startsAt, Instant endsAt) {
+        if (startsAt == null || endsAt == null || !startsAt.isBefore(endsAt)) throw invalid();
+        if (adminRequests == null) return List.of();
+        List<UUID> staffIds = staffOptions().stream().map(o -> UUID.fromString(o.staffId())).toList();
+        if (staffIds.isEmpty()) return List.of();
+        return adminRequests.activeShiftIntervals(staffIds, startsAt, endsAt).stream()
+                .map(fu.fa26.sep490.g58.otcms_be.adminrequest.model.AdminRequestInterval::staffProfileId)
+                .distinct()
+                .toList();
+    }
+
     @Transactional
     @Override
     public StaffShiftResponse create(StaffShiftRequest request) {
@@ -105,6 +127,7 @@ public class StaffShiftAdminServiceImpl implements StaffShiftAdminService {
         UUID id = UUID.randomUUID();
         Instant startsAt = template == null ? at(request.date(), request.startTime()) : template.startsAt(request.date(), CLINIC_ZONE);
         Instant endsAt = template == null ? at(request.date(), request.endTime()) : template.endsAt(request.date(), CLINIC_ZONE);
+        ensureStaffAvailable(request.staffId(), startsAt, endsAt);
         ensureNoOverlap(request.staffId(), request.roomId(), startsAt, endsAt, null);
         shifts.save(new DoctorWorkShiftJpaEntity(id, request.staffId(), startsAt, endsAt, request.roomId(),
                 template == null ? null : template.id(), template == null ? null : template.slotDurationMinutes(),
@@ -130,6 +153,7 @@ public class StaffShiftAdminServiceImpl implements StaffShiftAdminService {
         validate(request, false, template);
         Instant startsAt = template == null ? at(request.date(), request.startTime()) : template.startsAt(request.date(), CLINIC_ZONE);
         Instant endsAt = template == null ? at(request.date(), request.endTime()) : template.endsAt(request.date(), CLINIC_ZONE);
+        ensureStaffAvailable(staffId, startsAt, endsAt);
         ensureNoOverlap(staffId, request.roomId(), startsAt, endsAt, id);
         var shift = shifts.findNonDoctorShift(id).orElseThrow(this::missing);
         shift.updateInterval(startsAt, endsAt, request.roomId(),
@@ -162,6 +186,7 @@ public class StaffShiftAdminServiceImpl implements StaffShiftAdminService {
         accounts.activeStaff(accountId).orElseThrow(() -> new StaffProfileException("STAFF_ACCOUNT_UNAVAILABLE"));
         if (shift.roomId() != null && !rooms.get(shift.roomId()).active()) throw invalid();
         Instant start = shift.startsAt().isBefore(now) ? now : shift.startsAt();
+        ensureStaffAvailable(shift.doctorProfileId(), start, shift.endsAt());
         ensureNoOverlap(shift.doctorProfileId(), shift.roomId(), start, shift.endsAt(), shift.id());
         if (start.equals(shift.startsAt())) {
             shift.restore();
@@ -240,6 +265,7 @@ public class StaffShiftAdminServiceImpl implements StaffShiftAdminService {
                 shift.cancel(effectiveStart);
                 shifts.saveAndFlush(shift);
             } else {
+                ensureStaffAvailable(targetStaffId, effectiveStart, endsAt);
                 ensureNoOverlap(targetStaffId, shift.roomId(), effectiveStart, endsAt, shift.id());
                 shift.reassignTo(targetStaffId);
                 shifts.saveAndFlush(shift);
@@ -264,6 +290,7 @@ public class StaffShiftAdminServiceImpl implements StaffShiftAdminService {
         }
         if (cancelled != null) shifts.saveAndFlush(cancelled);
         if (targetStaffId != null) {
+            ensureStaffAvailable(targetStaffId, effectiveStart, endsAt);
             ensureNoOverlap(targetStaffId, shift.roomId(), effectiveStart, endsAt, null);
             var reassigned = new DoctorWorkShiftJpaEntity(UUID.randomUUID(), targetStaffId, effectiveStart, endsAt,
                     shift.roomId());
@@ -328,9 +355,17 @@ public class StaffShiftAdminServiceImpl implements StaffShiftAdminService {
         }
     }
 
+    private void ensureStaffAvailable(UUID staffId, Instant start, Instant end) {
+        if (adminRequests != null && !adminRequests.activeShiftIntervals(List.of(staffId), start, end).isEmpty()) {
+            throw new StaffProfileException("STAFF_SHIFT_UNAVAILABLE",
+                    "Nhân viên đã được duyệt báo nghỉ/báo bận trong khoảng thời gian này. Vui lòng chọn nhân viên khác hoặc thời gian khác.");
+        }
+    }
+
     private void ensureNoOverlap(UUID staffId, UUID roomId, Instant start, Instant end, UUID ignoreId) {
         if (shifts.existsOverlappingShift(staffId, roomId, start, end, ignoreId))
-            throw new StaffProfileException("STAFF_SHIFT_CONFLICT");
+            throw new StaffProfileException("STAFF_SHIFT_CONFLICT",
+                    "Nhân viên hoặc phòng đã có ca làm việc trùng trong khoảng thời gian này. Vui lòng chọn giờ hoặc phòng khác.");
     }
 
     private StaffShiftResponse one(UUID id) {

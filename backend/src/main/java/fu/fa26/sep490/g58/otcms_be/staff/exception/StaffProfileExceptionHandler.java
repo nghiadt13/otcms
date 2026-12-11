@@ -29,12 +29,14 @@ public class StaffProfileExceptionHandler {
             case "ACCESS_DENIED", "STAFF_UNAVAILABILITY_REQUEST_FORBIDDEN" -> HttpStatus.FORBIDDEN;
             case "STAFF_UNAVAILABILITY_REQUEST_NOT_FOUND" -> HttpStatus.NOT_FOUND;
             case "STAFF_ACCOUNT_UNAVAILABLE", "STAFF_PROFILE_CONFLICT", "DOCTOR_HAS_FUTURE_APPOINTMENTS",
-                    "STAFF_SHIFT_CONFLICT", "STAFF_SHIFT_NOT_EDITABLE", "STAFF_UNAVAILABILITY_REQUEST_CONFLICT",
-                    "STAFF_UNAVAILABILITY_REQUEST_VERSION_CONFLICT", "STAFF_UNAVAILABILITY_IMPACT_CONFLICT" -> HttpStatus.CONFLICT;
+                    "STAFF_SHIFT_CONFLICT", "STAFF_SHIFT_UNAVAILABLE", "STAFF_SHIFT_NOT_EDITABLE",
+                    "STAFF_UNAVAILABILITY_REQUEST_CONFLICT", "STAFF_UNAVAILABILITY_REQUEST_VERSION_CONFLICT",
+                    "STAFF_UNAVAILABILITY_IMPACT_CONFLICT" -> HttpStatus.CONFLICT;
             default -> HttpStatus.BAD_REQUEST;
         };
+        String message = ex.getDetailMessage() != null ? ex.getDetailMessage() : defaultMessageFor(ex.getMessage());
         return ResponseEntity.status(status).body(ErrorResponse.of(msgCodeFor(ex.getMessage()),
-                "Staff profile request could not be completed", UUID.randomUUID().toString()));
+                message, UUID.randomUUID().toString()));
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
@@ -54,12 +56,24 @@ public class StaffProfileExceptionHandler {
         return switch (technical) {
             case "STAFF_PROFILE_NOT_FOUND", "STAFF_ACCOUNT_UNAVAILABLE", "STAFF_PROFILE_CONFLICT" -> "MSG-23";
             case "DOCTOR_HAS_FUTURE_APPOINTMENTS" -> "MSG-36";
-            case "STAFF_SHIFT_CONFLICT" -> "MSG-35";
+            case "STAFF_SHIFT_CONFLICT", "STAFF_SHIFT_UNAVAILABLE" -> "MSG-35";
             case "STAFF_SHIFT_NOT_EDITABLE" -> "MSG-33";
             case "STAFF_SHIFT_REQUEST_INVALID" -> "MSG-34";
             case "STAFF_UNAVAILABILITY_REQUEST_INVALID" -> "MSG-34";
             case "VALIDATION_FAILED" -> "MSG-22";
             default -> "MSG-04";
+        };
+    }
+
+    private static String defaultMessageFor(String technical) {
+        return switch (technical) {
+            case "STAFF_SHIFT_CONFLICT" ->
+                    "Nhân viên hoặc phòng đã có ca làm việc trùng trong khoảng thời gian này. Vui lòng chọn giờ hoặc phòng khác.";
+            case "STAFF_SHIFT_UNAVAILABLE" ->
+                    "Nhân viên đã được duyệt báo nghỉ/báo bận trong khoảng thời gian này. Vui lòng chọn nhân viên khác hoặc thời gian khác.";
+            case "STAFF_SHIFT_NOT_EDITABLE" ->
+                    "Ca làm việc hoặc khung trực đã qua hoặc không còn hiệu lực để thao tác. Vui lòng tải lại danh sách.";
+            default -> "Staff profile request could not be completed";
         };
     }
 }

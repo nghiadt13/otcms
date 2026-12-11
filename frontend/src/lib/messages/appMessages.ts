@@ -166,14 +166,26 @@ export function formatAppMessage(
   );
 }
 
-/** Chuỗi hiển thị cho một lỗi bất kỳ: ApiError có mã → bảng MSG, còn lại → MSG-04. */
+const DETAILED_BACKEND_MESSAGE_CODES = new Set<string>([
+  "MSG-29",
+  "MSG-33",
+  "MSG-34",
+  "MSG-35",
+  "MSG-36",
+]);
+
+/** Chuỗi hiển thị cho một lỗi bất kỳ: ưu tiên message tiếng Việt cụ thể từ BE cho nhóm lỗi lịch/ca, còn lại → bảng MSG hoặc MSG-04. */
 export function messageFromError(error: unknown): string {
   if (
     isApiError(error) &&
-    error.code === "MSG-29" &&
-    error.message.startsWith("Không thể đặt lịch tái khám:")
-  )
+    error.code &&
+    DETAILED_BACKEND_MESSAGE_CODES.has(error.code) &&
+    error.message &&
+    !/^API trả về mã \d+\.$/.test(error.message) &&
+    /[^\u0000-\u007F]/.test(error.message)
+  ) {
     return error.message;
+  }
   if (isApiError(error) && error.code && error.code in APP_MESSAGES)
     return formatAppMessage(error.code, error.params);
   if (isApiError(error) && error.status === 404)

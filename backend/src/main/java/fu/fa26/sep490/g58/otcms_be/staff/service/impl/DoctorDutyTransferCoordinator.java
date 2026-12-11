@@ -65,6 +65,12 @@ public class DoctorDutyTransferCoordinator {
                 && shifts.existsRoomOverlap(source.roomId(), from, to, source.id())) {
             items.add(blocked(from, to, "Phòng đã được phân công trong khung trực."));
         }
+        if (availability.findSchedules(List.of(target), from, to).stream()
+                .flatMap(schedule -> schedule.unavailableIntervals().stream())
+                .anyMatch(interval -> overlaps(interval.startsAt(), interval.endsAt(), from, to))) {
+            items.add(blocked(from, to,
+                    "Bác sĩ nhận đã được duyệt báo nghỉ/báo bận trong khung giờ này. Vui lòng chọn bác sĩ khác."));
+        }
         var candidates = appointments.findCandidates(source.doctorProfileId(), from, to);
         var candidateIds = candidates.stream().map(AppointmentDutyTransferService.Candidate::appointmentId).toList();
         var ongoing = visits.findOngoingCalledVisits(source.doctorProfileId(), from, to);

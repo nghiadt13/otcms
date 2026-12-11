@@ -14,6 +14,7 @@ public interface StaffShiftAdminService {
     List<StaffShiftResponse> list(LocalDate from, LocalDate to, UUID staffId, String role, UUID roomId);
     List<StaffShiftResponse> listForAccount(LocalDate from, LocalDate to, UUID accountId, String role);
     List<StaffShiftStaffOption> staffOptions();
+    List<UUID> findUnavailableStaffIds(Instant startsAt, Instant endsAt);
     StaffShiftResponse create(StaffShiftRequest request);
     StaffShiftResponse update(UUID id, StaffShiftRequest request);
     void delete(UUID id);
