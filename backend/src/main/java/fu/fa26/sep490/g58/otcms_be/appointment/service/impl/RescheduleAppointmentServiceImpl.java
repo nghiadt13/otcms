@@ -95,10 +95,12 @@ public class RescheduleAppointmentServiceImpl implements RescheduleAppointmentSe
     @Override
     @Transactional
     public CreatedAppointment reschedule(UUID appointmentId, RescheduleAppointmentCommand command) {
-        if (command != null && command.actor() == RescheduleAppointmentCommand.Actor.PATIENT) {
+        boolean isPatient = command != null && command.actor() == RescheduleAppointmentCommand.Actor.PATIENT;
+        boolean impactedByUnavailability = isPatient && appointmentId != null
+                && appointments.hasUnavailabilityImpact(appointmentId);
+        if (isPatient && !impactedByUnavailability) {
             throw new AppointmentBookingException("ACCESS_DENIED");
         }
-        boolean isPatient = command != null && command.actor() == RescheduleAppointmentCommand.Actor.PATIENT;
         String normalizedReason = command == null || command.reason() == null ? null : command.reason().trim();
         if (isPatient && normalizedReason != null && normalizedReason.isEmpty()) {
             normalizedReason = null;
@@ -113,7 +115,7 @@ public class RescheduleAppointmentServiceImpl implements RescheduleAppointmentSe
         guard.acquire();
         var current = appointments.findForUpdate(appointmentId)
                 .orElseThrow(() -> new AppointmentBookingException("APPOINTMENT_NOT_FOUND"));
-        if (isPatient) {
+        if (isPatient && !impactedByUnavailability) {
             try {
                 patientAuthorization.authorize(command.actorAccountId(), current.patientProfileId());
             } catch (PatientAuthorizationDeniedException denied) {
@@ -136,7 +138,7 @@ public class RescheduleAppointmentServiceImpl implements RescheduleAppointmentSe
             throw new AppointmentBookingException("APPOINTMENT_NOT_CHANGEABLE");
         }
         Instant now = Instant.now(clock);
-        if (isPatient) {
+        if (isPatient && !impactedByUnavailability) {
             boolean paid = Boolean.TRUE.equals(
                     invoicePaidStatus.paidStatus(List.of(appointmentId)).get(appointmentId));
             if (!paid) {

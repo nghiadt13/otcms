@@ -22,6 +22,7 @@ import fu.fa26.sep490.g58.otcms_be.appointment.service.CancelAppointmentService;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.CheckInAppointmentService;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.ClinicArrivalProofService;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.CreateAppointmentService;
+import fu.fa26.sep490.g58.otcms_be.appointment.service.AppointmentMutationImpactService;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.GetAdminAppointmentsService;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.GetAppointmentAvailabilityService;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.GetAppointmentChangeAvailabilityService;
@@ -110,7 +111,8 @@ class AppointmentInputHardeningTest {
                                 mock(AppointmentInvoicePaidStatusQueryService.class),
                                 mock(AppointmentRescheduleCountQueryService.class), Clock.systemUTC()),
                         new AdminAppointmentQueryController(getAdminAppointments, properties,
-                                mock(AppointmentInvoicePaidStatusQueryService.class)),
+                                mock(AppointmentInvoicePaidStatusQueryService.class),
+                                mock(AppointmentMutationImpactService.class)),
                         new AppointmentAvailabilityController(availability, changeAvailability,
                                 mock(DoctorProfileIdentityQueryService.class)))
                 .setControllerAdvice(new AppointmentBookingExceptionHandler(), new AppointmentQueryExceptionHandler(),

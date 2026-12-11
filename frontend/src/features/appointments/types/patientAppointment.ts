@@ -34,6 +34,8 @@ export interface PatientAppointment {
   examFee: { amount: number; status: ExamFeeStatus };
   /** Bác sĩ vắng và chưa có người thay (UC22 AF1): lịch vẫn Đã đặt. */
   doctorUnavailable: boolean;
+  /** Admin đã mở quyền hoàn tiền do không có bác sĩ thay thế. */
+  refundEligible?: boolean;
   /** Số lần người bệnh đã tự đổi lịch (không tính lễ tân/quản trị). */
   patientRescheduleCount?: number;
   /** Số lần tự đổi lịch còn lại (tối đa 2). */

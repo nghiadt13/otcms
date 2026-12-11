@@ -46,6 +46,8 @@ interface AppointmentDto {
   maxPatientReschedules?: number | null;
   receptionQueueNumber?: number | null;
   calledCounterLabel?: string | null;
+  doctorUnavailable?: boolean | null;
+  refundEligible?: boolean | null;
 }
 
 interface AppointmentPageDto {
@@ -159,7 +161,8 @@ function toPatientAppointment(
             ? "PAID"
             : "PENDING_PAYMENT",
     },
-    doctorUnavailable: false,
+    doctorUnavailable: Boolean(dto.doctorUnavailable),
+    refundEligible: Boolean(dto.refundEligible),
     patientRescheduleCount,
     remainingReschedules,
     maxPatientReschedules,
@@ -284,6 +287,24 @@ export async function rescheduleMyAppointment(
       },
     );
     return toPatientAppointment(dto, await linkedProfilesById());
+  } catch (error) {
+    throw toAppointmentApiError(error);
+  }
+}
+
+/** POST /api/v1/appointments/{id}/unavailability-refund */
+export async function requestUnavailabilityRefund(
+  id: string,
+  input: { refundDate: string; reason?: string },
+): Promise<void> {
+  try {
+    await apiRequest<void>(
+      `/api/v1/appointments/${encodeURIComponent(id)}/unavailability-refund`,
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+      },
+    );
   } catch (error) {
     throw toAppointmentApiError(error);
   }

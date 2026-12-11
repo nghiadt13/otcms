@@ -608,31 +608,47 @@ export function ShiftDetailSheet({ shift, period, onOpenChange, onEdit, onDelete
             </div>
           ) : null}
           {isDoctorShift && preview && !previewLoading ? (
-            <div aria-label="Tác động đến lịch hẹn" className="max-h-72 space-y-3 overflow-y-auto text-sm">
+            <div aria-label="Tác động đến lịch hẹn" className="max-h-72 space-y-2.5 overflow-y-auto text-sm">
               {([
-                ["TRANSFER", "Lịch sẽ chuyển"],
-                ["RETAIN", "Bác sĩ cũ tiếp tục phụ trách"],
-                ["BLOCKED", "Không thể điều phối"],
-              ] as const).map(([disposition, label]) => {
+                ["TRANSFER", "Lịch sẽ chuyển", "border-primary/30 bg-primary/5 text-primary", "Chuyển sang BS nhận"],
+                ["RETAIN", "Bác sĩ cũ tiếp tục phụ trách", "border-border bg-muted/40 text-muted-foreground", "Giữ BS cũ"],
+                ["BLOCKED", "Không thể điều phối", "border-destructive/30 bg-destructive/5 text-destructive", "Cần xử lý trước"],
+              ] as const).map(([disposition, label, badgeClass, badgeText]) => {
                 const items = preview.items.filter((item) => item.disposition === disposition);
                 return (
-                  <section key={disposition}>
-                    <h3 className="font-semibold">{label} ({items.length})</h3>
+                  <section key={disposition} className="rounded-lg border p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-semibold">{label} ({items.length})</h3>
+                      {items.length > 0 ? (
+                        <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${badgeClass}`}>
+                          {badgeText}
+                        </span>
+                      ) : null}
+                    </div>
                     {items.length ? (
-                      <ul className="mt-1 space-y-1">
+                      <ul className="mt-2 space-y-1.5">
                         {items.map((item) => (
-                          <li key={item.appointmentId} className="rounded-md border p-2">
-                            <span className="tabular-nums">{localTime(item.startsAt)}–{localTime(item.endsAt)}</span>
-                            <span className="ml-2 text-muted-foreground">Mã lịch: {item.appointmentId}</span>
-                            {item.reason ? <p>{item.reason}</p> : null}
+                          <li key={item.appointmentId} className="rounded-md bg-muted/40 px-3 py-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-medium tabular-nums">
+                                {localTime(item.startsAt)}–{localTime(item.endsAt)}
+                              </span>
+                            </div>
+                            {item.reason ? (
+                              <p className="mt-1 text-xs text-muted-foreground">{item.reason}</p>
+                            ) : null}
                           </li>
                         ))}
                       </ul>
-                    ) : <p className="text-muted-foreground">Không có.</p>}
+                    ) : null}
                   </section>
                 );
               })}
-              {!preview.canConfirm ? <p role="alert" className="text-destructive">Cần xử lý các ảnh hưởng trước khi chuyển khung trực.</p> : null}
+              {!preview.canConfirm ? (
+                <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-destructive">
+                  Cần xử lý các ảnh hưởng trước khi chuyển khung trực.
+                </p>
+              ) : null}
             </div>
           ) : null}
           <DialogFooter>

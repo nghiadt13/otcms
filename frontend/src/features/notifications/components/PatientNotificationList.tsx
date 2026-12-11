@@ -1,5 +1,6 @@
 "use client";
 
+import { PortalPagination } from "@/components/patient/PortalPagination";
 import { ChevronRight } from "lucide-react";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { PortalEmptyState } from "@/components/patient/PortalEmptyState";
@@ -93,30 +94,12 @@ function Pager({
   onPageChange: (page: number) => void;
 }) {
   return (
-    <nav
-      aria-label="Phân trang thông báo"
-      className="grid grid-cols-2 items-center gap-3"
-    >
-      <Button
-        className="h-12 text-base"
-        disabled={page === 0}
-        onClick={() => onPageChange(page - 1)}
-        variant="outline"
-      >
-        Trang trước
-      </Button>
-      <Button
-        className="h-12 text-base"
-        disabled={page + 1 >= totalPages}
-        onClick={() => onPageChange(page + 1)}
-        variant="outline"
-      >
-        Trang sau
-      </Button>
-      <span className="col-span-2 text-center text-base tabular-nums">
-        Trang {page + 1}/{totalPages}
-      </span>
-    </nav>
+    <PortalPagination
+      label="Phân trang thông báo"
+      onPageChange={onPageChange}
+      page={page}
+      totalPages={totalPages}
+    />
   );
 }
 

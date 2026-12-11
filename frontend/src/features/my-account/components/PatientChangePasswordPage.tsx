@@ -17,7 +17,6 @@ export function PatientChangePasswordPage() {
     <>
       <PortalPageHeader
         title="Đổi mật khẩu"
-        description="Nhập mật khẩu hiện tại, rồi đặt mật khẩu mới."
       />
       <ChangePasswordForm
         large

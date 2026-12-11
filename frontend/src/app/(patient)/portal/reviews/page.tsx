@@ -10,7 +10,6 @@ export default function PatientReviewsPage() {
   return (
     <>
       <PortalPageHeader
-        description="Đánh giá các lượt khám đã hoàn tất để phòng khám cải thiện dịch vụ."
         title="Đánh giá phòng khám"
       />
       <MyReviewsPage />

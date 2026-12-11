@@ -60,7 +60,10 @@ export function saveDoctorProfile(
 export function saveDoctorDirectory(
   doctor: AdminDoctor,
   changes: Partial<
-    Pick<AdminDoctor, "publiclyVisible" | "acceptingNewBookings">
+    Pick<
+      AdminDoctor,
+      "publiclyVisible" | "acceptingNewBookings" | "inActiveDirectory"
+    >
   >,
 ) {
   return apiRequest<AdminDoctor>(

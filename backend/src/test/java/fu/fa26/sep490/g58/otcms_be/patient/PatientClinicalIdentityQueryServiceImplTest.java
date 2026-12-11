@@ -20,14 +20,14 @@ class PatientClinicalIdentityQueryServiceImplTest {
         verifyNoInteractions(profiles);
     }
 
-    @Test void knownProfileReturnsOnlyFourClinicalIdentityFieldsWithoutMutation() {
+    @Test void knownProfileReturnsClinicalIdentityAndPatientCodeWithoutMutation() {
         UUID id = UUID.randomUUID();
         when(profiles.findProfiles(Set.of(id))).thenReturn(List.of(profile(id, "Patient A")));
         var identities = service.findClinicalIdentities(List.of(id));
-        assertEquals(new ClinicalIdentity(id, "Patient A", LocalDate.of(2000, 1, 1), "MALE"), identities.get(id));
+        assertEquals(new ClinicalIdentity(id, "Patient A", LocalDate.of(2000, 1, 1), "MALE", "BN-000001"), identities.get(id));
         var json = tools.jackson.databind.json.JsonMapper.builder().findAndAddModules().build()
                 .readTree(tools.jackson.databind.json.JsonMapper.builder().findAndAddModules().build().writeValueAsString(identities.get(id)));
-        assertEquals(Set.of("patientProfileId", "fullName", "dateOfBirth", "gender"), json.propertyNames());
+        assertEquals(Set.of("patientProfileId", "fullName", "dateOfBirth", "gender", "patientCode"), json.propertyNames());
         verify(profiles).findProfiles(Set.of(id));
         verifyNoMoreInteractions(profiles);
         assertThrows(UnsupportedOperationException.class, () -> identities.clear());
@@ -63,6 +63,6 @@ class PatientClinicalIdentityQueryServiceImplTest {
 
     private PatientProfileDirectory.ProfileRecord profile(UUID id, String name) {
         return new PatientProfileDirectory.ProfileRecord(id, UUID.randomUUID(), name, "private-phone", "GUARDIAN",
-                LocalDate.of(2000, 1, 1), "MALE", "private-address", "private-national-id", "private-document-type", 3);
+                LocalDate.of(2000, 1, 1), "MALE", "private-address", "private-national-id", "private-document-type", 3, "BN-000001");
     }
 }

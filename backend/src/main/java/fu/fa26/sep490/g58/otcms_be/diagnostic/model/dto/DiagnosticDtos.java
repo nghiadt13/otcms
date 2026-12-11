@@ -51,7 +51,7 @@ public final class DiagnosticDtos {
 
     /** Technician-only upload identity for requests assigned to the technician's active room. */
     public record AssignedTechnicianPatient(UUID patientProfileId, String fullName,
-            LocalDate dateOfBirth, String gender) { }
+            LocalDate dateOfBirth, String gender, String patientCode) { }
 
     public record AssignedTechnicianUploadWorkItem(UUID requestId, UUID attemptId, UUID visitId,
             AssignedTechnicianPatient patient, String currentStudyRef, UUID serviceId, String serviceName,

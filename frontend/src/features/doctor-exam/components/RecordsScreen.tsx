@@ -3,6 +3,14 @@
 import { useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { DoctorLoadState } from "./DoctorLoadState";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -212,16 +220,95 @@ function PastVisits({ visitId }: { visitId: string }) {
                           </ul>
                         </section>
                       ) : null}
-                      {visit.laboratory.length > 0 ? (
+                      {visit.laboratoryResults?.length ? (
+                        <section className="space-y-3">
+                          <h3 className="text-sm font-semibold">
+                            Kết quả xét nghiệm
+                          </h3>
+                          <div className="space-y-3">
+                            {visit.laboratoryResults.map((group) => (
+                              <div
+                                key={group.serviceName}
+                                className="overflow-hidden rounded-lg border bg-card"
+                              >
+                                <div className="flex items-center justify-between gap-2 border-b bg-muted/30 px-3.5 py-2">
+                                  <h4 className="text-sm font-semibold text-foreground">
+                                    {group.serviceName}
+                                  </h4>
+                                  <span className="text-xs text-muted-foreground">
+                                    {group.values.length} chỉ số
+                                  </span>
+                                </div>
+                                <Table>
+                                  <TableHeader>
+                                    <TableRow>
+                                      <TableHead>Chỉ số</TableHead>
+                                      <TableHead>Kết quả</TableHead>
+                                      <TableHead>Tham chiếu</TableHead>
+                                      <TableHead>Đánh giá</TableHead>
+                                    </TableRow>
+                                  </TableHeader>
+                                  <TableBody>
+                                    {group.values.map((row, idx) => (
+                                      <TableRow
+                                        key={`${group.serviceName}-${row.indicator}-${idx}`}
+                                      >
+                                        <TableCell className="font-medium text-foreground">
+                                          {row.indicator}
+                                        </TableCell>
+                                        <TableCell
+                                          className={
+                                            row.abnormal === true
+                                              ? "font-semibold text-destructive tabular-nums"
+                                              : "font-semibold tabular-nums"
+                                          }
+                                        >
+                                          {row.value}
+                                          {row.unit ? (
+                                            <span className="ml-1 font-normal text-muted-foreground">
+                                              {row.unit}
+                                            </span>
+                                          ) : null}
+                                        </TableCell>
+                                        <TableCell className="text-muted-foreground tabular-nums">
+                                          {row.referenceRange || "—"}
+                                        </TableCell>
+                                        <TableCell>
+                                          <div className="space-y-1">
+                                            {row.abnormal === true ? (
+                                              <StatusBadge tone="danger">
+                                                Bất thường
+                                              </StatusBadge>
+                                            ) : row.abnormal === false ? (
+                                              <StatusBadge tone="success">
+                                                Bình thường
+                                              </StatusBadge>
+                                            ) : null}
+                                            {row.comment ? (
+                                              <p className="whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">
+                                                {row.comment}
+                                              </p>
+                                            ) : null}
+                                          </div>
+                                        </TableCell>
+                                      </TableRow>
+                                    ))}
+                                  </TableBody>
+                                </Table>
+                              </div>
+                            ))}
+                          </div>
+                        </section>
+                      ) : visit.laboratory.length > 0 ? (
                         <section className="space-y-2">
                           <h3 className="text-sm font-semibold">
                             Kết quả xét nghiệm
                           </h3>
-                          <ul className="space-y-2">
+                          <ul className="divide-y rounded-md border">
                             {visit.laboratory.map((line) => (
                               <li
                                 key={line}
-                                className="rounded-md bg-background p-3 text-sm leading-6"
+                                className="px-3.5 py-2.5 text-sm leading-6"
                               >
                                 {line}
                               </li>

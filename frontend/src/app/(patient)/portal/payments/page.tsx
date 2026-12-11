@@ -1,6 +1,7 @@
-import { MyInvoicesOverview } from "@/features/billing/components/portal/MyInvoicesOverview";
+import { redirect } from "next/navigation";
+import { PATIENT_ROUTES } from "@/lib/routes/patientRoutes";
 
-// Hóa đơn bệnh nhân được lấy trực tiếp từ billing API.
+// Mục "Thanh toán" mở thẳng lịch sử thanh toán, không qua danh sách hóa đơn.
 export default function PaymentsPage() {
-  return <MyInvoicesOverview />;
+  redirect(PATIENT_ROUTES.paymentHistory);
 }

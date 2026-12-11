@@ -1,6 +1,7 @@
 package fu.fa26.sep490.g58.otcms_be.appointment.model.dto.response;
 
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -34,6 +35,8 @@ public class AppointmentResponse {
     private final Integer maxPatientReschedules;
     private final Integer receptionQueueNumber;
     private final String calledCounterLabel;
+    private Boolean doctorUnavailable;
+    private Boolean refundEligible;
     public AppointmentResponse(UUID id, UUID patientProfileId, UUID serviceId, String serviceName, BigDecimal servicePrice, UUID doctorId, String doctorDisplayName, String status, String bookingSource, String purpose, Instant startTime, Instant endTime, int durationMinutes, int bufferMinutes, Instant occupiedUntil, UUID visitId, UUID sourceVisitId, Instant createdAt, Instant updatedAt) {
         this(id, patientProfileId, serviceId, serviceName, servicePrice, doctorId, doctorDisplayName, status,
                 bookingSource, purpose, startTime, endTime, durationMinutes, bufferMinutes, occupiedUntil,
@@ -193,6 +196,18 @@ public class AppointmentResponse {
     public Integer receptionQueueNumber() { return receptionQueueNumber; }
     public String getCalledCounterLabel() { return calledCounterLabel; }
     public String calledCounterLabel() { return calledCounterLabel; }
+    @JsonProperty("doctorUnavailable")
+    public Boolean getDoctorUnavailable() { return doctorUnavailable; }
+    public AppointmentResponse withDoctorUnavailable(Boolean unavailable) {
+        this.doctorUnavailable = unavailable;
+        return this;
+    }
+    @JsonProperty("refundEligible")
+    public Boolean getRefundEligible() { return refundEligible; }
+    public AppointmentResponse withRefundEligible(Boolean refundEligible) {
+        this.refundEligible = refundEligible;
+        return this;
+    }
     public AppointmentResponse withExamFeePaid(Boolean paid) {
         return new AppointmentResponse(id, patientProfileId, serviceId, serviceName, servicePrice, doctorId,
                 doctorDisplayName, status, bookingSource, purpose, startTime, endTime, durationMinutes,

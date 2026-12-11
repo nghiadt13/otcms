@@ -47,6 +47,10 @@ public class AppointmentJpaEntity {
     private UUID sourceAppointmentId;
     @Column(name = "ordering_doctor_profile_id")
     private UUID orderingDoctorProfileId;
+    @Column(name = "unavailability_request_id")
+    private UUID unavailabilityRequestId;
+    @Column(name = "refund_eligible", nullable = false)
+    private boolean refundEligible;
     @Column(name = "payment_deadline")
     private Instant paymentDeadline;
     @Column(name = "created_by_account_id", nullable = false)
@@ -88,6 +92,7 @@ public class AppointmentJpaEntity {
     public UUID getServiceId() { return serviceId; }
     public UUID getDoctorProfileId() { return doctorProfileId; }
     public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
     public String getBookingSource() { return bookingSource; }
     public String getPurpose() { return purpose; }
     public Instant getStartTime() { return startTime; }
@@ -98,6 +103,10 @@ public class AppointmentJpaEntity {
     public UUID getVisitId() { return visitId; }
     public UUID getSourceVisitId() { return sourceVisitId; }
     public Instant getPaymentDeadline() { return paymentDeadline; }
+    public UUID getUnavailabilityRequestId() { return unavailabilityRequestId; }
+    public void setUnavailabilityRequestId(UUID unavailabilityRequestId) { this.unavailabilityRequestId = unavailabilityRequestId; }
+    public boolean isRefundEligible() { return refundEligible; }
+    public void setRefundEligible(boolean refundEligible) { this.refundEligible = refundEligible; }
     public UUID getCreatedByAccountId() { return createdByAccountId; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

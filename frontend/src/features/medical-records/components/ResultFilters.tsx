@@ -1,59 +1,23 @@
 "use client";
 
-import { CalendarDays, Users, type LucideIcon } from "lucide-react";
-import { useId, type ReactNode } from "react";
-import { Label } from "@/components/ui/label";
+import { CalendarDays } from "lucide-react";
+import { useId } from "react";
 import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
-import { CARE_RELATIONSHIP_LABELS } from "@/lib/domain/careRelationship";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { LinkedProfile } from "@/lib/patient-scope/types";
-import { cn } from "@/lib/utils";
+import { ProfileScopeSelect } from "@/components/patient/ProfileScopeSelect";
 import {
   RESULT_TIME_RANGES,
   type ResultTimeRange,
 } from "./resultVisitPresentation";
 
-// Hai ô lọc của danh sách: người khám (chỉ hiện khi có từ hai hồ sơ) và khoảng thời gian.
-// Nhãn chỉ cho trình đọc màn hình; ô chọn native để dùng ổn trên điện thoại.
-function IconSelect({
-  icon: Icon,
-  label,
-  className,
-  children,
-  value,
-  onChange,
-}: {
-  icon: LucideIcon;
-  label: string;
-  className?: string;
-  children: ReactNode;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const id = useId();
-  return (
-    <div className={cn("relative", className)}>
-      <Label className="sr-only" htmlFor={id}>
-        {label}
-      </Label>
-      <Icon
-        aria-hidden
-        className="pointer-events-none absolute top-1/2 left-3.5 z-10 size-5 -translate-y-1/2 text-muted-foreground"
-      />
-      <NativeSelect
-        className="w-full [&_select]:h-12 [&_select]:pr-10 [&_select]:pl-11 [&_select]:text-base"
-        id={id}
-        onChange={(event) => onChange(event.target.value)}
-        value={value}
-      >
-        {children}
-      </NativeSelect>
-    </div>
-  );
-}
-
+// Bộ lọc của danh sách: hàng ảnh đại diện chọn người khám (chỉ hiện khi có từ hai hồ sơ)
+// và menu chọn khoảng thời gian.
 export function ResultFilters({
   profiles,
   profileId,
@@ -67,36 +31,63 @@ export function ResultFilters({
   timeRange: ResultTimeRange;
   onTimeRangeChange: (range: ResultTimeRange) => void;
 }) {
+  const timeId = useId();
+  const hasPicker = profiles.length > 1;
   return (
-    <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,14rem)]">
-      {profiles.length > 1 ? (
-        <IconSelect
-          icon={Users}
-          label="Người khám"
-          onChange={(value) => onProfileChange(value || undefined)}
-          value={profileId ?? ""}
-        >
-          <NativeSelectOption value="">Tất cả người khám</NativeSelectOption>
-          {profiles.map((profile) => (
-            <NativeSelectOption key={profile.id} value={profile.id}>
-              {`${profile.fullName} · ${CARE_RELATIONSHIP_LABELS[profile.relationship]}`}
-            </NativeSelectOption>
-          ))}
-        </IconSelect>
+    <div className="space-y-4">
+      {hasPicker ? (
+        <ProfileScopeSelect
+          onChange={onProfileChange}
+          profiles={profiles}
+          value={profileId}
+        />
       ) : null}
-      <IconSelect
-        className={profiles.length > 1 ? undefined : "sm:col-span-2"}
-        icon={CalendarDays}
-        label="Khoảng thời gian"
-        onChange={(value) => onTimeRangeChange(value as ResultTimeRange)}
-        value={timeRange}
+      <div
+        className={
+          hasPicker
+            ? "flex items-center justify-between gap-3 border-t pt-4"
+            : "flex items-center justify-between gap-3"
+        }
       >
-        {RESULT_TIME_RANGES.map((range) => (
-          <NativeSelectOption key={range.value} value={range.value}>
-            {range.label}
-          </NativeSelectOption>
-        ))}
-      </IconSelect>
+        <span
+          className="flex items-center gap-2 text-base font-semibold"
+          id={timeId}
+        >
+          <CalendarDays aria-hidden className="size-4 text-muted-foreground" />
+          Thời gian khám
+        </span>
+        {/* Menu dạng thẻ (Base UI Select) thay cho danh sách gốc của trình duyệt: nằm sát nút,
+            bấm ra ngoài hoặc nhấn Esc là tự đóng. */}
+        <Select
+          items={RESULT_TIME_RANGES}
+          onValueChange={(value) =>
+            onTimeRangeChange((value ?? "ALL") as ResultTimeRange)
+          }
+          value={timeRange}
+        >
+          <SelectTrigger
+            aria-labelledby={timeId}
+            className="gap-2 border-transparent bg-transparent pl-3 text-base hover:bg-muted data-[size=default]:h-10 dark:bg-transparent"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent
+            align="end"
+            alignItemWithTrigger={false}
+            className="min-w-48 p-1"
+          >
+            {RESULT_TIME_RANGES.map((range) => (
+              <SelectItem
+                className="py-2 text-base"
+                key={range.value}
+                value={range.value}
+              >
+                {range.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
     </div>
   );
 }

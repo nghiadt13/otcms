@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 describe("ResultListScreen", () => {
-  it("lịch sử khám chỉ hiện lượt có kết quả và mở được kết quả đã lưu", async () => {
+  it("lịch sử khám hiện cả lượt chưa hoàn tất, không có tab, và mở được kết quả đã lưu", async () => {
     render(<ResultListScreen historyOnly />);
 
     expect(
@@ -37,10 +37,10 @@ describe("ResultListScreen", () => {
         name: /^Xem kết quả.*Khám chỉnh hình tổng quát/,
       }),
     ).toHaveAttribute("href", "/portal/results/vis-an-done");
-    expect(screen.getAllByRole("article")).toHaveLength(3);
+    expect(screen.getAllByRole("article")).toHaveLength(4);
     expect(
-      screen.queryByText("Kết quả chưa được hoàn tất"),
-    ).not.toBeInTheDocument();
+      screen.getAllByText("Kết quả chưa được hoàn tất").length,
+    ).toBeGreaterThan(0);
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
   });
 
@@ -66,7 +66,7 @@ describe("ResultListScreen", () => {
     expect(
       cardTexts.filter((text) => text.includes("Nguyễn Thị Lan · Cha/Mẹ")),
     ).toHaveLength(2);
-    expect(screen.getByLabelText("Người khám")).toHaveValue("");
+    expect(screen.getByRole("radio", { name: "Tất cả" })).toBeChecked();
   });
 
   it("đầu trang có ba số liệu và danh sách nhóm theo tháng, mới nhất trước", async () => {
@@ -135,15 +135,15 @@ describe("ResultListScreen", () => {
     expect(
       screen.queryByRole("link", { name: /Nguyễn Văn An/ }),
     ).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Người khám")).toHaveValue(LAN_ID);
+    expect(screen.getByRole("radio", { name: /Nguyễn Thị Lan/ })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Tất cả" })).not.toBeChecked();
   });
 
   it("đổi người khám đưa mã hồ sơ lên URL", async () => {
     const user = userEvent.setup();
     render(<ResultListScreen />);
-    await user.selectOptions(
-      await screen.findByLabelText("Người khám"),
-      HUY_ID,
+    await user.click(
+      await screen.findByRole("radio", { name: /Nguyễn Gia Huy/ }),
     );
     expect(nav.replace).toHaveBeenCalledWith(
       `/portal/results?profileId=${HUY_ID}`,

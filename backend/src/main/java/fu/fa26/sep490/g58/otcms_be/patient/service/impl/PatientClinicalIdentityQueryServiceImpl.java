@@ -27,7 +27,7 @@ public class PatientClinicalIdentityQueryServiceImpl implements PatientClinicalI
         var result = new LinkedHashMap<UUID, ClinicalIdentity>();
         for (var profile : profiles.findProfiles(ids)) {
             if (ids.contains(profile.id())) result.put(profile.id(),
-                    new ClinicalIdentity(profile.id(), profile.fullName(), profile.dateOfBirth(), profile.gender()));
+                    new ClinicalIdentity(profile.id(), profile.fullName(), profile.dateOfBirth(), profile.gender(), profile.patientCode()));
         }
         return Map.copyOf(result);
     }

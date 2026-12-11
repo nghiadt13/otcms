@@ -8,6 +8,7 @@ export type AssignedImagingUploadWork = {
   visitId: string;
   patient: {
     patientProfileId: string;
+    patientCode?: string | null;
     fullName: string;
     dateOfBirth: string | null;
     gender: string | null;

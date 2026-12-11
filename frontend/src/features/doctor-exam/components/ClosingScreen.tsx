@@ -1,4 +1,5 @@
 "use client";
+import { useEffect } from "react";
 import { CircleCheck, CircleX } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -23,11 +24,22 @@ import {
 /** Điều kiện hoàn tất phần khám (BR-33) và nút bác sĩ kết thúc lượt (plan 261111-0208 A9). */
 export function ClosingScreen() {
   const workspace = useVisitWorkspace();
-  const { visitId, context } = workspace;
+  const { visitId, context, examinationRevision, ordersRevision } = workspace;
   const examination = useExamination(visitId);
   const orders = useOrders(visitId);
   const api = useDoctorExamApi();
   const demo = useDoctorDemoMode();
+
+  useEffect(() => {
+    if (examinationRevision > 0) examination.refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [examinationRevision]);
+
+  useEffect(() => {
+    if (ordersRevision > 0) orders.refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ordersRevision]);
+
   const closed = isVisitClosed(context?.status ?? null);
   // Bác sĩ kết thúc lượt khi đang khám hoặc chờ kết luận; lượt đã xong thì chỉ xem.
   const finishable =

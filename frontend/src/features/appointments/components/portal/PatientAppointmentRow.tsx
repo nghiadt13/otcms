@@ -65,16 +65,16 @@ export function PatientAppointmentRow({
         <div className="flex items-start gap-3.5 sm:gap-4">
           <div
             aria-hidden
-            className="flex w-16 shrink-0 flex-col items-center rounded-lg bg-muted/70 px-2 py-2 text-center"
+            className="flex w-20 shrink-0 flex-col items-center rounded-lg bg-muted/70 px-1 py-2 text-center whitespace-nowrap"
           >
-            <span className="text-[0.6875rem] font-semibold tracking-wide text-muted-foreground uppercase">
-              Tháng {date.month}
+            <span className="text-xs font-semibold text-muted-foreground">
+              {date.weekday}
             </span>
             <span className="text-2xl leading-tight font-semibold text-primary tabular-nums">
               {date.day}
             </span>
-            <span className="text-xs text-muted-foreground">
-              {date.weekday}
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {date.month}/{date.year}
             </span>
           </div>
           <div className="min-w-0 flex-1">
@@ -111,7 +111,7 @@ export function PatientAppointmentRow({
                     : "text-muted-foreground",
                 )}
               >
-                STT
+                Số thứ tự
               </span>
               <span
                 className={cn(

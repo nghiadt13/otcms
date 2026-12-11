@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { formatDate } from "@/lib/format/formatDate";
 import { DoctorLoadState } from "./DoctorLoadState";
 import {
@@ -18,7 +18,7 @@ import { VisitWorkflowSection } from "./VisitWorkflowSection";
 // Tab Điều trị: lời dặn & mốc tái khám dự kiến (UC42), đơn thuốc (UC43).
 
 export function TreatmentScreen() {
-  const { visitId, context } = useVisitWorkspace();
+  const { visitId, context, examinationRevision } = useVisitWorkspace();
   const examination = useExamination(visitId);
   const advice = useAdvice(visitId);
   const prescription = usePrescription(visitId);
@@ -40,6 +40,13 @@ export function TreatmentScreen() {
   if (medicineCount || adviceSummary?.hasAdvice)
     summary.push(`${medicineCount} thuốc trong đơn`);
   if (followUpDate) summary.push(`Tái khám: ${formatDate(followUpDate)}`);
+
+  useEffect(() => {
+    if (examinationRevision > 0) {
+      examination.refresh();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [examinationRevision]);
 
   return (
     <VisitWorkflowSection

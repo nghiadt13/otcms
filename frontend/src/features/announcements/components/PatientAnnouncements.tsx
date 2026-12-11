@@ -1,5 +1,6 @@
 "use client";
 
+import { PortalPagination } from "@/components/patient/PortalPagination";
 import { useEffect, useState } from "react";
 import { formatDate } from "@/lib/format/formatDate";
 import { formatAppMessage } from "@/lib/messages/appMessages";
@@ -66,33 +67,17 @@ export function PatientAnnouncements() {
           ))}
         </ul>
       )}
-      {!loading && !error && totalPages > 1 && (
-        <div className="flex gap-4">
-          <button
-            type="button"
-            disabled={page === 0}
-            onClick={() => {
-              setLoading(true);
-              setPage(page - 1);
-            }}
-          >
-            Trang trước
-          </button>
-          <span>
-            {page + 1} / {totalPages}
-          </span>
-          <button
-            type="button"
-            disabled={page + 1 >= totalPages}
-            onClick={() => {
-              setLoading(true);
-              setPage(page + 1);
-            }}
-          >
-            Trang sau
-          </button>
-        </div>
-      )}
+      {!loading && !error ? (
+        <PortalPagination
+          label="Phân trang thông báo chung"
+          onPageChange={(next) => {
+            setLoading(true);
+            setPage(next);
+          }}
+          page={page}
+          totalPages={totalPages}
+        />
+      ) : null}
     </section>
   );
 }

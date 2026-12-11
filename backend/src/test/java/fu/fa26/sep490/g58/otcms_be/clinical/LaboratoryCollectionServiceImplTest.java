@@ -21,7 +21,9 @@ import fu.fa26.sep490.g58.otcms_be.notification.service.NotificationPublisher;
 import fu.fa26.sep490.g58.otcms_be.servicecatalog.service.GetClinicServiceCatalogService;
 import fu.fa26.sep490.g58.otcms_be.staff.service.DoctorProfileIdentityQueryService;
 import fu.fa26.sep490.g58.otcms_be.staff.service.StaffRoomAssignmentQueryService;
+import fu.fa26.sep490.g58.otcms_be.visit.exception.VisitOperationException;
 import fu.fa26.sep490.g58.otcms_be.visit.service.ResultReviewQueueService;
+import fu.fa26.sep490.g58.otcms_be.visit.service.ServiceQueueService;
 import fu.fa26.sep490.g58.otcms_be.visit.service.VisitClinicalCareContextService;
 import java.time.Clock;
 import java.time.Instant;
@@ -50,6 +52,7 @@ class LaboratoryCollectionServiceImplTest {
     private final DoctorProfileIdentityQueryService doctors = mock(DoctorProfileIdentityQueryService.class);
     private final NotificationPublisher notifications = mock(NotificationPublisher.class);
     private final ResultReviewQueueService review = mock(ResultReviewQueueService.class);
+    private final ServiceQueueService serviceQueue = mock(ServiceQueueService.class);
     private final AuditLogWriter audit = mock(AuditLogWriter.class);
     private final VisitClinicalCareContextService visits = mock(VisitClinicalCareContextService.class);
     @SuppressWarnings("unchecked")
@@ -57,7 +60,7 @@ class LaboratoryCollectionServiceImplTest {
     private final AuthenticatedAccount lab = new AuthenticatedAccount(labAccount, AccountRole.LAB_TECHNICIAN, UUID.randomUUID());
     private final LaboratoryCollectionServiceImpl service = new LaboratoryCollectionServiceImpl(orders, assignments, samples,
             mock(CoordinationGuardService.class), audit, Clock.fixed(NOW, ZoneOffset.UTC), drafts, doctors,
-            notifications, mock(GetClinicServiceCatalogService.class), mock(PatientProfileDirectory.class), null, reviewPort, visits);
+            notifications, mock(GetClinicServiceCatalogService.class), mock(PatientProfileDirectory.class), serviceQueue, reviewPort, visits);
 
     @BeforeEach
     void setUp() {
@@ -138,6 +141,19 @@ class LaboratoryCollectionServiceImplTest {
     }
 
     @Test
+    void collectingSampleRejectsOrdersWhosePatientWasNotCalledInQueue() {
+        var assigned = mock(ServiceOrderRepository.LaboratoryAssignmentRow.class);
+        when(assigned.getRoomId()).thenReturn(room);
+        when(assigned.getLabStatus()).thenReturn("ASSIGNED");
+        when(orders.findLaboratoryAssignment(orderId)).thenReturn(Optional.of(assigned));
+        when(orders.transitionLabStatus(orderId, "ASSIGNED", "COLLECTED", NOW)).thenReturn(1);
+        doThrow(new VisitOperationException("MSG-42")).when(serviceQueue).markInProgress(orderId);
+
+        assertEquals("MSG-42", assertThrows(VisitOperationException.class, () -> service.collect(orderId, true, lab)).code());
+        verify(samples, never()).collect(any(), any(), any());
+    }
+
+    @Test
     void correctionIsRefusedOnceTheVisitIsNoLongerOpen() {
         approvedInVisit(false, doctorProfile);
 
@@ -145,6 +161,19 @@ class LaboratoryCollectionServiceImplTest {
                 List.of(new LaboratoryResultValue("CRP", "7.5", "", "", "", true)))).code());
         verify(drafts, never()).correct(any(), any(), any(), any(), any());
         verifyNoInteractions(audit, notifications);
+    }
+
+    @Test
+    void collectingSampleRejectsOrdersWhosePatientWasNotCalledInQueue() {
+        var assigned = mock(ServiceOrderRepository.LaboratoryAssignmentRow.class);
+        when(assigned.getRoomId()).thenReturn(room);
+        when(assigned.getLabStatus()).thenReturn("ASSIGNED");
+        when(orders.findLaboratoryAssignment(orderId)).thenReturn(Optional.of(assigned));
+        when(orders.transitionLabStatus(orderId, "ASSIGNED", "COLLECTED", NOW)).thenReturn(1);
+        doThrow(new VisitOperationException("MSG-42")).when(serviceQueue).markInProgress(orderId);
+
+        assertEquals("MSG-42", assertThrows(VisitOperationException.class, () -> service.collect(orderId, true, lab)).code());
+        verify(samples, never()).collect(any(), any(), any());
     }
 
     /** An approved result whose order sits in a room the technician is assigned to, and whose visit is open or not. */

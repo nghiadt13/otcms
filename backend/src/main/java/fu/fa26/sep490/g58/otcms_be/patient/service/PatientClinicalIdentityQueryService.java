@@ -10,5 +10,9 @@ public interface PatientClinicalIdentityQueryService {
     /** Returns known identities only; an absent requested ID is omitted. Never supplies administrative fields. */
     Map<UUID, ClinicalIdentity> findClinicalIdentities(Collection<UUID> patientProfileIds);
 
-    record ClinicalIdentity(UUID patientProfileId, String fullName, LocalDate dateOfBirth, String gender) { }
+    record ClinicalIdentity(UUID patientProfileId, String fullName, LocalDate dateOfBirth, String gender, String patientCode) {
+        public ClinicalIdentity(UUID patientProfileId, String fullName, LocalDate dateOfBirth, String gender) {
+            this(patientProfileId, fullName, dateOfBirth, gender, null);
+        }
+    }
 }

@@ -149,9 +149,8 @@ describe("PatientAppointmentDetail: lịch đã thanh toán (Lan)", () => {
       }),
     ).toBeInTheDocument();
     expect(screen.getByText("Nguyễn Thị Lan · Cha/Mẹ")).toBeInTheDocument();
-    expect(
-      screen.getByText(`Phí khám ${money(200000)} · Đã thanh toán`),
-    ).toBeInTheDocument();
+    expect(screen.getByText(money(200000))).toBeInTheDocument();
+    expect(screen.getByText("Đã thanh toán")).toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: "Thanh toán trực tuyến" }),
     ).not.toBeInTheDocument();
@@ -181,9 +180,8 @@ describe("PatientAppointmentDetail: lịch đã thanh toán (Lan)", () => {
 
     expect(await screen.findByText("Đã hủy")).toBeInTheDocument();
     expect(toast.success).toHaveBeenCalledWith("Đã hủy lịch hẹn khám.");
-    expect(
-      screen.getByText(`Phí khám ${money(200000)} · Đã thanh toán`),
-    ).toBeInTheDocument();
+    expect(screen.getByText(money(200000))).toBeInTheDocument();
+    expect(screen.getByText("Đã thanh toán")).toBeInTheDocument();
   });
 });
 
@@ -280,11 +278,11 @@ describe("PatientAppointmentDetail: trạng thái đặc biệt", () => {
     expect(getMyAppointment).toHaveBeenCalledTimes(2);
   });
 
-  it("bác sĩ vắng không có người thay: hiện cảnh báo và vẫn cho hủy", async () => {
+  it("bác sĩ vắng không có người thay: vẫn cho đổi lịch hoặc hủy", async () => {
     render(<PatientAppointmentDetail id="apt-2101" />);
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Bác sĩ của lịch hẹn này không thể khám và chưa có bác sĩ thay thế. Bạn có thể hủy lịch hẹn.",
-    );
+    expect(
+      await screen.findByRole("button", { name: "Đổi lịch hẹn" }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Hủy lịch hẹn" }),
     ).toBeInTheDocument();
@@ -476,7 +474,7 @@ describe("PatientAppointmentDetail: số thứ tự khám", () => {
       calledCounterLabel: "Quầy lễ tân 02",
     });
     render(<PatientAppointmentDetail id="apt-1001" />);
-    expect(await screen.findAllByText("#4")).toHaveLength(2);
+    expect(await screen.findByText("#4")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(
       "Đang gọi tới Quầy lễ tân 02. Vui lòng di chuyển đến quầy để làm thủ tục tiếp nhận.",
     );

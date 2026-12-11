@@ -10,8 +10,10 @@ import { isVisitClosed } from "./doctorStatus";
 import { useVisitWorkspace } from "./VisitWorkspaceProvider";
 import { VisitWorkflowSection } from "./VisitWorkflowSection";
 
-export function ExaminationScreen() {
-  const { visitId, context } = useVisitWorkspace();
+export function ExaminationScreen({
+  embedded = false,
+}: { embedded?: boolean } = {}) {
+  const { visitId, context, notifyExaminationChanged } = useVisitWorkspace();
   const { data, error, loading, refresh } = useExamination(visitId);
   const advice = useAdvice(visitId);
   const [summary, setSummary] = useState<ExaminationSummary>();
@@ -44,9 +46,16 @@ export function ExaminationScreen() {
           initial={data}
           locked={isVisitClosed(context?.status ?? null)}
           refreshing={loading}
-          aside={<ParaclinicalResultsSummary visitId={visitId} />}
+          aside={
+            embedded ? undefined : (
+              <ParaclinicalResultsSummary visitId={visitId} />
+            )
+          }
           lockedDirections={directionsLockedByAdvice(advice.data)}
-          onSaved={refresh}
+          onSaved={() => {
+            refresh();
+            notifyExaminationChanged();
+          }}
           onSummaryChange={setSummary}
         />
       )}

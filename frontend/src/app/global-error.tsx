@@ -13,7 +13,7 @@ export default function GlobalError({
   retry: () => void;
 }) {
   return (
-    <html lang="vi" className={appFont.variable}>
+    <html lang="vi" className={appFont.variable} suppressHydrationWarning>
       <body>
         <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-canvas px-6 text-center text-slate-900">
           <h1 className="text-2xl font-semibold">Đã có lỗi xảy ra</h1>

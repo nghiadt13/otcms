@@ -65,12 +65,28 @@ it("cho kỹ thuật viên đánh dấu vắng sau khi bệnh nhân được g�
             queueNumber: 5,
             status: "CALLED",
             patient: { fullName: "Bình" },
+            orders: [
+              {
+                orderId: "ord-1",
+                orderCode: "SO-1",
+                serviceName: "Xét nghiệm định lượng CRP",
+                status: "ORDERED",
+                paid: true,
+              },
+            ],
           },
         ],
       };
     },
   );
   render(<ServiceRoomQueue role="laboratory" />);
+  const detailLink = await screen.findByRole("link", {
+    name: "Chi tiết chỉ định",
+  });
+  expect(detailLink).toHaveAttribute(
+    "href",
+    "/laboratory/orders/ord-1?from=queue",
+  );
   fireEvent.click(await screen.findByRole("button", { name: "Đánh dấu vắng" }));
   await waitFor(() =>
     expect(request).toHaveBeenCalledWith(

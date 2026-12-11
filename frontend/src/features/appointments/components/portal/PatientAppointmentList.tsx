@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ProfileScopeSelect } from "@/components/patient/ProfileScopeSelect";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLinkedProfiles } from "@/hooks/useLinkedProfiles";
 import { toQueryString } from "@/lib/api/pagination";
@@ -11,7 +12,6 @@ import {
   PatientAppointmentListBody,
   PatientAppointmentListSkeleton,
 } from "./PatientAppointmentListBody";
-import { PatientAppointmentPersonFilter } from "./PatientAppointmentPersonFilter";
 import { PatientAppointmentSummary } from "./PatientAppointmentSummary";
 import { PatientLoadError } from "./PatientLoadError";
 
@@ -65,10 +65,10 @@ export function PatientAppointmentList() {
         aria-labelledby="appointment-list-heading"
         className={cn("space-y-5", summary && "border-t pt-8")}
       >
-        <h2 className="text-xl font-semibold" id="appointment-list-heading">
+        <h2 className="sr-only" id="appointment-list-heading">
           Danh sách lịch khám
         </h2>
-        <PatientAppointmentPersonFilter
+        <ProfileScopeSelect
           onChange={(next) => navigate({ when, patientId: next }, "replace")}
           profiles={profiles}
           value={patientId}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,15 +11,49 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { todayIsoDate, formatDateTime } from "@/lib/format/formatDate";
+import { formatDateTime, formatTime, todayIsoDate } from "@/lib/format/formatDate";
 import { messageFromError } from "@/lib/messages/appMessages";
 import { notifyError, notifySuccess } from "@/lib/messages/notify";
+import { cn } from "@/lib/utils";
 
 export type RescheduleSlot = {
   doctorId: string;
   doctorDisplayName: string;
   startTime: string;
 };
+
+type DoctorGroup = {
+  doctorId: string;
+  doctorDisplayName: string;
+  slots: RescheduleSlot[];
+};
+
+function clinicHour(iso: string): number {
+  const hourStr = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    hour: "2-digit",
+    hour12: false,
+  }).format(new Date(iso));
+  return Number.parseInt(hourStr, 10);
+}
+
+function groupSlotsByShift(slots: RescheduleSlot[]) {
+  const morning: RescheduleSlot[] = [];
+  const afternoon: RescheduleSlot[] = [];
+  const evening: RescheduleSlot[] = [];
+  for (const slot of slots) {
+    const hour = clinicHour(slot.startTime);
+    if (hour < 12) morning.push(slot);
+    else if (hour < 18) afternoon.push(slot);
+    else evening.push(slot);
+  }
+  return [
+    { key: "morning", label: "Ca sáng", slots: morning },
+    { key: "afternoon", label: "Ca chiều", slots: afternoon },
+    { key: "evening", label: "Ca tối", slots: evening },
+  ].filter((group) => group.slots.length > 0);
+}
+
 export function RescheduleAppointmentDialog({
   open,
   onClose,
@@ -38,10 +72,12 @@ export function RescheduleAppointmentDialog({
 }) {
   const [date, setDate] = useState(todayIsoDate());
   const [slots, setSlots] = useState<RescheduleSlot[] | null>(null);
-  const [selection, setSelection] = useState("");
+  const [selectedDoctorId, setSelectedDoctorId] = useState("");
+  const [selectedStartTime, setSelectedStartTime] = useState("");
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+
   const today = todayIsoDate();
   const maxDate = (() => {
     const [y, m, d] = today.split("-").map(Number);
@@ -52,29 +88,60 @@ export function RescheduleAppointmentDialog({
   const pastDate = date !== "" && date < today;
   const tooFarDate = date !== "" && date > maxDate;
   const invalidDate = pastDate || tooFarDate;
+
+  const doctorGroups = useMemo<DoctorGroup[]>(() => {
+    if (!slots) return [];
+    const map = new Map<string, DoctorGroup>();
+    for (const slot of slots) {
+      const existing = map.get(slot.doctorId);
+      if (existing) {
+        existing.slots.push(slot);
+      } else {
+        map.set(slot.doctorId, {
+          doctorId: slot.doctorId,
+          doctorDisplayName: slot.doctorDisplayName,
+          slots: [slot],
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [slots]);
+
   useEffect(() => {
     if (!open || !date || invalidDate) return;
     const controller = new AbortController();
     loadSlots(date, controller.signal)
       .then((items) => {
+        if (controller.signal.aborted) return;
         setSlots(items);
         setError("");
+        setSelectedStartTime("");
+        const uniqueDoctors = Array.from(new Set(items.map((i) => i.doctorId)));
+        if (uniqueDoctors.length === 1) {
+          setSelectedDoctorId(uniqueDoctors[0]);
+        } else if (currentDoctorId && uniqueDoctors.includes(currentDoctorId)) {
+          setSelectedDoctorId(currentDoctorId);
+        } else {
+          setSelectedDoctorId("");
+        }
       })
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) setError(messageFromError(cause));
       });
     return () => controller.abort();
-  }, [open, date, invalidDate, loadSlots]);
+  }, [open, date, invalidDate, loadSlots, currentDoctorId]);
+
+  const activeDoctor = doctorGroups.find((d) => d.doctorId === selectedDoctorId) ?? null;
+  const selectedSlot =
+    activeDoctor?.slots.find((s) => s.startTime === selectedStartTime) ?? null;
+
   async function submit() {
-    const slot = slots?.find(
-      (item) => `${item.doctorId}|${item.startTime}` === selection,
-    );
-    if (!slot || invalidDate || (requireReason && !reason.trim())) return;
+    if (!selectedSlot || invalidDate || (requireReason && !reason.trim())) return;
     setPending(true);
     try {
-      await onConfirm(slot, reason.trim());
-      if (requireReason && slot.doctorId !== currentDoctorId)
-        notifySuccess("MSG-27", { doctor: slot.doctorDisplayName });
+      await onConfirm(selectedSlot, reason.trim());
+      if (requireReason && selectedSlot.doctorId !== currentDoctorId)
+        notifySuccess("MSG-27", { doctor: selectedSlot.doctorDisplayName });
       setReason("");
       onClose();
     } catch (cause) {
@@ -83,6 +150,7 @@ export function RescheduleAppointmentDialog({
       setPending(false);
     }
   }
+
   return (
     <Dialog
       open={open}
@@ -90,72 +158,145 @@ export function RescheduleAppointmentDialog({
         if (!value && !pending) onClose();
       }}
     >
-      <DialogContent>
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Đổi lịch hẹn</DialogTitle>
           <DialogDescription>
             {requireReason
-              ? "Chọn giờ và bác sĩ còn trống, rồi nhập lý do."
-              : "Chọn ngày, giờ và bác sĩ còn trống."}
+              ? "Chọn ngày khám, bác sĩ và giờ còn trống, rồi nhập lý do."
+              : "Chọn ngày khám, bác sĩ và giờ khám phù hợp."}
           </DialogDescription>
         </DialogHeader>
-        <label className="grid gap-2">
-          Ngày khám
-          <Input
-            type="date"
-            min={today}
-            max={maxDate}
-            value={date}
-            onChange={(e) => {
-              setDate(e.target.value);
-              setSelection("");
-              setSlots(null);
-            }}
-          />
-        </label>
-        {pastDate ? (
-          <p role="alert">Chọn ngày từ hôm nay.</p>
-        ) : tooFarDate ? (
-          <p role="alert">
-            Chỉ hỗ trợ dời lịch trong phạm vi tối đa 7 ngày kể từ hôm nay.
-          </p>
-        ) : error ? (
-          <p role="alert">{error}</p>
-        ) : !slots ? (
-          <p>Đang tải...</p>
-        ) : slots.length === 0 ? (
-          <p>Không có giờ trống.</p>
-        ) : (
-          <label className="grid gap-2">
-            Giờ và bác sĩ
-            <select
-              className="rounded-md border p-2"
-              value={selection}
-              onChange={(e) => setSelection(e.target.value)}
-            >
-              <option value="">Chọn giờ và bác sĩ</option>
-              {slots.map((slot) => (
-                <option
-                  key={`${slot.doctorId}|${slot.startTime}`}
-                  value={`${slot.doctorId}|${slot.startTime}`}
-                >
-                  {formatDateTime(slot.startTime)} · {slot.doctorDisplayName}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {requireReason ? (
-          <label className="grid gap-2">
-            Lý do đổi giờ
-            <textarea
-              className="min-h-24 rounded-md border p-2"
-              maxLength={1000}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
+
+        <div className="space-y-4">
+          <label className="grid gap-1.5 text-sm font-medium">
+            <span>1. Ngày khám</span>
+            <Input
+              type="date"
+              min={today}
+              max={maxDate}
+              value={date}
+              onChange={(e) => {
+                setDate(e.target.value);
+                setSelectedDoctorId("");
+                setSelectedStartTime("");
+                setSlots(null);
+              }}
             />
           </label>
-        ) : null}
+
+          {pastDate ? (
+            <p role="alert" className="text-sm text-destructive">
+              Chọn ngày từ hôm nay.
+            </p>
+          ) : tooFarDate ? (
+            <p role="alert" className="text-sm text-destructive">
+              Chỉ hỗ trợ dời lịch trong phạm vi tối đa 7 ngày kể từ hôm nay.
+            </p>
+          ) : error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : !slots ? (
+            <p className="text-sm text-muted-foreground">Đang tải lịch trống...</p>
+          ) : doctorGroups.length === 0 ? (
+            <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+              Không có giờ trống trong ngày này. Vui lòng chọn ngày khác.
+            </p>
+          ) : (
+            <>
+              <label className="grid gap-1.5 text-sm font-medium">
+                <span>2. Bác sĩ</span>
+                <select
+                  aria-label="Bác sĩ"
+                  className="min-h-11 rounded-md border bg-background px-3 py-2 text-sm"
+                  value={selectedDoctorId}
+                  onChange={(e) => {
+                    setSelectedDoctorId(e.target.value);
+                    setSelectedStartTime("");
+                  }}
+                >
+                  <option value="">Chọn bác sĩ</option>
+                  {doctorGroups.map((doc) => (
+                    <option key={doc.doctorId} value={doc.doctorId}>
+                      {doc.doctorDisplayName} ({doc.slots.length} giờ trống)
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {activeDoctor ? (
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">3. Giờ khám</p>
+                  <div
+                    role="group"
+                    aria-label="Giờ khám"
+                    className="max-h-60 space-y-3 overflow-y-auto pr-1"
+                  >
+                    {groupSlotsByShift(activeDoctor.slots).map((shift) => (
+                      <div key={shift.key} className="space-y-1.5">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          {shift.label} ({shift.slots.length})
+                        </p>
+                        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                          {shift.slots.map((slot) => {
+                            const active = selectedStartTime === slot.startTime;
+                            return (
+                              <button
+                                key={slot.startTime}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => setSelectedStartTime(slot.startTime)}
+                                className={cn(
+                                  "min-h-11 rounded-lg border px-3 py-2 text-sm font-medium tabular-nums transition-colors",
+                                  active
+                                    ? "border-primary bg-primary text-primary-foreground shadow-xs"
+                                    : "border-border bg-background text-foreground hover:border-primary/60 hover:bg-muted/50",
+                                )}
+                              >
+                                {formatTime(slot.startTime)}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Vui lòng chọn bác sĩ để xem các giờ khám còn trống.
+                </p>
+              )}
+            </>
+          )}
+
+          {selectedSlot ? (
+            <p
+              role="status"
+              className="rounded-lg border bg-muted/40 px-3 py-2 text-sm text-foreground"
+            >
+              Đã chọn:{" "}
+              <span className="font-semibold">
+                {formatDateTime(selectedSlot.startTime)}
+              </span>{" "}
+              · {selectedSlot.doctorDisplayName}
+            </p>
+          ) : null}
+
+          {requireReason ? (
+            <label className="grid gap-1.5 text-sm font-medium">
+              <span>Lý do đổi giờ</span>
+              <textarea
+                className="min-h-20 rounded-md border bg-background p-2 text-sm"
+                maxLength={1000}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </label>
+          ) : null}
+        </div>
+
         <DialogFooter>
           <Button variant="outline" disabled={pending} onClick={onClose}>
             Đóng
@@ -164,7 +305,7 @@ export function RescheduleAppointmentDialog({
             disabled={
               pending ||
               invalidDate ||
-              !selection ||
+              !selectedSlot ||
               (requireReason && !reason.trim())
             }
             onClick={() => void submit()}

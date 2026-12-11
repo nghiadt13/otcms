@@ -35,6 +35,11 @@ type VisitWorkspaceValue = {
   /** Mã yêu cầu ảnh đã hoàn tất kết luận nhưng chưa thấy phát hành. */
   completedFindings: ReadonlySet<string>;
   markFindingsCompleted: (requestId: string) => void;
+  /** Bộ đếm đồng bộ giữa các khối trên cùng màn hình (Khám, Cận lâm sàng, Điều trị, Hoàn tất). */
+  examinationRevision: number;
+  notifyExaminationChanged: () => void;
+  ordersRevision: number;
+  notifyOrdersChanged: () => void;
 };
 
 const WorkspaceContext = createContext<VisitWorkspaceValue | null>(null);
@@ -81,6 +86,8 @@ export function VisitWorkspaceProvider({
   const [completedFindings, setCompleted] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+  const [examinationRevision, setExaminationRevision] = useState(0);
+  const [ordersRevision, setOrdersRevision] = useState(0);
   const addSubmittedOrders = useCallback(
     (orders: ParaclinicalOrder[]) => setSubmitted((cur) => [...cur, ...orders]),
     [],
@@ -92,6 +99,14 @@ export function VisitWorkspaceProvider({
   );
   const markFindingsCompleted = useCallback(
     (requestId: string) => setCompleted((cur) => new Set(cur).add(requestId)),
+    [],
+  );
+  const notifyExaminationChanged = useCallback(
+    () => setExaminationRevision((n) => n + 1),
+    [],
+  );
+  const notifyOrdersChanged = useCallback(
+    () => setOrdersRevision((n) => n + 1),
     [],
   );
   const value = useMemo(
@@ -107,6 +122,10 @@ export function VisitWorkspaceProvider({
       dropSubmittedOrder,
       completedFindings,
       markFindingsCompleted,
+      examinationRevision,
+      notifyExaminationChanged,
+      ordersRevision,
+      notifyOrdersChanged,
     }),
     [
       visitId,
@@ -120,6 +139,10 @@ export function VisitWorkspaceProvider({
       dropSubmittedOrder,
       completedFindings,
       markFindingsCompleted,
+      examinationRevision,
+      notifyExaminationChanged,
+      ordersRevision,
+      notifyOrdersChanged,
     ],
   );
   return (

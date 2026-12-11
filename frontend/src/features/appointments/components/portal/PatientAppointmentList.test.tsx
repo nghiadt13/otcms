@@ -140,9 +140,8 @@ describe("PatientAppointmentList", () => {
     const lan = idOf("BN-000456");
     render(<PatientAppointmentList />);
 
-    await user.selectOptions(
-      await screen.findByRole("combobox", { name: "Người khám" }),
-      lan,
+    await user.click(
+      await screen.findByRole("radio", { name: /Nguyễn Thị Lan/ }),
     );
     expect(nav.replace).toHaveBeenCalledWith(
       `/portal/appointments?profileId=${lan}`,

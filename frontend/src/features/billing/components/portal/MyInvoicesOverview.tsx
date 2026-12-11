@@ -1,5 +1,6 @@
 "use client";
 
+import { PortalPagination } from "@/components/patient/PortalPagination";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { publicButtonClass } from "@/components/brand/publicButtonStyles";
@@ -81,7 +82,6 @@ export function MyInvoicesOverview() {
             Lịch sử thanh toán
           </Link>
         }
-        description="Hóa đơn và số dư được tải trực tiếp từ backend."
         title="Thanh toán"
       />
       {loading ? (
@@ -111,31 +111,13 @@ export function MyInvoicesOverview() {
           ))}
         </ul>
       )}
-      {!loading && !error && (page > 0 || hasMore) ? (
-        <nav
-          aria-label="Phân trang hóa đơn"
-          className="flex justify-between gap-3"
-        >
-          <button
-            className={publicButtonClass("secondary")}
-            disabled={page === 0}
-            onClick={() => changePage(Math.max(0, page - 1))}
-            type="button"
-          >
-            Trang trước
-          </button>
-          <span className="self-center text-sm text-muted-foreground">
-            Trang {page + 1}
-          </span>
-          <button
-            className={publicButtonClass("secondary")}
-            disabled={!hasMore}
-            onClick={() => changePage(page + 1)}
-            type="button"
-          >
-            Trang sau
-          </button>
-        </nav>
+      {!loading && !error ? (
+        <PortalPagination
+          hasMore={hasMore}
+          label="Phân trang hóa đơn"
+          onPageChange={changePage}
+          page={page}
+        />
       ) : null}
     </div>
   );

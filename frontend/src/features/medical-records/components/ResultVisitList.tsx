@@ -45,27 +45,30 @@ export function ResultVisitList({ items }: { items: ResultVisitSummary[] }) {
 function ResultVisitCard({ item }: { item: ResultVisitSummary }) {
   const date = visitDateParts(item.visitDate);
   const done = item.status === "COMPLETED";
+  const visitYear = item.visitDate.slice(0, 4);
   return (
     <li>
-      <article className="relative flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-4 transition-colors focus-within:ring-2 focus-within:ring-ring hover:bg-muted/30 motion-reduce:transition-none sm:p-6">
-        <div className="grid min-w-0 grid-cols-[4rem_minmax(0,1fr)] items-start gap-3 sm:grid-cols-[4rem_minmax(0,1fr)_auto] sm:gap-4">
+      <article className="relative flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 transition-[border-color,box-shadow] duration-200 focus-within:ring-2 focus-within:ring-ring hover:border-primary/40 hover:shadow-sm motion-reduce:transition-none sm:p-5">
+        <div className="grid min-w-0 grid-cols-[5rem_minmax(0,1fr)] items-start gap-3 sm:grid-cols-[5rem_minmax(0,1fr)_auto] sm:gap-4">
           <div
             aria-hidden
             className={cn(
-              "flex w-16 shrink-0 flex-col items-center rounded-lg px-2 py-2 text-center",
+              "flex w-20 shrink-0 flex-col items-center rounded-lg px-1 py-2 text-center whitespace-nowrap",
               done ? "bg-primary/10 text-primary" : "bg-muted text-foreground",
             )}
           >
-            <span className="text-[0.6875rem] font-semibold tracking-wide uppercase opacity-80">
-              Tháng {date.month}
+            <span className="text-xs font-semibold opacity-80">
+              {date.weekday}
             </span>
             <span className="text-2xl leading-tight font-semibold tabular-nums">
               {date.day}
             </span>
-            <span className="text-xs opacity-80">{date.weekday}</span>
+            <span className="text-xs tabular-nums opacity-80">
+              {date.month}/{visitYear}
+            </span>
           </div>
           <div className="min-w-0">
-            <h4 className="text-lg font-semibold break-words">
+            <h4 className="text-lg leading-snug font-semibold break-words">
               {item.serviceName}
             </h4>
             <p className="mt-1 text-sm break-words text-muted-foreground">
@@ -84,7 +87,7 @@ function ResultVisitCard({ item }: { item: ResultVisitSummary }) {
           </StatusBadge>
         </div>
 
-        <div className="flex flex-col items-start gap-3 border-t pt-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col items-start gap-1 border-t pt-2 text-sm sm:flex-row sm:items-center sm:justify-between">
           <p className="flex min-w-0 items-start gap-2 text-muted-foreground sm:items-center">
             {done ? (
               <FileCheck aria-hidden className="size-4 shrink-0 text-success" />

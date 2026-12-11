@@ -4,34 +4,21 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { publicButtonClass } from "@/components/brand/publicButtonStyles";
 import { PortalPageHeader } from "@/components/patient/PortalPageHeader";
-import { ProfileScopeSelect } from "@/components/patient/ProfileScopeSelect";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useLinkedProfiles } from "@/hooks/useLinkedProfiles";
 import { formatAppMessage } from "@/lib/messages/appMessages";
 import { isBillingDateRangeValid } from "@/lib/domain/billingDateRangeRules";
-import { PATIENT_ROUTES } from "@/lib/routes/patientRoutes";
-import { PaymentBackLink } from "./PaymentBackLink";
 import { PaymentHistoryList } from "./PaymentHistoryList";
 import { historyHref } from "./patientBillingPresentation";
 
 const RANGE_ERROR_ID = "payment-history-range-error";
 
 /**
- * Lịch sử thanh toán (UC56): lọc từ ngày – đến ngày, người khám, rồi danh sách. Khoảng ngày sai
+ * Lịch sử thanh toán (UC56): lọc từ ngày – đến ngày, rồi danh sách. Khoảng ngày sai
  * bị chặn ngay ở form (MSG-54) và không gọi API; bộ lọc đang áp dụng nằm trên URL.
  */
-export function MyPaymentHistory({
-  from,
-  to,
-  profileId,
-}: {
-  from?: string;
-  to?: string;
-  profileId?: string;
-}) {
+export function MyPaymentHistory({ from, to }: { from?: string; to?: string }) {
   const router = useRouter();
-  const profiles = useLinkedProfiles();
   const [draft, setDraft] = useState({ from: from ?? "", to: to ?? "" });
   const [submitted, setSubmitted] = useState(false);
 
@@ -46,24 +33,12 @@ export function MyPaymentHistory({
     event.preventDefault();
     setSubmitted(true);
     if (!draftRangeValid) return;
-    router.replace(historyHref({ from: draft.from, to: draft.to, profileId }));
+    router.replace(historyHref({ from: draft.from, to: draft.to }));
   }
 
   return (
     <div className="space-y-8">
-      <PaymentBackLink href={PATIENT_ROUTES.payments} label="Thanh toán" />
-      <PortalPageHeader
-        description="Các khoản đã thanh toán thành công. Chọn một dòng để xem phiếu thu."
-        title="Lịch sử thanh toán"
-      />
-
-      <ProfileScopeSelect
-        onChange={(next) =>
-          router.replace(historyHref({ from, to, profileId: next }))
-        }
-        profiles={profiles.profiles}
-        value={profileId}
-      />
+      <PortalPageHeader title="Lịch sử thanh toán" />
 
       <form
         className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
@@ -122,8 +97,7 @@ export function MyPaymentHistory({
         <PaymentHistoryList
           // Đổi bộ lọc trên URL thì dựng lại danh sách để tải từ trang đầu.
           from={from}
-          key={`${from ?? ""}|${to ?? ""}|${profileId ?? ""}`}
-          patientId={profileId}
+          key={`${from ?? ""}|${to ?? ""}`}
           to={to}
         />
       ) : null}

@@ -16,6 +16,7 @@ import { Empty } from "./Empty";
 import { PageHeading } from "./PageHeading";
 import { Panel } from "./Panel";
 import { ImagingViewerLauncher } from "./ImagingViewerLauncher";
+import { formatImagingDisplayCode } from "./patientIdentityPresentation";
 
 type WorkPeriod = "today" | "past";
 
@@ -52,7 +53,7 @@ function WorkTable({
           {items.map((item) => (
             <tr key={item.requestId} className="border-t">
               <td className="p-3 font-mono text-xs sm:text-sm">
-                {item.requestId}
+                <span title={item.requestId}>{formatImagingDisplayCode("CD", item.requestId)}</span>
               </td>
               <td className="p-3">
                 {item.serviceName ?? item.imagingType}

@@ -12,7 +12,6 @@ export default function PatientVisitsPage() {
   return (
     <>
       <PortalPageHeader
-        description="Số thứ tự, tiến độ và chỉ định của lượt khám của bạn và người thân."
         title="Lượt khám"
       />
       <Suspense fallback={<VisitListSkeleton />}>

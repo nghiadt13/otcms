@@ -19,7 +19,7 @@ export default function PublicRootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="vi" className={appFont.variable}>
+    <html lang="vi" className={appFont.variable} suppressHydrationWarning>
       <body>{children}</body>
     </html>
   );

@@ -70,9 +70,20 @@ afterEach(cleanup);
 it("lists real orders with status and payment", async () => {
   render(<OrderListScreen statusMode />);
   expect(await screen.findByText("MRI cột sống")).toBeTruthy();
+  expect(screen.getByText("CD-11111111")).toBeTruthy();
   expect(screen.getByText("X-quang gối")).toBeTruthy();
   expect(screen.getAllByText("Đã thanh toán").length).toBe(2);
   expect(screen.getAllByText("Đã có kết quả").length).toBe(2); // filter option + badge
+});
+
+it("finds an order by its displayed code", async () => {
+  render(<OrderListScreen statusMode />);
+  await screen.findByText("CD-11111111");
+  fireEvent.change(screen.getByLabelText("Tìm chỉ định"), {
+    target: { value: "CD-11111111" },
+  });
+  expect(screen.getByText("CD-11111111")).toBeTruthy();
+  expect(screen.queryByText("CD-22222222")).toBeNull();
 });
 
 it("filters by status", async () => {

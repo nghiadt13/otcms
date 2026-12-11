@@ -197,6 +197,20 @@ export type Prescription = {
   issuedAt: string | null;
 };
 
+export type PastLabValue = {
+  indicator: string;
+  value: string;
+  unit: string | null;
+  referenceRange: string | null;
+  comment: string | null;
+  abnormal: boolean | null;
+};
+
+export type PastLabGroup = {
+  serviceName: string;
+  values: PastLabValue[];
+};
+
 export type PastVisit = {
   visitId: string;
   visitDate: string;
@@ -209,6 +223,7 @@ export type PastVisit = {
   imaging: string[];
   imagingStudies?: Array<{ imagingType: string | null; findingsText: string | null; studyRef: string | null }>;
   laboratory: string[];
+  laboratoryResults?: PastLabGroup[];
 };
 
 export type PastVisitPage = {

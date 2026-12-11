@@ -1,9 +1,8 @@
 "use client";
 
+import { PortalPagination } from "@/components/patient/PortalPagination";
 import { PortalEmptyState } from "@/components/patient/PortalEmptyState";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useVisitList } from "../hooks/useVisitList";
 import type { VisitWhen } from "../types/visitProgress";
 import { VisitLoadError } from "./VisitLoadError";
@@ -63,34 +62,13 @@ export function VisitListBody({
           <VisitRow key={visit.id} visit={visit} />
         ))}
       </ul>
-      {list.totalPages > 1 ? (
-        <nav
-          aria-label="Phân trang lượt khám"
-          className="flex items-center justify-between gap-3"
-        >
-          <p className="text-sm text-muted-foreground tabular-nums">
-            Trang {list.page + 1}/{list.totalPages}
-          </p>
-          <div className="flex gap-2">
-            <Button
-              disabled={list.loading || list.page <= 0}
-              onClick={() => list.setPage(list.page - 1)}
-              variant="outline"
-            >
-              <ChevronLeft data-icon="inline-start" />
-              Trang trước
-            </Button>
-            <Button
-              disabled={list.loading || list.page >= list.totalPages - 1}
-              onClick={() => list.setPage(list.page + 1)}
-              variant="outline"
-            >
-              Trang sau
-              <ChevronRight data-icon="inline-end" />
-            </Button>
-          </div>
-        </nav>
-      ) : null}
+      <PortalPagination
+        label="Phân trang lượt khám"
+        loading={list.loading}
+        onPageChange={list.setPage}
+        page={list.page}
+        totalPages={list.totalPages}
+      />
     </div>
   );
 }

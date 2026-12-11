@@ -1,5 +1,6 @@
 "use client";
 
+import { PortalPagination } from "@/components/patient/PortalPagination";
 import { useEffect, useState } from "react";
 import NextLink from "next/link";
 import { ProfileScopeSelect } from "@/components/patient/ProfileScopeSelect";
@@ -65,10 +66,7 @@ export function PatientImagingHistoryScreen() {
 
   return (
     <div className="space-y-6">
-      <PortalPageHeader
-        title="Ảnh chẩn đoán"
-        description="Lịch sử chỉ định và study do backend cấp theo quyền hồ sơ."
-      />
+      <PortalPageHeader title="Ảnh chẩn đoán" />
       {linked.loading ? (
         <p role="status">Đang tải hồ sơ…</p>
       ) : linked.error ? (
@@ -172,38 +170,17 @@ export function PatientImagingHistoryScreen() {
                   )}
                 </article>
               ))}
-              {totalPages > 1 ? (
-                <nav
-                  aria-label="Phân trang lịch sử ảnh"
-                  className="flex items-center justify-between gap-3"
-                >
-                  <Button
-                    variant="outline"
-                    disabled={page <= 0 || isLoading}
-                    onClick={() => {
-                      setError(null);
-                      setLoading(true);
-                      setPage((current) => current - 1);
-                    }}
-                  >
-                    Trang trước
-                  </Button>
-                  <p className="text-sm text-muted-foreground tabular-nums">
-                    Trang {page + 1}/{totalPages}
-                  </p>
-                  <Button
-                    variant="outline"
-                    disabled={page + 1 >= totalPages || isLoading}
-                    onClick={() => {
-                      setError(null);
-                      setLoading(true);
-                      setPage((current) => current + 1);
-                    }}
-                  >
-                    Trang sau
-                  </Button>
-                </nav>
-              ) : null}
+              <PortalPagination
+                label="Phân trang lịch sử ảnh"
+                loading={isLoading}
+                onPageChange={(next) => {
+                  setError(null);
+                  setLoading(true);
+                  setPage(next);
+                }}
+                page={page}
+                totalPages={totalPages}
+              />
             </div>
           ) : null}
         </>

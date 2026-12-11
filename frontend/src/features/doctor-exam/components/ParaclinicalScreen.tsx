@@ -28,7 +28,9 @@ import {
 // Tab Cận lâm sàng: chỉ định (UC45), theo dõi trạng thái (UC52), xem ảnh và kết luận (UC49/50),
 // Clinical ServiceOrders là nguồn danh sách; Diagnostic bổ sung trạng thái sau khi lễ tân gửi KTV.
 
-export function ParaclinicalScreen() {
+export function ParaclinicalScreen({
+  embedded = false,
+}: { embedded?: boolean } = {}) {
   const workspace = useVisitWorkspace();
   const { visitId, context } = workspace;
   const orders = useOrders(visitId);
@@ -80,6 +82,7 @@ export function ParaclinicalScreen() {
           {!closed && hasUnpaidOrders ? (
             <Button
               variant="outline"
+              size={embedded ? "sm" : undefined}
               onClick={() => setPaymentDialogOpen(true)}
             >
               <QrCode aria-hidden />
@@ -87,6 +90,7 @@ export function ParaclinicalScreen() {
             </Button>
           ) : null}
           <Button
+            size={embedded ? "sm" : undefined}
             disabled={closed || !catalog.data}
             onClick={() => setSheetOpen(true)}
           >
@@ -160,6 +164,7 @@ export function ParaclinicalScreen() {
         onSubmitted={(created) => {
           workspace.addSubmittedOrders(created);
           orders.refresh();
+          workspace.notifyOrdersChanged();
           // BE chuyển lượt sang chờ kết luận khi có chỉ định CĐHA: đọc lại ngữ cảnh để header đúng trạng thái.
           workspace.refresh();
         }}
@@ -174,6 +179,7 @@ export function ParaclinicalScreen() {
         }}
         onCompleted={() => {
           orders.refresh();
+          workspace.notifyOrdersChanged();
         }}
       />
       <CancelOrderDialog
@@ -182,6 +188,7 @@ export function ParaclinicalScreen() {
         onCancelled={() => {
           if (cancelling) workspace.dropSubmittedOrder(cancelling.id);
           orders.refresh();
+          workspace.notifyOrdersChanged();
         }}
       />
       <ImagingFindingsDialog

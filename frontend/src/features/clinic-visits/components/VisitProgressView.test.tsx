@@ -198,7 +198,7 @@ describe("VisitProgressView", () => {
     );
     expect(
       screen.queryByText(
-        "Kết quả khám sẽ hiện ở mục Kết quả khám khi bác sĩ kết luận.",
+        "Kết quả khám sẽ hiện ở mục Lịch sử khám bệnh khi bác sĩ kết luận.",
       ),
     ).not.toBeInTheDocument();
 
@@ -208,7 +208,7 @@ describe("VisitProgressView", () => {
     ).not.toBeInTheDocument();
     expect(
       screen.getByText(
-        "Kết quả khám sẽ hiện ở mục Kết quả khám khi bác sĩ kết luận.",
+        "Kết quả khám sẽ hiện ở mục Lịch sử khám bệnh khi bác sĩ kết luận.",
       ),
     ).toBeInTheDocument();
   });

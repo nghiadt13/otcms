@@ -161,9 +161,7 @@ describe("VisitList", () => {
     await waitFor(() =>
       expect(visitLinks()).toEqual(["/portal/visits/vis-lan-await"]),
     );
-    expect(screen.getByRole("combobox", { name: "Người khám" })).toHaveValue(
-      profileIdOf("BN-000456"),
-    );
+    expect(screen.getByRole("radio", { name: /Nguyễn Thị Lan/ })).toBeChecked();
   });
 
   it("không có lượt nào của người khám thì nói cách dùng, không viết 'Không có dữ liệu'", async () => {

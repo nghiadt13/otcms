@@ -24,7 +24,7 @@ export function DoctorOpenTimeChips({
           <li key={time.startAt}>
             <Link
               aria-label={`Đặt lịch lúc ${clock} ngày ${dayMonthVi(date)}`}
-              className="inline-flex h-9 items-center rounded-full border border-primary/40 px-3.5 text-sm font-medium tabular-nums text-primary outline-none transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="inline-flex h-10 items-center rounded-full border border-primary/40 px-3.5 text-sm font-medium tabular-nums text-primary outline-none transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
               href={bookingSlotHref({
                 serviceId: time.serviceId,
                 doctorId,

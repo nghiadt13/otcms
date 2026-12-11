@@ -16,7 +16,7 @@ export default function StaffRootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="vi" className={cn("font-sans", appFont.variable)}>
+    <html lang="vi" className={cn("font-sans", appFont.variable)} suppressHydrationWarning>
       <body>{children}</body>
     </html>
   );

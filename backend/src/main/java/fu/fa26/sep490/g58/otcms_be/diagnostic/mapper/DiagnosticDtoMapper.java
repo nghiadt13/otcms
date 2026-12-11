@@ -97,7 +97,7 @@ public final class DiagnosticDtoMapper {
     private DiagnosticDtos.AssignedTechnicianPatient toAssignedTechnicianPatient(
             DiagnosticPatientIdentity patient) {
         return new DiagnosticDtos.AssignedTechnicianPatient(patient.patientProfileId(), patient.fullName(),
-                patient.dateOfBirth(), patient.gender());
+                patient.dateOfBirth(), patient.gender(), patient.patientCode());
     }
 
     public ImagingHistoryPage toImagingHistoryPage(DiagnosticHistoryPage page) {
