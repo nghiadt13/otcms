@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -77,6 +77,10 @@ export function RescheduleAppointmentDialog({
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const loadSlotsRef = useRef(loadSlots);
+  useEffect(() => {
+    loadSlotsRef.current = loadSlots;
+  }, [loadSlots]);
 
   const today = todayIsoDate();
   const maxDate = (() => {
@@ -110,7 +114,7 @@ export function RescheduleAppointmentDialog({
   useEffect(() => {
     if (!open || !date || invalidDate) return;
     const controller = new AbortController();
-    loadSlots(date, controller.signal)
+    loadSlotsRef.current(date, controller.signal)
       .then((items) => {
         if (controller.signal.aborted) return;
         setSlots(items);
@@ -129,7 +133,7 @@ export function RescheduleAppointmentDialog({
         if (!controller.signal.aborted) setError(messageFromError(cause));
       });
     return () => controller.abort();
-  }, [open, date, invalidDate, loadSlots, currentDoctorId]);
+  }, [open, date, invalidDate, currentDoctorId]);
 
   const activeDoctor = doctorGroups.find((d) => d.doctorId === selectedDoctorId) ?? null;
   const selectedSlot =

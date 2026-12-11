@@ -118,28 +118,60 @@ public class StaffUnavailabilityServiceImpl implements StaffUnavailabilityServic
 
     @Override
     @Transactional(readOnly = true)
-    public ShiftUnavailabilityDtos.PageResponse listForAdmin(String status, int page, int size) {
+    public ShiftUnavailabilityDtos.PageResponse listForAdmin(String status, String query, String role, int page,
+            int size) {
         AdminRequestStatus selected = parseStatus(status);
-        Page<AdminRequestView> result;
-        try {
-            result = requests.findShiftRequests(selected, page, size);
-        } catch (AdminRequestOperationException ex) {
-            throw invalid();
+        if (page < 0 || size < 1 || size > 100) throw invalid();
+        String needle = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+        String roleFilter = role == null || role.isBlank() ? null : role.trim();
+        if (needle.length() > 100 || (roleFilter != null && roleFilter.length() > 64)) throw invalid();
+        if (needle.isEmpty() && roleFilter == null) {
+            Page<AdminRequestView> result;
+            try {
+                result = requests.findShiftRequests(selected, page, size);
+            } catch (AdminRequestOperationException ex) {
+                throw invalid();
+            }
+            List<ShiftUnavailabilityDtos.RequestItem> items = toItems(result.getContent());
+            return new ShiftUnavailabilityDtos.PageResponse(items, page, size, result.getTotalElements(),
+                    result.getTotalPages());
         }
-        Map<UUID, StaffProfileJpaEntity> profilesById = profileMap(result.getContent().stream()
+        // Có tìm kiếm/lọc vai trò: tên và vai trò nằm ở feature staff nên lọc tại đây (số yêu cầu theo trạng thái nhỏ).
+        List<ShiftUnavailabilityDtos.RequestItem> matched = toItems(requests.findAllShiftRequests(selected)).stream()
+                .filter(item -> needle.isEmpty() || item.staffName().toLowerCase(java.util.Locale.ROOT).contains(needle))
+                .filter(item -> roleFilter == null || roleFilter.equals(item.staffRole()))
+                .toList();
+        int from = Math.min(page * size, matched.size());
+        int to = Math.min(from + size, matched.size());
+        int totalPages = (int) Math.ceil(matched.size() / (double) size);
+        return new ShiftUnavailabilityDtos.PageResponse(matched.subList(from, to), page, size, matched.size(),
+                totalPages);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ShiftUnavailabilityDtos.StatusCounts countsForAdmin() {
+        var counts = requests.countShiftRequestsByStatus();
+        return new ShiftUnavailabilityDtos.StatusCounts(
+                counts.getOrDefault(AdminRequestStatus.PENDING, 0L),
+                counts.getOrDefault(AdminRequestStatus.APPROVED, 0L),
+                counts.getOrDefault(AdminRequestStatus.REJECTED, 0L),
+                counts.getOrDefault(AdminRequestStatus.WITHDRAWN, 0L));
+    }
+
+    private List<ShiftUnavailabilityDtos.RequestItem> toItems(List<AdminRequestView> views) {
+        Map<UUID, StaffProfileJpaEntity> profilesById = profileMap(views.stream()
                 .map(AdminRequestView::staffProfileId).toList());
         List<UUID> accountIds = profilesById.values().stream().filter(profile -> !profile.isDoctor())
                 .map(StaffProfileJpaEntity::accountId).distinct().toList();
         Map<UUID, String> rolesByAccount = accountIds.isEmpty() ? Map.of() : accounts.activeStaff(accountIds).stream()
                 .collect(java.util.stream.Collectors.toMap(StaffAccountDirectory.Entry::id,
                         entry -> entry.role().name(), (first, ignored) -> first));
-        List<ShiftUnavailabilityDtos.RequestItem> items = result.getContent().stream().map(request -> {
+        return views.stream().map(request -> {
             StaffProfileJpaEntity profile = profilesById.get(request.staffProfileId());
             return item(request, profile == null ? "Nhân viên không còn hoạt động" : profile.displayName(),
                     profile == null ? null : (profile.isDoctor() ? "DOCTOR" : rolesByAccount.get(profile.accountId())));
         }).toList();
-        return new ShiftUnavailabilityDtos.PageResponse(items, page, size, result.getTotalElements(),
-                result.getTotalPages());
     }
 
     @Override

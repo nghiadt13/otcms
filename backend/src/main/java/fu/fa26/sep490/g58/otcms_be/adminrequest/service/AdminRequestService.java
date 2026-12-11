@@ -27,6 +27,8 @@ public interface AdminRequestService {
             UUID actorAccountId, String note, Instant now);
     Optional<AdminRequestView> findShiftRequest(UUID requestId);
     Page<AdminRequestView> findShiftRequests(AdminRequestStatus status, int page, int size);
+    List<AdminRequestView> findAllShiftRequests(AdminRequestStatus status);
+    java.util.Map<AdminRequestStatus, Long> countShiftRequestsByStatus();
     List<AdminRequestView> findShiftRequestsForStaff(UUID staffProfileId);
     List<AdminRequestView> findOverlappingShiftRequests(UUID staffProfileId, Instant from, Instant to);
     List<AdminRequestInterval> activeShiftIntervals(Collection<UUID> staffProfileIds, Instant from, Instant to);

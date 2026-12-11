@@ -35,6 +35,11 @@ public interface AdminRequestRepository extends JpaRepository<AdminRequestJpaEnt
     Page<AdminRequestJpaEntity> findAllByRequestTypeAndStatusOrderByCreatedAtDescIdDesc(
             AdminRequestType type, AdminRequestStatus status, Pageable pageable);
 
+    long countByRequestTypeAndStatus(AdminRequestType type, AdminRequestStatus status);
+
+    List<AdminRequestJpaEntity> findAllByRequestTypeAndStatusOrderByCreatedAtDescIdDesc(
+            AdminRequestType type, AdminRequestStatus status);
+
     List<AdminRequestJpaEntity> findAllByRequestTypeAndStaffProfileIdOrderByStartsAtAscCreatedAtDesc(
             AdminRequestType type, UUID staffProfileId);
 

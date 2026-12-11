@@ -1,5 +1,6 @@
 package fu.fa26.sep490.g58.otcms_be.staff.service.impl;
 
+import fu.fa26.sep490.g58.otcms_be.adminrequest.service.AdminRequestService;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.AppointmentMutationImpactService;
 import fu.fa26.sep490.g58.otcms_be.common.audit.AuditEntry;
 import fu.fa26.sep490.g58.otcms_be.common.audit.AuditLogWriter;
@@ -13,6 +14,7 @@ import fu.fa26.sep490.g58.otcms_be.common.security.AccountRole;
 import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
 import fu.fa26.sep490.g58.otcms_be.staff.exception.DoctorProfileException;
 import fu.fa26.sep490.g58.otcms_be.staff.model.dto.response.DoctorIntervalResponse;
+import fu.fa26.sep490.g58.otcms_be.staff.model.dto.response.DutyTransferPreview;
 import fu.fa26.sep490.g58.otcms_be.staff.model.DoctorProfile;
 import fu.fa26.sep490.g58.otcms_be.staff.mapper.DoctorProfileMapper;
 import fu.fa26.sep490.g58.otcms_be.staff.model.entity.DoctorWorkShiftJpaEntity;
@@ -27,6 +29,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +52,7 @@ public class ManageDoctorResourcesServiceImpl implements ManageDoctorResourcesSe
     private final ShiftTemplateService templates;
     private final AppointmentBookingProperties bookingProperties;
     private final DoctorDutyTransferCoordinator dutyTransfers;
+    private final AdminRequestService adminRequests;
     private static final ZoneId CLINIC_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     @Autowired
@@ -56,11 +60,21 @@ public class ManageDoctorResourcesServiceImpl implements ManageDoctorResourcesSe
             DoctorProfileIdentityQueryService identity, AuditLogWriter auditLogs,
             AppointmentMutationImpactService appointments, VisitMutationImpactService visits,
             CoordinationGuardService guard, Clock clock, ManageVisitRoomService rooms, ShiftTemplateService templates,
-            AppointmentBookingProperties bookingProperties, DoctorDutyTransferCoordinator dutyTransfers) {
+            AppointmentBookingProperties bookingProperties, DoctorDutyTransferCoordinator dutyTransfers,
+            AdminRequestService adminRequests) {
         this.profiles=profiles; this.shifts=shifts; this.identity=identity; this.auditLogs=auditLogs;
         this.appointments=appointments; this.visits=visits; this.guard=guard; this.clock=clock;
         this.rooms=rooms; this.templates=templates; this.bookingProperties=bookingProperties;
-        this.dutyTransfers=dutyTransfers;
+        this.dutyTransfers=dutyTransfers; this.adminRequests=adminRequests;
+    }
+
+    public ManageDoctorResourcesServiceImpl(StaffProfileRepository profiles, DoctorWorkShiftRepository shifts,
+            DoctorProfileIdentityQueryService identity, AuditLogWriter auditLogs,
+            AppointmentMutationImpactService appointments, VisitMutationImpactService visits,
+            CoordinationGuardService guard, Clock clock, ManageVisitRoomService rooms, ShiftTemplateService templates,
+            AppointmentBookingProperties bookingProperties, DoctorDutyTransferCoordinator dutyTransfers) {
+        this(profiles, shifts, identity, auditLogs, appointments, visits, guard, clock, rooms, templates,
+                bookingProperties, dutyTransfers, null);
     }
 
     public ManageDoctorResourcesServiceImpl(StaffProfileRepository profiles, DoctorWorkShiftRepository shifts,
@@ -128,6 +142,7 @@ public class ManageDoctorResourcesServiceImpl implements ManageDoctorResourcesSe
         validate(doctorId, shiftStart, shiftEnd, actor, correlationId);
         validateDoctorRoom(roomId);
         ensureRoomAvailable(roomId, shiftStart, shiftEnd, null);
+        ensureDoctorAvailable(doctorId, shiftStart, shiftEnd);
         var existing = shifts.findAllByDoctorProfileIdOrderByStartsAtAscIdAsc(doctorId);
         if (existing.stream().anyMatch(s -> overlaps(shiftStart, shiftEnd, s.startsAt(), s.endsAt())))
             throw new DoctorProfileException("DOCTOR_SHIFT_OVERLAP");
@@ -182,6 +197,7 @@ public class ManageDoctorResourcesServiceImpl implements ManageDoctorResourcesSe
         validate(doctorId, shiftStart, shiftEnd, actor, correlationId);
         validateDoctorRoom(roomId);
         ensureRoomAvailable(roomId, shiftStart, shiftEnd, shiftId);
+        ensureDoctorAvailable(doctorId, shiftStart, shiftEnd);
         var other=shifts.findAllByDoctorProfileIdOrderByStartsAtAscIdAsc(doctorId).stream().filter(s -> !s.id().equals(shiftId)).toList();
         if (other.stream().anyMatch(s -> overlaps(shiftStart, shiftEnd, s.startsAt(), s.endsAt())))
             throw new DoctorProfileException("DOCTOR_SHIFT_OVERLAP");
@@ -324,7 +340,15 @@ public class ManageDoctorResourcesServiceImpl implements ManageDoctorResourcesSe
             if (impact.isBlocked()) throw new ResourceMutationBlockedException(impact);
         } else {
             transferPlan = dutyTransfers.plan(shift, targetDoctorId, effectiveStart, endsAt);
-            if (!transferPlan.preview().canConfirm()) throw new DoctorProfileException("DOCTOR_DUTY_TRANSFER_BLOCKED");
+            if (!transferPlan.preview().canConfirm()) {
+                String blockedReason = transferPlan.preview().items().stream()
+                        .filter(item -> "BLOCKED".equals(item.disposition()) && item.reason() != null
+                                && !item.reason().isBlank())
+                        .map(DutyTransferPreview.Item::reason)
+                        .findFirst()
+                        .orElse("Không thể chuyển khung trực vì còn vướng mắc cần xử lý trước.");
+                throw new DoctorProfileException("DOCTOR_DUTY_TRANSFER_BLOCKED", blockedReason);
+            }
         }
 
         if (targetDoctorId != null) {
@@ -571,6 +595,12 @@ public class ManageDoctorResourcesServiceImpl implements ManageDoctorResourcesSe
     }
     private void requireNotEnded(Instant endsAt) {
         if (!endsAt.isAfter(clock.instant())) throw new DoctorProfileException("DOCTOR_RESOURCE_IN_PAST");
+    }
+    private void ensureDoctorAvailable(UUID doctorId, Instant startsAt, Instant endsAt) {
+        if (adminRequests != null && !adminRequests.activeShiftIntervals(List.of(doctorId), startsAt, endsAt).isEmpty()) {
+            throw new DoctorProfileException("DOCTOR_SHIFT_UNAVAILABLE",
+                    "Bác sĩ đã được duyệt báo nghỉ/báo bận trong khoảng thời gian này. Vui lòng chọn thời gian khác hoặc bác sĩ khác.");
+        }
     }
     private DoctorProfileException invalid() { return new DoctorProfileException("DOCTOR_RESOURCE_REQUEST_INVALID"); }
 }

@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   restoreDutySlot: vi.fn(),
   reassignDutySlot: vi.fn(),
   previewDutySlotReassignment: vi.fn(),
+  listUnavailableStaffIds: vi.fn().mockResolvedValue([]),
 }));
 vi.mock("../api/shiftApi", () => api);
 
@@ -233,4 +234,30 @@ it("shows publish button for an ongoing draft shift even when allowedActions is 
   );
 
   await waitFor(() => expect(screen.queryByRole("button", { name: "Công bố ca" })).not.toBeInTheDocument());
+});
+
+it("khóa nhân viên đã báo nghỉ/bận trong dropdown và chọn người khả dụng tiếp theo", async () => {
+  api.getDoctorShiftSlots.mockResolvedValue(slotData(true, "AVAILABLE"));
+  api.listUnavailableStaffIds.mockResolvedValue(["doctor-2"]);
+  api.previewDutySlotReassignment.mockResolvedValue({ canConfirm: true, items: [] });
+  const user = userEvent.setup();
+  render(
+    <ShiftDetailSheet
+      shift={shift}
+      staffOptions={[
+        { staffId: "doctor-2", fullName: "BS. Khang", role: "ORTHOPEDIC_DOCTOR" },
+        { staffId: "doctor-3", fullName: "BS. Quân", role: "ORTHOPEDIC_DOCTOR" },
+      ]}
+      onOpenChange={vi.fn()}
+      onEdit={vi.fn()}
+      onUpdated={vi.fn()}
+    />,
+  );
+  await user.click(await screen.findByRole("button", { name: "Thao tác với khung 08:00–09:00" }));
+  await user.click(screen.getByRole("menuitem", { name: "Chuyển cho nhân viên khác" }));
+
+  const unavailableOption = await screen.findByRole("option", { name: "BS. Khang (Đã báo nghỉ/bận)" });
+  expect(unavailableOption).toBeDisabled();
+  const select = screen.getByLabelText("Nhân viên nhận khung") as HTMLSelectElement;
+  await waitFor(() => expect(select.value).toBe("doctor-3"));
 });

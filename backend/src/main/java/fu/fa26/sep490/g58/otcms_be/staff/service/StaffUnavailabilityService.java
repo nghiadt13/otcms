@@ -10,7 +10,8 @@ public interface StaffUnavailabilityService {
     java.util.List<ShiftUnavailabilityDtos.RequestItem> listMine(AuthenticatedAccount actor);
     ShiftUnavailabilityDtos.RequestItem withdraw(AuthenticatedAccount actor, UUID requestId,
             ShiftUnavailabilityDtos.DecisionRequest request);
-    ShiftUnavailabilityDtos.PageResponse listForAdmin(String status, int page, int size);
+    ShiftUnavailabilityDtos.PageResponse listForAdmin(String status, String query, String role, int page, int size);
+    ShiftUnavailabilityDtos.StatusCounts countsForAdmin();
     ShiftUnavailabilityDtos.ImpactResponse impactForAdmin(UUID requestId);
     ShiftUnavailabilityDtos.RequestItem decideForAdmin(AuthenticatedAccount actor, UUID requestId,
             String decision, ShiftUnavailabilityDtos.DecisionRequest request);

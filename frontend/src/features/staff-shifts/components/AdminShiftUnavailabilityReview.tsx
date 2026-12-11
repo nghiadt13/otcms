@@ -2,20 +2,22 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { CalendarClock, CircleAlert, Inbox } from "lucide-react";
+import { ConfirmActionDialog } from "@/components/admin/ConfirmActionDialog";
+import { SearchField } from "@/components/admin/SearchField";
+import { StatusBadge, type StatusTone } from "@/components/admin/StatusBadge";
 import { TablePagination } from "@/components/admin/TablePagination";
 import { PageHeader } from "@/components/PageHeader";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { apiRequest } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/apiError";
+import { apiRequest } from "@/lib/api/client";
+import { notifySuccess } from "@/lib/messages/notify";
+import { cn } from "@/lib/utils";
+
+type RequestStatus = "PENDING" | "APPROVED" | "REJECTED" | "WITHDRAWN";
 
 type RequestItem = {
   id: string;
@@ -57,398 +59,67 @@ type RequestPage = {
   totalPages: number;
 };
 
+type StatusCounts = {
+  pending: number;
+  approved: number;
+  rejected: number;
+  withdrawn: number;
+};
+
+const TABS: { value: RequestStatus; label: string; count: keyof StatusCounts }[] = [
+  { value: "PENDING", label: "Chờ duyệt", count: "pending" },
+  { value: "APPROVED", label: "Đã duyệt", count: "approved" },
+  { value: "REJECTED", label: "Đã từ chối", count: "rejected" },
+  { value: "WITHDRAWN", label: "Đã rút", count: "withdrawn" },
+];
+
+const ROLE_OPTIONS = [
+  { value: "DOCTOR", label: "Bác sĩ" },
+  { value: "RECEPTIONIST", label: "Lễ tân" },
+  { value: "LAB_TECHNICIAN", label: "KTV xét nghiệm" },
+  { value: "IMAGING_TECHNICIAN", label: "KTV chẩn đoán hình ảnh" },
+];
+
+const REQUEST_STATUS_LABEL: Record<string, { label: string; tone: StatusTone }> = {
+  PENDING: { label: "Chờ duyệt", tone: "warning" },
+  APPROVED: { label: "Đã duyệt", tone: "success" },
+  REJECTED: { label: "Đã từ chối", tone: "danger" },
+  WITHDRAWN: { label: "Đã rút", tone: "neutral" },
+};
+
+const APPOINTMENT_STATUS_LABEL: Record<string, string> = {
+  CONFIRMED: "Đã xác nhận",
+  AWAITING_PAYMENT: "Chờ thanh toán",
+  CHECKED_IN: "Đã tiếp nhận",
+  IN_PROGRESS: "Đang khám",
+};
+
+const EMPTY_HINT: Record<RequestStatus, string> = {
+  PENDING: "Không có yêu cầu nào đang chờ duyệt. Yêu cầu mới của nhân viên sẽ xuất hiện ở đây.",
+  APPROVED: "Chưa có yêu cầu nào được duyệt.",
+  REJECTED: "Chưa có yêu cầu nào bị từ chối.",
+  WITHDRAWN: "Chưa có yêu cầu nào được nhân viên rút lại.",
+};
+
+const clinicFormat = (options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", ...options });
+
 const formatDateTime = (value: string) =>
-  new Intl.DateTimeFormat("vi-VN", {
-    timeZone: "Asia/Ho_Chi_Minh",
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
+  clinicFormat({ dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+
+const formatRange = (from: string, to: string) =>
+  `${formatDateTime(from)} – ${formatDateTime(to)}`;
+
+function roleLabel(role: string | null) {
+  return ROLE_OPTIONS.find((item) => item.value === role)?.label ?? "Nhân viên";
+}
 
 function errorText(error: unknown) {
   if (error instanceof ApiError && error.status === 409)
-    return "Yêu cầu vừa thay đổi hoặc còn lịch hẹn/lượt khám bị ảnh hưởng. Tải lại tác động trước khi quyết định.";
+    return "Yêu cầu vừa thay đổi hoặc còn lịch hẹn/lượt khám bị ảnh hưởng. Đã tải lại tác động, hãy kiểm tra trước khi quyết định.";
   if (error instanceof ApiError && error.status === 404)
     return "Yêu cầu không còn tồn tại. Hãy tải lại danh sách.";
   return "Không thể hoàn tất thao tác. Vui lòng thử lại.";
-}
-
-export function AdminShiftUnavailabilityReview() {
-  const [status, setStatus] = useState("PENDING");
-  const [page, setPage] = useState(0);
-  const [items, setItems] = useState<RequestItem[]>([]);
-  const [totalPages, setTotalPages] = useState(0);
-  const [totalItems, setTotalItems] = useState(0);
-  const [selectedId, setSelectedId] = useState("");
-  const [impact, setImpact] = useState<Impact | null>(null);
-  const [note, setNote] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [revision, setRevision] = useState(0);
-  const [refundSuccess, setRefundSuccess] = useState("");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const query = new URLSearchParams({ status, page: String(page), size: "20" });
-    apiRequest<RequestPage>(
-      `/api/v1/admin/shift-unavailability-requests?${query}`,
-      { signal: controller.signal },
-    )
-      .then((result) => {
-        if (controller.signal.aborted) return;
-        setItems(result.items);
-        setTotalPages(result.totalPages);
-        setTotalItems(result.totalItems);
-        if (
-          selectedId &&
-          !result.items.some((item) => item.id === selectedId)
-        ) {
-          setSelectedId("");
-          setImpact(null);
-        }
-      })
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) setError(errorText(cause));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [page, revision, selectedId, status]);
-
-  async function inspect(item: RequestItem) {
-    setSelectedId(item.id);
-    setImpact(null);
-    setError("");
-    setBusy(true);
-    try {
-      setImpact(
-        await apiRequest<Impact>(
-          `/api/v1/admin/shift-unavailability-requests/${item.id}/impact`,
-        ),
-      );
-    } catch (cause) {
-      setError(errorText(cause));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function decide(decision: "APPROVE" | "REJECT") {
-    if (!impact) return;
-    if (decision === "REJECT" && !note.trim()) {
-      setError("Hãy nhập lý do từ chối để lưu lịch sử xử lý.");
-      return;
-    }
-    setBusy(true);
-    setError("");
-    try {
-      await apiRequest<RequestItem>(
-        `/api/v1/admin/shift-unavailability-requests/${impact.request.id}/decision?decision=${decision}`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            version: impact.request.version,
-            note: note.trim() || null,
-          }),
-        },
-      );
-      setImpact(null);
-      setSelectedId("");
-      setNote("");
-      setPage(0);
-      setLoading(true);
-      setError("");
-      setRevision((value) => value + 1);
-    } catch (cause) {
-      setError(errorText(cause));
-      if (cause instanceof ApiError && cause.status === 409)
-        void inspect(impact.request);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function offerRefund(appointmentId: string) {
-    setBusy(true);
-    setError("");
-    setRefundSuccess("");
-    try {
-      await apiRequest<void>(
-        `/api/v1/admin/appointments/${appointmentId}/unavailability-refund-offer`,
-        { method: "POST" },
-      );
-      setRefundSuccess("Đã gửi thông báo cho phép hoàn tiền đến bệnh nhân.");
-      if (impact) {
-        await inspect(impact.request);
-      }
-    } catch (cause) {
-      setError(errorText(cause));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <main className="mx-auto w-full max-w-6xl space-y-6">
-      <PageHeader
-        title="Duyệt báo nghỉ / báo bận"
-        description="Xem ca và lịch hẹn bị ảnh hưởng trước khi duyệt. Lịch đã đặt không tự bị hủy hoặc chuyển."
-      />
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <CardTitle>Hàng đợi yêu cầu</CardTitle>
-            <CardDescription>
-              Xem theo từng trang để theo dõi đầy đủ yêu cầu theo trạng thái.
-            </CardDescription>
-          </div>
-          <label className="space-y-1 text-sm">
-            <span className="font-medium">Trạng thái</span>
-            <select
-              className="h-8 min-w-44 rounded-lg border border-input bg-background px-2 text-sm"
-              aria-label="Trạng thái yêu cầu"
-              value={status}
-              onChange={(event) => {
-                setStatus(event.target.value);
-                setPage(0);
-                setSelectedId("");
-                setImpact(null);
-                setLoading(true);
-                setError("");
-              }}
-            >
-              <option value="PENDING">Chờ duyệt</option>
-              <option value="APPROVED">Đã duyệt</option>
-              <option value="REJECTED">Đã từ chối</option>
-              <option value="WITHDRAWN">Đã rút</option>
-            </select>
-          </label>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {loading ? (
-            <p role="status" className="text-sm text-muted-foreground">
-              Đang tải yêu cầu…
-            </p>
-          ) : null}
-          {!loading && items.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Không có yêu cầu trong trạng thái này.
-            </p>
-          ) : null}
-          {items.map((item) => (
-            <article
-              key={item.id}
-              className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-start sm:justify-between"
-            >
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <strong>{item.staffName}</strong>
-                  <Badge variant="outline">
-                    {item.staffRole ?? "Nhân viên"}
-                  </Badge>
-                  <Badge
-                    variant={
-                      item.status === "REJECTED" ? "destructive" : "outline"
-                    }
-                  >
-                    {item.status === "PENDING" ? "Chờ duyệt" : item.status}
-                  </Badge>
-                </div>
-                <p className="text-sm">
-                  {formatDateTime(item.startsAt)} –{" "}
-                  {formatDateTime(item.endsAt)}
-                </p>
-                <p className="text-sm text-muted-foreground">{item.reason}</p>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => void inspect(item)}
-              >
-                {selectedId === item.id ? "Đang xem…" : "Xem tác động"}
-              </Button>
-            </article>
-          ))}
-          <TablePagination
-            page={page}
-            totalPages={totalPages}
-            totalItems={totalItems}
-            onPageChange={(nextPage) => {
-              setPage(nextPage);
-              setLoading(true);
-              setError("");
-            }}
-          />
-        </CardContent>
-      </Card>
-
-      {impact ? (
-        <Card aria-label="Tác động yêu cầu">
-          <CardHeader>
-            <CardTitle>Tác động đến lịch</CardTitle>
-            <CardDescription>
-              {impact.request.staffName} ·{" "}
-              {formatDateTime(impact.request.startsAt)} –{" "}
-              {formatDateTime(impact.request.endsAt)}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-lg border p-3">
-                <p className="text-sm text-muted-foreground">
-                  Ca làm việc giao trong khoảng
-                </p>
-                <p className="mt-1 text-lg font-semibold">
-                  {impact.shifts.length}
-                </p>
-              </div>
-              <div className="rounded-lg border p-3">
-                <p className="text-sm text-muted-foreground">
-                  Lịch hẹn còn được bảo vệ
-                </p>
-                <p className="mt-1 text-lg font-semibold">
-                  {impact.appointments.length}
-                </p>
-              </div>
-              <div className="rounded-lg border p-3">
-                <p className="text-sm text-muted-foreground">
-                  Lượt khám đang thực hiện
-                </p>
-                <p className="mt-1 text-lg font-semibold">
-                  {impact.activeCareCount}
-                </p>
-              </div>
-            </div>
-            {impact.shifts.length ? (
-              <section className="space-y-1">
-                <h3 className="text-sm font-semibold">Ca bị ảnh hưởng</h3>
-                {impact.shifts.map((shift) => (
-                  <p key={shift.id} className="text-sm text-muted-foreground">
-                    {formatDateTime(shift.startsAt)} –{" "}
-                    {formatDateTime(shift.endsAt)}
-                    {shift.roomName ? ` · ${shift.roomName}` : ""}
-                  </p>
-                ))}
-              </section>
-            ) : null}
-            {impact.appointments.length ? (
-              <section className="space-y-2">
-                <h3 className="text-sm font-semibold">
-                  Lịch hẹn bị ảnh hưởng
-                </h3>
-                {impact.canApprove ? (
-                  <p className="text-sm text-muted-foreground">
-                    Khi duyệt yêu cầu, hệ thống sẽ gửi thông báo để bệnh nhân tự chọn đổi lịch hoặc hủy lịch. Nếu không có bác sĩ thay thế cho lịch đã thanh toán, hãy tạo yêu cầu hoàn tiền.
-                  </p>
-                ) : null}
-                {refundSuccess ? (
-                  <p role="status" className="text-sm font-medium text-primary">
-                    {refundSuccess}
-                  </p>
-                ) : null}
-                {impact.appointments.map((appointment, index) => (
-                  <div
-                    key={`${appointment.startsAt}-${index}`}
-                    className="space-y-2 rounded-md border p-2.5 text-sm text-muted-foreground"
-                  >
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span>
-                        {formatDateTime(appointment.startsAt)} –{" "}
-                        {formatDateTime(appointment.occupiedUntil)} · {appointment.status} · Mã{" "}
-                        <span title={appointment.appointmentId}>
-                          {appointment.appointmentId.slice(0, 8)}
-                        </span>
-                      </span>
-                      {appointment.status === "AWAITING_PAYMENT" ? (
-                        <span>
-                          Đang chờ thanh toán; lịch này chưa hiển thị trong danh sách Admin.
-                        </span>
-                      ) : (
-                        <>
-                          <Link
-                            className="font-medium text-primary underline-offset-4 hover:underline"
-                            href={appointmentListHref(impact.request, appointment.startsAt)}
-                          >
-                            Mở danh sách lịch hẹn
-                          </Link>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={busy}
-                            onClick={() => void offerRefund(appointment.appointmentId)}
-                          >
-                            Thông báo cho phép hoàn tiền
-                          </Button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </section>
-            ) : null}
-            {impact.activeCareCount ? (
-              <p role="alert" className="text-sm text-destructive">
-                Còn lượt khám đang thực hiện trong khoảng này. Chờ hoàn tất
-                trước khi duyệt.
-              </p>
-            ) : null}
-            {!impact.canApprove && !impact.activeCareCount ? (
-              <p role="alert" className="text-sm text-destructive">
-                Yêu cầu hiện không thể duyệt. Vui lòng tải lại tác động.
-              </p>
-            ) : null}
-            <label className="block space-y-1.5 text-sm font-medium">
-              <span>
-                Ghi chú xử lý{" "}
-                {status === "PENDING"
-                  ? "(bắt buộc khi từ chối)"
-                  : "(không bắt buộc)"}
-              </span>
-              <Textarea
-                aria-label="Ghi chú xử lý"
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-                maxLength={1000}
-                rows={2}
-              />
-            </label>
-            {error ? (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            ) : null}
-            {impact.request.status === "PENDING" ? (
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  disabled={busy || !impact.canApprove}
-                  onClick={() => void decide("APPROVE")}
-                >
-                  Duyệt yêu cầu
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busy || !note.trim()}
-                  onClick={() => void decide("REJECT")}
-                >
-                  Từ chối
-                </Button>
-              </div>
-            ) : null}
-          </CardContent>
-        </Card>
-      ) : null}
-      {error && !impact ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
-    </main>
-  );
 }
 
 function clinicDate(value: string) {
@@ -462,8 +133,546 @@ function clinicDate(value: string) {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
-function appointmentListHref(request: RequestItem, startsAt: string) {
-  const date = clinicDate(startsAt);
-  const query = new URLSearchParams({ from: date, to: date, doctorId: request.staffProfileId });
-  return `/admin/appointments?${query}`;
+type ReviewProps = {
+  /** Trang Ca trực để chuyển khung; bỏ trống thì ẩn lối tắt (vai trò không có quyền xếp ca). */
+  shiftsHref?: string;
+  appointmentsHref?: string;
+};
+
+export function AdminShiftUnavailabilityReview({
+  shiftsHref,
+  appointmentsHref = "/admin/appointments",
+}: ReviewProps) {
+  const [status, setStatus] = useState<RequestStatus>("PENDING");
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const [role, setRole] = useState("");
+  const [page, setPage] = useState(0);
+  const [selectedId, setSelectedId] = useState("");
+  const [revision, setRevision] = useState(0);
+  const [counts, setCounts] = useState<StatusCounts | null>(null);
+  const [loaded, setLoaded] = useState<{ key: string; data: RequestPage | null; failed: boolean }>({
+    key: "",
+    data: null,
+    failed: false,
+  });
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setQuery(search.trim());
+      setPage(0);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const listKey = `${status}|${query}|${role}|${page}|${revision}`;
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ status, page: String(page), size: "20" });
+    if (query) params.set("q", query);
+    if (role) params.set("role", role);
+    apiRequest<RequestPage>(`/api/v1/admin/shift-unavailability-requests?${params}`, {
+      signal: controller.signal,
+    })
+      .then((data) => {
+        if (!controller.signal.aborted) setLoaded({ key: listKey, data, failed: false });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setLoaded({ key: listKey, data: null, failed: true });
+      });
+    return () => controller.abort();
+  }, [listKey, page, query, role, status]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiRequest<StatusCounts>("/api/v1/admin/shift-unavailability-requests/counts", {
+      signal: controller.signal,
+    })
+      .then((data) => {
+        if (!controller.signal.aborted) setCounts(data);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [revision]);
+
+  const listLoading = loaded.key !== listKey;
+  const items = !listLoading && loaded.data ? loaded.data.items : [];
+  const activeId = items.some((item) => item.id === selectedId) ? selectedId : (items[0]?.id ?? "");
+  const activeItem = items.find((item) => item.id === activeId) ?? null;
+
+  function changeStatus(next: RequestStatus) {
+    setStatus(next);
+    setPage(0);
+    setSelectedId("");
+  }
+
+  function afterDecision() {
+    setSelectedId("");
+    setPage(0);
+    setRevision((value) => value + 1);
+  }
+
+  return (
+    <main className="mx-auto w-full max-w-6xl">
+      <PageHeader title="Yêu cầu báo nghỉ" />
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div role="tablist" aria-label="Trạng thái yêu cầu" className="flex flex-wrap gap-1">
+          {TABS.map((tab) => {
+            const selected = status === tab.value;
+            const total = counts?.[tab.count];
+            return (
+              <Button
+                key={tab.value}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                variant={selected ? "secondary" : "ghost"}
+                size="sm"
+                onClick={() => changeStatus(tab.value)}
+              >
+                {tab.label}
+                {total !== undefined ? (
+                  <span
+                    className={cn(
+                      "ml-1.5 rounded-4xl px-1.5 text-xs tabular-nums",
+                      selected ? "bg-background text-foreground" : "bg-muted text-muted-foreground",
+                      tab.value === "PENDING" && total > 0 && "bg-primary text-primary-foreground",
+                    )}
+                  >
+                    {total}
+                  </span>
+                ) : null}
+              </Button>
+            );
+          })}
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <SearchField
+            value={search}
+            onChange={setSearch}
+            placeholder="Tìm theo tên nhân viên"
+            label="Tìm yêu cầu theo tên nhân viên"
+          />
+          <NativeSelect
+            aria-label="Lọc theo vai trò"
+            value={role}
+            onChange={(event) => {
+              setRole(event.target.value);
+              setPage(0);
+              setSelectedId("");
+            }}
+          >
+            <NativeSelectOption value="">Mọi vai trò</NativeSelectOption>
+            {ROLE_OPTIONS.map((option) => (
+              <NativeSelectOption key={option.value} value={option.value}>
+                {option.label}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
+        <section aria-label="Danh sách yêu cầu" className="space-y-3">
+          <div className="overflow-hidden rounded-lg border bg-card">
+            {listLoading ? (
+              <div className="space-y-px" role="status" aria-label="Đang tải yêu cầu">
+                {[0, 1, 2].map((row) => (
+                  <div key={row} className="space-y-2 border-b p-4 last:border-b-0">
+                    <Skeleton className="h-4 w-40" />
+                    <Skeleton className="h-3 w-56" />
+                    <Skeleton className="h-3 w-32" />
+                  </div>
+                ))}
+              </div>
+            ) : loaded.failed ? (
+              <div role="alert" className="space-y-2 p-4 text-sm text-destructive">
+                <p>Không tải được danh sách yêu cầu. Kiểm tra kết nối rồi thử lại.</p>
+                <Button variant="outline" size="sm" onClick={() => setRevision((value) => value + 1)}>
+                  Thử lại
+                </Button>
+              </div>
+            ) : items.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 p-8 text-center text-sm text-muted-foreground">
+                <Inbox aria-hidden className="size-8" />
+                <p>
+                  {query || role
+                    ? "Không có yêu cầu nào khớp bộ lọc. Hãy bỏ bớt từ khóa hoặc vai trò."
+                    : EMPTY_HINT[status]}
+                </p>
+              </div>
+            ) : (
+              <ul className="divide-y">
+                {items.map((item) => {
+                  const selected = item.id === activeId;
+                  return (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setSelectedId(item.id)}
+                        className={cn(
+                          "flex w-full flex-col gap-1 px-4 py-3 text-left transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none",
+                          selected ? "bg-secondary" : "hover:bg-muted/60",
+                        )}
+                      >
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="truncate text-sm font-semibold">{item.staffName}</span>
+                          <span className="shrink-0 text-xs text-muted-foreground">
+                            {roleLabel(item.staffRole)}
+                          </span>
+                        </span>
+                        <span className="text-sm tabular-nums">
+                          {formatRange(item.startsAt, item.endsAt)}
+                        </span>
+                        <span className="line-clamp-1 text-xs text-muted-foreground">{item.reason}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+          <TablePagination
+            page={page}
+            totalPages={loaded.data?.totalPages ?? 0}
+            totalItems={listLoading ? 0 : (loaded.data?.totalItems ?? 0)}
+            onPageChange={(next) => {
+              setPage(next);
+              setSelectedId("");
+            }}
+          />
+        </section>
+
+        <section aria-label="Chi tiết yêu cầu" className="min-w-0">
+          {activeItem ? (
+            <RequestDetail
+              key={`${activeItem.id}:${revision}`}
+              item={activeItem}
+              shiftsHref={shiftsHref}
+              appointmentsHref={appointmentsHref}
+              onDecided={afterDecision}
+            />
+          ) : (
+            <div className="flex min-h-48 flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+              <CalendarClock aria-hidden className="size-8" />
+              <p>{listLoading ? "Đang tải…" : "Chọn một yêu cầu ở danh sách để xem tác động và xử lý."}</p>
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function RequestDetail({
+  item,
+  shiftsHref,
+  appointmentsHref,
+  onDecided,
+}: {
+  item: RequestItem;
+  shiftsHref?: string;
+  appointmentsHref: string;
+  onDecided: () => void;
+}) {
+  const [impact, setImpact] = useState<Impact | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [note, setNote] = useState("");
+  const [rejecting, setRejecting] = useState(false);
+  const [confirmApprove, setConfirmApprove] = useState(false);
+  const [refundSuccess, setRefundSuccess] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiRequest<Impact>(`/api/v1/admin/shift-unavailability-requests/${item.id}/impact`, {
+      signal: controller.signal,
+    })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setImpact(data);
+        setLoadFailed(false);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setLoadFailed(true);
+      });
+    return () => controller.abort();
+  }, [item.id, attempt]);
+
+  const pending = item.status === "PENDING";
+  const statusInfo = REQUEST_STATUS_LABEL[item.status] ?? { label: item.status, tone: "neutral" as StatusTone };
+
+  async function decide(decision: "APPROVE" | "REJECT") {
+    if (!impact) return;
+    setBusy(true);
+    setError("");
+    try {
+      await apiRequest<RequestItem>(
+        `/api/v1/admin/shift-unavailability-requests/${item.id}/decision?decision=${decision}`,
+        {
+          method: "POST",
+          body: JSON.stringify({ version: item.version, note: note.trim() || null }),
+        },
+      );
+      notifySuccess(
+        decision === "APPROVE"
+          ? `Đã duyệt yêu cầu của ${item.staffName}.`
+          : `Đã từ chối yêu cầu của ${item.staffName}.`,
+      );
+      onDecided();
+    } catch (cause) {
+      setError(errorText(cause));
+      if (cause instanceof ApiError && cause.status === 409) setAttempt((value) => value + 1);
+      throw cause;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function offerRefund(appointmentId: string) {
+    setBusy(true);
+    setError("");
+    setRefundSuccess("");
+    try {
+      await apiRequest<void>(`/api/v1/admin/appointments/${appointmentId}/unavailability-refund-offer`, {
+        method: "POST",
+      });
+      setRefundSuccess("Đã gửi thông báo cho phép hoàn tiền đến bệnh nhân.");
+      setAttempt((value) => value + 1);
+    } catch (cause) {
+      setError(errorText(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const blockedByCare = (impact?.activeCareCount ?? 0) > 0;
+
+  return (
+    <article className="flex flex-col rounded-lg border bg-card">
+      <header className="space-y-2 border-b p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-lg font-semibold">{item.staffName}</h2>
+          <StatusBadge tone="info">{roleLabel(item.staffRole)}</StatusBadge>
+          <StatusBadge tone={statusInfo.tone}>{statusInfo.label}</StatusBadge>
+        </div>
+        <p className="text-sm font-medium tabular-nums">{formatRange(item.startsAt, item.endsAt)}</p>
+        <p className="text-sm text-muted-foreground">
+          <span className="font-medium text-foreground">Lý do: </span>
+          {item.reason}
+        </p>
+        <p className="text-xs text-muted-foreground">Gửi lúc {formatDateTime(item.createdAt)}</p>
+        {item.resolutionNote ? (
+          <p className="text-sm text-muted-foreground">
+            <span className="font-medium text-foreground">Ghi chú xử lý: </span>
+            {item.resolutionNote}
+          </p>
+        ) : null}
+      </header>
+
+      <div className="space-y-5 p-4">
+        {!impact && !loadFailed ? (
+          <div role="status" aria-label="Đang tải tác động" className="space-y-3">
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-24 w-full" />
+          </div>
+        ) : null}
+        {loadFailed ? (
+          <div role="alert" className="space-y-2 text-sm text-destructive">
+            <p>Không tải được tác động của yêu cầu này.</p>
+            <Button variant="outline" size="sm" onClick={() => setAttempt((value) => value + 1)}>
+              Thử lại
+            </Button>
+          </div>
+        ) : null}
+
+        {impact ? (
+          <>
+            <dl className="grid grid-cols-3 divide-x rounded-lg border text-center">
+              {[
+                ["Ca bị ảnh hưởng", impact.shifts.length],
+                ["Lịch hẹn cần báo", impact.appointments.length],
+                ["Lượt khám đang khám", impact.activeCareCount],
+              ].map(([label, value]) => (
+                <div key={label} className="px-2 py-3">
+                  <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                </div>
+              ))}
+            </dl>
+
+            {blockedByCare ? (
+              <p role="alert" className="flex items-start gap-2 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+                <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                Còn lượt khám đang thực hiện trong khoảng này. Chờ hoàn tất rồi mới duyệt được.
+              </p>
+            ) : null}
+            {!impact.canApprove && !blockedByCare && pending ? (
+              <p role="alert" className="text-sm text-destructive">
+                Yêu cầu hiện không thể duyệt. Hãy tải lại trang để cập nhật tác động.
+              </p>
+            ) : null}
+
+            <section className="space-y-2">
+              <h3 className="text-sm font-semibold">Ca làm việc bị ảnh hưởng</h3>
+              {impact.shifts.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Không có ca nào trong khoảng này.</p>
+              ) : (
+                <ul className="divide-y rounded-lg border">
+                  {impact.shifts.map((shift) => (
+                    <li key={shift.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-sm">
+                      <span className="tabular-nums">
+                        {formatRange(shift.startsAt, shift.endsAt)}
+                        {shift.roomName ? ` · ${shift.roomName}` : ""}
+                      </span>
+                      {shiftsHref ? (
+                        <Link
+                          className={buttonVariants({ variant: "outline", size: "sm" })}
+                          href={`${shiftsHref}?${new URLSearchParams({
+                            date: clinicDate(shift.startsAt),
+                            staffId: item.staffProfileId,
+                          })}`}
+                        >
+                          Chuyển khung trực
+                        </Link>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            {impact.appointments.length ? (
+              <section className="space-y-2">
+                <h3 className="text-sm font-semibold">Lịch hẹn bị ảnh hưởng</h3>
+                {pending && impact.canApprove ? (
+                  <p className="text-sm text-muted-foreground">
+                    Khi duyệt, bệnh nhân sẽ được thông báo để tự đổi hoặc hủy lịch. Lịch đã thanh toán mà không có bác
+                    sĩ thay thế thì thông báo cho phép hoàn tiền.
+                  </p>
+                ) : null}
+                {refundSuccess ? (
+                  <p role="status" className="text-sm font-medium text-primary">
+                    {refundSuccess}
+                  </p>
+                ) : null}
+                <ul className="divide-y rounded-lg border">
+                  {impact.appointments.map((appointment) => (
+                    <li
+                      key={appointment.appointmentId}
+                      className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-sm"
+                    >
+                      <span className="space-y-0.5">
+                        <span className="block tabular-nums">
+                          {formatRange(appointment.startsAt, appointment.occupiedUntil)}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {APPOINTMENT_STATUS_LABEL[appointment.status] ?? appointment.status}
+                          {appointment.status === "AWAITING_PAYMENT"
+                            ? " · chưa hiện trong danh sách lịch hẹn"
+                            : ""}
+                        </span>
+                      </span>
+                      {appointment.status !== "AWAITING_PAYMENT" ? (
+                        <span className="flex flex-wrap gap-2">
+                          <Link
+                            className={buttonVariants({ variant: "ghost", size: "sm" })}
+                            href={`${appointmentsHref}?${new URLSearchParams({
+                              from: clinicDate(appointment.startsAt),
+                              to: clinicDate(appointment.startsAt),
+                              doctorId: item.staffProfileId,
+                            })}`}
+                          >
+                            Mở lịch hẹn
+                          </Link>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => void offerRefund(appointment.appointmentId)}
+                          >
+                            Cho phép hoàn tiền
+                          </Button>
+                        </span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </>
+        ) : null}
+      </div>
+
+      {pending && impact ? (
+        <footer className="sticky bottom-0 space-y-3 rounded-b-lg border-t bg-card p-4">
+          {rejecting ? (
+            <label className="block space-y-1.5 text-sm font-medium">
+              <span>Lý do từ chối (bắt buộc, gửi cho nhân viên)</span>
+              <Textarea
+                autoFocus
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                maxLength={1000}
+                rows={3}
+                placeholder="Ví dụ: Ngày này đã có nhiều người nghỉ, vui lòng chọn ngày khác."
+              />
+            </label>
+          ) : null}
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+          <div className="flex flex-wrap justify-end gap-2">
+            {rejecting ? (
+              <>
+                <Button variant="ghost" disabled={busy} onClick={() => { setRejecting(false); setNote(""); setError(""); }}>
+                  Hủy
+                </Button>
+                <Button
+                  variant="destructive"
+                  disabled={busy || !note.trim()}
+                  onClick={() => void decide("REJECT").catch(() => undefined)}
+                >
+                  {busy ? "Đang gửi…" : "Gửi từ chối"}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button variant="outline" disabled={busy} onClick={() => { setRejecting(true); setError(""); }}>
+                  Từ chối
+                </Button>
+                <Button disabled={busy || !impact.canApprove} onClick={() => setConfirmApprove(true)}>
+                  Duyệt yêu cầu
+                </Button>
+              </>
+            )}
+          </div>
+        </footer>
+      ) : null}
+
+      {impact ? (
+        <ConfirmActionDialog
+          open={confirmApprove}
+          onOpenChange={setConfirmApprove}
+          title="Duyệt yêu cầu này?"
+          description={
+            <>
+              {item.staffName} sẽ được ghi nhận không làm việc trong {formatRange(item.startsAt, item.endsAt)}.{" "}
+              {impact.shifts.length} ca và {impact.appointments.length} lịch hẹn bị ảnh hưởng; hệ thống không tự hủy hay
+              chuyển, bạn cần xử lý tiếp sau khi duyệt.
+            </>
+          }
+          confirmLabel="Duyệt yêu cầu"
+          pendingLabel="Đang duyệt…"
+          onConfirm={() => decide("APPROVE")}
+        />
+      ) : null}
+    </article>
+  );
 }

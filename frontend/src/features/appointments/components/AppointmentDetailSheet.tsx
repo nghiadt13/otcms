@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DetailList } from "@/components/admin/DetailList";
 import { StatusBadge } from "@/components/admin/StatusBadge";
+import { resolveExamFeeDisplay } from "@/lib/domain/clinicVisit";
 import {
   Sheet,
   SheetContent,
@@ -97,34 +98,35 @@ export function AppointmentDetailSheet({
                   },
                   {
                     label: "Phí khám",
-                    value: (
-                      <StatusBadge
-                        tone={
-                          appointment.examFeePaid === null
-                            ? "neutral"
-                            : appointment.examFeePaid
-                              ? "success"
-                              : "warning"
-                        }
-                      >
-                        {appointment.examFeePaid === null
-                          ? "Không có phí"
-                          : appointment.examFeePaid
-                            ? "Đã thanh toán"
-                            : "Còn dư nợ"}
-                      </StatusBadge>
-                    ),
+                    value: (() => {
+                      const fee = resolveExamFeeDisplay(
+                        appointment.examFeePaid,
+                        appointment.examFeeStatus,
+                      );
+                      return <StatusBadge tone={fee.tone}>{fee.label}</StatusBadge>;
+                    })(),
                   },
                 ]}
               />
-              {appointment.status === "BOOKED" && (
-                <div className="mt-4 flex gap-2">
-                  <Button onClick={() => setAction("reschedule")}>
-                    Đổi giờ
-                  </Button>
-                  <Button variant="outline" onClick={() => setAction("cancel")}>
-                    Hủy lịch
-                  </Button>
+              {(appointment.status === "BOOKED" ||
+                (appointment.status === "NO_SHOW" &&
+                  appointment.examFeePaid === true)) && (
+                <div className="mt-4 space-y-2">
+                  {appointment.status === "NO_SHOW" ? (
+                    <p className="text-xs text-muted-foreground">
+                      Bệnh nhân đã thanh toán phí khám. Bạn có thể đổi lịch hẹn sang ca hoặc bác sĩ khác.
+                    </p>
+                  ) : null}
+                  <div className="flex gap-2">
+                    <Button onClick={() => setAction("reschedule")}>
+                      {appointment.status === "NO_SHOW" ? "Đổi sang ca khác" : "Đổi giờ"}
+                    </Button>
+                    {appointment.status === "BOOKED" ? (
+                      <Button variant="outline" onClick={() => setAction("cancel")}>
+                        Hủy lịch
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
               )}
             </div>
