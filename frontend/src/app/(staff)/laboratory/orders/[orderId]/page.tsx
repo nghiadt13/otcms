@@ -14,10 +14,5 @@ export default async function LaboratoryOrderDetailPage({
       : from === "history"
         ? "Trạng thái chỉ định"
         : "Tổng quan";
-  return (
-    <LaboratoryPreview
-      initialScreen={initialScreen}
-      orderId={orderId}
-    />
-  );
+  return <LaboratoryPreview initialScreen={initialScreen} orderId={orderId} />;
 }

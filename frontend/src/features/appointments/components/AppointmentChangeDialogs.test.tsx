@@ -66,9 +66,7 @@ it("submits the selected doctor and time with a reason", async () => {
       onConfirm={confirm}
     />,
   );
-  await userEvent.click(
-    await screen.findByRole("button", { name: "09:00" }),
-  );
+  await userEvent.click(await screen.findByRole("button", { name: "09:00" }));
   expect(screen.getByRole("button", { name: "Xác nhận" })).toBeDisabled();
   await userEvent.type(screen.getByLabelText("Lý do đổi giờ"), "Bác sĩ nghỉ");
   await userEvent.click(screen.getByRole("button", { name: "Xác nhận" }));
@@ -92,9 +90,7 @@ it("names the new doctor in the MSG-27 success toast", async () => {
       onConfirm={vi.fn().mockResolvedValue(undefined)}
     />,
   );
-  await userEvent.click(
-    await screen.findByRole("button", { name: "09:00" }),
-  );
+  await userEvent.click(await screen.findByRole("button", { name: "09:00" }));
   await userEvent.type(screen.getByLabelText("Lý do đổi giờ"), "Bác sĩ nghỉ");
   await userEvent.click(screen.getByRole("button", { name: "Xác nhận" }));
   await waitFor(() =>
@@ -121,9 +117,7 @@ it("keeps the reschedule dialog open and reports the backend error", async () =>
       onConfirm={vi.fn().mockRejectedValue(error)}
     />,
   );
-  await userEvent.click(
-    await screen.findByRole("button", { name: "09:00" }),
-  );
+  await userEvent.click(await screen.findByRole("button", { name: "09:00" }));
   await userEvent.type(screen.getByLabelText("Lý do đổi giờ"), "Bác sĩ nghỉ");
   await userEvent.click(screen.getByRole("button", { name: "Xác nhận" }));
   await waitFor(() => expect(notifyError).toHaveBeenCalledWith(error));
@@ -149,9 +143,7 @@ it("allows patient reschedule without reason when requireReason is false", async
     />,
   );
   expect(screen.queryByLabelText("Lý do đổi giờ")).not.toBeInTheDocument();
-  await userEvent.click(
-    await screen.findByRole("button", { name: "09:00" }),
-  );
+  await userEvent.click(await screen.findByRole("button", { name: "09:00" }));
   const submitButton = screen.getByRole("button", { name: "Xác nhận" });
   expect(submitButton).toBeEnabled();
   await userEvent.click(submitButton);

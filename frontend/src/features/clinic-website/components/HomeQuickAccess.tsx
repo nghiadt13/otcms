@@ -15,7 +15,11 @@ const linkClass =
   "group flex h-full min-h-20 items-center gap-3 p-4 text-sm font-semibold outline-none transition-colors hover:bg-secondary focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 motion-reduce:transition-none sm:text-base lg:px-6";
 const quickLinks = [
   { icon: CalendarPlus, title: "Đặt lịch khám", href: null },
-  { icon: FileSearch, title: "Lịch sử khám bệnh", href: PATIENT_ROUTES.visitHistory },
+  {
+    icon: FileSearch,
+    title: "Lịch sử khám bệnh",
+    href: PATIENT_ROUTES.visitHistory,
+  },
   { icon: Stethoscope, title: "Đội ngũ bác sĩ", href: "/doctors" },
   { icon: Route, title: "Hướng dẫn khám", href: "/#quy-trinh-kham" },
 ];

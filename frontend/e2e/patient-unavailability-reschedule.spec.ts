@@ -29,7 +29,8 @@ async function mockSession(page: Page, accountType: "ADMIN" | "PATIENT") {
         json: {
           accessToken: "test-token",
           expiresIn: 3600,
-          accountId: accountType === "ADMIN" ? "account-admin-1" : "account-patient-1",
+          accountId:
+            accountType === "ADMIN" ? "account-admin-1" : "account-patient-1",
           accountType,
         },
       });
@@ -40,7 +41,8 @@ async function mockSession(page: Page, accountType: "ADMIN" | "PATIENT") {
         json: {
           id: accountType === "ADMIN" ? "account-admin-1" : "account-patient-1",
           kind: accountType === "ADMIN" ? "STAFF" : "PATIENT",
-          displayName: accountType === "ADMIN" ? "Quản trị viên" : "Nguyễn Xuân Anh",
+          displayName:
+            accountType === "ADMIN" ? "Quản trị viên" : "Nguyễn Xuân Anh",
           role: accountType,
           accountType,
           status: "ACTIVE",
@@ -182,35 +184,38 @@ test.describe("Step 3 & 4: Admin offers refund & Patient chooses weekday or resc
     await mockSession(page, "PATIENT");
 
     let cancelled = false;
-    await page.route(`**/api/v1/appointments/${appointmentId}`, async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          id: appointmentId,
-          patientProfileId: "p-1",
-          patientName: "Nguyễn Xuân Anh",
-          serviceId: "svc-1",
-          serviceName: "Khám chuyên khoa Chấn thương Chỉnh hình",
-          servicePrice: 3000,
-          doctorId: "doc-1",
-          doctorDisplayName: "BS. Trần Minh Khang",
-          status: cancelled ? "CANCELLED" : "CONFIRMED",
-          bookingSource: "PATIENT_PORTAL",
-          purpose: "Khám lại",
-          startTime: "2099-01-02T01:20:00Z",
-          endTime: "2099-01-02T01:50:00Z",
-          durationMinutes: 30,
-          bufferMinutes: 0,
-          occupiedUntil: "2099-01-02T01:50:00Z",
-          examFeePaid: true,
-          visitId: null,
-          sourceVisitId: null,
-          doctorUnavailable: !cancelled,
-          refundEligible: !cancelled,
-        }),
-      });
-    });
+    await page.route(
+      `**/api/v1/appointments/${appointmentId}`,
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            id: appointmentId,
+            patientProfileId: "p-1",
+            patientName: "Nguyễn Xuân Anh",
+            serviceId: "svc-1",
+            serviceName: "Khám chuyên khoa Chấn thương Chỉnh hình",
+            servicePrice: 3000,
+            doctorId: "doc-1",
+            doctorDisplayName: "BS. Trần Minh Khang",
+            status: cancelled ? "CANCELLED" : "CONFIRMED",
+            bookingSource: "PATIENT_PORTAL",
+            purpose: "Khám lại",
+            startTime: "2099-01-02T01:20:00Z",
+            endTime: "2099-01-02T01:50:00Z",
+            durationMinutes: 30,
+            bufferMinutes: 0,
+            occupiedUntil: "2099-01-02T01:50:00Z",
+            examFeePaid: true,
+            visitId: null,
+            sourceVisitId: null,
+            doctorUnavailable: !cancelled,
+            refundEligible: !cancelled,
+          }),
+        });
+      },
+    );
 
     await page.route(
       `**/api/v1/appointments/${appointmentId}/unavailability-refund`,
@@ -251,41 +256,44 @@ test.describe("Step 3 & 4: Admin offers refund & Patient chooses weekday or resc
     await mockSession(page, "PATIENT");
 
     let rescheduled = false;
-    await page.route(`**/api/v1/appointments/${appointmentId}`, async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          id: appointmentId,
-          patientProfileId: "p-1",
-          patientName: "Nguyễn Xuân Anh",
-          serviceId: "svc-1",
-          serviceName: "Khám chuyên khoa Chấn thương Chỉnh hình",
-          servicePrice: 3000,
-          doctorId: rescheduled ? newDoctorId : "doc-1",
-          doctorDisplayName: rescheduled
-            ? "BS. Nguyễn Văn Xuân"
-            : "BS. Trần Minh Khang",
-          status: "CONFIRMED",
-          bookingSource: "PATIENT_PORTAL",
-          purpose: "Khám lại",
-          startTime: rescheduled
-            ? "2099-01-05T02:00:00Z"
-            : "2099-01-02T01:20:00Z",
-          endTime: rescheduled
-            ? "2099-01-05T02:30:00Z"
-            : "2099-01-02T01:50:00Z",
-          durationMinutes: 30,
-          bufferMinutes: 0,
-          occupiedUntil: "2099-01-05T02:30:00Z",
-          examFeePaid: false,
-          visitId: null,
-          sourceVisitId: null,
-          doctorUnavailable: !rescheduled,
-          refundEligible: false,
-        }),
-      });
-    });
+    await page.route(
+      `**/api/v1/appointments/${appointmentId}`,
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            id: appointmentId,
+            patientProfileId: "p-1",
+            patientName: "Nguyễn Xuân Anh",
+            serviceId: "svc-1",
+            serviceName: "Khám chuyên khoa Chấn thương Chỉnh hình",
+            servicePrice: 3000,
+            doctorId: rescheduled ? newDoctorId : "doc-1",
+            doctorDisplayName: rescheduled
+              ? "BS. Nguyễn Văn Xuân"
+              : "BS. Trần Minh Khang",
+            status: "CONFIRMED",
+            bookingSource: "PATIENT_PORTAL",
+            purpose: "Khám lại",
+            startTime: rescheduled
+              ? "2099-01-05T02:00:00Z"
+              : "2099-01-02T01:20:00Z",
+            endTime: rescheduled
+              ? "2099-01-05T02:30:00Z"
+              : "2099-01-02T01:50:00Z",
+            durationMinutes: 30,
+            bufferMinutes: 0,
+            occupiedUntil: "2099-01-05T02:30:00Z",
+            examFeePaid: false,
+            visitId: null,
+            sourceVisitId: null,
+            doctorUnavailable: !rescheduled,
+            refundEligible: false,
+          }),
+        });
+      },
+    );
 
     await page.route(
       `**/api/v1/appointments/${appointmentId}/reschedule-availability*`,
@@ -346,7 +354,11 @@ test.describe("Step 3 & 4: Admin offers refund & Patient chooses weekday or resc
     ).toBeVisible();
 
     await page.getByRole("button", { name: "Đổi lịch hẹn" }).click();
-    await page.getByRole("group", { name: "Giờ khám" }).getByRole("button").first().click();
+    await page
+      .getByRole("group", { name: "Giờ khám" })
+      .getByRole("button")
+      .first()
+      .click();
     await page.getByRole("button", { name: /Xác nhận/i }).click();
 
     await expect(page.getByText("BS. Nguyễn Văn Xuân")).toBeVisible();

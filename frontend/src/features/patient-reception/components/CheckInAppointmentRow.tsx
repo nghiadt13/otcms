@@ -17,7 +17,10 @@ import {
   type ReceptionArrival,
   type ReceptionCheckIn,
 } from "../api/receptionLiveApi";
-import { checkInErrorText, paymentErrorText } from "../schema/receptionMessages";
+import {
+  checkInErrorText,
+  paymentErrorText,
+} from "../schema/receptionMessages";
 import { CounterPaymentForm } from "./CounterPaymentForm";
 import { PaymentReceiptDialog } from "./PaymentReceiptDialog";
 import { timeText } from "./ReceptionUi";
@@ -153,7 +156,9 @@ export function CheckInAppointmentRow({
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
         <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          {feeUnpaid ? "Bước 3 · Check-in lịch hẹn" : "Bước 2 · Check-in lịch hẹn"}
+          {feeUnpaid
+            ? "Bước 3 · Check-in lịch hẹn"
+            : "Bước 2 · Check-in lịch hẹn"}
         </span>
         <Button
           type="button"
@@ -173,13 +178,18 @@ export function CheckInAppointmentRow({
             className="h-auto px-0 text-xs text-muted-foreground hover:text-foreground"
             onClick={() => setManualOpen((open) => !open)}
           >
-            {manualOpen ? <ChevronUp className="mr-1 size-3.5" /> : <ChevronDown className="mr-1 size-3.5" />}
+            {manualOpen ? (
+              <ChevronUp className="mr-1 size-3.5" />
+            ) : (
+              <ChevronDown className="mr-1 size-3.5" />
+            )}
             Ghi nhận đến thủ công (tùy chọn, không bắt buộc)
           </Button>
           {manualOpen ? (
             <div className="mt-2 space-y-2">
               <p className="text-xs text-muted-foreground">
-                Chưa có ghi nhận bệnh nhân đến bằng QR. Có thể ghi nhận thủ công.
+                Chưa có ghi nhận bệnh nhân đến bằng QR. Có thể ghi nhận thủ
+                công.
               </p>
               <Textarea
                 aria-label="Lý do xác nhận bệnh nhân đã đến"

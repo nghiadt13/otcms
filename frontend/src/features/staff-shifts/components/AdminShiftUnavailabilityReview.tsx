@@ -89,7 +89,11 @@ export function AdminShiftUnavailabilityReview() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const query = new URLSearchParams({ status, page: String(page), size: "20" });
+    const query = new URLSearchParams({
+      status,
+      page: String(page),
+      size: "20",
+    });
     apiRequest<RequestPage>(
       `/api/v1/admin/shift-unavailability-requests?${query}`,
       { signal: controller.signal },
@@ -335,12 +339,12 @@ export function AdminShiftUnavailabilityReview() {
             ) : null}
             {impact.appointments.length ? (
               <section className="space-y-2">
-                <h3 className="text-sm font-semibold">
-                  Lịch hẹn bị ảnh hưởng
-                </h3>
+                <h3 className="text-sm font-semibold">Lịch hẹn bị ảnh hưởng</h3>
                 {impact.canApprove ? (
                   <p className="text-sm text-muted-foreground">
-                    Khi duyệt yêu cầu, hệ thống sẽ gửi thông báo để bệnh nhân tự chọn đổi lịch hoặc hủy lịch. Nếu không có bác sĩ thay thế cho lịch đã thanh toán, hãy tạo yêu cầu hoàn tiền.
+                    Khi duyệt yêu cầu, hệ thống sẽ gửi thông báo để bệnh nhân tự
+                    chọn đổi lịch hoặc hủy lịch. Nếu không có bác sĩ thay thế
+                    cho lịch đã thanh toán, hãy tạo yêu cầu hoàn tiền.
                   </p>
                 ) : null}
                 {refundSuccess ? (
@@ -356,20 +360,25 @@ export function AdminShiftUnavailabilityReview() {
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span>
                         {formatDateTime(appointment.startsAt)} –{" "}
-                        {formatDateTime(appointment.occupiedUntil)} · {appointment.status} · Mã{" "}
+                        {formatDateTime(appointment.occupiedUntil)} ·{" "}
+                        {appointment.status} · Mã{" "}
                         <span title={appointment.appointmentId}>
                           {appointment.appointmentId.slice(0, 8)}
                         </span>
                       </span>
                       {appointment.status === "AWAITING_PAYMENT" ? (
                         <span>
-                          Đang chờ thanh toán; lịch này chưa hiển thị trong danh sách Admin.
+                          Đang chờ thanh toán; lịch này chưa hiển thị trong danh
+                          sách Admin.
                         </span>
                       ) : (
                         <>
                           <Link
                             className="font-medium text-primary underline-offset-4 hover:underline"
-                            href={appointmentListHref(impact.request, appointment.startsAt)}
+                            href={appointmentListHref(
+                              impact.request,
+                              appointment.startsAt,
+                            )}
                           >
                             Mở danh sách lịch hẹn
                           </Link>
@@ -378,7 +387,9 @@ export function AdminShiftUnavailabilityReview() {
                             size="sm"
                             variant="outline"
                             disabled={busy}
-                            onClick={() => void offerRefund(appointment.appointmentId)}
+                            onClick={() =>
+                              void offerRefund(appointment.appointmentId)
+                            }
                           >
                             Thông báo cho phép hoàn tiền
                           </Button>
@@ -458,12 +469,17 @@ function clinicDate(value: string) {
     month: "2-digit",
     day: "2-digit",
   }).formatToParts(new Date(value));
-  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+  const part = (type: string) =>
+    parts.find((item) => item.type === type)?.value ?? "";
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
 function appointmentListHref(request: RequestItem, startsAt: string) {
   const date = clinicDate(startsAt);
-  const query = new URLSearchParams({ from: date, to: date, doctorId: request.staffProfileId });
+  const query = new URLSearchParams({
+    from: date,
+    to: date,
+    doctorId: request.staffProfileId,
+  });
   return `/admin/appointments?${query}`;
 }

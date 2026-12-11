@@ -50,7 +50,8 @@ describe("Bệnh nhân hôm nay", () => {
     expect(names[2]).toContain("Trần Thị Bích"); // các lượt khác: đang khám
     expect(names[3]).toContain("Lê Quang Huy"); // các lượt khác: chờ kết luận
     expect(names[4]).toContain("Hoàng Minh Tuấn"); // chưa đến
-    expect(names[5]).toContain("Phạm Thu Hà"); // đã xong
+    expect(names).toHaveLength(5);
+    expect(within(table).queryByText("Phạm Thu Hà")).not.toBeInTheDocument();
     expect(within(rows[1]).getAllByRole("cell")[0]).toHaveTextContent("4");
 
     expect(
@@ -60,7 +61,7 @@ describe("Bệnh nhân hôm nay", () => {
     expect(notArrived.closest("tr")).toHaveTextContent("Hoàng Minh Tuấn");
     expect(
       within(table).getAllByRole("link", { name: /lượt khám/i }),
-    ).toHaveLength(5);
+    ).toHaveLength(4);
 
     await userEvent.type(screen.getByLabelText("Tìm bệnh nhân"), "tran thi");
     // Tiêu đề cột, tiêu đề nhóm "Các lượt khác (1)" và một bệnh nhân.

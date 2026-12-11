@@ -219,9 +219,18 @@ export type PastVisit = {
   advice: string | null;
   adviceSections?: Array<{ label: string; text: string }>;
   prescriptions: number;
-  prescriptionItems?: Array<{ medicine: string; dose: string; frequency: string; usage: string }>;
+  prescriptionItems?: Array<{
+    medicine: string;
+    dose: string;
+    frequency: string;
+    usage: string;
+  }>;
   imaging: string[];
-  imagingStudies?: Array<{ imagingType: string | null; findingsText: string | null; studyRef: string | null }>;
+  imagingStudies?: Array<{
+    imagingType: string | null;
+    findingsText: string | null;
+    studyRef: string | null;
+  }>;
   laboratory: string[];
   laboratoryResults?: PastLabGroup[];
 };

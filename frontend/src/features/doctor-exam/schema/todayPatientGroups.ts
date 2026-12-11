@@ -1,8 +1,5 @@
 import type { RoomQueueEntry, TodayPatient } from "../types/doctorExam";
-import {
-  byQueueNumber,
-  sortTodayPatients,
-} from "./todayPatientsModel";
+import { byQueueNumber, sortTodayPatients } from "./todayPatientsModel";
 
 // Bốn nhóm của "Bệnh nhân hôm nay" (DEFENSE-BUG-LIST mục 0.3, R4-19). Ba nhóm đầu theo UC32: người đã có
 // kết quả và đang chờ đọc đứng trước, rồi đến người chờ khám mới. Nhóm cận lâm sàng chỉ xem. Các lượt còn

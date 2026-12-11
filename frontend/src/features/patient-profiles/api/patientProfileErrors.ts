@@ -24,7 +24,8 @@ export function fieldErrorsFromResponse(
     toFieldErrorMap(error.fieldErrors),
   )) {
     const profileField = field === "nationalId" ? "citizenId" : field;
-    if (isProfileFieldName(profileField)) mapped[profileField] = formatAppMessage(code);
+    if (isProfileFieldName(profileField))
+      mapped[profileField] = formatAppMessage(code);
   }
   return Object.keys(mapped).length > 0 ? mapped : undefined;
 }

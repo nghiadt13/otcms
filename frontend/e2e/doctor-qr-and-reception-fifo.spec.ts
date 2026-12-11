@@ -148,48 +148,50 @@ async function setupDoctorApi(page: Page, visitId: string) {
     }
     if (url.pathname === `/api/v1/visits/${visitId}/laboratory-orders`) {
       if (url.pathname === "/api/v1/clinical/icd10-codes") {
-      return respond([]);
-    }
-    if (
-      url.pathname.endsWith("/examination") ||
-      url.pathname.endsWith("/after-visit-advice") ||
-      url.pathname.endsWith("/prescription") ||
-      url.pathname.endsWith("/result-sheets") ||
-      url.pathname.endsWith("/amendments/current")
-    ) {
-      return respond({ code: "NOT_FOUND" }, 404);
-    }
-    return respond({ items: [] });
+        return respond([]);
+      }
+      if (
+        url.pathname.endsWith("/examination") ||
+        url.pathname.endsWith("/after-visit-advice") ||
+        url.pathname.endsWith("/prescription") ||
+        url.pathname.endsWith("/result-sheets") ||
+        url.pathname.endsWith("/amendments/current")
+      ) {
+        return respond({ code: "NOT_FOUND" }, 404);
+      }
+      return respond({ items: [] });
     }
     if (url.pathname === `/api/v1/visits/${visitId}/laboratory-results`) {
       if (url.pathname === "/api/v1/clinical/icd10-codes") {
-      return respond([]);
+        return respond([]);
+      }
+      if (
+        url.pathname.endsWith("/examination") ||
+        url.pathname.endsWith("/after-visit-advice") ||
+        url.pathname.endsWith("/prescription") ||
+        url.pathname.endsWith("/result-sheets") ||
+        url.pathname.endsWith("/amendments/current")
+      ) {
+        return respond({ code: "NOT_FOUND" }, 404);
+      }
+      return respond({ items: [] });
     }
     if (
-      url.pathname.endsWith("/examination") ||
-      url.pathname.endsWith("/after-visit-advice") ||
-      url.pathname.endsWith("/prescription") ||
-      url.pathname.endsWith("/result-sheets") ||
-      url.pathname.endsWith("/amendments/current")
+      url.pathname === `/api/v1/visits/${visitId}/diagnostic-imaging-requests`
     ) {
-      return respond({ code: "NOT_FOUND" }, 404);
-    }
-    return respond({ items: [] });
-    }
-    if (url.pathname === `/api/v1/visits/${visitId}/diagnostic-imaging-requests`) {
       if (url.pathname === "/api/v1/clinical/icd10-codes") {
-      return respond([]);
-    }
-    if (
-      url.pathname.endsWith("/examination") ||
-      url.pathname.endsWith("/after-visit-advice") ||
-      url.pathname.endsWith("/prescription") ||
-      url.pathname.endsWith("/result-sheets") ||
-      url.pathname.endsWith("/amendments/current")
-    ) {
-      return respond({ code: "NOT_FOUND" }, 404);
-    }
-    return respond({ items: [] });
+        return respond([]);
+      }
+      if (
+        url.pathname.endsWith("/examination") ||
+        url.pathname.endsWith("/after-visit-advice") ||
+        url.pathname.endsWith("/prescription") ||
+        url.pathname.endsWith("/result-sheets") ||
+        url.pathname.endsWith("/amendments/current")
+      ) {
+        return respond({ code: "NOT_FOUND" }, 404);
+      }
+      return respond({ items: [] });
     }
     if (
       url.pathname === `/api/v1/visits/${visitId}/imaging-requests` &&
@@ -236,7 +238,8 @@ async function setupDoctorApi(page: Page, visitId: string) {
       );
     }
     if (
-      url.pathname === `/api/v1/visits/${visitId}/clinical-order-payment-items` &&
+      url.pathname ===
+        `/api/v1/visits/${visitId}/clinical-order-payment-items` &&
       request.method() === "GET"
     ) {
       return respond({
@@ -261,7 +264,8 @@ async function setupDoctorApi(page: Page, visitId: string) {
       });
     }
     if (
-      url.pathname === `/api/v1/visits/${visitId}/clinical-order-payment-attempts` &&
+      url.pathname ===
+        `/api/v1/visits/${visitId}/clinical-order-payment-attempts` &&
       request.method() === "POST"
     ) {
       qrCreatedCalls++;
@@ -274,14 +278,16 @@ async function setupDoctorApi(page: Page, visitId: string) {
         amount: 250_000,
         status: "PENDING",
         checkoutUrl: "https://pay.payos.vn/web/e2e-qr-demo",
-        qrCode: "00020101021238570010A000000727012700069704220113E2E-PAYOS-DEMO",
+        qrCode:
+          "00020101021238570010A000000727012700069704220113E2E-PAYOS-DEMO",
         expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
         createdAt: new Date().toISOString(),
       };
       return respond(qrAttempt, 200);
     }
     if (
-      url.pathname === "/api/v1/payment-attempts/pay-attempt-qr-1/reconciliation" &&
+      url.pathname ===
+        "/api/v1/payment-attempts/pay-attempt-qr-1/reconciliation" &&
       request.method() === "POST"
     ) {
       qrAttempt = {
@@ -293,7 +299,8 @@ async function setupDoctorApi(page: Page, visitId: string) {
       return respond(qrAttempt);
     }
     if (
-      url.pathname === `/api/v1/visits/${visitId}/clinical-orders/cash-counter-queue` &&
+      url.pathname ===
+        `/api/v1/visits/${visitId}/clinical-orders/cash-counter-queue` &&
       request.method() === "POST"
     ) {
       cashQueuedCalls++;
@@ -452,7 +459,10 @@ async function setupReceptionFifoApi(page: Page) {
         totalPages: 1,
       });
     }
-    if (url.pathname === "/api/v1/appointment-arrivals" && request.method() === "GET") {
+    if (
+      url.pathname === "/api/v1/appointment-arrivals" &&
+      request.method() === "GET"
+    ) {
       return respond({ items: arrivals });
     }
     if (url.pathname === "/api/v1/reception/clinical-ordering-rounds") {
@@ -518,7 +528,10 @@ async function setupReceptionFifoApi(page: Page) {
         ],
       });
     }
-    if (url.pathname === "/api/v1/reception/counter-claims" && request.method() === "GET") {
+    if (
+      url.pathname === "/api/v1/reception/counter-claims" &&
+      request.method() === "GET"
+    ) {
       return respond({
         currentAccountId: "rec-acc-1",
         assignedCounterLabel: "Quầy lễ tân 01",
@@ -526,7 +539,10 @@ async function setupReceptionFifoApi(page: Page) {
         onActiveShift: true,
       });
     }
-    if (url.pathname.startsWith("/api/v1/reception/counter-claims/") && request.method() === "POST") {
+    if (
+      url.pathname.startsWith("/api/v1/reception/counter-claims/") &&
+      request.method() === "POST"
+    ) {
       const targetId = url.pathname.split("/").pop();
       return respond({
         claimed: true,
@@ -539,11 +555,15 @@ async function setupReceptionFifoApi(page: Page) {
         conflictMessage: null,
       });
     }
-    if (url.pathname.startsWith("/api/v1/reception/counter-claims/") && request.method() === "DELETE") {
+    if (
+      url.pathname.startsWith("/api/v1/reception/counter-claims/") &&
+      request.method() === "DELETE"
+    ) {
       return route.fulfill({ status: 204, headers });
     }
     if (
-      url.pathname === `/api/v1/visits/${VISIT_CASH_ID}/clinical-order-payment-items` &&
+      url.pathname ===
+        `/api/v1/visits/${VISIT_CASH_ID}/clinical-order-payment-items` &&
       request.method() === "GET"
     ) {
       return respond({
@@ -570,7 +590,8 @@ async function setupReceptionFifoApi(page: Page) {
       });
     }
     if (
-      url.pathname === `/api/v1/visits/${VISIT_CASH_ID}/clinical-order-counter-payments` &&
+      url.pathname ===
+        `/api/v1/visits/${VISIT_CASH_ID}/clinical-order-counter-payments` &&
       request.method() === "POST"
     ) {
       cashPaymentPayload = request.postDataJSON() as Record<string, unknown>;
@@ -673,7 +694,9 @@ test.describe("Luồng thanh toán chỉ định tại phòng bác sĩ & Luồng
     // Kiểm tra trạng thái -> PayOS xác nhận thanh toán thành công
     await page.getByRole("button", { name: /Kiểm tra trạng thái/i }).click();
     await expect(
-      page.getByRole("status").filter({ hasText: /Đã nhận thanh toán 250\.000/i }),
+      page
+        .getByRole("status")
+        .filter({ hasText: /Đã nhận thanh toán 250\.000/i }),
     ).toBeVisible();
     expect(tracker.getCashQueuedCalls()).toBe(0);
   });
@@ -689,7 +712,9 @@ test.describe("Luồng thanh toán chỉ định tại phòng bác sĩ & Luồng
     ).toBeVisible();
 
     await page.getByRole("button", { name: /Thanh toán chỉ định/i }).click();
-    await page.getByRole("radio", { name: /Thanh toán bằng tiền mặt/i }).click();
+    await page
+      .getByRole("radio", { name: /Thanh toán bằng tiền mặt/i })
+      .click();
     await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
     await expect(
       page.getByText(/Đã xếp số thứ tự tại quầy lễ tân \(trả tiền mặt\)/i),
@@ -750,7 +775,9 @@ test.describe("Luồng thanh toán chỉ định tại phòng bác sĩ & Luồng
     await page.getByRole("button", { name: "Xác nhận thu tiền" }).click();
 
     // Xác nhận gửi đúng CASH lên BE và mở biên lai
-    await expect(page.getByText(/RC-2026-0001|Biên lai/i).first()).toBeVisible();
+    await expect(
+      page.getByText(/RC-2026-0001|Biên lai/i).first(),
+    ).toBeVisible();
     expect(tracker.getCashPaymentPayload()).toEqual({
       method: "CASH",
       itemIds: ["inv-item-cash-1"],

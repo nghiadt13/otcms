@@ -26,14 +26,42 @@ const shift = {
   allowedActions: ["edit", "delete"],
 };
 it("requests a doctor duty-transfer preview using the same interval and recipient as confirmation", async () => {
-  const preview = { canConfirm: false, items: [{ appointmentId: "a", startsAt: "2028-11-01T01:00:00Z", endsAt: "2028-11-01T01:30:00Z", disposition: "BLOCKED", reason: "Không đủ điều kiện" }] };
+  const preview = {
+    canConfirm: false,
+    items: [
+      {
+        appointmentId: "a",
+        startsAt: "2028-11-01T01:00:00Z",
+        endsAt: "2028-11-01T01:30:00Z",
+        disposition: "BLOCKED",
+        reason: "Không đủ điều kiện",
+      },
+    ],
+  };
   request.mockResolvedValue(preview);
   const api = await import("./shiftApi");
   const controller = new AbortController();
-  expect(await api.previewDutySlotReassignment("shift", "start", "end", "target", controller.signal)).toEqual(preview);
-  expect(request).toHaveBeenCalledWith("/api/v1/admin/staff-shifts/shift/slots/reassign-preview", {
-    method: "POST", body: JSON.stringify({ startsAt: "start", endsAt: "end", targetStaffId: "target" }), signal: controller.signal,
-  });
+  expect(
+    await api.previewDutySlotReassignment(
+      "shift",
+      "start",
+      "end",
+      "target",
+      controller.signal,
+    ),
+  ).toEqual(preview);
+  expect(request).toHaveBeenCalledWith(
+    "/api/v1/admin/staff-shifts/shift/slots/reassign-preview",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        startsAt: "start",
+        endsAt: "end",
+        targetStaffId: "target",
+      }),
+      signal: controller.signal,
+    },
+  );
 });
 it("creates and deletes staff shifts through the merged staff controller, not the doctor endpoint", async () => {
   request.mockImplementation(async (path, init) =>

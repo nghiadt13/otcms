@@ -77,7 +77,10 @@ const groups: {
       { title: "Thông báo", icon: Bell },
     ],
   },
-  { label: "Cá nhân", items: [{ title: "Tài khoản của tôi", icon: UserRound }] },
+  {
+    label: "Cá nhân",
+    items: [{ title: "Tài khoản của tôi", icon: UserRound }],
+  },
 ];
 
 function isOrdersScreen(
@@ -181,7 +184,9 @@ function Navigation({
                 render={<SidebarMenuButton size="lg" tooltip={name} />}
               >
                 <Avatar className="size-8 rounded-lg">
-                  <AvatarFallback>{name.slice(0, 2).toUpperCase()}</AvatarFallback>
+                  <AvatarFallback>
+                    {name.slice(0, 2).toUpperCase()}
+                  </AvatarFallback>
                 </Avatar>
                 <span className="grid flex-1 text-left leading-tight">
                   <span className="truncate text-sm font-medium">{name}</span>

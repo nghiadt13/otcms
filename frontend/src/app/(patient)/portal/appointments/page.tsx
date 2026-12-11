@@ -11,9 +11,7 @@ export const metadata = {
 export default function PatientAppointmentsPage() {
   return (
     <>
-      <PortalPageHeader
-        title="Lịch hẹn"
-      />
+      <PortalPageHeader title="Lịch hẹn" />
       <Suspense fallback={<PatientAppointmentListSkeleton />}>
         <PatientAppointmentList />
       </Suspense>

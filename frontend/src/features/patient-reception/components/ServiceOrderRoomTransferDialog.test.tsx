@@ -79,11 +79,16 @@ async function chooseRoomAndReason(reason: string) {
 describe("ServiceOrderRoomTransferDialog (UC-31)", () => {
   it("tải phòng xét nghiệm phù hợp và gửi yêu cầu đổi phòng", async () => {
     request.mockImplementation(async (path: string) => {
-      if (path === "/api/v1/reception/clinical-service-orders/order-1/eligible-laboratory-rooms")
-        return { items: [
-          { id: "room-ct", code: "XN1", label: "Xét nghiệm 1" },
-          { id: "room-xq", code: "XN2", label: "Xét nghiệm 2" },
-        ] };
+      if (
+        path ===
+        "/api/v1/reception/clinical-service-orders/order-1/eligible-laboratory-rooms"
+      )
+        return {
+          items: [
+            { id: "room-ct", code: "XN1", label: "Xét nghiệm 1" },
+            { id: "room-xq", code: "XN2", label: "Xét nghiệm 2" },
+          ],
+        };
       if (path === TRANSFER_PATH) return { messageCode: "MSG-43", data: {} };
       throw new Error("Unexpected request " + path);
     });
@@ -101,9 +106,12 @@ describe("ServiceOrderRoomTransferDialog (UC-31)", () => {
     const user = await chooseRoomAndReason("Phòng bảo trì");
     await user.click(screen.getByRole("button", { name: "Xác nhận đổi" }));
     await waitFor(() => expect(handlers.onSaved).toHaveBeenCalledTimes(1));
-    expect(request).toHaveBeenCalledWith(TRANSFER_PATH, expect.objectContaining({
-      body: JSON.stringify({ newRoomId: "room-xq", reason: "Phòng bảo trì" }),
-    }));
+    expect(request).toHaveBeenCalledWith(
+      TRANSFER_PATH,
+      expect.objectContaining({
+        body: JSON.stringify({ newRoomId: "room-xq", reason: "Phòng bảo trì" }),
+      }),
+    );
   });
   it("loại phòng hiện tại khỏi danh sách và đổi phòng thành công gửi đúng body đã cắt khoảng trắng", async () => {
     mount();

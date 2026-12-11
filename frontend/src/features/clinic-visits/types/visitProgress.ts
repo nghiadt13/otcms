@@ -51,7 +51,7 @@ export interface QueueTicket {
   peopleAhead: number | null;
   beingCalled: boolean;
   room: string | null;
-  stage: "EXAM" | "SERVICE" | null;
+  stage: VisitProgress["queueStage"];
 }
 
 export interface VisitSummary {

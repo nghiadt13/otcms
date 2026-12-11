@@ -78,7 +78,8 @@ export function CounterPaymentForm({
   const [qrAttempt, setQrAttempt] = useState<PayOsPaymentAttempt | null>(
     initialQrAttempt ?? null,
   );
-  const [onlineAttempt, setOnlineAttempt] = useState<PayOsPaymentAttempt | null>(null);
+  const [onlineAttempt, setOnlineAttempt] =
+    useState<PayOsPaymentAttempt | null>(null);
   const [checkingPending, setCheckingPending] = useState(false);
   const [pendingCheckTick, setPendingCheckTick] = useState(0);
   const [error, setError] = useState("");
@@ -431,7 +432,10 @@ export function CounterPaymentForm({
             Tạo mã QR mới
           </Button>
         ) : null}
-        {payable.length === 0 && hasPaymentPending && !qrAttempt && !localBlockedReason ? (
+        {payable.length === 0 &&
+        hasPaymentPending &&
+        !qrAttempt &&
+        !localBlockedReason ? (
           <div className="space-y-3 rounded-md border bg-muted/50 p-3 text-sm">
             {checkingPending ? (
               <p role="status" className="text-muted-foreground">

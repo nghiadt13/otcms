@@ -72,7 +72,8 @@ export function validateShiftForm(
     values.date > addDaysIso(today, SHIFT_MAX_DAYS_AHEAD)
   )
     errors.date = "MSG-34";
-  if (!options.templateSelected && !values.startTime) errors.startTime = "MSG-12";
+  if (!options.templateSelected && !values.startTime)
+    errors.startTime = "MSG-12";
   if (!options.templateSelected && !values.endTime) errors.endTime = "MSG-12";
   if (!values.roomId) errors.roomId = "MSG-12";
 

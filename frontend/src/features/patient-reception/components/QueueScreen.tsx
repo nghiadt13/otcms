@@ -1,7 +1,13 @@
 "use client";
 
 import { Building2, FlaskConical } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+} from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { RefreshButton } from "@/components/RefreshButton";
 import { ServiceRoomQueue } from "@/components/ServiceRoomQueue";
