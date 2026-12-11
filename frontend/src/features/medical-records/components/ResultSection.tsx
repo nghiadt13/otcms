@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, type LucideIcon } from "lucide-react";
+import { ChevronRight, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -59,11 +59,12 @@ export function ResultSection({
               {title}
             </span>
           </span>
-          <ChevronDown
+          {/* Đóng: mũi tên ">"; mở: xoay xuống "v". */}
+          <ChevronRight
             aria-hidden
             className={cn(
               "size-5 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none",
-              open && "rotate-180 text-primary",
+              open && "rotate-90 text-primary",
             )}
           />
         </button>

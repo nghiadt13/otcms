@@ -23,8 +23,6 @@ import { ResultSheetBlock } from "./ResultSheetBlock";
 export interface ResultSectionView {
   id: string;
   title: string;
-  /** Nhãn ngắn cho mục lục. */
-  shortTitle: string;
   icon: LucideIcon;
   body: ReactNode;
 }
@@ -48,7 +46,6 @@ export function buildResultSections(
       view: {
         id: "hanh-chinh",
         title: "Thông tin hành chính",
-        shortTitle: "Hành chính",
         icon: IdCard,
       },
       body: result.administrative && (
@@ -60,7 +57,6 @@ export function buildResultSections(
       view: {
         id: "kham",
         title: "Kết quả khám",
-        shortTitle: "Khám",
         icon: ClipboardList,
       },
       body: result.examination && (
@@ -72,7 +68,6 @@ export function buildResultSections(
       view: {
         id: "hinh-anh",
         title: "Hình ảnh",
-        shortTitle: "Hình ảnh",
         icon: ImageIcon,
       },
       body: result.imaging && (
@@ -84,7 +79,6 @@ export function buildResultSections(
       view: {
         id: "xet-nghiem",
         title: "Xét nghiệm",
-        shortTitle: "Xét nghiệm",
         icon: FlaskConical,
       },
       body: result.laboratory && <LaboratoryBlock groups={result.laboratory} />,
@@ -94,7 +88,6 @@ export function buildResultSections(
       view: {
         id: "don-thuoc",
         title: "Đơn thuốc",
-        shortTitle: "Đơn thuốc",
         icon: Pill,
       },
       body: result.prescriptions && (
@@ -106,7 +99,6 @@ export function buildResultSections(
       view: {
         id: "phieu-ket-qua",
         title: "Phiếu kết quả",
-        shortTitle: "Phiếu kết quả",
         icon: FileText,
       },
       body: result.resultSheets && (

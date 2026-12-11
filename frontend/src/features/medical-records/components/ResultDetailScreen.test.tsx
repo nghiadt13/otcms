@@ -13,6 +13,13 @@ import {
 } from "../api/examinationResultMockData";
 import { ResultDetailScreen } from "./ResultDetailScreen";
 import { formatAppMessage } from "@/lib/messages/appMessages";
+// Mở mọi khối đang thu gọn (bấm tiêu đề của từng khối).
+function openAllSections() {
+  for (const button of screen.getAllByRole("button", { expanded: false })) {
+    fireEvent.click(button);
+  }
+}
+
 const api = vi.hoisted(() => ({ request: vi.fn(), fetchBlob: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({
   apiRequest: api.request,
@@ -72,13 +79,13 @@ describe("ResultDetailScreen", () => {
     ]);
     // Ban đầu mọi mục đều thu gọn.
     expect(screen.queryByText("Cao")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Mở tất cả" }));
+    openAllSections();
     expect(screen.getByText("Cao")).toBeInTheDocument();
     expect(screen.getByText("Thấp")).toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
-  it("giữ mục lục đối xứng, bấm mục lục mở đúng khối, hiện các cột xét nghiệm và đường dẫn liên quan", async () => {
+  it("bỏ mục lục, mỗi khối mở bằng tiêu đề, hiện các cột xét nghiệm và đường dẫn liên quan", async () => {
     render(
       <ResultDetailScreen
         reviewAction={
@@ -87,17 +94,15 @@ describe("ResultDetailScreen", () => {
         visitId="vis-an-done"
       />,
     );
-    const contents = await screen.findByRole("navigation", {
-      name: "Mục lục kết quả",
-    });
-    const links = within(contents).getAllByRole("link");
-    expect(links).toHaveLength(6);
-    for (const link of links) {
-      const anchor = link.getAttribute("href") ?? "";
-      expect(anchor).toMatch(/^#/);
-      expect(document.getElementById(anchor.slice(1))).toBeInTheDocument();
-    }
-    fireEvent.click(screen.getByRole("button", { name: "Mở tất cả" }));
+    expect(await screen.findAllByRole("heading", { level: 2 })).toHaveLength(6);
+    // Không còn mục lục chip hay nút "Mở tất cả": mỗi khối tự mở bằng tiêu đề của nó.
+    expect(
+      screen.queryByRole("navigation", { name: "Mục lục kết quả" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Mở tất cả" }),
+    ).not.toBeInTheDocument();
+    openAllSections();
     const laboratory = screen.getByRole("table", { name: "Xét nghiệm máu" });
     const uricAcid = within(laboratory).getByRole("row", { name: /Acid uric/ });
     expect(
@@ -275,7 +280,7 @@ describe("ResultDetailScreen", () => {
     expect(
       await screen.findByText(formatAppMessage("MSG-42")),
     ).toBeInTheDocument();
-    expect(nav.replace).toHaveBeenCalledWith("/portal/results");
+    expect(nav.replace).toHaveBeenCalledWith("/portal/visit-history");
   });
 
   it("403 gọi trang không tìm thấy và không hiện nội dung lượt khám", async () => {

@@ -1,7 +1,6 @@
 import {
   Activity,
   CalendarDays,
-  FileText,
   History,
   Pill,
   Receipt,
@@ -60,12 +59,6 @@ export const PATIENT_NAV_ITEMS: readonly PatientNavItem[] = [
     group: "Khám bệnh",
   },
   {
-    label: "Kết quả khám",
-    href: "/portal/results",
-    icon: FileText,
-    group: "Khám bệnh",
-  },
-  {
     label: "Đơn thuốc",
     href: "/portal/prescriptions",
     icon: Pill,
@@ -97,7 +90,7 @@ export const PATIENT_NAV_ITEMS: readonly PatientNavItem[] = [
   },
 ];
 
-/** Các lối tắt mobile lấy href/icon từ nhóm Khám bệnh; “Khám bệnh” mở danh sách kết quả. */
+/** Các lối tắt mobile lấy href/icon từ nhóm Khám bệnh; “Khám bệnh” mở lịch sử khám bệnh. */
 function mobileLink(
   href: string,
   label: string,
@@ -111,7 +104,7 @@ export const PATIENT_MOBILE_NAV_ITEMS: readonly Omit<
   PatientNavItem,
   "group"
 >[] = [
-  { label: "Khám bệnh", href: PATIENT_ROUTES.results, icon: Stethoscope },
+  { label: "Khám bệnh", href: PATIENT_ROUTES.visitHistory, icon: Stethoscope },
   mobileLink(PATIENT_ROUTES.appointments, "Lịch hẹn"),
   mobileLink(PATIENT_ROUTES.visits, "Lượt khám"),
   mobileLink(PATIENT_ROUTES.prescriptions, "Đơn thuốc"),

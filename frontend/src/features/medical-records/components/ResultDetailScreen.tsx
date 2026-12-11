@@ -33,7 +33,7 @@ export function ResultDetailScreen({
   useEffect(() => {
     if (!stale) return;
     notifyError(error);
-    router.replace(PATIENT_ROUTES.results);
+    router.replace(PATIENT_ROUTES.visitHistory);
   }, [stale, error, router]);
 
   if (notAccessible) notFound();

@@ -12,7 +12,6 @@ export default function PatientAppointmentsPage() {
   return (
     <>
       <PortalPageHeader
-        description="Theo dõi và quản lý các lịch khám của bạn và người thân."
         title="Lịch hẹn"
       />
       <Suspense fallback={<PatientAppointmentListSkeleton />}>

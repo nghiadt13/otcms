@@ -1,5 +1,6 @@
 "use client";
 
+import { PortalPagination } from "@/components/patient/PortalPagination";
 import { FileText } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -40,7 +41,7 @@ export function ResultListScreen({
   const { data, loading, error, reload, page, setPage } = useResultList(
     profileId,
     timeRangeStartDate(timeRange),
-    historyOnly ? "COMPLETED" : tab === "ALL" ? undefined : tab,
+    historyOnly || tab === "ALL" ? undefined : tab,
   );
 
   const changeProfile = (next: string | undefined) =>
@@ -66,7 +67,7 @@ export function ResultListScreen({
       title={historyOnly ? "Chưa có lịch sử khám bệnh" : "Chưa có kết quả khám"}
     >
       {historyOnly
-        ? "Lượt khám sẽ xuất hiện ở đây sau khi hoàn thành và có kết quả."
+        ? "Lượt khám sẽ xuất hiện ở đây sau khi kết thúc."
         : "Kết quả sẽ hiện ở đây khi bác sĩ kết luận lượt khám của bạn hoặc người thân."}
     </PortalEmptyState>
   );
@@ -81,17 +82,13 @@ export function ResultListScreen({
     body = emptyList;
   } else if (error) {
     body = <LoadError message={error} onRetry={reload} />;
-  } else if (
-    !data ||
-    counts.total === 0 ||
-    (historyOnly && counts.completed === 0 && timeRange === "ALL")
-  ) {
+  } else if (!data || counts.total === 0) {
     body = emptyList;
   } else if (shown.length === 0) {
     body = (
       <PortalEmptyState>
         {historyOnly
-          ? "Không có lượt khám đã hoàn thành trong khoảng thời gian đã chọn."
+          ? "Không có lượt khám nào trong khoảng thời gian đã chọn."
           : "Không có lượt khám nào khớp bộ lọc. Hãy đổi khoảng thời gian hoặc chọn tab khác."}
       </PortalEmptyState>
     );
@@ -112,11 +109,6 @@ export function ResultListScreen({
     <div className="min-w-0 space-y-6 sm:space-y-8">
       <PortalPageHeader
         title={historyOnly ? "Lịch sử khám bệnh" : "Kết quả khám"}
-        description={
-          historyOnly
-            ? "Xem lại các lượt khám đã hoàn thành có kết quả của bạn và người thân."
-            : "Theo dõi kết quả thăm khám và hồ sơ y tế của bạn và người thân."
-        }
       />
       {showContent && !historyOnly ? (
         <ResultSummaryCards counts={counts} />
@@ -127,14 +119,10 @@ export function ResultListScreen({
           showContent && !historyOnly ? "space-y-5 border-t pt-8" : "space-y-5"
         }
       >
-        <div>
-          <h2 className="text-xl font-semibold" id="result-list-heading">
-            {historyOnly ? "Lượt khám đã hoàn thành" : "Danh sách hồ sơ khám"}
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Chọn một lượt khám để xem kết luận và thông tin chi tiết.
-          </p>
-        </div>
+        {/* Ẩn khỏi mắt, vẫn giữ làm tên vùng cho trình đọc màn hình. */}
+        <h2 className="sr-only" id="result-list-heading">
+          {historyOnly ? "Danh sách lượt khám" : "Danh sách hồ sơ khám"}
+        </h2>
         {!linked.loading && !linked.error && linked.profiles.length > 0 ? (
           <ResultFilters
             onProfileChange={changeProfile}
@@ -182,35 +170,17 @@ export function ResultListScreen({
         ) : (
           body
         )}
-        {!loading && !error && data && data.totalPages > 1 ? (
-          <nav
-            aria-label={
+        {!loading && !error && data ? (
+          <PortalPagination
+            label={
               historyOnly
                 ? "Phân trang lịch sử khám bệnh"
                 : "Phân trang kết quả khám"
             }
-            className="mt-6 flex items-center justify-between gap-3"
-          >
-            <button
-              className={publicButtonClass("secondary")}
-              disabled={page <= 0}
-              onClick={() => setPage(page - 1)}
-              type="button"
-            >
-              Trang trước
-            </button>
-            <span className="text-sm text-muted-foreground">
-              Trang {page + 1}/{data.totalPages}
-            </span>
-            <button
-              className={publicButtonClass("secondary")}
-              disabled={page + 1 >= data.totalPages}
-              onClick={() => setPage(page + 1)}
-              type="button"
-            >
-              Trang sau
-            </button>
-          </nav>
+            onPageChange={setPage}
+            page={page}
+            totalPages={data.totalPages}
+          />
         ) : null}
       </section>
     </div>

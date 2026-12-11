@@ -66,7 +66,7 @@ export function VisitProgressView({
           </Link>
         ) : (
           <p className="text-base text-muted-foreground">
-            Kết quả khám sẽ hiện ở mục Kết quả khám khi bác sĩ kết luận.
+            Kết quả khám sẽ hiện ở mục Lịch sử khám bệnh khi bác sĩ kết luận.
           </p>
         )}
       </div>

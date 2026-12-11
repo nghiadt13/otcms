@@ -12,7 +12,6 @@ export default function PatientNotificationsPage() {
   return (
     <>
       <PortalPageHeader
-        description="Thông báo về lịch khám, kết quả và thanh toán của bạn và người thân."
         title="Thông báo"
       />
       <PatientNotificationsClient />

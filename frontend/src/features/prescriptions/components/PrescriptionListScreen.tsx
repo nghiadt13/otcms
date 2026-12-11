@@ -1,5 +1,6 @@
 "use client";
 
+import { PortalPagination } from "@/components/patient/PortalPagination";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { ProfileScopeSelect } from "@/components/patient/ProfileScopeSelect";
@@ -61,10 +62,7 @@ export function PrescriptionListScreen() {
 
   return (
     <div className="space-y-6">
-      <PortalPageHeader
-        title="Đơn thuốc"
-        description="Đơn thuốc đã phát hành của bạn và người thân."
-      />
+      <PortalPageHeader title="Đơn thuốc" />
       <ProfileScopeSelect
         profiles={linked.profiles}
         value={profileId}
@@ -123,31 +121,12 @@ function ListPagination({
   totalPages: number;
   onPageChange: (page: number) => void;
 }) {
-  if (totalPages <= 1) return null;
   return (
-    <nav
-      aria-label="Phân trang"
-      className="flex items-center justify-between gap-3"
-    >
-      <Button
-        variant="outline"
-        className="h-12 px-5 text-base"
-        disabled={page <= 0}
-        onClick={() => onPageChange(page - 1)}
-      >
-        Trang trước
-      </Button>
-      <p className="text-base text-muted-foreground tabular-nums">
-        Trang {page + 1}/{totalPages}
-      </p>
-      <Button
-        variant="outline"
-        className="h-12 px-5 text-base"
-        disabled={page >= totalPages - 1}
-        onClick={() => onPageChange(page + 1)}
-      >
-        Trang sau
-      </Button>
-    </nav>
+    <PortalPagination
+      label="Phân trang"
+      onPageChange={onPageChange}
+      page={page}
+      totalPages={totalPages}
+    />
   );
 }

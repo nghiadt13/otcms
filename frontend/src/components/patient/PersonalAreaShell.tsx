@@ -3,7 +3,6 @@
 import {
   Activity,
   CalendarDays,
-  FileText,
   History,
   KeyRound,
   Pill,
@@ -51,7 +50,6 @@ const AREA_GROUPS: readonly (readonly AreaLink[])[] = [
       href: PATIENT_ROUTES.visitHistory,
       icon: History,
     },
-    { label: "Kết quả khám", href: PATIENT_ROUTES.results, icon: FileText },
     { label: "Đánh giá", href: PATIENT_ROUTES.reviews, icon: Star },
     { label: "Đơn thuốc", href: PATIENT_ROUTES.prescriptions, icon: Pill },
     { label: "Thanh toán", href: PATIENT_ROUTES.payments, icon: Receipt },
@@ -101,8 +99,11 @@ export function PersonalAreaShell({
                     pathname === link.href ||
                     (link.href !== PATIENT_ROUTES.account &&
                       pathname.startsWith(`${link.href}/`)) ||
-                    (link.href === PATIENT_ROUTES.results &&
-                      (pathname === PATIENT_ROUTES.images ||
+                    // Chi tiết kết quả và ảnh chụp cũng thuộc "Lịch sử khám bệnh".
+                    (link.href === PATIENT_ROUTES.visitHistory &&
+                      (pathname === PATIENT_ROUTES.results ||
+                        pathname.startsWith(`${PATIENT_ROUTES.results}/`) ||
+                        pathname === PATIENT_ROUTES.images ||
                         pathname.startsWith(`${PATIENT_ROUTES.images}/`)));
                   return (
                     <li key={link.href}>

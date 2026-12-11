@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { publicButtonClass } from "@/components/brand/publicButtonStyles";
+import { PortalPagination } from "@/components/patient/PortalPagination";
 import { formatCurrencyVnd } from "@/lib/format/formatCurrencyVnd";
 import { formatDateTime } from "@/lib/format/formatDate";
 import { PATIENT_ROUTES } from "@/lib/routes/patientRoutes";
@@ -72,32 +72,12 @@ export function PaymentHistoryList({
           </li>
         ))}
       </ul>
-      {history.totalPages > 1 ? (
-        <nav
-          aria-label="Phân trang lịch sử"
-          className="flex items-center justify-between gap-3"
-        >
-          <button
-            className={publicButtonClass("secondary")}
-            disabled={history.page === 0}
-            onClick={() => history.setPage(history.page - 1)}
-            type="button"
-          >
-            Trang trước
-          </button>
-          <span className="text-sm text-muted-foreground">
-            Trang {history.page + 1}/{history.totalPages}
-          </span>
-          <button
-            className={publicButtonClass("secondary")}
-            disabled={history.page + 1 >= history.totalPages}
-            onClick={() => history.setPage(history.page + 1)}
-            type="button"
-          >
-            Trang sau
-          </button>
-        </nav>
-      ) : null}
+      <PortalPagination
+        label="Phân trang lịch sử thanh toán"
+        onPageChange={history.setPage}
+        page={history.page}
+        totalPages={history.totalPages}
+      />
     </div>
   );
 }

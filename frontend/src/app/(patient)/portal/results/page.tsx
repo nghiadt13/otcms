@@ -1,15 +1,7 @@
-import { Suspense } from "react";
-import { ResultListScreen } from "@/features/medical-records/components/ResultListScreen";
+import { redirect } from "next/navigation";
+import { PATIENT_ROUTES } from "@/lib/routes/patientRoutes";
 
-export const metadata = {
-  title: "Kết quả khám | OTCMS",
-};
-
-// useSearchParams trong màn cần Suspense để trang vẫn dựng tĩnh được.
+// Danh sách "Kết quả khám" đã gộp vào Lịch sử khám bệnh; trang chi tiết /portal/results/{id} vẫn giữ.
 export default function PatientResultsPage() {
-  return (
-    <Suspense fallback={null}>
-      <ResultListScreen />
-    </Suspense>
-  );
+  redirect(PATIENT_ROUTES.visitHistory);
 }

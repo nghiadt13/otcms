@@ -305,7 +305,7 @@ function chooseNextAction(
     return {
       kind: "done",
       title: "Lượt khám đã hoàn tất",
-      detail: "Kết quả có ở mục Kết quả khám.",
+      detail: "Kết quả có ở mục Lịch sử khám bệnh.",
       number: null,
     };
   }

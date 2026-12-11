@@ -49,17 +49,22 @@ export function splitServiceName(name: string): {
   return { title: name.slice(0, index), subtitle: name.slice(index + 3) };
 }
 
-/** Ô ngày của thẻ lịch: { month: "11", day: "10", weekday: "Thứ ba" }. */
+/** Ô ngày của thẻ lịch: { year: "2026", month: "11", day: "10", weekday: "Thứ ba" }. */
 export function appointmentDateParts(startAt: string): {
+  year: string;
   month: string;
   day: string;
   weekday: string;
 } {
   const date = dateOfStart(startAt);
   return {
+    year: date.slice(0, 4),
     month: String(Number(date.slice(5, 7))),
     day: String(Number(date.slice(8, 10))),
-    weekday: longWeekdayLabel(date),
+    // Viết hoa từng chữ ("Thứ Tư") cho khớp ô ngày của thẻ lịch sử khám.
+    weekday: longWeekdayLabel(date).replace(/(^|\s)\S/g, (c) =>
+      c.toUpperCase(),
+    ),
   };
 }
 

@@ -34,14 +34,15 @@ describe("ProfileScopeSelect", () => {
         value={undefined}
       />,
     );
-    const select = screen.getByLabelText("Người khám");
-    expect(select).toHaveValue("");
-    expect(screen.getByRole("option", { name: "Tất cả" })).toBeInTheDocument();
     expect(
-      screen.getByRole("option", { name: "Nguyễn Thị Lan · Cha/Mẹ" }),
+      screen.getByRole("radiogroup", { name: "Người khám" }),
+    ).toBeVisible();
+    expect(screen.getByRole("radio", { name: "Tất cả" })).toBeChecked();
+    expect(
+      screen.getByRole("radio", { name: "Nguyễn Thị Lan Cha/Mẹ" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("option", { name: "Nguyễn Văn An · Bản thân" }),
+      screen.getByRole("radio", { name: "Nguyễn Văn An Bản thân" }),
     ).toBeInTheDocument();
   });
 
@@ -54,12 +55,14 @@ describe("ProfileScopeSelect", () => {
         value={SELF.id}
       />,
     );
-    const select = screen.getByLabelText("Người khám");
+    expect(screen.getByRole("radio", { name: /Nguyễn Văn An/ })).toBeChecked();
 
-    await userEvent.selectOptions(select, PARENT.id);
+    await userEvent.click(
+      screen.getByRole("radio", { name: /Nguyễn Thị Lan/ }),
+    );
     expect(onChange).toHaveBeenLastCalledWith(PARENT.id);
 
-    await userEvent.selectOptions(select, "");
+    await userEvent.click(screen.getByRole("radio", { name: "Tất cả" }));
     expect(onChange).toHaveBeenLastCalledWith(undefined);
   });
 
@@ -71,7 +74,9 @@ describe("ProfileScopeSelect", () => {
         value={undefined}
       />,
     );
-    expect(screen.queryByLabelText("Người khám")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("radiogroup", { name: "Người khám" }),
+    ).not.toBeInTheDocument();
 
     rerender(
       <ProfileScopeSelect
@@ -80,7 +85,9 @@ describe("ProfileScopeSelect", () => {
         value={undefined}
       />,
     );
-    expect(screen.queryByLabelText("Người khám")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("radiogroup", { name: "Người khám" }),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -100,7 +107,7 @@ describe("ProfileScopeSelect với kho hồ sơ giả", () => {
   it("đổi kho thì danh sách lựa chọn cập nhật ngay", async () => {
     render(<ScopeWithStore />);
     expect(
-      await screen.findByRole("option", { name: "Nguyễn Thị Lan · Cha/Mẹ" }),
+      await screen.findByRole("radio", { name: "Nguyễn Thị Lan Cha/Mẹ" }),
     ).toBeInTheDocument();
 
     act(() =>
@@ -108,12 +115,14 @@ describe("ProfileScopeSelect với kho hồ sơ giả", () => {
     );
 
     expect(
-      await screen.findByRole("option", { name: "Trần Thị Mai · Vợ/Chồng" }),
+      await screen.findByRole("radio", { name: "Trần Thị Mai Vợ/Chồng" }),
     ).toBeInTheDocument();
 
     act(() => replaceLinkedProfilesMock(LINKED_PROFILE_VARIANTS.selfOnly));
     await waitFor(() =>
-      expect(screen.queryByLabelText("Người khám")).not.toBeInTheDocument(),
+      expect(
+        screen.queryByRole("radiogroup", { name: "Người khám" }),
+      ).not.toBeInTheDocument(),
     );
   });
 });
