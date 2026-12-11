@@ -123,11 +123,13 @@ export function IcdDiagnosisPicker({
   onChange,
   error,
   disabled,
+  onCatalogLoaded,
 }: {
   value: readonly Diagnosis[];
   onChange: (next: Diagnosis[]) => void;
   error?: string;
   disabled?: boolean;
+  onCatalogLoaded?: (entries: IcdEntry[]) => void;
 }) {
   const [entries, setEntries] = useState<IcdEntry[]>([]);
   const [catalogError, setCatalogError] = useState(false);
@@ -136,12 +138,16 @@ export function IcdDiagnosisPicker({
     apiRequest<IcdEntry[]>("/api/v1/clinical/icd10-codes", {
       signal: controller.signal,
     })
-      .then(setEntries)
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setEntries(result);
+        onCatalogLoaded?.(result);
+      })
       .catch(() => {
         if (!controller.signal.aborted) setCatalogError(true);
       });
     return () => controller.abort();
-  }, []);
+  }, [onCatalogLoaded]);
   const icdLabel = (code: string) => {
     const entry = entries.find((item) => item.code === code.toUpperCase());
     return entry ? `${entry.code} · ${entry.name}` : code.toUpperCase();

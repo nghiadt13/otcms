@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,12 +38,15 @@ const COLUMNS: Array<{
   { key: "usage", label: "Cách dùng", width: "sm:col-span-3" },
 ];
 
+export type PrescriptionSummary = { count: number; unsaved: boolean };
+
 export function PrescriptionForm({
   visitId,
   initial,
   available,
   locked,
   onSaved,
+  onSummaryChange,
 }: {
   visitId: string;
   initial: Prescription | null;
@@ -51,6 +54,7 @@ export function PrescriptionForm({
   available: boolean;
   locked: boolean;
   onSaved: () => void;
+  onSummaryChange?: (summary: PrescriptionSummary) => void;
 }) {
   const [lines, setLines] = useState<PrescriptionLine[]>(
     initial?.lines.length ? initial.lines : [NEW_LINE],
@@ -63,6 +67,20 @@ export function PrescriptionForm({
   const filled = lines.filter((line) =>
     Object.values(line).some((value) => value.trim()),
   );
+
+  const count = filled.length;
+  const savedLines = current?.lines ?? [];
+  const unsaved =
+    count !== savedLines.length ||
+    filled.some((line, index) =>
+      COLUMNS.some(
+        ({ key }) => line[key].trim() !== savedLines[index][key].trim(),
+      ),
+    );
+
+  useEffect(() => {
+    onSummaryChange?.({ count, unsaved });
+  }, [onSummaryChange, count, unsaved]);
 
   const patch = (index: number, key: keyof PrescriptionLine, value: string) =>
     setLines((current) =>

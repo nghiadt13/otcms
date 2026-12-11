@@ -57,6 +57,7 @@ export function VisitWorkspaceProvider({
       (signal) => getDoctorExamApi().getVisitContext(visitId, signal),
       [visitId],
     ),
+    { keepDataOnRefresh: true },
   );
   const [calledVisitId, setCalledVisitId] = useState<string | null>(null);
   useEffect(() => {
@@ -161,7 +162,7 @@ export function useVisitWorkspace(): VisitWorkspaceValue {
 export function VisitWorkspaceContent({ children }: { children: ReactNode }) {
   const { visitId, context, loading, error, refresh } = useVisitWorkspace();
   const demo = useDoctorDemoMode();
-  if (loading || error || !context)
+  if (error || !context)
     return <DoctorLoadState loading={loading} error={error} retry={refresh} />;
   if (!demo && context.status === "COMPLETED")
     return <ResultSheetPanel visitId={visitId} />;

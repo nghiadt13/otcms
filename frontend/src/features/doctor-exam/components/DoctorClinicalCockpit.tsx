@@ -61,7 +61,9 @@ export function DoctorClinicalCockpit() {
               onClick={() => jumpTo(section.id)}
               className={cn(
                 "inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors motion-reduce:transition-none",
-                "mobileOnly" in section && section.mobileOnly ? "lg:hidden" : "",
+                "mobileOnly" in section && section.mobileOnly
+                  ? "lg:hidden"
+                  : "",
                 isActive
                   ? "bg-secondary text-primary"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -76,29 +78,9 @@ export function DoctorClinicalCockpit() {
 
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
         <div className="min-w-0 space-y-8 lg:col-span-8">
-          <section
-            id="examination"
-            aria-label="Khám lâm sàng"
-            className="scroll-mt-20"
-          >
-            <ExaminationScreen embedded />
-          </section>
-
-          <section
-            id="paraclinical"
-            aria-label="Cận lâm sàng"
-            className="scroll-mt-20 border-t pt-6"
-          >
-            <ParaclinicalScreen embedded />
-          </section>
-
-          <section
-            id="treatment"
-            aria-label="Điều trị và đơn thuốc"
-            className="scroll-mt-20 border-t pt-6"
-          >
-            <TreatmentScreen embedded />
-          </section>
+          <ExaminationScreen embedded />
+          <ParaclinicalScreen embedded />
+          <TreatmentScreen />
         </div>
 
         <aside
@@ -110,13 +92,7 @@ export function DoctorClinicalCockpit() {
             ordersRevision={ordersRevision}
             anchorHref="#paraclinical"
           />
-          <section
-            id="closing"
-            aria-label="Hoàn tất lượt khám"
-            className="scroll-mt-20"
-          >
-            <ClosingScreen embedded />
-          </section>
+          <ClosingScreen />
         </aside>
       </div>
     </div>
