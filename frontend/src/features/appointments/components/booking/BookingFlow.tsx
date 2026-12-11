@@ -206,10 +206,7 @@ export function BookingFlow(props: BookingFlowProps) {
       return;
     if (
       action.type === "selectTime" &&
-      !dayTimes.some(
-        (time) =>
-          time.startAt === action.startAt,
-      )
+      !dayTimes.some((time) => time.startAt === action.startAt)
     )
       return;
     if (action.type !== "selectPatient") pendingSlotRef.current = null;

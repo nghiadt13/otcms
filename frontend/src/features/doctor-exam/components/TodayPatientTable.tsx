@@ -49,7 +49,9 @@ function PatientRow({
   // UC32: bệnh nhân quay lại đọc kết quả mở thẳng mục cận lâm sàng.
   const section = isResultReview ? "paraclinical" : undefined;
   return (
-    <TableRow className={highlightRow ? "bg-primary/5 hover:bg-primary/10" : undefined}>
+    <TableRow
+      className={highlightRow ? "bg-primary/5 hover:bg-primary/10" : undefined}
+    >
       <TableCell className="w-[5%] whitespace-nowrap tabular-nums">
         <span>{patient.queueNumber ?? "—"}</span>
       </TableCell>

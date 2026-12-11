@@ -123,8 +123,12 @@ function PastVisits({ visitId }: { visitId: string }) {
                   <span className="text-base font-semibold tabular-nums">
                     {formatDate(visit.visitDate)}
                   </span>
-                  <StatusBadge tone={visit.status === "INCOMPLETE" ? "warning" : "success"}>
-                    {visit.status === "INCOMPLETE" ? "Chưa hoàn tất" : "Đã hoàn tất"}
+                  <StatusBadge
+                    tone={visit.status === "INCOMPLETE" ? "warning" : "success"}
+                  >
+                    {visit.status === "INCOMPLETE"
+                      ? "Chưa hoàn tất"
+                      : "Đã hoàn tất"}
                   </StatusBadge>
                 </div>
                 <p className="text-sm text-muted-foreground">
@@ -191,8 +195,13 @@ function PastVisits({ visitId }: { visitId: string }) {
                                   ? line.slice(separator + 1).trim()
                                   : line;
                               const study = visit.imagingStudies?.find(
-                                (item) => [item.imagingType?.trim(), item.findingsText?.trim()]
-                                  .filter(Boolean).join(": ") === line,
+                                (item) =>
+                                  [
+                                    item.imagingType?.trim(),
+                                    item.findingsText?.trim(),
+                                  ]
+                                    .filter(Boolean)
+                                    .join(": ") === line,
                               );
                               return (
                                 <li
@@ -207,7 +216,9 @@ function PastVisits({ visitId }: { visitId: string }) {
                                   </p>
                                   {study?.studyRef ? (
                                     <div className="overflow-hidden rounded-md border bg-muted/20">
-                                      <DoctorImagingViewer studyRef={study.studyRef} />
+                                      <DoctorImagingViewer
+                                        studyRef={study.studyRef}
+                                      />
                                     </div>
                                   ) : (
                                     <p className="text-sm text-muted-foreground">
@@ -321,12 +332,17 @@ function PastVisits({ visitId }: { visitId: string }) {
                           <h3 className="text-sm font-semibold">Đơn thuốc</h3>
                           <ul className="divide-y rounded-md border">
                             {visit.prescriptionItems.map((item, index) => (
-                              <li key={`${item.medicine}-${index}`} className="space-y-1 px-3 py-3 text-sm">
+                              <li
+                                key={`${item.medicine}-${index}`}
+                                className="space-y-1 px-3 py-3 text-sm"
+                              >
                                 <p className="font-medium">{item.medicine}</p>
                                 <p className="text-muted-foreground">
                                   {item.dose} · {item.frequency}
                                 </p>
-                                <p className="whitespace-pre-wrap leading-6">{item.usage}</p>
+                                <p className="whitespace-pre-wrap leading-6">
+                                  {item.usage}
+                                </p>
                               </li>
                             ))}
                           </ul>

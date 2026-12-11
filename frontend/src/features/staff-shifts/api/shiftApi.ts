@@ -492,14 +492,24 @@ export const updateShift: typeof liveUpdateShift = (...args) =>
   callShift(() => liveUpdateShift(...args));
 export const deleteShift: typeof liveDeleteShift = (...args) =>
   callShift(() => liveDeleteShift(...args));
-export function cancelDutySlot(shiftId: string, startsAt: string, endsAt: string) {
-  return callShift(() => apiRequest<void>(`${staffShiftsPath}/${shiftId}/slots/cancel`, {
-    method: "POST",
-    body: JSON.stringify({ startsAt, endsAt }),
-  }));
+export function cancelDutySlot(
+  shiftId: string,
+  startsAt: string,
+  endsAt: string,
+) {
+  return callShift(() =>
+    apiRequest<void>(`${staffShiftsPath}/${shiftId}/slots/cancel`, {
+      method: "POST",
+      body: JSON.stringify({ startsAt, endsAt }),
+    }),
+  );
 }
 export function restoreDutySlot(shiftId: string) {
-  return callShift(() => apiRequest<void>(`${staffShiftsPath}/${shiftId}/slots/restore`, { method: "POST" }));
+  return callShift(() =>
+    apiRequest<void>(`${staffShiftsPath}/${shiftId}/slots/restore`, {
+      method: "POST",
+    }),
+  );
 }
 export function reassignDutySlot(
   shiftId: string,
@@ -507,10 +517,12 @@ export function reassignDutySlot(
   endsAt: string,
   targetStaffId: string,
 ) {
-  return callShift(() => apiRequest<void>(`${staffShiftsPath}/${shiftId}/slots/reassign`, {
-    method: "POST",
-    body: JSON.stringify({ startsAt, endsAt, targetStaffId }),
-  }));
+  return callShift(() =>
+    apiRequest<void>(`${staffShiftsPath}/${shiftId}/slots/reassign`, {
+      method: "POST",
+      body: JSON.stringify({ startsAt, endsAt, targetStaffId }),
+    }),
+  );
 }
 export type DutySlotReassignmentPreview = {
   canConfirm: boolean;
@@ -530,11 +542,16 @@ export function previewDutySlotReassignment(
   targetStaffId: string,
   signal?: AbortSignal,
 ) {
-  return callShift(() => apiRequest<DutySlotReassignmentPreview>(`${staffShiftsPath}/${shiftId}/slots/reassign-preview`, {
-    method: "POST",
-    body: JSON.stringify({ startsAt, endsAt, targetStaffId }),
-    signal,
-  }));
+  return callShift(() =>
+    apiRequest<DutySlotReassignmentPreview>(
+      `${staffShiftsPath}/${shiftId}/slots/reassign-preview`,
+      {
+        method: "POST",
+        body: JSON.stringify({ startsAt, endsAt, targetStaffId }),
+        signal,
+      },
+    ),
+  );
 }
 export const listAffectedAppointments: typeof liveListAffectedAppointments = (
   ...args

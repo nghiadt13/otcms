@@ -11,7 +11,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { formatDateTime, formatTime, todayIsoDate } from "@/lib/format/formatDate";
+import {
+  formatDateTime,
+  formatTime,
+  todayIsoDate,
+} from "@/lib/format/formatDate";
 import { messageFromError } from "@/lib/messages/appMessages";
 import { notifyError, notifySuccess } from "@/lib/messages/notify";
 import { cn } from "@/lib/utils";
@@ -131,12 +135,14 @@ export function RescheduleAppointmentDialog({
     return () => controller.abort();
   }, [open, date, invalidDate, loadSlots, currentDoctorId]);
 
-  const activeDoctor = doctorGroups.find((d) => d.doctorId === selectedDoctorId) ?? null;
+  const activeDoctor =
+    doctorGroups.find((d) => d.doctorId === selectedDoctorId) ?? null;
   const selectedSlot =
     activeDoctor?.slots.find((s) => s.startTime === selectedStartTime) ?? null;
 
   async function submit() {
-    if (!selectedSlot || invalidDate || (requireReason && !reason.trim())) return;
+    if (!selectedSlot || invalidDate || (requireReason && !reason.trim()))
+      return;
     setPending(true);
     try {
       await onConfirm(selectedSlot, reason.trim());
@@ -198,7 +204,9 @@ export function RescheduleAppointmentDialog({
               {error}
             </p>
           ) : !slots ? (
-            <p className="text-sm text-muted-foreground">Đang tải lịch trống...</p>
+            <p className="text-sm text-muted-foreground">
+              Đang tải lịch trống...
+            </p>
           ) : doctorGroups.length === 0 ? (
             <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
               Không có giờ trống trong ngày này. Vui lòng chọn ngày khác.
@@ -246,7 +254,9 @@ export function RescheduleAppointmentDialog({
                                 key={slot.startTime}
                                 type="button"
                                 aria-pressed={active}
-                                onClick={() => setSelectedStartTime(slot.startTime)}
+                                onClick={() =>
+                                  setSelectedStartTime(slot.startTime)
+                                }
                                 className={cn(
                                   "min-h-11 rounded-lg border px-3 py-2 text-sm font-medium tabular-nums transition-colors",
                                   active

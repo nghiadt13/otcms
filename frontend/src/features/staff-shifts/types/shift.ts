@@ -34,12 +34,7 @@ export interface Shift {
 }
 
 export type DoctorShiftSlotStatus =
-  | "AVAILABLE"
-  | "BOOKED"
-  | "RESERVED"
-  | "BLOCKED"
-  | "PAST"
-  | "UNPUBLISHED";
+  "AVAILABLE" | "BOOKED" | "RESERVED" | "BLOCKED" | "PAST" | "UNPUBLISHED";
 
 export interface DoctorShiftSlots {
   shiftId: string;
@@ -54,7 +49,11 @@ export interface DoctorShiftSlots {
     past: number;
     unpublished: number;
   };
-  slots: { startTime: string; endTime: string; status: DoctorShiftSlotStatus }[];
+  slots: {
+    startTime: string;
+    endTime: string;
+    status: DoctorShiftSlotStatus;
+  }[];
 }
 
 export interface ShiftListQuery {

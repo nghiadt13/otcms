@@ -10,6 +10,7 @@ import { queueAheadText } from "./visitPresentation";
 
 const WAIT_HINT = {
   EXAM: "Bạn đang xếp hàng chờ bác sĩ khám.",
+  RESULT_REVIEW: "Bạn đang xếp hàng chờ bác sĩ đọc kết quả.",
   SERVICE: "Bạn đang xếp hàng chờ làm chỉ định tại phòng này.",
   NONE: "Bạn đang xếp hàng chờ.",
 } as const;

@@ -18,7 +18,11 @@ export default function PatientRootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="vi" className={cn("font-sans", appFont.variable)} suppressHydrationWarning>
+    <html
+      lang="vi"
+      className={cn("font-sans", appFont.variable)}
+      suppressHydrationWarning
+    >
       <body>{children}</body>
     </html>
   );

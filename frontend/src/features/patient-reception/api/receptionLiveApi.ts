@@ -456,10 +456,9 @@ export function listClinicalOrderingRounds(
     items: ClinicalOrderingRound[];
     hasMore: boolean;
     counts?: ClinicalRoundVisitCounts | null;
-  }>(
-    `/api/v1/reception/clinical-ordering-rounds?page=${page}&size=${size}`,
-    { signal },
-  );
+  }>(`/api/v1/reception/clinical-ordering-rounds?page=${page}&size=${size}`, {
+    signal,
+  });
 }
 export type ImagingQueueRoom = {
   roomId: string;

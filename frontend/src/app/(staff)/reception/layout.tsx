@@ -11,7 +11,9 @@ import { formatAppMessage } from "@/lib/messages/appMessages";
 
 function ReceptionAuthGate({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const [state, setState] = useState<"checking" | "ready" | "error">("checking");
+  const [state, setState] = useState<"checking" | "ready" | "error">(
+    "checking",
+  );
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -64,11 +66,7 @@ function ReceptionAuthGate({ children }: { children: ReactNode }) {
 
 // Cổng production theo từng màn nằm ở ReceptionScreen (isReceptionSectionAvailable): màn đã nối BE
 // mở được không cần NEXT_PUBLIC_RECEPTION_DEMO. Toaster nằm ở đây vì khu lễ tân chưa có Toaster riêng.
-export default function ReceptionLayout({
-  children,
-}: {
-  children: ReactNode;
-}) {
+export default function ReceptionLayout({ children }: { children: ReactNode }) {
   return (
     <>
       <ReceptionAuthGate>

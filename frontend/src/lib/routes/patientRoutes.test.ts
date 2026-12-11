@@ -44,7 +44,10 @@ describe("PATIENT_ROUTES", () => {
   });
 
   it("mọi đường dẫn nằm trong /portal", () => {
-    for (const value of Object.values(PATIENT_ROUTES)) {
+    const { visitGuide, ...routes } = PATIENT_ROUTES;
+    expect(visitGuide(true)).toBe("/portal/visit-guide?type=prepaid");
+    expect(visitGuide(false)).toBe("/portal/visit-guide?type=postpaid");
+    for (const value of Object.values(routes)) {
       const path = typeof value === "function" ? value("sample") : value;
       expect(path.startsWith("/portal")).toBe(true);
     }

@@ -9,6 +9,7 @@ import type {
   LabResultAssessment,
   OrderDraftItem,
   ParaclinicalOrder,
+  ServiceKind,
 } from "../types/doctorExam";
 
 // Clinical ServiceOrders persist before payment/dispatch; Diagnostic supplies subsequent work state.
@@ -136,7 +137,7 @@ type ClinicalOrderDto = {
   orderingRoundId?: string;
   serviceId: string;
   serviceName: string;
-  serviceType?: "IMAGING" | "LABORATORY";
+  serviceType?: ServiceKind;
   clinicalReason: string;
   bodyArea: string | null;
   priceSnapshot: number;
@@ -254,7 +255,10 @@ export async function submitOrders(
 ): Promise<ParaclinicalOrder[]> {
   if (patientConsentConfirmed !== true)
     throw new ApiError(400, { code: "MSG-39" });
-  const kinds = new Map(catalog.map((service) => [service.id, service.kind]));
+  const kinds = new Map<string, ServiceKind>();
+  for (const { id, kind } of catalog) {
+    if (kind !== "EXAMINATION") kinds.set(id, kind);
+  }
   const selectedKinds = new Set(items.map((item) => kinds.get(item.serviceId)));
   if (!items.length || selectedKinds.has(undefined))
     throw new ApiError(400, { code: "MSG-39" });

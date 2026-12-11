@@ -110,10 +110,12 @@ async function reviewAndBook(user: ReturnType<typeof userEvent.setup>) {
 
 describe("Patient booking availability", () => {
   it("hiển thị giờ từ mọi ca trong ngày và gửi đúng ca của giờ đã chọn", async () => {
-    fetchSlots = async () => ({ slots: [
-      { ...doctorA, startTime: "2026-10-27T01:00:00Z", shiftId: "morning" },
-      { ...doctorA, startTime: "2026-10-27T06:30:00Z", shiftId: "afternoon" },
-    ] });
+    fetchSlots = async () => ({
+      slots: [
+        { ...doctorA, startTime: "2026-10-27T01:00:00Z", shiftId: "morning" },
+        { ...doctorA, startTime: "2026-10-27T06:30:00Z", shiftId: "afternoon" },
+      ],
+    });
     const { user } = await startBooking();
     await user.click(await screen.findByRole("radio", { name: "Bác sĩ Hà" }));
     expect(time("08:00")).toBeEnabled();
@@ -121,7 +123,9 @@ describe("Patient booking availability", () => {
     expect(screen.queryByText("Chọn ca làm việc")).toBeNull();
     await user.click(time("13:30"));
     await reviewAndBook(user);
-    expect(book).toHaveBeenCalledWith(expect.objectContaining({ shiftId: "afternoon" }));
+    expect(book).toHaveBeenCalledWith(
+      expect.objectContaining({ shiftId: "afternoon" }),
+    );
   });
 
   it("chọn bác sĩ trước ngày và giờ, chỉ thấy giờ của bác sĩ đó", async () => {

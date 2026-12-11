@@ -19,19 +19,33 @@ type HistoryPage = {
     status: string;
     examination: { diagnoses: Diagnosis[] } | null;
     advice: Partial<AdviceInput> | null;
-    prescription: { id: string; issuedAt: string; items?: Array<{
-      medicine: string; dose: string; frequency: string; usage: string;
-    }> } | null;
+    prescription: {
+      id: string;
+      issuedAt: string;
+      items?: Array<{
+        medicine: string;
+        dose: string;
+        frequency: string;
+        usage: string;
+      }>;
+    } | null;
     documents: unknown[];
     imagingResults: Array<{
       imagingType: string | null;
       findingsText: string | null;
       studyRef?: string | null;
     }>;
-    laboratoryResults?: Array<{ serviceName: string; values: Array<{
-      indicator: string; value: string; unit: string | null; referenceRange: string | null;
-      comment: string | null; abnormal: boolean | null;
-    }> }>;
+    laboratoryResults?: Array<{
+      serviceName: string;
+      values: Array<{
+        indicator: string;
+        value: string;
+        unit: string | null;
+        referenceRange: string | null;
+        comment: string | null;
+        abnormal: boolean | null;
+      }>;
+    }>;
   }>;
 };
 type TextAdviceKey =
@@ -70,10 +84,11 @@ export async function listPastVisits(
     primaryDiagnosis:
       item.examination?.diagnoses.find((d) => d.type === "PRIMARY")?.code ??
       null,
-    advice: adviceFields
-      .map(([field]) => item.advice?.[field]?.trim())
-      .filter(Boolean)
-      .join(" · ") || null,
+    advice:
+      adviceFields
+        .map(([field]) => item.advice?.[field]?.trim())
+        .filter(Boolean)
+        .join(" · ") || null,
     adviceSections: adviceFields
       .map(([field, label]) => ({
         label,
@@ -95,9 +110,19 @@ export async function listPastVisits(
       studyRef: result.studyRef ?? null,
     })),
     laboratory: (item.laboratoryResults ?? []).flatMap((result) =>
-      result.values.map((value) => [result.serviceName, value.indicator, value.value,
-        value.unit, value.referenceRange ? `Tham chiếu: ${value.referenceRange}` : null,
-        value.abnormal === true ? "Bất thường" : null, value.comment].filter(Boolean).join(" · ")),
+      result.values.map((value) =>
+        [
+          result.serviceName,
+          value.indicator,
+          value.value,
+          value.unit,
+          value.referenceRange ? `Tham chiếu: ${value.referenceRange}` : null,
+          value.abnormal === true ? "Bất thường" : null,
+          value.comment,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      ),
     ),
     ...(item.laboratoryResults?.length
       ? {
@@ -127,7 +152,8 @@ export async function listPastVisitsPage(
     size: String(query.size),
   });
   if (query.date) params.set("date", query.date);
-  const path = `/api/v1/visits/${encodeURIComponent(currentVisitId)}/past-medical-records?${params}` as const;
+  const path =
+    `/api/v1/visits/${encodeURIComponent(currentVisitId)}/past-medical-records?${params}` as const;
   const response = await apiRequest<HistoryPage>(path, { signal });
   return {
     items: mapVisits(response.items),
@@ -145,10 +171,11 @@ function mapVisits(items: HistoryPage["items"]): PastVisit[] {
     primaryDiagnosis:
       item.examination?.diagnoses.find((d) => d.type === "PRIMARY")?.code ??
       null,
-    advice: adviceFields
-      .map(([field]) => item.advice?.[field]?.trim())
-      .filter(Boolean)
-      .join(" · ") || null,
+    advice:
+      adviceFields
+        .map(([field]) => item.advice?.[field]?.trim())
+        .filter(Boolean)
+        .join(" · ") || null,
     adviceSections: adviceFields
       .map(([field, label]) => ({
         label,
@@ -170,9 +197,19 @@ function mapVisits(items: HistoryPage["items"]): PastVisit[] {
       studyRef: result.studyRef ?? null,
     })),
     laboratory: (item.laboratoryResults ?? []).flatMap((result) =>
-      result.values.map((value) => [result.serviceName, value.indicator, value.value,
-        value.unit, value.referenceRange ? `Tham chiếu: ${value.referenceRange}` : null,
-        value.abnormal === true ? "Bất thường" : null, value.comment].filter(Boolean).join(" · ")),
+      result.values.map((value) =>
+        [
+          result.serviceName,
+          value.indicator,
+          value.value,
+          value.unit,
+          value.referenceRange ? `Tham chiếu: ${value.referenceRange}` : null,
+          value.abnormal === true ? "Bất thường" : null,
+          value.comment,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      ),
     ),
     ...(item.laboratoryResults?.length
       ? {

@@ -40,9 +40,15 @@ it("lọc loại hóa đơn và gửi bộ lọc đến API", async () => {
   });
   render(<PaymentHistoryManagement />);
   await screen.findByText("INV-1");
-  expect(screen.queryByRole("option", { name: "Phí lượt khám" })).not.toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText("Loại hóa đơn"), { target: { value: "EXAM_FEE" } });
-  await waitFor(() => expect(request.mock.calls.at(-1)?.[0]).toContain("sourceType=EXAM_FEE"));
+  expect(
+    screen.queryByRole("option", { name: "Phí lượt khám" }),
+  ).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Loại hóa đơn"), {
+    target: { value: "EXAM_FEE" },
+  });
+  await waitFor(() =>
+    expect(request.mock.calls.at(-1)?.[0]).toContain("sourceType=EXAM_FEE"),
+  );
   fireEvent.change(screen.getByLabelText("Loại hóa đơn"), {
     target: { value: "CLINICAL_ROUND" },
   });

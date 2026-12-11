@@ -15,9 +15,7 @@ export function PatientChangePasswordPage() {
 
   return (
     <>
-      <PortalPageHeader
-        title="Đổi mật khẩu"
-      />
+      <PortalPageHeader title="Đổi mật khẩu" />
       <ChangePasswordForm
         large
         mode="voluntary"

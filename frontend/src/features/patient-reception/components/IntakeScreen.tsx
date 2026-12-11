@@ -304,15 +304,13 @@ export function IntakeScreen() {
         appointment,
       };
     }),
-    ...cashClinicalVisits.map(
-      (clinical): UnifiedCounterItem => ({
-        kind: "CASH_CLINICAL_ORDER",
-        targetId: clinical.visitId,
-        hasActiveQueueTime: true,
-        queuedAtMs: clinical.queuedAtMs,
-        clinical,
-      }),
-    ),
+    ...cashClinicalVisits.map((clinical): UnifiedCounterItem => ({
+      kind: "CASH_CLINICAL_ORDER",
+      targetId: clinical.visitId,
+      hasActiveQueueTime: true,
+      queuedAtMs: clinical.queuedAtMs,
+      clinical,
+    })),
   ].sort((a, b) => {
     if (a.hasActiveQueueTime !== b.hasActiveQueueTime) {
       return a.hasActiveQueueTime ? -1 : 1;
@@ -328,9 +326,7 @@ export function IntakeScreen() {
     !normalizedSearch ||
     values
       .filter((value): value is string => Boolean(value))
-      .some((value) =>
-        value.toLocaleLowerCase().includes(normalizedSearch),
-      );
+      .some((value) => value.toLocaleLowerCase().includes(normalizedSearch));
 
   const visibleQueue = unifiedQueue
     .map((entry, index) => ({ entry, queueNumber: index + 1 }))
@@ -451,8 +447,7 @@ export function IntakeScreen() {
       const result = await claimReceptionAppointment(appointment.id);
       if (!result.claimed) {
         setClaimNotice(
-          result.conflictMessage ??
-            "Hồ sơ đang được xử lý tại một quầy khác.",
+          result.conflictMessage ?? "Hồ sơ đang được xử lý tại một quầy khác.",
         );
         void reload();
         return;
@@ -484,8 +479,7 @@ export function IntakeScreen() {
       const result = await claimReceptionAppointment(clinical.visitId);
       if (!result.claimed) {
         setClaimNotice(
-          result.conflictMessage ??
-            "Hồ sơ đang được xử lý tại một quầy khác.",
+          result.conflictMessage ?? "Hồ sơ đang được xử lý tại một quầy khác.",
         );
         void reload();
         return;

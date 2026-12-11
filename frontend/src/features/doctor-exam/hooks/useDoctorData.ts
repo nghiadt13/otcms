@@ -143,7 +143,11 @@ export function usePatientAppointments(
   return useAdminRemoteData(
     useCallback(
       (signal) =>
-        getDoctorExamApi().listPatientAppointments(patientProfileId, query, signal),
+        getDoctorExamApi().listPatientAppointments(
+          patientProfileId,
+          query,
+          signal,
+        ),
       [patientProfileId, query.page, query.size, query.date, query.status],
     ),
   );

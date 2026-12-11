@@ -45,7 +45,8 @@ export function TreatmentScreen({
             3. Điều trị & Đơn thuốc điện tử
           </h2>
           <p className="text-xs text-muted-foreground">
-            Lời dặn sau khám, mốc tái khám dự kiến và kê đơn thuốc cho bệnh nhân.
+            Lời dặn sau khám, mốc tái khám dự kiến và kê đơn thuốc cho bệnh
+            nhân.
           </p>
         </div>
       ) : (

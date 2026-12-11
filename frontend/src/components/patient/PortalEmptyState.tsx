@@ -25,7 +25,12 @@ export function PortalEmptyState({
 }) {
   if (!Icon || !title) {
     return (
-      <div className={cn("rounded-lg border bg-card px-6 py-10 text-center", className)}>
+      <div
+        className={cn(
+          "rounded-lg border bg-card px-6 py-10 text-center",
+          className,
+        )}
+      >
         <p className="text-base">{children}</p>
         {action ? (
           <div className="mt-6 flex justify-center">{action}</div>

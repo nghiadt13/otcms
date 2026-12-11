@@ -61,7 +61,9 @@ export function DoctorClinicalCockpit() {
               onClick={() => jumpTo(section.id)}
               className={cn(
                 "inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors motion-reduce:transition-none",
-                "mobileOnly" in section && section.mobileOnly ? "lg:hidden" : "",
+                "mobileOnly" in section && section.mobileOnly
+                  ? "lg:hidden"
+                  : "",
                 isActive
                   ? "bg-secondary text-primary"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",

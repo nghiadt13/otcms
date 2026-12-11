@@ -25,7 +25,8 @@ export function MyAccountProfile() {
   const [passwordOpen, setPasswordOpen] = useState(false);
 
   const canChangePassword = account?.allowedActions.includes("changePassword");
-  const isReceptionist = account?.kind === "STAFF" && account.role === "RECEPTIONIST";
+  const isReceptionist =
+    account?.kind === "STAFF" && account.role === "RECEPTIONIST";
 
   return (
     <div className="max-w-5xl">
@@ -58,7 +59,13 @@ export function MyAccountProfile() {
       {account ? (
         <div className="grid gap-6">
           {account.kind === "STAFF" ? (
-            <div className={isReceptionist ? "grid gap-6" : "grid gap-6 md:grid-cols-2 md:items-start"}>
+            <div
+              className={
+                isReceptionist
+                  ? "grid gap-6"
+                  : "grid gap-6 md:grid-cols-2 md:items-start"
+              }
+            >
               <section
                 aria-label="Tổng quan hồ sơ"
                 className="space-y-5 rounded-xl border bg-card p-5 sm:p-6"
@@ -78,7 +85,10 @@ export function MyAccountProfile() {
                     </div>
                     {account.username ? (
                       <p className="text-sm text-muted-foreground">
-                        Tên đăng nhập: <span className="font-medium text-foreground">{account.username}</span>
+                        Tên đăng nhập:{" "}
+                        <span className="font-medium text-foreground">
+                          {account.username}
+                        </span>
                       </p>
                     ) : null}
                   </div>
@@ -88,14 +98,21 @@ export function MyAccountProfile() {
                 </div>
               </section>
 
-              <div className={isReceptionist ? "grid gap-6 md:grid-cols-2" : "grid gap-6"}>
+              <div
+                className={
+                  isReceptionist ? "grid gap-6 md:grid-cols-2" : "grid gap-6"
+                }
+              >
                 {isReceptionist ? <ReceptionProfile /> : null}
                 <section
                   aria-labelledby="account-summary-heading"
                   className="flex flex-col rounded-xl border bg-card p-5 sm:p-6"
                 >
                   <div className="flex items-start gap-2.5">
-                    <ShieldCheck className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+                    <ShieldCheck
+                      className="mt-0.5 size-5 shrink-0 text-primary"
+                      aria-hidden="true"
+                    />
                     <div>
                       <h2
                         id="account-summary-heading"
@@ -117,7 +134,9 @@ export function MyAccountProfile() {
                         {
                           label: "Trạng thái",
                           value: (
-                            <StatusBadge tone={STATUS_VIEW[account.status].tone}>
+                            <StatusBadge
+                              tone={STATUS_VIEW[account.status].tone}
+                            >
                               {STATUS_VIEW[account.status].label}
                             </StatusBadge>
                           ),
