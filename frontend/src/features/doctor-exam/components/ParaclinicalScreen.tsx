@@ -2,7 +2,6 @@
 
 import { ClipboardPlus, QrCode } from "lucide-react";
 import { useState } from "react";
-import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -20,6 +19,7 @@ import { LabResultsPanel } from "./LabResultsPanel";
 import { OrderServicesSheet } from "./OrderServicesSheet";
 import { OrderTable } from "./OrderTable";
 import { isVisitClosed } from "./doctorStatus";
+import { VisitWorkflowSection } from "./VisitWorkflowSection";
 import {
   mergeWorkspaceOrders,
   useVisitWorkspace,
@@ -52,6 +52,9 @@ export function ParaclinicalScreen({
   const hasUnpaidOrders = merged.some(
     (order) => order.status === "PENDING_PAYMENT",
   );
+  const resultCount = merged.filter(
+    (order) => order.status === "RESULTS_AVAILABLE",
+  ).length;
   const focus = focused
     ? (merged.find((order) => order.id === focused.id) ?? focused)
     : null;
@@ -65,65 +68,38 @@ export function ParaclinicalScreen({
   }
 
   return (
-    <>
-      {embedded ? (
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold tracking-tight">
-              2. Chỉ định & Kết quả cận lâm sàng
-            </h2>
-            <p className="text-xs text-muted-foreground">
-              Chỉ định CĐHA / xét nghiệm, thu QR hoặc chuyển quầy tiền mặt và
-              đọc kết quả.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {!closed && hasUnpaidOrders ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPaymentDialogOpen(true)}
-              >
-                <QrCode aria-hidden />
-                Thanh toán chỉ định
-              </Button>
-            ) : null}
+    <VisitWorkflowSection
+      id="paraclinical"
+      title="Cận lâm sàng"
+      description="Chỉ định chẩn đoán hình ảnh và xét nghiệm, theo dõi trạng thái, đọc ảnh và ghi kết luận."
+      summary={
+        merged.length
+          ? [`${merged.length} chỉ định, ${resultCount} đã có kết quả`]
+          : undefined
+      }
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          {!closed && hasUnpaidOrders ? (
             <Button
-              size="sm"
-              disabled={closed || !catalog.data}
-              onClick={() => setSheetOpen(true)}
+              variant="outline"
+              size={embedded ? "sm" : undefined}
+              onClick={() => setPaymentDialogOpen(true)}
             >
-              <ClipboardPlus aria-hidden />
-              Chỉ định mới
+              <QrCode aria-hidden />
+              Thanh toán chỉ định
             </Button>
-          </div>
+          ) : null}
+          <Button
+            size={embedded ? "sm" : undefined}
+            disabled={closed || !catalog.data}
+            onClick={() => setSheetOpen(true)}
+          >
+            <ClipboardPlus aria-hidden />
+            Chỉ định mới
+          </Button>
         </div>
-      ) : (
-        <PageHeader
-          title="Cận lâm sàng"
-          description="Chỉ định chẩn đoán hình ảnh và xét nghiệm, theo dõi trạng thái, đọc ảnh và ghi kết luận."
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
-              {!closed && hasUnpaidOrders ? (
-                <Button
-                  variant="outline"
-                  onClick={() => setPaymentDialogOpen(true)}
-                >
-                  <QrCode aria-hidden />
-                  Thanh toán chỉ định
-                </Button>
-              ) : null}
-              <Button
-                disabled={closed || !catalog.data}
-                onClick={() => setSheetOpen(true)}
-              >
-                <ClipboardPlus aria-hidden />
-                Chỉ định mới
-              </Button>
-            </div>
-          }
-        />
-      )}
+      }
+    >
       <div className="space-y-8">
         {!capabilities.orderListing ? (
           <BackendGapNotice title="Danh sách chỉ định chưa đầy đủ">
@@ -220,6 +196,6 @@ export function ParaclinicalScreen({
         onClose={() => setFocused(null)}
         onChanged={onFindingsChanged}
       />
-    </>
+    </VisitWorkflowSection>
   );
 }

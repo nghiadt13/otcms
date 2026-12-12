@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { AdminFormField } from "@/components/admin/AdminFormField";
@@ -15,10 +15,12 @@ import { getDoctorExamApi } from "../api/doctorExamApi";
 import { useAsyncAction } from "../hooks/useAsyncAction";
 import {
   CLINICAL_TEXT_MAX_LENGTH,
+  primaryDiagnosis,
   toExaminationInput,
   validateForCompletion,
   type ExaminationField,
 } from "../schema/examinationRules";
+import type { IcdEntry } from "../schema/icd10Catalog";
 import type { TreatmentDirection } from "@/lib/domain/injuryLabels";
 import type { Examination, ExaminationInput } from "../types/doctorExam";
 import { CharacterLimitHint } from "./CharacterLimitHint";
@@ -34,23 +36,43 @@ const STATUS_LABEL = {
   COMPLETED: ["success", "Đã hoàn thành"],
 } as const;
 
+const TEXT_FIELDS = [
+  "reasonForVisit",
+  "symptoms",
+  "examinationFindings",
+  "injuryBodySite",
+  "injurySide",
+  "injuryMechanism",
+  "injuryDescription",
+] as const;
+
+export type ExaminationSummary = {
+  reason: string;
+  diagnosis: string;
+  unsaved: boolean;
+};
+
 export function ExaminationForm({
   visitId,
   initial,
   locked,
+  refreshing = false,
   aside,
   lockedDirections,
   onSaved,
+  onSummaryChange,
 }: {
   visitId: string;
   initial: Examination;
   /** Lượt khám đã hoàn tất: chỉ xem (sửa kết quả đi qua tab Hoàn tất). */
   locked: boolean;
+  refreshing?: boolean;
   /** Khối phụ dưới ô chẩn đoán, ví dụ kết quả cận lâm sàng đã có. */
   aside?: ReactNode;
   /** Hướng điều trị không được bỏ chọn vì lời dặn tương ứng đã có nội dung. */
   lockedDirections?: readonly TreatmentDirection[];
   onSaved: () => void;
+  onSummaryChange?: (summary: ExaminationSummary) => void;
 }) {
   const [input, setInput] = useState<ExaminationInput>(
     toExaminationInput(initial),
@@ -58,7 +80,33 @@ export function ExaminationForm({
   const [errors, setErrors] = useState<
     Partial<Record<ExaminationField, string>>
   >({});
+  const [icdEntries, setIcdEntries] = useState<IcdEntry[]>([]);
   const { pending, run } = useAsyncAction();
+  const reason = input.reasonForVisit.trim();
+  const code = primaryDiagnosis(input.diagnoses)?.code.toUpperCase();
+  const diagnosisName = icdEntries.find((entry) => entry.code === code)?.name;
+  const diagnosis = diagnosisName ? `${code} – ${diagnosisName}` : (code ?? "");
+  const directions = input.treatmentDirections ?? [];
+  const savedDirections = initial.treatmentDirections ?? [];
+  const unsaved =
+    TEXT_FIELDS.some(
+      (field) => (input[field] ?? "").trim() !== (initial[field] ?? "").trim(),
+    ) ||
+    directions.length !== savedDirections.length ||
+    directions.some((direction) => !savedDirections.includes(direction)) ||
+    input.diagnoses.length !== initial.diagnoses.length ||
+    input.diagnoses.some(
+      ({ code, type }) =>
+        !initial.diagnoses.some(
+          (saved) =>
+            saved.code.toUpperCase() === code.toUpperCase() &&
+            saved.type === type,
+        ),
+    );
+
+  useEffect(() => {
+    onSummaryChange?.({ reason, diagnosis, unsaved });
+  }, [onSummaryChange, reason, diagnosis, unsaved]);
   const set = <K extends keyof ExaminationInput>(
     key: K,
     value: ExaminationInput[K],
@@ -86,7 +134,7 @@ export function ExaminationForm({
 
   const status = initial.status && STATUS_LABEL[initial.status];
   const examinationCompleted = initial.status === "COMPLETED";
-  const readOnly = locked || examinationCompleted || pending;
+  const readOnly = locked || examinationCompleted || pending || refreshing;
 
   return (
     <form
@@ -169,6 +217,7 @@ export function ExaminationForm({
               onChange={(next) => set("diagnoses", next)}
               error={errors.diagnoses}
               disabled={readOnly}
+              onCatalogLoaded={onSummaryChange ? setIcdEntries : undefined}
             />
           </FormSection>
           {aside}

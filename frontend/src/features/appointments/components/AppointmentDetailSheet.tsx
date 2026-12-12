@@ -4,7 +4,10 @@ import { useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DetailList } from "@/components/admin/DetailList";
 import { StatusBadge } from "@/components/admin/StatusBadge";
-import { resolveExamFeeDisplay } from "@/lib/domain/clinicVisit";
+import {
+  EXAM_FEE_STATUS_LABELS,
+  EXAM_FEE_STATUS_TONE,
+} from "@/lib/domain/clinicVisit";
 import {
   Sheet,
   SheetContent,
@@ -41,6 +44,10 @@ export function AppointmentDetailSheet({
       getAdminRescheduleSlots(appointment!.id, date, signal),
     [appointment],
   );
+  const examFeePaid = appointment?.examFeePaid;
+  const examFeeStatus =
+    examFeePaid == null ? null : examFeePaid ? "PAID" : "PENDING_PAYMENT";
+
   return (
     <>
       <Sheet
@@ -98,13 +105,13 @@ export function AppointmentDetailSheet({
                   },
                   {
                     label: "Phí khám",
-                    value: (() => {
-                      const fee = resolveExamFeeDisplay(
-                        appointment.examFeePaid,
-                        appointment.examFeeStatus,
-                      );
-                      return <StatusBadge tone={fee.tone}>{fee.label}</StatusBadge>;
-                    })(),
+                    value: examFeeStatus ? (
+                      <StatusBadge tone={EXAM_FEE_STATUS_TONE[examFeeStatus]}>
+                        {EXAM_FEE_STATUS_LABELS[examFeeStatus]}
+                      </StatusBadge>
+                    ) : (
+                      <StatusBadge tone="neutral">Chưa rõ</StatusBadge>
+                    ),
                   },
                 ]}
               />

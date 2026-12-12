@@ -1,7 +1,6 @@
 "use client";
 import { useEffect } from "react";
 import { CircleCheck, CircleX } from "lucide-react";
-import { PageHeader } from "@/components/PageHeader";
 import { cn } from "@/lib/utils";
 import {
   useDoctorDemoMode,
@@ -16,15 +15,14 @@ import {
 import { DoctorLoadState } from "./DoctorLoadState";
 import { FinishVisitAction } from "./FinishVisitAction";
 import { ResultSheetPanel } from "./ResultSheetPanel";
-import { isVisitClosed } from "./doctorStatus";
+import { isVisitClosed, TODAY_STATUS_LABELS } from "./doctorStatus";
+import { VisitWorkflowSection } from "./VisitWorkflowSection";
 import {
   mergeWorkspaceOrders,
   useVisitWorkspace,
 } from "./VisitWorkspaceProvider";
 /** Điều kiện hoàn tất phần khám (BR-33) và nút bác sĩ kết thúc lượt (plan 261111-0208 A9). */
-export function ClosingScreen({
-  embedded = false,
-}: { embedded?: boolean } = {}) {
+export function ClosingScreen() {
   const workspace = useVisitWorkspace();
   const { visitId, context, examinationRevision, ordersRevision } = workspace;
   const examination = useExamination(visitId);
@@ -41,6 +39,7 @@ export function ClosingScreen({
     if (ordersRevision > 0) orders.refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ordersRevision]);
+
   const closed = isVisitClosed(context?.status ?? null);
   // Bác sĩ kết thúc lượt khi đang khám hoặc chờ kết luận; lượt đã xong thì chỉ xem.
   const finishable =
@@ -66,13 +65,14 @@ export function ClosingScreen({
     workspace.refresh();
   };
   return (
-    <>
-      {!embedded ? (
-        <PageHeader
-          title="Điều kiện hoàn tất phần khám"
-          description="Bác sĩ kiểm tra phần khám, rồi kết thúc lượt khám khi đủ điều kiện."
-        />
-      ) : null}
+    <VisitWorkflowSection
+      id="closing"
+      title="Hoàn tất lượt khám"
+      description="Bác sĩ kiểm tra phần khám, rồi kết thúc lượt khám khi đủ điều kiện."
+      summary={
+        context?.status ? [TODAY_STATUS_LABELS[context.status]] : undefined
+      }
+    >
       {examination.loading || orders.loading ? (
         <DoctorLoadState loading retry={() => undefined} />
       ) : (
@@ -116,7 +116,7 @@ export function ClosingScreen({
             <div className="mt-4 border-t pt-4">
               <FinishVisitAction
                 context={context}
-                ready={ready}
+                ready={ready && !workspace.loading}
                 onFailed={reloadAll}
                 onCompleted={workspace.refresh}
               />
@@ -143,6 +143,6 @@ export function ClosingScreen({
       {!demo && context?.status === "COMPLETED" ? (
         <ResultSheetPanel visitId={visitId} />
       ) : null}
-    </>
+    </VisitWorkflowSection>
   );
 }
