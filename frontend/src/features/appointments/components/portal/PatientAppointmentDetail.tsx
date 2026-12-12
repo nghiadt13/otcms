@@ -8,16 +8,6 @@ import { StatusBadge } from "@/components/admin/StatusBadge";
 import { PortalPageHeader } from "@/components/patient/PortalPageHeader";
 import { buttonVariants } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isApiError } from "@/lib/api/apiError";
 import {
@@ -29,7 +19,6 @@ import { formatAppMessage, messageFromError } from "@/lib/messages/appMessages";
 import { PATIENT_ROUTES } from "@/lib/routes/patientRoutes";
 import {
   getMyRescheduleSlots,
-  requestUnavailabilityRefund,
   rescheduleMyAppointment,
 } from "../../api/patientAppointmentLiveApi";
 import { usePatientAppointment } from "../../hooks/usePatientAppointment";
@@ -43,6 +32,8 @@ import { PatientAppointmentFacts } from "./PatientAppointmentFacts";
 import { PatientCancelDialog } from "./PatientCancelDialog";
 import { PatientExamQueueStatus } from "./PatientExamQueueStatus";
 import { PatientLoadError } from "./PatientLoadError";
+import { PatientRefundDialog } from "./PatientRefundDialog";
+import { PatientRefundReceiptPrompt } from "./PatientRefundReceiptPrompt";
 import {
   appointmentDetailTitle,
   cancelledRefundNotice,
@@ -58,9 +49,6 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
   const [refundOpen, setRefundOpen] = useState(false);
-  const [refundDate, setRefundDate] = useState("");
-  const [refundError, setRefundError] = useState("");
-  const [refundBusy, setRefundBusy] = useState(false);
   const [refundNoticeText, setRefundNoticeText] = useState("");
 
   if (error && isApiError(error) && error.code === "MSG-29") notFound();
@@ -102,7 +90,18 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
   // Vừa chọn hoàn tiền trong phiên này thì đã có thông báo riêng (refundNoticeText), không nhắc lại.
   const refundStatusText = refundNoticeText
     ? null
-    : cancelledRefundNotice(appointment.status, appointment.examFee);
+    : cancelledRefundNotice(
+        appointment.status,
+        appointment.examFee,
+        appointment.refund,
+      );
+  // Phòng khám đã hoàn (chuyển khoản hoặc đưa tại quầy) mà bệnh nhân chưa phản hồi: hỏi đã nhận chưa.
+  const refund = appointment.refund;
+  const awaitingReceipt =
+    appointment.status === "CANCELLED" &&
+    refund != null &&
+    refund.status === "REFUNDED" &&
+    refund.receiptStatus === null;
 
   return (
     <DetailFrame
@@ -181,6 +180,13 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
       {refundStatusText ? (
         <AppointmentNotice>{refundStatusText}</AppointmentNotice>
       ) : null}
+      {awaitingReceipt ? (
+        <PatientRefundReceiptPrompt
+          appointmentId={appointment.id}
+          method={refund.method}
+          onResponded={reload}
+        />
+      ) : null}
       {queue.entry ? <PatientExamQueueStatus entry={queue.entry} /> : null}
       {queue.error ? (
         <p className="text-base text-destructive" role="alert">
@@ -241,79 +247,19 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
         appointment={appointment}
         onRequestCancel={() => setCancelOpen(true)}
         onRequestReschedule={() => setRescheduleOpen(true)}
-        onRequestRefund={() => {
-          setRefundError("");
-          setRefundOpen(true);
-        }}
+        onRequestRefund={() => setRefundOpen(true)}
       />
-      <Dialog open={refundOpen} onOpenChange={setRefundOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Chọn ngày đến nhận hoàn tiền</DialogTitle>
-            <DialogDescription>
-              Vui lòng chọn ngày đến phòng khám để nhận lại tiền (trừ Thứ 7 và
-              Chủ nhật).
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3 py-2">
-            <label className="block space-y-1.5 text-sm font-medium">
-              <span>Ngày đến nhận tiền</span>
-              <Input
-                type="date"
-                value={refundDate}
-                onChange={(e) => {
-                  setRefundDate(e.target.value);
-                  setRefundError("");
-                }}
-              />
-            </label>
-            {refundError ? (
-              <p role="alert" className="text-sm text-destructive">
-                {refundError}
-              </p>
-            ) : null}
-          </div>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setRefundOpen(false)}
-              disabled={refundBusy}
-            >
-              Đóng
-            </Button>
-            <Button
-              type="button"
-              disabled={refundBusy}
-              onClick={async () => {
-                const err = validatePatientRefundDate(refundDate);
-                if (err) {
-                  setRefundError(err);
-                  return;
-                }
-                setRefundBusy(true);
-                setRefundError("");
-                try {
-                  await requestUnavailabilityRefund(appointment.id, {
-                    refundDate,
-                  });
-                  setRefundOpen(false);
-                  setRefundNoticeText(
-                    `Đã xác nhận yêu cầu hoàn tiền. Vui lòng đến phòng khám vào ngày ${refundDate} để nhận lại tiền.`,
-                  );
-                  await reload();
-                } catch (cause) {
-                  setRefundError(messageFromError(cause));
-                } finally {
-                  setRefundBusy(false);
-                }
-              }}
-            >
-              Xác nhận hoàn tiền
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {refundOpen ? (
+        <PatientRefundDialog
+          appointmentId={appointment.id}
+          onClose={() => setRefundOpen(false)}
+          onSubmitted={(notice) => {
+            setRefundOpen(false);
+            setRefundNoticeText(notice);
+            void reload();
+          }}
+        />
+      ) : null}
       <RescheduleAppointmentDialog
         open={rescheduleOpen}
         onClose={() => setRescheduleOpen(false)}
@@ -339,18 +285,6 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
       />
     </DetailFrame>
   );
-}
-
-function validatePatientRefundDate(value: string): string | null {
-  if (!value) return "Vui lòng chọn ngày đến nhận hoàn tiền.";
-  const today = todayIsoDate();
-  if (value <= today) return "Ngày đến nhận hoàn tiền phải sau ngày hôm nay.";
-  const [y, m, d] = value.split("-").map(Number);
-  const day = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-  if (day === 0 || day === 6) {
-    return "Không thể chọn Thứ 7 hoặc Chủ nhật để đến nhận hoàn tiền.";
-  }
-  return null;
 }
 
 function AppointmentNotice({ children }: { children: ReactNode }) {

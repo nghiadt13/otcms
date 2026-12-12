@@ -35,6 +35,33 @@ describe("OtpInput", () => {
     expect(input).toHaveValue("48291");
   });
 
+  it("bôi đen cả mã rồi dán hoặc gõ thì mã mới thay mã cũ", async () => {
+    const user = userEvent.setup();
+    render(<Harness initial="111111" />);
+    const input = screen.getByLabelText("Mã OTP");
+    await user.tripleClick(input);
+    await user.paste("246810");
+    expect(input).toHaveValue("246810");
+    await user.click(input);
+    await user.keyboard("{Control>}a{/Control}9");
+    expect(input).toHaveValue("9");
+  });
+
+  it("chọn một phần mã thì con trỏ về cuối, gõ tiếp không chèn giữa", async () => {
+    const user = userEvent.setup();
+    render(<Harness initial="123" />);
+    const input = screen.getByLabelText("Mã OTP") as HTMLInputElement;
+    await user.pointer({
+      target: input,
+      offset: 1,
+      keys: "[MouseLeft]",
+    });
+    input.setSelectionRange(1, 2);
+    input.dispatchEvent(new Event("select", { bubbles: true }));
+    await user.keyboard("4");
+    expect(input).toHaveValue("1234");
+  });
+
   it("báo lỗi qua aria-invalid", () => {
     render(<OtpInput id="x" invalid onChange={() => {}} value="" />);
     expect(screen.getByRole("textbox")).toHaveAttribute("aria-invalid", "true");

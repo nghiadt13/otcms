@@ -1,4 +1,10 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { formatAppMessage } from "@/lib/messages/appMessages";
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
@@ -82,4 +88,51 @@ it("chặn khoảng ngày sai", async () => {
     formatAppMessage("MSG-54"),
   );
   await waitFor(() => expect(request).toHaveBeenCalledTimes(count));
+});
+it("tab Hoàn tiền liệt kê khoản đã hoàn và lọc theo cách nhận", async () => {
+  const refunded = {
+    itemId: "x1",
+    invoiceId: "i1",
+    invoiceNumber: "INV-9",
+    patientId: "p1",
+    patientName: "Lê Chi",
+    description: "Phí khám",
+    amount: 150000,
+    status: "REFUNDED",
+    reason: null,
+    refundedAt: "2026-11-30T05:00:00Z",
+    refundedByAccountId: "a1",
+    requestedAt: null,
+    requestedByAccountId: null,
+    requestNote: null,
+    refundNote: null,
+    method: "BANK_TRANSFER",
+    pickupDate: null,
+    bankBin: "970436",
+    bankShortName: "VCB",
+    bankAccountNumber: "0123456789",
+    bankAccountName: "LE CHI",
+    receiptStatus: "RECEIVED",
+    receiptAt: "2026-11-30T08:00:00Z",
+  };
+  request.mockImplementation(async (path?: string) => ({
+    items: path?.includes("/admin/refunds") ? [refunded] : [payment],
+    page: 0,
+    size: 20,
+    totalItems: 1,
+    totalPages: 1,
+  }));
+  render(<PaymentHistoryManagement />);
+  await screen.findByText("INV-1");
+  fireEvent.click(screen.getByRole("tab", { name: "Hoàn tiền" }));
+  const row = await screen.findByRole("row", { name: /INV-9/ });
+  expect(within(row).getByText("Nhận bằng chuyển khoản")).toBeInTheDocument();
+  expect(within(row).getByText("Đã nhận")).toBeInTheDocument();
+  expect(request.mock.calls.at(-1)?.[0]).toContain("status=REFUNDED");
+  fireEvent.change(screen.getByLabelText("Cách nhận tiền"), {
+    target: { value: "COUNTER" },
+  });
+  await waitFor(() =>
+    expect(request.mock.calls.at(-1)?.[0]).toContain("method=COUNTER"),
+  );
 });

@@ -7,6 +7,8 @@ import { TableStateRows } from "@/components/admin/TableStateRows";
 import { PageHeader } from "@/components/PageHeader";
 import { RefreshButton } from "@/components/RefreshButton";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -16,15 +18,24 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  handOverCounterRefund,
+  refundMethodOf,
   rejectRefundRequest,
   requestRefundApproval,
   type RefundItem,
   type RefundTab,
 } from "@/lib/api/refundsApi";
 import { formatCurrencyVnd } from "@/lib/format/formatCurrencyVnd";
-import { formatDateTime } from "@/lib/format/formatDate";
+import { formatDateTime, todayIsoDate } from "@/lib/format/formatDate";
 import { useRefundList } from "../hooks/useRefundList";
+import { RefundBankTransferDialog } from "./RefundBankTransferDialog";
 import { RefundConfirmDialog } from "./RefundConfirmDialog";
+import {
+  RefundMethodBadge,
+  RefundMethodDetail,
+  RefundMethodFilter,
+  RefundReceiptBadge,
+} from "./RefundMethodDetails";
 import { RefundNoteDialog } from "./RefundNoteDialog";
 
 const TABS: { value: RefundTab; label: string }[] = [
@@ -32,12 +43,13 @@ const TABS: { value: RefundTab; label: string }[] = [
   { value: "REFUNDED", label: "Đã hoàn tiền" },
 ];
 
-type Step = "confirm" | "request" | "reject";
+type Step = "confirm" | "request" | "reject" | "handover";
 
 /**
  * Màn Chờ hoàn tiền: khoản REFUND_PENDING do lịch bị hủy bởi phòng khám, chỉ định không thực hiện
- * được hoặc webhook tới muộn. Không gọi API hoàn tiền của PayOS. Lễ tân (`reception`) chỉ gửi yêu cầu
- * để admin duyệt; admin/owner duyệt (xác nhận đã hoàn) hoặc từ chối yêu cầu. Mọi bước ghi audit ở BE.
+ * được hoặc webhook tới muộn. Không gọi API hoàn tiền của PayOS. Admin/owner xác nhận đã hoàn hoặc từ
+ * chối yêu cầu của lễ tân. Lễ tân tự ghi "Đã đưa tiền" cho khoản bệnh nhân hẹn nhận tại quầy (kèm cách
+ * xác minh người nhận); khoản khác thì gửi yêu cầu để admin duyệt. Mọi bước ghi audit ở BE.
  */
 export function RefundsManagement({
   role = "admin",
@@ -51,6 +63,7 @@ export function RefundsManagement({
   const isReception = role === "reception";
   const isPending = refunds.tab === "PENDING";
   const showData = !refunds.loading && !refunds.error;
+  const colSpan = isPending ? 7 : 8;
 
   return (
     <>
@@ -58,44 +71,81 @@ export function RefundsManagement({
         title="Chờ hoàn tiền"
         description={
           isReception
-            ? "Khoản đã thu nhưng phòng khám phải hoàn. Gửi yêu cầu để admin duyệt trước khi hoàn tiền."
+            ? "Khoản đã thu nhưng phòng khám phải hoàn. Bệnh nhân đến quầy nhận tiền: xác minh người nhận rồi bấm \"Đã đưa tiền\". Khoản khác gửi yêu cầu để admin duyệt."
             : "Khoản đã thu nhưng phòng khám phải hoàn. Duyệt yêu cầu của lễ tân: hoàn tiền ngoài hệ thống, rồi bấm xác nhận."
         }
         actions={
           <RefreshButton loading={refunds.loading} onClick={refunds.reload} />
         }
       />
-      <div
-        role="group"
-        aria-label="Trạng thái hoàn tiền"
-        className="mb-4 flex gap-2"
-      >
-        {TABS.map((tab) => (
-          <Button
-            key={tab.value}
-            variant={refunds.tab === tab.value ? "default" : "outline"}
-            aria-pressed={refunds.tab === tab.value}
-            onClick={() => refunds.selectTab(tab.value)}
-          >
-            {tab.label}
-          </Button>
-        ))}
+      <div className="mb-4 flex flex-wrap items-end gap-4">
+        <div
+          role="group"
+          aria-label="Trạng thái hoàn tiền"
+          className="flex gap-2"
+        >
+          {TABS.map((tab) => (
+            <Button
+              key={tab.value}
+              variant={refunds.tab === tab.value ? "default" : "outline"}
+              aria-pressed={refunds.tab === tab.value}
+              onClick={() => refunds.selectTab(tab.value)}
+            >
+              {tab.label}
+            </Button>
+          ))}
+        </div>
+        <RefundMethodFilter
+          id="refund-method-filter"
+          value={refunds.method}
+          onChange={refunds.selectMethod}
+        />
+        <div className="space-y-1.5">
+          <Label htmlFor="refund-pickup-date-filter">Ngày hẹn nhận tiền</Label>
+          <div className="flex gap-2">
+            <Input
+              id="refund-pickup-date-filter"
+              type="date"
+              className="w-full sm:w-44"
+              value={refunds.pickupDate ?? ""}
+              onChange={(event) =>
+                refunds.selectPickupDate(event.target.value || undefined)
+              }
+            />
+            <Button
+              variant="outline"
+              onClick={() => refunds.selectPickupDate(todayIsoDate())}
+            >
+              Hôm nay
+            </Button>
+            {refunds.pickupDate ? (
+              <Button
+                variant="ghost"
+                onClick={() => refunds.selectPickupDate(undefined)}
+              >
+                Bỏ lọc ngày
+              </Button>
+            ) : null}
+          </div>
+        </div>
       </div>
       <TableFrame>
-        <Table className="min-w-[860px]">
+        <Table className="min-w-[1040px]">
           <TableHeader>
             <TableRow>
               <TableHead>Bệnh nhân</TableHead>
               <TableHead>Hóa đơn</TableHead>
               <TableHead>Khoản</TableHead>
               <TableHead className="text-right">Số tiền</TableHead>
+              <TableHead>Cách nhận</TableHead>
               <TableHead>Lý do</TableHead>
+              {isPending ? null : <TableHead>Phản hồi bệnh nhân</TableHead>}
               <TableHead>{isPending ? "Thao tác" : "Đã hoàn lúc"}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             <TableStateRows
-              colSpan={6}
+              colSpan={colSpan}
               loading={refunds.loading}
               error={refunds.error}
               empty={showData && refunds.items.length === 0}
@@ -121,6 +171,10 @@ export function RefundsManagement({
                     <TableCell className="text-right whitespace-nowrap tabular-nums">
                       {formatCurrencyVnd(item.amount)}
                     </TableCell>
+                    <TableCell>
+                      <RefundMethodBadge item={item} />
+                      <RefundMethodDetail item={item} />
+                    </TableCell>
                     <TableCell className="break-words whitespace-normal">
                       {item.reason ?? "—"}
                       {isPending && item.requestedAt ? (
@@ -136,11 +190,26 @@ export function RefundsManagement({
                         </p>
                       ) : null}
                     </TableCell>
+                    {isPending ? null : (
+                      <TableCell>
+                        <RefundReceiptBadge item={item} />
+                      </TableCell>
+                    )}
                     <TableCell>
                       {isPending ? (
                         <div className="flex flex-wrap gap-2">
                           {isReception ? (
-                            item.requestedAt ? (
+                            item.method === "COUNTER" ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                  setTarget({ item, step: "handover" })
+                                }
+                              >
+                                Đã đưa tiền cho bệnh nhân
+                              </Button>
+                            ) : item.requestedAt ? (
                               <span className="text-muted-foreground text-sm">
                                 Đã gửi, chờ admin duyệt
                               </span>
@@ -200,7 +269,19 @@ export function RefundsManagement({
           onPageChange={refunds.setPage}
         />
       ) : null}
-      {target?.step === "confirm" ? (
+      {target?.step === "confirm" &&
+      refundMethodOf(target.item) === "BANK_TRANSFER" ? (
+        <RefundBankTransferDialog
+          item={target.item}
+          onClose={() => setTarget(null)}
+          onConfirmed={() => {
+            setTarget(null);
+            refunds.reload();
+          }}
+        />
+      ) : null}
+      {target?.step === "confirm" &&
+      refundMethodOf(target.item) === "COUNTER" ? (
         <RefundConfirmDialog
           item={target.item}
           onClose={() => setTarget(null)}
@@ -219,6 +300,22 @@ export function RefundsManagement({
           submitLabel="Gửi yêu cầu"
           successText="Đã gửi yêu cầu hoàn tiền cho admin duyệt."
           submit={(note) => requestRefundApproval(target.item.itemId, note)}
+          onClose={() => setTarget(null)}
+          onDone={() => {
+            setTarget(null);
+            refunds.reload();
+          }}
+        />
+      ) : null}
+      {target?.step === "handover" ? (
+        <RefundNoteDialog
+          title="Xác nhận đã đưa tiền cho bệnh nhân?"
+          description={`${target.item.patientName} · ${target.item.description} · ${formatCurrencyVnd(target.item.amount)}. Bạn được ghi nhận là người đã hoàn tiền; bệnh nhân sẽ được hỏi xác nhận đã nhận tiền.`}
+          label="Cách xác minh người nhận (bắt buộc), ví dụ: đã đối chiếu CCCD"
+          required
+          submitLabel="Đã đưa tiền"
+          successText="Đã ghi nhận hoàn tiền tại quầy."
+          submit={(note) => handOverCounterRefund(target.item.itemId, note)}
           onClose={() => setTarget(null)}
           onDone={() => {
             setTarget(null);

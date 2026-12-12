@@ -65,4 +65,60 @@ describe("patientAppointmentPresentation", () => {
     expect(cancelledRefundNotice("CANCELLED", fee("PAID"))).toBeNull();
     expect(cancelledRefundNotice("BOOKED", fee("REFUND_PENDING"))).toBeNull();
   });
+
+  it("cancelledRefundNotice: nói theo cách nhận tiền và phản hồi của bệnh nhân", () => {
+    const fee = (status: "REFUND_PENDING" | "REFUNDED") => ({
+      amount: 3000,
+      status,
+    });
+    const bank = {
+      method: "BANK_TRANSFER" as const,
+      status: "REFUNDED" as const,
+      pickupDate: null,
+      bankShortName: "VCB",
+      maskedAccountNumber: "****6789",
+      receiptStatus: null,
+    };
+    expect(
+      cancelledRefundNotice("CANCELLED", fee("REFUND_PENDING"), {
+        ...bank,
+        method: "COUNTER",
+        status: "REFUND_PENDING",
+        pickupDate: "2026-12-15",
+        bankShortName: null,
+        maskedAccountNumber: null,
+      }),
+    ).toContain("vào ngày 15/12/2026");
+    const counterPaid = {
+      ...bank,
+      method: "COUNTER" as const,
+      pickupDate: "2026-12-15",
+      bankShortName: null,
+      maskedAccountNumber: null,
+    };
+    expect(
+      cancelledRefundNotice("CANCELLED", fee("REFUNDED"), counterPaid),
+    ).toContain("tại quầy. Vui lòng xác nhận bên dưới");
+    expect(
+      cancelledRefundNotice("CANCELLED", fee("REFUNDED"), {
+        ...counterPaid,
+        receiptStatus: "RECEIVED",
+      }),
+    ).toContain("Bạn đã xác nhận đã nhận được tiền");
+    expect(
+      cancelledRefundNotice("CANCELLED", fee("REFUND_PENDING"), {
+        ...bank,
+        status: "REFUND_PENDING",
+      }),
+    ).toContain("qua chuyển khoản tới tài khoản VCB ****6789");
+    expect(cancelledRefundNotice("CANCELLED", fee("REFUNDED"), bank)).toContain(
+      "xác nhận bên dưới",
+    );
+    expect(
+      cancelledRefundNotice("CANCELLED", fee("REFUNDED"), {
+        ...bank,
+        receiptStatus: "NOT_RECEIVED",
+      }),
+    ).toContain("chưa nhận được tiền");
+  });
 });

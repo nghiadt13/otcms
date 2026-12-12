@@ -30,7 +30,7 @@ export const adminRecordHref: NotificationRecordHrefResolver = (record) =>
       ? ADMIN_ROUTES.appointments
       : record.kind === "SHIFT_REQUEST"
         ? ADMIN_ROUTES.shiftUnavailabilityRequests
-        : record.kind === "REFUND_REQUEST"
+        : record.kind === "REFUND_REQUEST" || record.kind === "PAYMENT"
           ? ADMIN_ROUTES.refunds
           : null;
 
@@ -47,6 +47,8 @@ export const ownerRecordHref: NotificationRecordHrefResolver = (record) => {
   if (!record.available) return null;
   if (record.kind === "SHIFT_REQUEST")
     return OWNER_ROUTES.shiftUnavailabilityRequests;
-  if (record.kind === "REFUND_REQUEST") return OWNER_ROUTES.refunds;
+  // Thông báo PAYMENT tới admin/owner là bệnh nhân báo chưa nhận được tiền hoàn.
+  if (record.kind === "REFUND_REQUEST" || record.kind === "PAYMENT")
+    return OWNER_ROUTES.refunds;
   return null;
 };

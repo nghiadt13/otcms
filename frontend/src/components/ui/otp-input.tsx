@@ -35,10 +35,15 @@ export function OtpInput({
   // Ô đang gõ: ô kế tiếp chưa có số; đủ mã thì đứng ở ô cuối.
   const activeIndex = Math.min(value.length, length - 1);
 
-  // Con trỏ luôn ở cuối: người dùng không chọn giữa chuỗi, chỉ gõ tiếp hoặc xóa lùi.
+  // Con trỏ luôn ở cuối: người dùng không chọn giữa chuỗi, chỉ gõ tiếp hoặc xóa lùi. Riêng khi bôi
+  // đen cả mã (Ctrl+A, nhấp ba lần) thì giữ nguyên vùng chọn, để dán hoặc gõ mã mới thay mã cũ.
   function moveCaretToEnd() {
     const input = inputRef.current;
-    if (input) input.setSelectionRange(value.length, value.length);
+    if (!input) return;
+    const end = input.value.length;
+    const selectsAll =
+      end > 0 && input.selectionStart === 0 && input.selectionEnd === end;
+    if (!selectsAll) input.setSelectionRange(end, end);
   }
 
   return (

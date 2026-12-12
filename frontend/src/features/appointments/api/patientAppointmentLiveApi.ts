@@ -13,6 +13,7 @@ import type {
   PatientAppointment,
   PatientAppointmentAction,
   PatientAppointmentQuery,
+  PatientRefund,
 } from "../types/patientAppointment";
 
 // Lớp API THẬT của lịch hẹn khu bệnh nhân (UC23, UC24). Backend: GET /api/v1/appointments (chỉ lịch
@@ -48,6 +49,7 @@ interface AppointmentDto {
   calledCounterLabel?: string | null;
   doctorUnavailable?: boolean | null;
   refundEligible?: boolean | null;
+  refund?: PatientRefund | null;
 }
 
 interface AppointmentPageDto {
@@ -159,6 +161,7 @@ function toPatientAppointment(
     },
     doctorUnavailable: Boolean(dto.doctorUnavailable),
     refundEligible: Boolean(dto.refundEligible),
+    refund: dto.refund ?? null,
     patientRescheduleCount,
     remainingReschedules,
     maxPatientReschedules,
@@ -288,18 +291,67 @@ export async function rescheduleMyAppointment(
   }
 }
 
-/** POST /api/v1/appointments/{id}/unavailability-refund */
+/** Ngân hàng nhận tiền hoàn (danh sách dùng chung với BE). */
+export interface RefundBank {
+  bin: string;
+  shortName: string;
+  name: string;
+}
+
+/** GET /api/v1/refund-banks */
+export function listRefundBanks(signal?: AbortSignal): Promise<RefundBank[]> {
+  return apiRequest<RefundBank[]>("/api/v1/refund-banks", { signal });
+}
+
+/**
+ * POST /api/v1/appointments/{id}/unavailability-refund/otp: gửi mã 6 số tới email tài khoản để
+ * xác minh thông tin chuyển khoản. Lỗi giữ nguyên mã thô (RATE_LIMIT_EXCEEDED,
+ * EMAIL_DELIVERY_UNAVAILABLE…) để hộp thoại báo đúng câu.
+ */
+export function requestRefundOtp(id: string): Promise<{ maskedEmail: string }> {
+  return apiRequest<{ maskedEmail: string }>(
+    `/api/v1/appointments/${encodeURIComponent(id)}/unavailability-refund/otp`,
+    { method: "POST", body: JSON.stringify({}) },
+  );
+}
+
+export type UnavailabilityRefundInput =
+  | { method: "COUNTER"; refundDate: string }
+  | {
+      method: "BANK_TRANSFER";
+      bankBin: string;
+      accountNumber: string;
+      accountName: string;
+      otpCode: string;
+    };
+
+/**
+ * POST /api/v1/appointments/{id}/unavailability-refund. Mã OTP sai/hết hạn: BE trả
+ * REFUND_OTP_INVALID, giữ nguyên để hộp thoại báo dưới ô nhập.
+ */
 export async function requestUnavailabilityRefund(
   id: string,
-  input: { refundDate: string; reason?: string },
+  input: UnavailabilityRefundInput,
 ): Promise<void> {
   try {
     await apiRequest<void>(
       `/api/v1/appointments/${encodeURIComponent(id)}/unavailability-refund`,
-      {
-        method: "POST",
-        body: JSON.stringify(input),
-      },
+      { method: "POST", body: JSON.stringify(input) },
+    );
+  } catch (error) {
+    throw toAppointmentApiError(error);
+  }
+}
+
+/** POST /api/v1/appointments/{id}/refund-receipt: bệnh nhân báo đã/chưa nhận tiền chuyển khoản. */
+export async function confirmRefundReceipt(
+  id: string,
+  received: boolean,
+): Promise<void> {
+  try {
+    await apiRequest<void>(
+      `/api/v1/appointments/${encodeURIComponent(id)}/refund-receipt`,
+      { method: "POST", body: JSON.stringify({ received }) },
     );
   } catch (error) {
     throw toAppointmentApiError(error);

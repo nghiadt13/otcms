@@ -29,9 +29,38 @@ import {
 } from "@/lib/domain/billingLabels";
 import { PaymentDetailDialog } from "@/components/billing/PaymentDetailDialog";
 import { useState } from "react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { RefundHistoryPanel } from "./RefundHistoryPanel";
 
-/** Màn Lịch sử thanh toán (admin, owner): các giao dịch đã xác nhận, chỉ để xem. */
+/**
+ * Màn Lịch sử thanh toán (admin, owner), chỉ để xem: tab "Thu tiền" là các giao dịch đã xác nhận,
+ * tab "Hoàn tiền" là các khoản đã hoàn cho bệnh nhân.
+ */
 export function PaymentHistoryManagement() {
+  return (
+    <>
+      <PageHeader
+        title="Lịch sử thanh toán"
+        description="Các khoản đã thu và đã hoàn cho bệnh nhân. Chỉ để xem."
+      />
+      <Tabs defaultValue="payments" className="gap-4">
+        <TabsList className="w-full sm:w-fit">
+          <TabsTrigger value="payments">Thu tiền</TabsTrigger>
+          <TabsTrigger value="refunds">Hoàn tiền</TabsTrigger>
+        </TabsList>
+        <TabsContent value="payments">
+          <PaymentCollectionPanel />
+        </TabsContent>
+        <TabsContent value="refunds">
+          <RefundHistoryPanel />
+        </TabsContent>
+      </Tabs>
+    </>
+  );
+}
+
+/** Các giao dịch thu tiền đã xác nhận, theo thời điểm thu. */
+function PaymentCollectionPanel() {
   const history = usePaymentRecordList();
   const [selected, setSelected] = useState<{
     paymentId: string;
@@ -43,10 +72,6 @@ export function PaymentHistoryManagement() {
 
   return (
     <>
-      <PageHeader
-        title="Lịch sử thanh toán"
-        description="Các giao dịch đã xác nhận, theo thời điểm thu. Chỉ để xem."
-      />
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-1.5">
           <Label htmlFor="payment-from">Từ ngày</Label>
