@@ -182,6 +182,41 @@ class VisitCareCapacityT031Test {
         verify(rooms).complete(visitId, assignmentId, doctorAccountId, "corr-t031", NOW);
     }
 
+    /** Walk-in đã giữ slot 21:30 nhưng được gọi lúc 21:08 (người trước vắng): vẫn bắt đầu được, thứ tự do hàng chờ. */
+    @Test
+    void calledWalkInStartsBeforeItsReservedSlotTime() {
+        stubReservedSlot(NOW.plusSeconds(1320));
+
+        var created = service.startWalkIn(new StartWalkInCareStepCommand(visitId, doctorAccountId,
+                AccountRole.DOCTOR, "CONSULTATION", "corr-t031"));
+
+        assertEquals("IN_PROGRESS", created.status());
+        assertEquals(assignmentId, created.id());
+        verify(examQueue).startExamination(visitId, doctorId, NOW);
+    }
+
+    /** Bắt đầu trễ hơn giờ slot: slot đang giữ của walk-in kế tiếp không được tính là trùng lịch bác sĩ. */
+    @Test
+    void lateWalkInStartIgnoresNextWalkInSlotOfSameDoctor() {
+        stubReservedSlot(NOW.minusSeconds(240));
+        when(assignments.countDoctorConflicts(any(), any(), any(), any())).thenReturn(1L);
+
+        var created = service.startWalkIn(new StartWalkInCareStepCommand(visitId, doctorAccountId,
+                AccountRole.DOCTOR, "CONSULTATION", "corr-t031"));
+
+        assertEquals("IN_PROGRESS", created.status());
+        verify(examQueue).startExamination(visitId, doctorId, NOW);
+    }
+
+    private void stubReservedSlot(Instant slotStart) {
+        when(assignments.findVisitForUpdate(visitId)).thenReturn(java.util.Collections.singletonList(visitRow("WALK_IN", null)));
+        when(assignments.findFirstByVisitIdAndStatusOrderByAssignedAtDescIdDesc(visitId, "RESERVED"))
+                .thenReturn(Optional.of(VisitCareAssignmentJpaEntity.reservedWalkInSlot(assignmentId, visitId, doctorId,
+                        25, slotStart, slotStart.plusSeconds(1500), NOW.minusSeconds(3600))));
+        when(assignments.startReservedWalkInSlot(eq(assignmentId), eq(visitId), eq(doctorId), any(), any(),
+                eq("CONSULTATION"), eq(30))).thenReturn(1);
+    }
+
     @Test
     void nonDoctorIsRejectedBeforeAnyWrite() {
         var failure = assertThrows(VisitOperationException.class, () -> service.startWalkIn(

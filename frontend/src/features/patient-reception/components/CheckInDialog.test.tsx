@@ -113,7 +113,7 @@ async function chooseWalkInSlot(
     await screen.findByLabelText("Dịch vụ khám"),
     "svc-kham",
   );
-  const doctor = await screen.findByLabelText("Bác sĩ còn slot hôm nay");
+  const doctor = await screen.findByLabelText("Bác sĩ trong ca hôm nay");
   await waitFor(() =>
     expect(
       within(doctor).getByRole("option", {
@@ -122,11 +122,6 @@ async function chooseWalkInSlot(
     ).toBeInTheDocument(),
   );
   await user.selectOptions(doctor, doctorId);
-  await user.selectOptions(screen.getByLabelText("Ca đã công bố"), "shift-1");
-  await user.selectOptions(
-    screen.getByLabelText("Slot trống"),
-    "2026-12-02T10:00:00+07:00|shift-1",
-  );
 }
 
 beforeEach(() => {
@@ -477,7 +472,7 @@ describe("CheckInDialog (tiếp nhận tại quầy)", () => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it("walk-in: chọn dịch vụ, bác sĩ, ca và slot còn trống rồi thu phí", async () => {
+  it("walk-in: chọn dịch vụ và bác sĩ (không chọn giờ) rồi thu phí", async () => {
     const user = userEvent.setup();
     renderDialog();
 
@@ -576,7 +571,47 @@ describe("CheckInDialog (tiếp nhận tại quầy)", () => {
     },
   );
 
-  it("walk-in cho chọn bác sĩ có slot thuộc ca đã công bố", async () => {
+  it("walk-in tự giữ slot trống sớm nhất của bác sĩ, lễ tân không chọn ca/giờ", async () => {
+    const user = userEvent.setup();
+    const base = request.getMockImplementation()!;
+    request.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path.startsWith("/api/v1/staff/appointments/availability?"))
+        return {
+          slots: [
+            {
+              ...walkInAvailabilitySlot(),
+              startTime: "2099-01-01T10:30:00+07:00",
+              shiftId: "shift-2",
+            },
+            {
+              ...walkInAvailabilitySlot(),
+              startTime: "2099-01-01T10:00:00+07:00",
+            },
+          ],
+        };
+      return base(path, init);
+    });
+    renderDialog();
+    await user.click(
+      screen.getByRole("button", { name: "Xác minh hồ sơ bệnh nhân" }),
+    );
+    await chooseWalkInSlot(user);
+    expect(screen.queryByLabelText("Ca đã công bố")).toBeNull();
+    expect(screen.queryByLabelText("Slot trống")).toBeNull();
+    await user.click(
+      screen.getByRole("button", { name: "Tạo lượt khám trực tiếp" }),
+    );
+    expect(request).toHaveBeenCalledWith(
+      "/api/v1/visits/walk-ins",
+      expect.objectContaining({
+        body: expect.stringContaining(
+          '"shiftId":"shift-1","startTime":"2099-01-01T10:00:00+07:00"',
+        ),
+      }),
+    );
+  });
+
+  it("walk-in cho chọn bác sĩ trong ca", async () => {
     const user = userEvent.setup();
     const base = request.getMockImplementation()!;
     request.mockImplementation(async (path: string, init?: RequestInit) => {

@@ -52,7 +52,8 @@ public class VisitApiExceptionHandler {
                     "ROOM_HAS_ACTIVE_RESERVATIONS", "VISIT_CANCELLATION_NOT_ALLOWED",
                     "VISIT_RECEPTION_QUEUE_CONFLICT", "DOCTOR_NOT_ON_SHIFT", "PATIENT_HAS_OPEN_VISIT" ->
                 HttpStatus.CONFLICT;
-            case "VISIT_EXAM_STATE_CONFLICT", "VISIT_COMPLETION_NOT_ALLOWED" -> HttpStatus.CONFLICT;
+            case "VISIT_EXAM_STATE_CONFLICT", "VISIT_COMPLETION_NOT_ALLOWED", "VISIT_CARE_NOT_STARTABLE" ->
+                HttpStatus.CONFLICT;
             case "VISIT_CARE_STEP_NOT_CONFIGURED" -> HttpStatus.SERVICE_UNAVAILABLE;
             case "DEPENDENCY_UNAVAILABLE" -> HttpStatus.SERVICE_UNAVAILABLE;
             default -> HttpStatus.BAD_REQUEST;

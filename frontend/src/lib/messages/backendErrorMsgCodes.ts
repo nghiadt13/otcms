@@ -21,6 +21,7 @@ export const BACKEND_ERROR_MSG_CODES: Readonly<Record<string, MsgCode>> = {
   DOCTOR_NOT_ELIGIBLE: "MSG-24",
   APPOINTMENT_NOT_FOUND: "MSG-29",
   RESOURCE_MUTATION_BLOCKED: "MSG-36",
+  VISIT_CARE_NOT_STARTABLE: "MSG-42",
 };
 
 const isMsgCode = (value: string): value is MsgCode => /^MSG-\d+$/.test(value);

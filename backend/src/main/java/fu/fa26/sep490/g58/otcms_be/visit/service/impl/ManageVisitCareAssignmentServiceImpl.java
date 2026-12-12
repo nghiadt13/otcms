@@ -87,14 +87,14 @@ public class ManageVisitCareAssignmentServiceImpl implements ManageVisitCareAssi
                 .filter(assignment -> "WALK_IN_SLOT".equals(assignment.getStepCode()));
         if (slotReservation.isPresent()) {
             var reserved = slotReservation.get();
-            if (!doctorId.equals(reserved.getDoctorProfileId()) || now.isBefore(reserved.getStartsAt())) {
+            // Walk-in khám theo thứ tự hàng chờ (R3 BR-29), không theo giờ slot đã giữ: không chặn khi bắt đầu
+            // sớm hơn giờ slot, cũng không coi slot đang giữ của walk-in kế tiếp là trùng lịch bác sĩ.
+            if (!doctorId.equals(reserved.getDoctorProfileId())) {
                 throw new VisitOperationException("VISIT_CARE_NOT_STARTABLE");
             }
             assignments.findAssignmentForUpdate(reserved.getId(), command.visitId());
             ensureNoActiveVisitCare(command.visitId(), reserved.getId());
             if (reserved.getExpectedEnd().isAfter(expectedEnd)) expectedEnd = reserved.getExpectedEnd();
-            ensureDoctorCapacity(command.visitId(), (UUID) visit[1], doctorId, now, expectedEnd,
-                    reserved.getId(), null);
         } else {
             ensureNoActiveVisitCare(command.visitId(), null);
         }
