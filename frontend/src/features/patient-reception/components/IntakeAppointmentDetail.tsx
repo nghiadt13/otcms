@@ -53,11 +53,15 @@ export function IntakeAppointmentDetail({
           {appointment.doctorDisplayName ?? "Chưa phân bác sĩ"}
         </DetailRow>
         <DetailRow label="Phí khám">
-          {appointment.examFeePaid === true
-            ? "Đã thanh toán"
-            : appointment.examFeePaid === false
-              ? "Chưa thanh toán"
-              : "Chưa rõ"}
+          {appointment.examFeeStatus === "REFUNDED"
+            ? "Đã hoàn tiền"
+            : appointment.examFeeStatus === "REFUND_PENDING"
+              ? "Chờ hoàn tiền"
+              : appointment.examFeePaid === true
+                ? "Đã thanh toán"
+                : appointment.examFeePaid === false
+                  ? "Chưa thanh toán"
+                  : "Chưa rõ"}
         </DetailRow>
         <DetailRow label="Trạng thái">
           <Status value={receptionStatusValue(status)} />

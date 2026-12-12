@@ -11,7 +11,7 @@ export type IssuedStaffAccount = {
 };
 
 type StaffAccountListItem = {
-  id: string;
+  accountId: string;
   status: StaffAccountStatus;
 };
 
@@ -47,7 +47,7 @@ export async function listStaffAccountStatuses(
     );
     const map: Record<string, StaffAccountStatus> = {};
     for (const item of page.items ?? []) {
-      map[item.id] = item.status;
+      map[item.accountId] = item.status;
     }
     return map;
   } catch {

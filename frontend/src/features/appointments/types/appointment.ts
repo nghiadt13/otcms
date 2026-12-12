@@ -31,6 +31,7 @@ export interface Appointment {
   requiresReception?: boolean;
   /** null khi danh sách lịch hẹn chưa nhận được dữ liệu thu phí. */
   examFeePaid: boolean | null;
+  examFeeStatus?: string | null;
   /** BE quyết định; FE chỉ vẽ nút có trong mảng. */
   allowedActions: AppointmentAction[];
 }

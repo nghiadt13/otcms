@@ -817,11 +817,15 @@ export function IntakeScreen() {
                       {appointment.doctorDisplayName ?? "Chưa phân bác sĩ"}
                     </td>
                     <td className="p-3">
-                      {appointment.examFeePaid === true
-                        ? "Đã thanh toán"
-                        : appointment.examFeePaid === false
-                          ? "Chưa thanh toán"
-                          : "Chưa rõ"}
+                      {appointment.examFeeStatus === "REFUNDED"
+                        ? "Đã hoàn tiền"
+                        : appointment.examFeeStatus === "REFUND_PENDING"
+                          ? "Chờ hoàn tiền"
+                          : appointment.examFeePaid === true
+                            ? "Đã thanh toán"
+                            : appointment.examFeePaid === false
+                              ? "Chưa thanh toán"
+                              : "Chưa rõ"}
                     </td>
                     <td className="p-3">
                       <Status

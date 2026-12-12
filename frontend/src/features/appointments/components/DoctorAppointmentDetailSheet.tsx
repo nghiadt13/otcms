@@ -31,6 +31,7 @@ type AppointmentDetail = {
   durationMinutes: number;
   createdAt: string;
   examFeePaid: boolean | null;
+  examFeeStatus?: string | null;
   patientRescheduleCount?: number | null;
   remainingReschedules?: number | null;
   maxPatientReschedules?: number | null;
@@ -250,11 +251,15 @@ export function DoctorAppointmentDetailSheet({
                 <DetailCell
                   label="Tình trạng thanh toán"
                   value={
-                    appointment.examFeePaid === true
-                      ? "Đã thanh toán"
-                      : appointment.examFeePaid === false
-                        ? "Chưa thanh toán"
-                        : "Chưa cập nhật"
+                    appointment.examFeeStatus === "REFUNDED"
+                      ? "Đã hoàn tiền"
+                      : appointment.examFeeStatus === "REFUND_PENDING"
+                        ? "Chờ hoàn tiền"
+                        : appointment.examFeePaid === true
+                          ? "Đã thanh toán"
+                          : appointment.examFeePaid === false
+                            ? "Chưa thanh toán"
+                            : "Chưa cập nhật"
                   }
                 />
               </dl>

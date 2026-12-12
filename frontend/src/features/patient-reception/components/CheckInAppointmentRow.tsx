@@ -22,12 +22,16 @@ import { CounterPaymentForm } from "./CounterPaymentForm";
 import { PaymentReceiptDialog } from "./PaymentReceiptDialog";
 import { timeText } from "./ReceptionUi";
 
-const feeText = (paid: boolean | null) =>
-  paid === true
-    ? "đã thanh toán"
-    : paid === false
-      ? "chưa thanh toán"
-      : "chưa rõ";
+const feeText = (paid: boolean | null, status?: string | null) =>
+  status === "REFUNDED"
+    ? "đã hoàn tiền"
+    : status === "REFUND_PENDING"
+      ? "chờ hoàn tiền"
+      : paid === true
+        ? "đã thanh toán"
+        : paid === false
+          ? "chưa thanh toán"
+          : "chưa rõ";
 
 /**
  * Một lịch hẹn trong hộp thoại tiếp nhận. Phí khám chưa trả thì thu tại quầy trước; nút check-in chỉ
@@ -128,7 +132,7 @@ export function CheckInAppointmentRow({
           </p>
         </div>
         <StatusBadge tone={feeUnpaid ? "warning" : "success"}>
-          Phí khám: {feeText(appointment.examFeePaid)}
+          Phí khám: {feeText(appointment.examFeePaid, appointment.examFeeStatus)}
         </StatusBadge>
       </div>
 

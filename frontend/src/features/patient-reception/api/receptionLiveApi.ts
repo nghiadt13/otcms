@@ -122,6 +122,7 @@ export type ReceptionAppointment = {
   startTime: string;
   visitId: string | null;
   examFeePaid: boolean | null;
+  examFeeStatus?: string | null;
   receptionQueueNumber?: number | null;
   calledCounterLabel?: string | null;
 };

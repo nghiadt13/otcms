@@ -82,6 +82,20 @@ function ExamFeeSummary({
     showAmount && a.servicePrice != null
       ? `${formatCurrencyVnd(a.servicePrice)} · `
       : "";
+  if (a.examFeeStatus === "REFUNDED") {
+    return (
+      <span className="font-medium text-info tabular-nums">
+        {amount}Đã hoàn tiền
+      </span>
+    );
+  }
+  if (a.examFeeStatus === "REFUND_PENDING") {
+    return (
+      <span className="font-medium text-warning tabular-nums">
+        {amount}Chờ hoàn tiền
+      </span>
+    );
+  }
   if (a.examFeePaid === true) {
     return (
       <span className="font-medium text-success tabular-nums">

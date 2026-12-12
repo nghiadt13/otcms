@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/table";
 import { formatDateTime } from "@/lib/format/formatDate";
 import { StatusBadge } from "@/components/admin/StatusBadge";
+import { resolveExamFeeDisplay } from "@/lib/domain/clinicVisit";
 import type { Appointment } from "../types/appointment";
 import { AppointmentStatusBadge } from "./AppointmentStatusBadge";
 
@@ -113,21 +114,13 @@ export function AppointmentTable({
                     />
                   </TableCell>
                   <TableCell>
-                    <StatusBadge
-                      tone={
-                        appointment.examFeePaid === null
-                          ? "neutral"
-                          : appointment.examFeePaid
-                            ? "success"
-                            : "warning"
-                      }
-                    >
-                      {appointment.examFeePaid === null
-                        ? "Không có phí"
-                        : appointment.examFeePaid
-                          ? "Đã thanh toán"
-                          : "Còn dư nợ"}
-                    </StatusBadge>
+                    {(() => {
+                      const fee = resolveExamFeeDisplay(
+                        appointment.examFeePaid,
+                        appointment.examFeeStatus,
+                      );
+                      return <StatusBadge tone={fee.tone}>{fee.label}</StatusBadge>;
+                    })()}
                   </TableCell>
                   <TableCell className="text-right">
                     <RowActionsMenu
