@@ -11,8 +11,8 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 /**
- * A PAYMENT notification points at an invoice. Only the patient who may see that invoice's profile can open it
- * (the same check the billing screens use); staff reach billing through their own screens, not notifications.
+ * A PAYMENT notification points at an invoice. The patient who may see that invoice's profile can open it (the same
+ * check the billing screens use); the administrator and owner can open it from a refund-receipt notice.
  */
 @Service
 public class PaymentNotificationRecordResolver implements NotificationRelatedRecordResolver {
@@ -30,7 +30,12 @@ public class PaymentNotificationRecordResolver implements NotificationRelatedRec
 
     @Override
     public boolean available(AuthenticatedAccount actor, UUID invoiceId) {
-        if (actor == null || actor.accountRole() != AccountRole.PATIENT) return false;
+        if (actor == null) return false;
+        // Administrators are told when a patient did not receive a refund transfer; they open the refund screen.
+        if (actor.accountRole() == AccountRole.ADMIN || actor.accountRole() == AccountRole.OWNER) {
+            return invoices.existsById(invoiceId);
+        }
+        if (actor.accountRole() != AccountRole.PATIENT) return false;
         return invoices.findById(invoiceId).map(invoice -> {
             try {
                 patientAuthorization.authorize(actor.accountId(), invoice.getPatientProfileId());

@@ -209,6 +209,20 @@ public class AppointmentResponse {
         this.refundEligible = refundEligible;
         return this;
     }
+    /**
+     * How the fee of this appointment is being refunded (null when nothing is owed or refunded). {@code method} is
+     * COUNTER or BANK_TRANSFER, {@code status} REFUND_PENDING or REFUNDED; the account number is masked;
+     * {@code receiptStatus} is the patient's answer after a transfer (RECEIVED / NOT_RECEIVED, null until answered).
+     */
+    public record RefundInfo(String method, String status, java.time.LocalDate pickupDate, String bankShortName,
+            String maskedAccountNumber, String receiptStatus) { }
+    private RefundInfo refund;
+    @JsonProperty("refund")
+    public RefundInfo getRefund() { return refund; }
+    public AppointmentResponse withRefund(RefundInfo refund) {
+        this.refund = refund;
+        return this;
+    }
     @JsonProperty("examFeeStatus")
     public String getExamFeeStatus() { return examFeeStatus; }
     public AppointmentResponse withExamFeeStatus(String examFeeStatus) {

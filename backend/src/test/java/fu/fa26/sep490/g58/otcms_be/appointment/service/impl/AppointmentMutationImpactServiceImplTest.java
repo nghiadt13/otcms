@@ -14,7 +14,12 @@ import static org.mockito.Mockito.when;
 import fu.fa26.sep490.g58.otcms_be.appointment.model.entity.AppointmentJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.appointment.repository.AppointmentJpaRepository;
 import fu.fa26.sep490.g58.otcms_be.appointment.repository.AppointmentOccupancyRepository;
+import fu.fa26.sep490.g58.otcms_be.billing.exception.BillingException;
 import fu.fa26.sep490.g58.otcms_be.billing.service.BillingRefundService;
+import fu.fa26.sep490.g58.otcms_be.billing.service.RefundBankVerificationService;
+import fu.fa26.sep490.g58.otcms_be.common.audit.AuditEntry;
+import fu.fa26.sep490.g58.otcms_be.common.audit.AuditLogWriter;
+import org.mockito.ArgumentCaptor;
 import fu.fa26.sep490.g58.otcms_be.notification.service.NotificationPublisher;
 import fu.fa26.sep490.g58.otcms_be.visit.service.VisitMutationImpactService;
 import java.time.Clock;
@@ -112,13 +117,34 @@ class AppointmentMutationImpactServiceImplTest {
         when(entity.getPatientProfileId()).thenReturn(patientProfileId);
         when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(entity));
 
-        service.scheduleRefundForUnavailability(appointmentId, refundTime, "Không có bác sĩ thay thế");
+        UUID adminId = UUID.randomUUID();
+        AuditLogWriter audit = mock(AuditLogWriter.class);
+        service.setAuditLogWriter(audit);
+        when(entity.getId()).thenReturn(appointmentId);
+
+        service.scheduleRefundForUnavailability(appointmentId, refundTime, "Không có bác sĩ thay thế", adminId);
 
         verify(entity).setStatus("CANCELLED");
         verify(entity).setUnavailabilityRequestId(null);
         verify(appointmentRepository).save(entity);
-        verify(billingRefund).refundAppointmentFee(appointmentId, "Không có bác sĩ thay thế", startTime);
+        verify(billingRefund).refundAppointmentFee(appointmentId, "Không có bác sĩ thay thế", startTime,
+                new BillingRefundService.CounterRefund(LocalDate.parse("2026-12-14")));
         verify(notifications).publishToPatient(eq(patientProfileId), any());
+        ArgumentCaptor<AuditEntry> entry = ArgumentCaptor.forClass(AuditEntry.class);
+        verify(audit).record(entry.capture());
+        assertCancellationAudited(entry.getValue(), appointmentId, adminId, "ADMIN", "Nhận tại phòng khám ngày 2026-12-14");
+    }
+
+    private static void assertCancellationAudited(AuditEntry entry, UUID appointmentId, UUID actor, String actorType,
+            String reasonPart) {
+        assertEquals("CANCELLED", entry.action());
+        assertEquals(appointmentId, entry.entityId());
+        assertEquals(actor, entry.actorAccountId());
+        assertEquals(actorType, entry.actorType());
+        assertEquals("CONFIRMED", ((java.util.Map<?, ?>) entry.beforeState()).get("status"));
+        assertEquals("CANCELLED", ((java.util.Map<?, ?>) entry.afterState()).get("status"));
+        org.junit.jupiter.api.Assertions.assertTrue(
+                String.valueOf(entry.metadata().get("reason")).contains(reasonPart), entry.metadata().toString());
     }
 
     @Test
@@ -130,9 +156,9 @@ class AppointmentMutationImpactServiceImplTest {
         Instant sunday = Instant.parse("2026-12-13T02:00:00Z");
 
         assertThrows(IllegalArgumentException.class,
-                () -> service.scheduleRefundForUnavailability(appointmentId, saturday, "Lý do"));
+                () -> service.scheduleRefundForUnavailability(appointmentId, saturday, "Lý do", null));
         assertThrows(IllegalArgumentException.class,
-                () -> service.scheduleRefundForUnavailability(appointmentId, sunday, "Lý do"));
+                () -> service.scheduleRefundForUnavailability(appointmentId, sunday, "Lý do", null));
     }
 
     @Test
@@ -145,7 +171,7 @@ class AppointmentMutationImpactServiceImplTest {
         when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(entity));
 
         assertThrows(IllegalStateException.class,
-                () -> service.scheduleRefundForUnavailability(appointmentId, monday, "Lý do"));
+                () -> service.scheduleRefundForUnavailability(appointmentId, monday, "Lý do", null));
     }
 
     @Test
@@ -229,8 +255,17 @@ class AppointmentMutationImpactServiceImplTest {
         when(entity.getStartTime()).thenReturn(startTime);
         when(entity.getPatientProfileId()).thenReturn(patientProfileId);
         when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(entity));
+        when(entity.getId()).thenReturn(appointmentId);
+        AuditLogWriter audit = mock(AuditLogWriter.class);
+        service.setAuditLogWriter(audit);
 
-        service.requestRefundByPatient(appointmentId, accountId, monday, "Tôi muốn hoàn tiền");
+        service.requestRefundByPatient(appointmentId, accountId, new BillingRefundService.CounterRefund(monday), null,
+                "Tôi muốn hoàn tiền");
+
+        ArgumentCaptor<AuditEntry> entry = ArgumentCaptor.forClass(AuditEntry.class);
+        verify(audit).record(entry.capture());
+        assertCancellationAudited(entry.getValue(), appointmentId, accountId, "PATIENT",
+                "Tôi muốn hoàn tiền (Nhận tại phòng khám ngày 2026-12-14)");
 
         verify(entity).setStatus("CANCELLED");
         verify(entity).setUnavailabilityRequestId(null);
@@ -239,18 +274,85 @@ class AppointmentMutationImpactServiceImplTest {
         verify(billingRefund).refundAppointmentFee(
                 appointmentId,
                 "Tôi muốn hoàn tiền (Hẹn đến nhận tiền ngày 2026-12-14)",
-                startTime);
+                startTime, new BillingRefundService.CounterRefund(monday));
         verify(notifications).publishToPatient(eq(patientProfileId), any());
     }
 
     @Test
-    void requestRefundByPatient_saturdayOrSunday_throwsIllegalArgumentException() {
+    void requestRefundByPatient_pickupTodayOrWeekend_isRejectedBeforeAnyChange() {
         UUID appointmentId = UUID.randomUUID();
         UUID accountId = UUID.randomUUID();
 
-        assertThrows(IllegalArgumentException.class,
-                () -> service.requestRefundByPatient(appointmentId, accountId, LocalDate.of(2026, 12, 12), null));
-        assertThrows(IllegalArgumentException.class,
-                () -> service.requestRefundByPatient(appointmentId, accountId, LocalDate.of(2026, 12, 13), null));
+        for (LocalDate day : List.of(LocalDate.of(2026, 12, 9), LocalDate.of(2026, 12, 10),
+                LocalDate.of(2026, 12, 12), LocalDate.of(2026, 12, 13))) {
+            assertThrows(IllegalArgumentException.class, () -> service.requestRefundByPatient(appointmentId, accountId,
+                    new BillingRefundService.CounterRefund(day), null, null));
+        }
+        verify(appointmentRepository, never()).findById(any());
+    }
+
+    @Test
+    void requestRefundByPatient_bankTransfer_checksTheCodeThenRecordsTheNormalizedAccount() {
+        UUID appointmentId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        UUID patientProfileId = UUID.randomUUID();
+        Instant startTime = Instant.parse("2026-12-11T01:20:00Z");
+        AppointmentJpaEntity entity = refundable(appointmentId, patientProfileId, startTime);
+        RefundBankVerificationService verification = mock(RefundBankVerificationService.class);
+        service.setRefundBankVerification(verification);
+
+        service.requestRefundByPatient(appointmentId, accountId,
+                new BillingRefundService.BankTransferRefund("970436", "0123 456 789", "  nguyễn   văn đức "), "123456", null);
+
+        var order = inOrder(verification, entity, billingRefund);
+        order.verify(verification).consume(accountId, "123456");
+        order.verify(entity).setStatus("CANCELLED");
+        order.verify(billingRefund).refundAppointmentFee(appointmentId, "Bệnh nhân chọn hoàn tiền (Nhận bằng chuyển khoản)",
+                startTime, new BillingRefundService.BankTransferRefund("970436", "0123456789", "NGUYEN VAN DUC"));
+        verify(notifications).publishToPatient(eq(patientProfileId), any());
+    }
+
+    @Test
+    void requestRefundByPatient_wrongCode_changesNothing() {
+        UUID appointmentId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        AppointmentJpaEntity entity = refundable(appointmentId, UUID.randomUUID(), Instant.parse("2026-12-11T01:20:00Z"));
+        RefundBankVerificationService verification = mock(RefundBankVerificationService.class);
+        org.mockito.Mockito.doThrow(new BillingException("REFUND_OTP_INVALID")).when(verification).consume(accountId, "000000");
+        service.setRefundBankVerification(verification);
+
+        assertEquals("REFUND_OTP_INVALID", assertThrows(BillingException.class, () -> service.requestRefundByPatient(
+                appointmentId, accountId, new BillingRefundService.BankTransferRefund("970436", "0123456789", "AN"),
+                "000000", null)).code());
+
+        verify(entity, never()).setStatus(any());
+        verify(billingRefund, never()).refundAppointmentFee(any(), any(), any(), any());
+    }
+
+    @Test
+    void requestRefundByPatient_badBankDetails_areRejectedBeforeTheCodeIsUsed() {
+        UUID appointmentId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        RefundBankVerificationService verification = mock(RefundBankVerificationService.class);
+        service.setRefundBankVerification(verification);
+
+        for (var bank : List.of(new BillingRefundService.BankTransferRefund("999999", "0123456789", "AN"),
+                new BillingRefundService.BankTransferRefund("970436", "12345", "AN"),
+                new BillingRefundService.BankTransferRefund("970436", "12ab3456", "AN"),
+                new BillingRefundService.BankTransferRefund("970436", "0123456789", "AN 2"))) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> service.requestRefundByPatient(appointmentId, accountId, bank, "123456", null));
+        }
+        verify(verification, never()).consume(any(), any());
+    }
+
+    private AppointmentJpaEntity refundable(UUID appointmentId, UUID patientProfileId, Instant startTime) {
+        AppointmentJpaEntity entity = mock(AppointmentJpaEntity.class);
+        when(entity.getStatus()).thenReturn("CONFIRMED");
+        when(entity.isRefundEligible()).thenReturn(true);
+        when(entity.getStartTime()).thenReturn(startTime);
+        when(entity.getPatientProfileId()).thenReturn(patientProfileId);
+        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(entity));
+        return entity;
     }
 }

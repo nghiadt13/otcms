@@ -52,6 +52,21 @@ public interface BillingRefundService {
     void refundAppointmentFee(UUID appointmentId, String reason, Instant appointmentStart);
 
     /**
+     * As {@link #refundAppointmentFee(UUID, String, Instant)}, and records how the patient will receive the money on
+     * every item that became owed. The caller has validated the choice (bank, OTP, pickup day).
+     */
+    void refundAppointmentFee(UUID appointmentId, String reason, Instant appointmentStart, RefundChoice choice);
+
+    /** How the patient of an appointment is being refunded, or empty when nothing of it is owed or refunded. */
+    java.util.Optional<AppointmentRefund> findAppointmentRefund(UUID appointmentId);
+
+    /**
+     * The patient says whether a bank-transfer refund of the appointment arrived. The caller has checked the patient
+     * may act for the appointment. Only a REFUNDED bank-transfer refund without an answer yet can be answered
+     * (MSG-42 otherwise); NOT_RECEIVED tells the administrators so they can check the transfer.
+     */
+    void confirmAppointmentRefundReceipt(UUID appointmentId, boolean received, UUID actorAccountId);
+    /**
      * RECEPTIONIST only. Asks the admin to approve the refund of a REFUND_PENDING item (the item stays REFUND_PENDING,
      * the request is recorded on it) and writes an audit row. Any other state, or a request already waiting, is MSG-42.
      */
@@ -64,21 +79,60 @@ public interface BillingRefundService {
     Refund confirmRefund(UUID itemId, String note, AuthenticatedAccount actor);
 
     /**
+     * RECEPTIONIST hands the money of a counter refund (method COUNTER) to the patient at the desk and records it:
+     * REFUND_PENDING becomes REFUNDED with the receptionist as the one who paid, the note (required, MSG-39) says how
+     * the patient was identified, and an audit row is written. A waiting approval request for it is withdrawn. The
+     * patient is then asked to confirm the money reached them. Any other item or state is MSG-42.
+     */
+    Refund handOverCounterRefund(UUID itemId, String note, AuthenticatedAccount actor);
+
+    /**
      * ADMIN or OWNER refuse a waiting request: the item is owed again (request cleared) and an audit row keeps the
      * reason. An item without a waiting request is MSG-42.
      */
     Refund rejectRefundRequest(UUID itemId, String reason, AuthenticatedAccount actor);
 
     /** RECEPTIONIST, ADMIN or OWNER. {@code status}: PENDING (default, REFUND_PENDING items, requested ones first) or REFUNDED; anything else is MSG-54. */
-    ResultPage<Refund> listRefunds(AuthenticatedAccount actor, String status, int page, int size);
+    default ResultPage<Refund> listRefunds(AuthenticatedAccount actor, String status, int page, int size) {
+        return listRefunds(actor, status, null, page, size);
+    }
+
+    /**
+     * As {@link #listRefunds(AuthenticatedAccount, String, int, int)}, limited to one refund method when
+     * {@code method} is COUNTER or BANK_TRANSFER (an item without a method counts as COUNTER); any other value is MSG-54.
+     */
+    default ResultPage<Refund> listRefunds(AuthenticatedAccount actor, String status, String method, int page, int size) {
+        return listRefunds(actor, status, method, null, page, size);
+    }
+
+    /** As above, limited to counter refunds the patient collects on {@code pickupDate} when it is given. */
+    ResultPage<Refund> listRefunds(AuthenticatedAccount actor, String status, String method, java.time.LocalDate pickupDate,
+            int page, int size);
+
+    /** How the patient chose to receive an owed refund. */
+    sealed interface RefundChoice permits CounterRefund, BankTransferRefund { }
+    /** At the clinic counter on {@code pickupDate}. */
+    record CounterRefund(java.time.LocalDate pickupDate) implements RefundChoice { }
+    /** By bank transfer to an account the patient verified with an email code. */
+    record BankTransferRefund(String bankBin, String accountNumber, String accountName) implements RefundChoice { }
+
+    /**
+     * {@code method} is COUNTER or BANK_TRANSFER, {@code status} REFUND_PENDING or REFUNDED. The account number is
+     * masked; {@code receiptStatus} (RECEIVED / NOT_RECEIVED) is the patient's answer for a bank transfer.
+     */
+    record AppointmentRefund(String method, String status, java.time.LocalDate pickupDate, String bankShortName,
+            String maskedAccountNumber, String receiptStatus) { }
 
     /**
      * {@code status} is REFUND_PENDING or REFUNDED; {@code amount} is the item's line total. {@code requestedAt} is set
      * while (or after) the admin's approval was asked for; {@code requestedByAccountId} and {@code requestNote} say by
      * whom and why. {@code refundNote} is the admin's note given when confirming (null until then or when left blank).
+     * {@code method} is COUNTER (also for items recorded before methods existed) or BANK_TRANSFER, with the pickup day
+     * or the bank account the money goes to; {@code receiptStatus} is the patient's answer after a bank transfer.
      */
     record Refund(UUID itemId, UUID invoiceId, String invoiceNumber, UUID patientId, String patientName,
             String description, BigDecimal amount, String status, String reason, Instant refundedAt,
             UUID refundedByAccountId, Instant requestedAt, UUID requestedByAccountId, String requestNote,
-            String refundNote) { }
+            String refundNote, String method, java.time.LocalDate pickupDate, String bankBin, String bankShortName,
+            String bankAccountNumber, String bankAccountName, String receiptStatus, Instant receiptAt) { }
 }

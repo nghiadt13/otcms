@@ -6,5 +6,7 @@ public enum VerificationPurpose {
     EMAIL_CHANGE,
     PASSWORD_RESET,
     CARE_LINK,
-    DEPENDENT_ADD
+    DEPENDENT_ADD,
+    /** The patient confirms their account email before a bank account is accepted for a refund. */
+    REFUND_BANK
 }

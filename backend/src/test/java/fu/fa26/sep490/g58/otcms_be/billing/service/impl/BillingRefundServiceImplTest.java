@@ -50,8 +50,10 @@ class BillingRefundServiceImplTest {
     private final InvoiceJpaEntity invoice = mock(InvoiceJpaEntity.class);
     private final InvoiceItemJpaEntity item = mock(InvoiceItemJpaEntity.class);
     private final InvoiceItemSnapshot snapshot = mock(InvoiceItemSnapshot.class);
+    private final InvoiceRepository invoices = mock(InvoiceRepository.class);
+    private final NotificationPublisher notifications = mock(NotificationPublisher.class);
     private final BillingRefundServiceImpl service = new BillingRefundServiceImpl(items,
-            mock(InvoiceRepository.class), settlement, reads, adminRequests, identities, audit, mock(NotificationPublisher.class),
+            invoices, settlement, reads, adminRequests, identities, audit, notifications,
             mock(PlatformTransactionManager.class), Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
@@ -74,12 +76,162 @@ class BillingRefundServiceImplTest {
 
     @Test
     void receptionistListsPendingRefundsButDoctorIsRefused() {
-        when(reads.requestedRefunds(eq(InvoiceItemStatus.REFUND_PENDING_VALUE), anyCollection(), anyBoolean(), any(PageRequest.class)))
+        when(reads.requestedRefunds(eq(InvoiceItemStatus.REFUND_PENDING_VALUE), isNull(), isNull(), anyCollection(), anyBoolean(), any(PageRequest.class)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
         var page = service.listRefunds(staff(AccountRole.RECEPTIONIST), "PENDING", 0, 20);
         assertEquals(0, page.totalItems());
         assertEquals("ACCESS_DENIED", assertThrows(BillingException.class,
                 () -> service.listRefunds(staff(AccountRole.DOCTOR), "PENDING", 0, 20)).code());
+    }
+
+    @Test
+    void refundsCanBeListedByMethodAndAnUnknownMethodIsRefused() {
+        when(reads.requestedRefunds(eq(InvoiceItemStatus.REFUNDED_VALUE), eq("BANK_TRANSFER"), isNull(), anyCollection(), anyBoolean(),
+                any(PageRequest.class))).thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
+        service.listRefunds(staff(AccountRole.ADMIN), "REFUNDED", "BANK_TRANSFER", 0, 20);
+        verify(reads).requestedRefunds(eq(InvoiceItemStatus.REFUNDED_VALUE), eq("BANK_TRANSFER"), isNull(), anyCollection(),
+                anyBoolean(), any(PageRequest.class));
+        assertEquals("MSG-54", assertThrows(BillingException.class,
+                () -> service.listRefunds(staff(AccountRole.ADMIN), "PENDING", "CASH", 0, 20)).code());
+    }
+
+    @Test
+    void receptionListsTheCounterRefundsDueOnAGivenDay() {
+        var day = java.time.LocalDate.parse("2026-12-14");
+        when(reads.requestedRefunds(eq(InvoiceItemStatus.REFUND_PENDING_VALUE), eq("COUNTER"), eq(day), anyCollection(),
+                anyBoolean(), any(PageRequest.class))).thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
+        service.listRefunds(staff(AccountRole.RECEPTIONIST), "PENDING", "COUNTER", day, 0, 20);
+        verify(reads).requestedRefunds(eq(InvoiceItemStatus.REFUND_PENDING_VALUE), eq("COUNTER"), eq(day), anyCollection(),
+                anyBoolean(), any(PageRequest.class));
+    }
+
+    @Test
+    void receptionistHandsOverACounterRefundAndIsRecordedAsTheOneWhoPaid() {
+        stubOwedItem();
+        UUID appointmentId = UUID.randomUUID();
+        when(invoice.getAppointmentId()).thenReturn(appointmentId);
+        when(item.getRefundMethod()).thenReturn("COUNTER");
+        when(item.getRefundStatus()).thenReturn(InvoiceItemStatus.REFUND_PENDING_VALUE, InvoiceItemStatus.REFUNDED_VALUE);
+        var receptionist = staff(AccountRole.RECEPTIONIST);
+        AdminRequestView pending = refundRequest(AdminRequestStatus.PENDING, receptionist.accountId());
+        when(adminRequests.pendingRefundApproval(itemId)).thenReturn(Optional.of(pending));
+        when(adminRequests.resolve(any(), anyLong(), any(), any(), any(), any())).thenReturn(pending);
+
+        service.handOverCounterRefund(itemId, " Đã đối chiếu CCCD ", receptionist);
+
+        verify(item).confirmRefund(NOW, receptionist.accountId(), "Đã đối chiếu CCCD");
+        verify(adminRequests).resolve(eq(pending.id()), eq(pending.version()), eq(AdminRequestStatus.WITHDRAWN),
+                eq(receptionist.accountId()), eq("Đã đối chiếu CCCD"), eq(NOW));
+        var entry = ArgumentCaptor.forClass(AuditEntry.class);
+        verify(audit).recordIfAbsent(entry.capture());
+        assertEquals("REFUND_HANDED_OVER", entry.getValue().action());
+        assertEquals(receptionist.accountId(), entry.getValue().actorAccountId());
+        assertEquals("Đã đối chiếu CCCD", entry.getValue().metadata().get("note"));
+        verify(notifications).publishToPatient(eq(patientId), argThat(message -> "REFUND_PAID_AT_COUNTER".equals(message.type())));
+    }
+
+    @Test
+    void handingOverNeedsANoteACounterRefundStillOwedAndTheReceptionist() {
+        stubOwedItem();
+        when(item.getRefundMethod()).thenReturn("COUNTER");
+        assertEquals("MSG-39", assertThrows(BillingException.class,
+                () -> service.handOverCounterRefund(itemId, "  ", staff(AccountRole.RECEPTIONIST))).code());
+        assertEquals("ACCESS_DENIED", assertThrows(BillingException.class,
+                () -> service.handOverCounterRefund(itemId, "CCCD", staff(AccountRole.ADMIN))).code());
+        when(item.getRefundMethod()).thenReturn("BANK_TRANSFER");
+        assertEquals("MSG-42", assertThrows(BillingException.class,
+                () -> service.handOverCounterRefund(itemId, "CCCD", staff(AccountRole.RECEPTIONIST))).code());
+        when(item.getRefundMethod()).thenReturn(null);
+        assertEquals("MSG-42", assertThrows(BillingException.class,
+                () -> service.handOverCounterRefund(itemId, "CCCD", staff(AccountRole.RECEPTIONIST))).code());
+        verify(item, never()).confirmRefund(any(), any(), any());
+        verifyNoInteractions(audit);
+    }
+
+    @Test
+    void patientConfirmsACounterRefundReachedThemAndTheAuditNamesWhoPaid() {
+        UUID appointmentId = UUID.randomUUID();
+        UUID patientAccount = UUID.randomUUID();
+        UUID receptionist = UUID.randomUUID();
+        stubLockedItem(InvoiceItemStatus.REFUNDED);
+        when(invoices.findFirstByAppointmentId(appointmentId)).thenReturn(Optional.of(invoice));
+        when(invoice.getInvoiceNumber()).thenReturn("INV-1");
+        when(item.getRefundStatus()).thenReturn(InvoiceItemStatus.REFUNDED_VALUE);
+        when(item.getRefundMethod()).thenReturn("COUNTER");
+        when(item.getRefundedByAccountId()).thenReturn(receptionist);
+
+        service.confirmAppointmentRefundReceipt(appointmentId, true, patientAccount);
+
+        verify(item).recordReceipt(true, NOW);
+        verify(audit).record(argThat(entry -> "REFUND_RECEIPT_CONFIRMED".equals(entry.action())
+                && "COUNTER".equals(entry.metadata().get("method"))
+                && receptionist.toString().equals(entry.metadata().get("refundedByAccountId"))));
+        verify(notifications, never()).publishToRoleOnce(any(), any(), any());
+    }
+
+    @Test
+    void theChosenRefundMethodIsRecordedOnTheAppointmentFee() {
+        UUID appointmentId = UUID.randomUUID();
+        stubLockedItem(InvoiceItemStatus.PAID);
+        when(invoices.findFirstByAppointmentId(appointmentId)).thenReturn(Optional.of(invoice));
+        when(items.findAllByInvoiceIdOrderByLineNumber(invoiceId)).thenReturn(List.of(item));
+        var bank = new fu.fa26.sep490.g58.otcms_be.billing.service.BillingRefundService.BankTransferRefund(
+                "970436", "0123456789", "NGUYEN VAN AN");
+
+        service.refundAppointmentFee(appointmentId, "Doctor absent", NOW, bank);
+
+        verify(item).requestRefund("Doctor absent");
+        verify(item).chooseBankRefund("970436", "0123456789", "NGUYEN VAN AN");
+    }
+
+    @Test
+    void confirmingABankTransferRefundAsksThePatientToConfirmReceipt() {
+        stubOwedItem();
+        UUID appointmentId = UUID.randomUUID();
+        when(invoice.getAppointmentId()).thenReturn(appointmentId);
+        when(item.getRefundMethod()).thenReturn("BANK_TRANSFER");
+        when(item.getRefundBankBin()).thenReturn("970436");
+        when(item.getRefundBankAccountNumber()).thenReturn("0123456789");
+        // After confirmRefund nothing of the invoice is owed any more.
+        when(item.getRefundStatus()).thenReturn(InvoiceItemStatus.REFUND_PENDING_VALUE, InvoiceItemStatus.REFUNDED_VALUE);
+
+        service.confirmRefund(itemId, null, staff(AccountRole.ADMIN));
+
+        verify(notifications).publishToPatient(eq(patientId), argThat(message -> "REFUND_TRANSFERRED".equals(message.type())
+                && message.content().contains("****6789") && !message.content().contains("0123456789")));
+    }
+
+    @Test
+    void patientSaysTheTransferDidNotArriveAndTheAdministratorsAreTold() {
+        UUID appointmentId = UUID.randomUUID();
+        UUID patientAccount = UUID.randomUUID();
+        stubLockedItem(InvoiceItemStatus.REFUNDED);
+        when(invoices.findFirstByAppointmentId(appointmentId)).thenReturn(Optional.of(invoice));
+        when(invoice.getInvoiceNumber()).thenReturn("INV-1");
+        when(invoice.getPatientProfileId()).thenReturn(patientId);
+        when(item.getRefundStatus()).thenReturn(InvoiceItemStatus.REFUNDED_VALUE);
+        when(item.getRefundMethod()).thenReturn("BANK_TRANSFER");
+        when(item.getRefundBankAccountNumber()).thenReturn("0123456789");
+
+        service.confirmAppointmentRefundReceipt(appointmentId, false, patientAccount);
+
+        verify(item).recordReceipt(false, NOW);
+        verify(notifications).publishToRoleOnce(eq(AccountRole.ADMIN), any(), any());
+        verify(audit).record(argThat(entry -> "REFUND_RECEIPT_DISPUTED".equals(entry.action())
+                && patientAccount.equals(entry.actorAccountId())));
+    }
+
+    @Test
+    void aReceiptCanOnlyBeGivenOnceTheChosenRefundIsPaid() {
+        UUID appointmentId = UUID.randomUUID();
+        stubLockedItem(InvoiceItemStatus.REFUND_PENDING);
+        when(invoices.findFirstByAppointmentId(appointmentId)).thenReturn(Optional.of(invoice));
+        when(item.getRefundStatus()).thenReturn(InvoiceItemStatus.REFUND_PENDING_VALUE);
+        when(item.getRefundMethod()).thenReturn("BANK_TRANSFER");
+
+        assertEquals("MSG-42", assertThrows(BillingException.class,
+                () -> service.confirmAppointmentRefundReceipt(appointmentId, true, UUID.randomUUID())).code());
+        verify(item, never()).recordReceipt(anyBoolean(), any());
     }
 
     @Test

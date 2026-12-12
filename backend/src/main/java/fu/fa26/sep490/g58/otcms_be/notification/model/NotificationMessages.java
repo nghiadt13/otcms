@@ -73,8 +73,37 @@ public final class NotificationMessages {
     public static NotificationMessage appointmentRefundOffered(UUID id, Instant at) {
         return appointment("APPOINTMENT_REFUND_OFFERED", "Không có bác sĩ thay thế — có thể hoàn tiền",
                 "Lịch khám ngày " + TIME.format(at)
-                        + " hiện không có bác sĩ thay thế. Bạn có thể chọn hoàn tiền (tự chọn ngày đến phòng khám nhận tiền) hoặc đổi lịch khác.",
+                        + " hiện không có bác sĩ thay thế. Bạn có thể chọn hoàn tiền (nhận tại phòng khám hoặc qua chuyển khoản) hoặc đổi lịch khác.",
                 id);
+    }
+    public static NotificationMessage appointmentRefundByTransferRequested(UUID id, String bank, String maskedAccount) {
+        return appointment("APPOINTMENT_REFUND_TRANSFER_REQUESTED", "Lịch hẹn đã hủy — chờ chuyển khoản hoàn tiền",
+                "Lịch khám đã được hủy do bác sĩ báo bận và không có bác sĩ thay thế. Phòng khám sẽ chuyển khoản hoàn tiền tới "
+                        + account(bank, maskedAccount) + ".",
+                id);
+    }
+    public static NotificationMessage refundTransferred(UUID appointmentId, String bank, String maskedAccount) {
+        return appointment("REFUND_TRANSFERRED", "Đã chuyển khoản hoàn tiền",
+                "Phòng khám đã chuyển khoản hoàn tiền tới " + account(bank, maskedAccount)
+                        + ". Vui lòng mở lịch hẹn và xác nhận bạn đã nhận được tiền hay chưa.",
+                appointmentId);
+    }
+    public static NotificationMessage refundPaidAtCounter(UUID appointmentId) {
+        return appointment("REFUND_PAID_AT_COUNTER", "Đã hoàn tiền",
+                "Phòng khám đã ghi nhận hoàn lại phí khám của lịch hẹn này cho bạn tại quầy."
+                        + " Vui lòng mở lịch hẹn và xác nhận bạn đã nhận được tiền hay chưa.", appointmentId);
+    }
+    public static NotificationMessage refundReceiptDisputed(UUID invoiceId, String invoiceNumber, String patientName,
+            boolean bankTransfer) {
+        return new NotificationMessage("REFUND_RECEIPT_DISPUTED", "Bệnh nhân chưa nhận được tiền hoàn",
+                (patientName == null || patientName.isBlank() ? "Bệnh nhân" : patientName.trim())
+                        + " báo chưa nhận được tiền hoàn của hóa đơn " + invoiceNumber
+                        + (bankTransfer ? ". Vui lòng kiểm tra lại giao dịch chuyển khoản."
+                                : ". Vui lòng kiểm tra lại với nhân viên đã trả tiền tại quầy."),
+                NotificationRelatedKind.PAYMENT, invoiceId);
+    }
+    private static String account(String bank, String maskedAccount) {
+        return "tài khoản " + (maskedAccount == null ? "" : maskedAccount) + (bank == null ? "" : " (" + bank + ")");
     }
     public static NotificationMessage appointmentRefundScheduled(UUID id, Instant refundAt) {
         return appointment("APPOINTMENT_REFUND_SCHEDULED", "Lịch hẹn đã hủy — hẹn đến nhận hoàn tiền",

@@ -50,19 +50,51 @@ class BillingRefundControllerTest {
     }
 
     @Test void receptionistAndAdministratorListPendingRefundsWhileOtherRolesAreDenied() throws Exception {
-        when(refunds.listRefunds(any(), eq("PENDING"), eq(0), eq(20)))
+        when(refunds.listRefunds(any(), eq("PENDING"), isNull(), isNull(), eq(0), eq(20)))
                 .thenReturn(new BillingReadService.ResultPage<>(List.of(), 0, 20, 0, 0));
         mvc.perform(get("/api/v1/admin/refunds").with(actor(AccountRole.RECEPTIONIST))).andExpect(status().isOk());
         mvc.perform(get("/api/v1/admin/refunds").with(actor(AccountRole.ADMIN))).andExpect(status().isOk());
         mvc.perform(get("/api/v1/admin/refunds").with(actor(AccountRole.DOCTOR))).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/admin/refunds").with(actor(AccountRole.PATIENT))).andExpect(status().isForbidden());
-        verify(refunds, times(2)).listRefunds(any(), eq("PENDING"), eq(0), eq(20));
+        verify(refunds, times(2)).listRefunds(any(), eq("PENDING"), isNull(), isNull(), eq(0), eq(20));
+    }
+
+    @Test void theMethodAndPickupDayFiltersReachTheServiceAndPatientsMayReadTheBankList() throws Exception {
+        when(refunds.listRefunds(any(), eq("REFUNDED"), eq("BANK_TRANSFER"), isNull(), eq(0), eq(20)))
+                .thenReturn(new BillingReadService.ResultPage<>(List.of(), 0, 20, 0, 0));
+        mvc.perform(get("/api/v1/admin/refunds?status=REFUNDED&method=BANK_TRANSFER").with(actor(AccountRole.ADMIN)))
+                .andExpect(status().isOk());
+        verify(refunds).listRefunds(any(), eq("REFUNDED"), eq("BANK_TRANSFER"), isNull(), eq(0), eq(20));
+        var day = java.time.LocalDate.parse("2026-12-14");
+        when(refunds.listRefunds(any(), eq("PENDING"), eq("COUNTER"), eq(day), eq(0), eq(20)))
+                .thenReturn(new BillingReadService.ResultPage<>(List.of(), 0, 20, 0, 0));
+        mvc.perform(get("/api/v1/admin/refunds?method=COUNTER&pickupDate=2026-12-14").with(actor(AccountRole.RECEPTIONIST)))
+                .andExpect(status().isOk());
+        verify(refunds).listRefunds(any(), eq("PENDING"), eq("COUNTER"), eq(day), eq(0), eq(20));
+        mvc.perform(get("/api/v1/refund-banks").with(actor(AccountRole.PATIENT))).andExpect(status().isOk());
+    }
+
+    @Test void onlyTheReceptionistHandsOverACounterRefund() throws Exception {
+        var itemId = UUID.randomUUID();
+        when(refunds.handOverCounterRefund(eq(itemId), eq("Đã đối chiếu CCCD"), any())).thenReturn(refund(itemId, "REFUNDED"));
+        mvc.perform(post("/api/v1/invoice-items/{id}/counter-refund-handover", itemId).with(actor(AccountRole.RECEPTIONIST))
+                        .with(csrf()).contentType("application/json").content("{\"note\":\"Đã đối chiếu CCCD\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REFUNDED"));
+        verify(refunds).handOverCounterRefund(eq(itemId), eq("Đã đối chiếu CCCD"),
+                argThat(account -> account != null && account.accountRole() == AccountRole.RECEPTIONIST));
+        for (AccountRole role : List.of(AccountRole.ADMIN, AccountRole.OWNER, AccountRole.DOCTOR, AccountRole.PATIENT)) {
+            mvc.perform(post("/api/v1/invoice-items/{id}/counter-refund-handover", itemId).with(actor(role)).with(csrf())
+                            .contentType("application/json").content("{\"note\":\"x\"}"))
+                    .andExpect(status().isForbidden());
+        }
+        verifyNoMoreInteractions(refunds);
     }
 
     private BillingRefundService.Refund refund(UUID itemId, String status) {
         return new BillingRefundService.Refund(itemId, UUID.randomUUID(), "INV-1", UUID.randomUUID(), "Patient",
                 "Consultation fee", BigDecimal.TEN, status, "Doctor on leave", null, null,
-                Instant.parse("2026-11-29T02:00:00Z"), UUID.randomUUID(), "At the desk", null);
+                Instant.parse("2026-11-29T02:00:00Z"), UUID.randomUUID(), "At the desk", null,
+                "COUNTER", null, null, null, null, null, null, null);
     }
 
     @Test void adminApprovesTheRefundAndHisAccountReachesTheService() throws Exception {

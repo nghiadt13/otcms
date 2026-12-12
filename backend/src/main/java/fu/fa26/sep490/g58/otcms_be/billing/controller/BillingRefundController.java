@@ -1,5 +1,6 @@
 package fu.fa26.sep490.g58.otcms_be.billing.controller;
 
+import fu.fa26.sep490.g58.otcms_be.billing.model.RefundBanks;
 import fu.fa26.sep490.g58.otcms_be.billing.model.dto.request.RefundConfirmationRequest;
 import fu.fa26.sep490.g58.otcms_be.billing.model.dto.request.RefundRejectionRequest;
 import fu.fa26.sep490.g58.otcms_be.billing.service.BillingReadService.ResultPage;
@@ -31,9 +32,18 @@ public class BillingRefundController {
 
     @GetMapping("/admin/refunds")
     public ResponseEntity<ResultPage<Refund>> list(@AuthenticationPrincipal AuthenticatedAccount actor,
-            @RequestParam(defaultValue = "PENDING") String status, @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(refunds.listRefunds(actor, status, page, size));
+            @RequestParam(defaultValue = "PENDING") String status, @RequestParam(required = false) String method,
+            @RequestParam(required = false) java.time.LocalDate pickupDate,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(refunds.listRefunds(actor, status, method, pickupDate, page, size));
+    }
+
+    /** Banks a refund can be transferred to; the patient picks one when choosing a bank-transfer refund. */
+    @GetMapping("/refund-banks")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<java.util.List<RefundBanks.RefundBank>> banks() {
+        return ResponseEntity.ok(RefundBanks.all());
     }
 
     /** The receptionist asks the admin to approve the refund of an Awaiting Refund item. */
@@ -52,6 +62,18 @@ public class BillingRefundController {
             @Valid @RequestBody RefundRejectionRequest request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(refunds.rejectRefundRequest(itemId, request.reason(), actor));
+    }
+
+    /**
+     * The receptionist hands a counter refund to the patient at the desk; the note (how the patient was identified)
+     * is required.
+     */
+    @PostMapping("/invoice-items/{itemId}/counter-refund-handover")
+    @PreAuthorize("hasAuthority('ROLE_RECEPTIONIST')")
+    public ResponseEntity<Refund> handOver(@AuthenticationPrincipal AuthenticatedAccount actor, @PathVariable UUID itemId,
+            @Valid @RequestBody(required = false) RefundConfirmationRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(refunds.handOverCounterRefund(itemId, request == null ? null : request.note(), actor));
     }
 
     @PostMapping("/invoice-items/{itemId}/refund-confirmation")
