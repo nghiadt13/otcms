@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { formatAppMessage } from "@/lib/messages/appMessages";
 import { isBillingDateRangeValid } from "@/lib/domain/billingDateRangeRules";
 import { PaymentHistoryList } from "./PaymentHistoryList";
+import { UnpaidInvoicesSection } from "./UnpaidInvoicesSection";
 import { historyHref } from "./patientBillingPresentation";
 
 const RANGE_ERROR_ID = "payment-history-range-error";
@@ -39,6 +40,8 @@ export function MyPaymentHistory({ from, to }: { from?: string; to?: string }) {
   return (
     <div className="space-y-8">
       <PortalPageHeader title="Lịch sử thanh toán" />
+
+      <UnpaidInvoicesSection />
 
       <form
         className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"

@@ -8,6 +8,10 @@ vi.mock("@/hooks/useLinkedProfiles", () => ({
   useLinkedProfiles: () => ({ profiles: [] }),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
+// Khối "Cần thanh toán" có test riêng; ở đây chỉ kiểm tra lịch sử và bộ lọc ngày.
+vi.mock("./UnpaidInvoicesSection", () => ({
+  UnpaidInvoicesSection: () => null,
+}));
 beforeEach(() => request.mockReset());
 it("liên kết giao dịch tới phiếu thu", async () => {
   request.mockResolvedValue({
