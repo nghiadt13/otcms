@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import {
   CheckCircle2,
   ClipboardPlus,
@@ -24,9 +24,21 @@ const SECTIONS = [
     id: "closing",
     label: "4. Điều kiện hoàn tất",
     icon: CheckCircle2,
-    mobileOnly: true,
   },
 ] as const;
+
+function subscribeToHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+
+function getLocationHash() {
+  return window.location.hash;
+}
+
+function getServerHash() {
+  return "";
+}
 
 /**
  * Màn hình khám bệnh gộp 1 trang cho bác sĩ:
@@ -36,12 +48,13 @@ const SECTIONS = [
  */
 export function DoctorClinicalCockpit() {
   const { visitId, ordersRevision } = useVisitWorkspace();
-  const [activeId, setActiveId] = useState<string>("examination");
-
-  function jumpTo(id: string) {
-    setActiveId(id);
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
-  }
+  const hash = useSyncExternalStore(
+    subscribeToHash,
+    getLocationHash,
+    getServerHash,
+  );
+  const activeId =
+    SECTIONS.find(({ id }) => hash === `#${id}`)?.id ?? "examination";
 
   return (
     <div className="space-y-6">
@@ -55,15 +68,12 @@ export function DoctorClinicalCockpit() {
           const Icon = section.icon;
           const isActive = activeId === section.id;
           return (
-            <button
+            <a
               key={section.id}
-              type="button"
-              onClick={() => jumpTo(section.id)}
+              href={`#${section.id}`}
+              aria-current={isActive ? "location" : undefined}
               className={cn(
                 "inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors motion-reduce:transition-none",
-                "mobileOnly" in section && section.mobileOnly
-                  ? "lg:hidden"
-                  : "",
                 isActive
                   ? "bg-secondary text-primary"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -71,36 +81,16 @@ export function DoctorClinicalCockpit() {
             >
               <Icon className="size-3.5" aria-hidden="true" />
               {section.label}
-            </button>
+            </a>
           );
         })}
       </nav>
 
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
         <div className="min-w-0 space-y-8 lg:col-span-8">
-          <section
-            id="examination"
-            aria-label="Khám lâm sàng"
-            className="scroll-mt-20"
-          >
-            <ExaminationScreen embedded />
-          </section>
-
-          <section
-            id="paraclinical"
-            aria-label="Cận lâm sàng"
-            className="scroll-mt-20 border-t pt-6"
-          >
-            <ParaclinicalScreen embedded />
-          </section>
-
-          <section
-            id="treatment"
-            aria-label="Điều trị và đơn thuốc"
-            className="scroll-mt-20 border-t pt-6"
-          >
-            <TreatmentScreen embedded />
-          </section>
+          <ExaminationScreen embedded />
+          <ParaclinicalScreen embedded />
+          <TreatmentScreen />
         </div>
 
         <aside
@@ -112,13 +102,7 @@ export function DoctorClinicalCockpit() {
             ordersRevision={ordersRevision}
             anchorHref="#paraclinical"
           />
-          <section
-            id="closing"
-            aria-label="Hoàn tất lượt khám"
-            className="scroll-mt-20"
-          >
-            <ClosingScreen embedded />
-          </section>
+          <ClosingScreen />
         </aside>
       </div>
     </div>

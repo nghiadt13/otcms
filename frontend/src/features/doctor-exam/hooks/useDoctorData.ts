@@ -72,6 +72,7 @@ export function useExamination(visitId: string) {
       (signal) => getDoctorExamApi().getExamination(visitId, signal),
       [visitId],
     ),
+    { keepDataOnRefresh: true },
   );
 }
 
@@ -81,6 +82,7 @@ export function useAdvice(visitId: string) {
       (signal) => getDoctorExamApi().getAdvice(visitId, signal),
       [visitId],
     ),
+    { keepDataOnRefresh: true },
   );
 }
 
@@ -96,6 +98,7 @@ export function useOrders(visitId: string) {
       (signal) => getDoctorExamApi().listOrders(visitId, signal),
       [visitId],
     ),
+    { keepDataOnRefresh: true },
   );
 }
 
@@ -114,6 +117,7 @@ export function usePrescription(visitId: string) {
       (signal) => getDoctorExamApi().getPrescription(visitId, signal),
       [visitId],
     ),
+    { keepDataOnRefresh: true },
   );
 }
 

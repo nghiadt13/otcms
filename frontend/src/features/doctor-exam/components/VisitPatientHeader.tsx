@@ -46,7 +46,7 @@ export function VisitPatientHeader() {
   const [starting, setStarting] = useState(false);
   const [historyExpanded, setHistoryExpanded] = useState(false);
 
-  if (loading)
+  if (loading && !context)
     return (
       <Skeleton
         aria-label="Đang tải thông tin bệnh nhân"
@@ -149,7 +149,7 @@ export function VisitPatientHeader() {
               <TodayStatusBadge status={context.status} />
             ) : null}
             {canStart ? (
-              <Button size="sm" onClick={start} disabled={starting}>
+              <Button size="sm" onClick={start} disabled={starting || loading}>
                 <PlayCircle aria-hidden />
                 {starting ? "Đang bắt đầu..." : "Bắt đầu khám"}
               </Button>

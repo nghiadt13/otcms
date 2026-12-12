@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AdminFormField } from "@/components/admin/AdminFormField";
 import { FieldError } from "@/components/admin/FieldError";
 import { Button } from "@/components/ui/button";
@@ -60,6 +60,12 @@ const EMPTY: AdviceInput = {
   followUpDate: "",
 };
 
+export type AdviceSummary = {
+  date: string;
+  hasAdvice: boolean;
+  unsaved: boolean;
+};
+
 export function AdviceForm({
   visitId,
   initial,
@@ -67,6 +73,7 @@ export function AdviceForm({
   disabledReason,
   treatmentDirections,
   onSaved,
+  onSummaryChange,
 }: {
   visitId: string;
   initial: Advice | null;
@@ -75,6 +82,7 @@ export function AdviceForm({
   /** Hướng điều trị đã lưu ở tab Khám bệnh; null/undefined (chưa có ghi nhận khám) thì hiện đủ các ô. */
   treatmentDirections?: string[] | null;
   onSaved: () => void;
+  onSummaryChange?: (summary: AdviceSummary) => void;
 }) {
   const [value, setValue] = useState<AdviceInput>(() => ({
     ...EMPTY,
@@ -111,6 +119,17 @@ export function AdviceForm({
     !!initial &&
     (FIELDS.some(({ key }) => initial[key].trim() !== "") ||
       !!initial.followUpDate);
+
+  const date = value.followUpDate ?? "";
+  const unsaved =
+    date !== (initial?.followUpDate ?? "") ||
+    FIELDS.some(
+      ({ key }) => value[key].trim() !== (initial?.[key] ?? "").trim(),
+    );
+
+  useEffect(() => {
+    onSummaryChange?.({ date, hasAdvice: !empty, unsaved });
+  }, [onSummaryChange, date, empty, unsaved]);
 
   async function save() {
     // Chỉ chặn khi người dùng đổi sang một ngày đã qua; ngày cũ đã lưu thì giữ nguyên được.
