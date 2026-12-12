@@ -25,7 +25,10 @@ import {
   previewShiftBatch,
   type ShiftBatchProposal,
 } from "../utils/shiftBatchPreview";
-import { copyProposal, invalidCustomStaffCopy } from "../utils/shiftCopyWeekPreview";
+import {
+  copyProposal,
+  invalidCustomStaffCopy,
+} from "../utils/shiftCopyWeekPreview";
 
 type ShiftCopyWeekDialogProps = {
   open: boolean;
@@ -89,18 +92,26 @@ export function ShiftCopyWeekDialog({
           originCounts.set(origin, (originCounts.get(origin) ?? 0) + 1);
         }
         setSourceShifts(
-          source.items.map((shift) => ({
-            ...shift,
-            segmented: shift.segmented || Boolean(shift.originShiftId && shift.originShiftId !== shift.id) ||
-              (originCounts.get(shift.originShiftId ?? shift.id) ?? 0) > 1,
-          })).filter(
-            (shift) =>
-              shift.segmentStatus !== "CANCELLED" &&
-              shift.date >= sourceWeekStart &&
-              shift.date <= weekEnd(sourceWeekStart),
-          ),
+          source.items
+            .map((shift) => ({
+              ...shift,
+              segmented:
+                shift.segmented ||
+                Boolean(
+                  shift.originShiftId && shift.originShiftId !== shift.id,
+                ) ||
+                (originCounts.get(shift.originShiftId ?? shift.id) ?? 0) > 1,
+            }))
+            .filter(
+              (shift) =>
+                shift.segmentStatus !== "CANCELLED" &&
+                shift.date >= sourceWeekStart &&
+                shift.date <= weekEnd(sourceWeekStart),
+            ),
         );
-        setTargetShifts(target.items.filter((shift) => shift.segmentStatus !== "CANCELLED"));
+        setTargetShifts(
+          target.items.filter((shift) => shift.segmentStatus !== "CANCELLED"),
+        );
         setTemplates(configuredTemplates.items);
       })
       .catch(() => {
@@ -123,7 +134,10 @@ export function ShiftCopyWeekDialog({
     [templates],
   );
   const inactiveTemplateShifts = sourceShifts.filter(
-    (shift) => shift.templateId && !shift.segmented && !templateById.get(shift.templateId)?.active,
+    (shift) =>
+      shift.templateId &&
+      !shift.segmented &&
+      !templateById.get(shift.templateId)?.active,
   );
   const unsupportedOvernightShifts = sourceShifts.filter(
     (shift) =>
@@ -279,7 +293,9 @@ export function ShiftCopyWeekDialog({
               ) : null}
               {invalidCustomShifts.length > 0 ? (
                 <p role="alert" className="mt-1 text-destructive">
-                  Một số đoạn ca nhân viên không hợp lệ để sao chép: giờ phải theo bước 15 phút, không có giây và dài từ 30 phút đến 12 giờ trong cùng ngày.
+                  Một số đoạn ca nhân viên không hợp lệ để sao chép: giờ phải
+                  theo bước 15 phút, không có giây và dài từ 30 phút đến 12 giờ
+                  trong cùng ngày.
                 </p>
               ) : null}
               {!targetDateValid ? (

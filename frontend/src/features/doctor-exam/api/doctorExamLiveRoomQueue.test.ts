@@ -25,7 +25,9 @@ describe("hàng chờ phòng của bác sĩ đang trực", () => {
       now: new Date("2026-11-29T02:00:00.000Z"),
       toFake: ["Date"],
     });
-    request.mockResolvedValueOnce({ items: [{ roomId: null }, { roomId: "room-7" }] });
+    request.mockResolvedValueOnce({
+      items: [{ roomId: null }, { roomId: "room-7" }],
+    });
 
     await expect(getCurrentRoomId()).resolves.toBe("room-7");
     expect(request).toHaveBeenCalledWith(

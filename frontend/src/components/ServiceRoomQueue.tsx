@@ -276,8 +276,8 @@ export function ServiceRoomQueue({
             </p>
             {roomId ? (
               <p className="mt-1 text-xs text-muted-foreground">
-                Bệnh nhân sẽ tự động xuất hiện tại đây sau khi được điều phối vào
-                phòng.
+                Bệnh nhân sẽ tự động xuất hiện tại đây sau khi được điều phối
+                vào phòng.
               </p>
             ) : null}
           </div>
@@ -383,8 +383,7 @@ export function ServiceRoomQueue({
                               void action(
                                 `/api/v1/queue/entries/${encodeURIComponent(entry.entryId)}/return`,
                                 {
-                                  reason:
-                                    "Bệnh nhân quay lại sau khi vắng mặt",
+                                  reason: "Bệnh nhân quay lại sau khi vắng mặt",
                                 },
                               )
                             }

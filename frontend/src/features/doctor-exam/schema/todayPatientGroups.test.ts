@@ -86,7 +86,9 @@ describe("nhóm bệnh nhân hôm nay theo hàng gộp 1:1", () => {
   });
 
   it("hàng đọc kết quả đã đang khám hoặc vắng không đưa người vào nhóm chờ", () => {
-    const rows = [row("v-a", { status: "AWAITING_CONCLUSION", queueNumber: 2 })];
+    const rows = [
+      row("v-a", { status: "AWAITING_CONCLUSION", queueNumber: 2 }),
+    ];
     const unified = [
       entry("v-a", { stage: "RESULT_REVIEW", status: "IN_EXAMINATION" }),
     ];
@@ -119,7 +121,10 @@ describe("nhóm bệnh nhân hôm nay theo hàng gộp 1:1", () => {
   });
 
   it("không có hàng phòng thì chờ khám sắp theo số thứ tự", () => {
-    const rows = [row("v-2", { queueNumber: 4 }), row("v-1", { queueNumber: 3 })];
+    const rows = [
+      row("v-2", { queueNumber: 4 }),
+      row("v-1", { queueNumber: 3 }),
+    ];
 
     const groups = groupTodayPatients(rows, NO_ROOM);
 
@@ -164,23 +169,37 @@ describe("nhóm bệnh nhân hôm nay theo hàng gộp 1:1", () => {
 
     const groups = groupTodayPatients(rows, NO_ROOM);
 
-    expect(groups.OTHER.map((p) => p.visitId)).toEqual(["v-in", null, "v-done"]);
+    expect(groups.OTHER.map((p) => p.visitId)).toEqual([
+      "v-in",
+      null,
+      "v-done",
+    ]);
   });
 });
 
 describe("hàng phòng", () => {
   it("hàng gộp chỉ lấy người WAITING hoặc CALLED", () => {
     const orderMap = unifiedQueueOrder([
-      entry("v-wait", { stage: "RESULT_REVIEW", status: "WAITING", sortOrder: 2 }),
+      entry("v-wait", {
+        stage: "RESULT_REVIEW",
+        status: "WAITING",
+        sortOrder: 2,
+      }),
       entry("v-called", { stage: "EXAM", status: "CALLED", sortOrder: 1 }),
-      entry("v-absent", { stage: "RESULT_REVIEW", status: "ABSENT", sortOrder: 3 }),
+      entry("v-absent", {
+        stage: "RESULT_REVIEW",
+        status: "ABSENT",
+        sortOrder: 3,
+      }),
     ]);
 
     expect([...orderMap.keys()]).toEqual(["v-wait", "v-called"]);
   });
 
   it("người đang được gọi lấy từ hàng đọc kết quả hoặc hàng khám, không có thì null", () => {
-    const review = [entry("v-a", { stage: "RESULT_REVIEW", status: "WAITING" })];
+    const review = [
+      entry("v-a", { stage: "RESULT_REVIEW", status: "WAITING" }),
+    ];
     const exam = [entry("v-b", { status: "CALLED", queueNumber: 5 })];
 
     expect(findCalledEntry(review, exam)?.visitId).toBe("v-b");
@@ -190,11 +209,17 @@ describe("hàng phòng", () => {
   it("dòng đang gọi nêu số thứ tự và khu", () => {
     expect(
       callingLabel(
-        entry("v-a", { stage: "RESULT_REVIEW", status: "CALLED", queueNumber: 2 }),
+        entry("v-a", {
+          stage: "RESULT_REVIEW",
+          status: "CALLED",
+          queueNumber: 2,
+        }),
       ),
     ).toBe("Đang gọi: Số 2 – Đọc kết quả");
     expect(
-      callingLabel(entry("v-b", { stage: "EXAM", status: "CALLED", queueNumber: 84 })),
+      callingLabel(
+        entry("v-b", { stage: "EXAM", status: "CALLED", queueNumber: 84 }),
+      ),
     ).toBe("Đang gọi: Số 84 – Khám");
   });
 });

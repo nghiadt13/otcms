@@ -77,34 +77,36 @@ function ShiftCellView({
 
   return (
     <div className="flex flex-col gap-1">
-      {shifts.flatMap((shift) => shiftDisplayPeriods(shift).map((period) => ({ shift, period }))).map(({ shift, period }, index) => (
-        <Button
-          key={`${shift.id}:${period.label}:${period.start}`}
-          variant="ghost"
-          {...primaryProps(index === 0)}
-          aria-label={`${shift.substitute ? "Trực thay, " : ""}${period.label}, ${period.start}–${period.end} tại ${shift.roomName} của ${shift.staffName}. ${
-            shift.allowedActions.includes("edit") ? "Sửa ca" : "Xem ca"
-          }`}
-          onClick={() => onOpenShift(shift, period.label)}
-          className={cn(
-            gridChip,
-            shift.allowedActions.includes("edit")
-              ? ""
-              : "bg-muted text-muted-foreground",
-          )}
-        >
-          {shift.substitute ? (
-            <span className="text-xs font-medium">Trực thay</span>
-          ) : null}
-          <span className="text-sm font-semibold">
-            {period.label}
-          </span>
-          <span className="w-full truncate text-xs">{shift.roomName}</span>
-          <span className="w-full truncate text-xs text-muted-foreground">
-            {ROLE_LABELS[shift.role]}
-          </span>
-        </Button>
-      ))}
+      {shifts
+        .flatMap((shift) =>
+          shiftDisplayPeriods(shift).map((period) => ({ shift, period })),
+        )
+        .map(({ shift, period }, index) => (
+          <Button
+            key={`${shift.id}:${period.label}:${period.start}`}
+            variant="ghost"
+            {...primaryProps(index === 0)}
+            aria-label={`${shift.substitute ? "Trực thay, " : ""}${period.label}, ${period.start}–${period.end} tại ${shift.roomName} của ${shift.staffName}. ${
+              shift.allowedActions.includes("edit") ? "Sửa ca" : "Xem ca"
+            }`}
+            onClick={() => onOpenShift(shift, period.label)}
+            className={cn(
+              gridChip,
+              shift.allowedActions.includes("edit")
+                ? ""
+                : "bg-muted text-muted-foreground",
+            )}
+          >
+            {shift.substitute ? (
+              <span className="text-xs font-medium">Trực thay</span>
+            ) : null}
+            <span className="text-sm font-semibold">{period.label}</span>
+            <span className="w-full truncate text-xs">{shift.roomName}</span>
+            <span className="w-full truncate text-xs text-muted-foreground">
+              {ROLE_LABELS[shift.role]}
+            </span>
+          </Button>
+        ))}
       {past ? null : (
         <Button
           variant="ghost"

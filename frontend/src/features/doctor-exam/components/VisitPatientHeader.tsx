@@ -122,7 +122,10 @@ export function VisitPatientHeader() {
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                 {context.serviceName ? (
                   <span className="inline-flex items-center gap-1.5">
-                    <Stethoscope className="size-3.5 text-primary" aria-hidden />
+                    <Stethoscope
+                      className="size-3.5 text-primary"
+                      aria-hidden
+                    />
                     {context.serviceName}
                   </span>
                 ) : null}
@@ -133,7 +136,9 @@ export function VisitPatientHeader() {
                   </span>
                 ) : null}
                 {demographics.length === 0 && !context.patientCode ? (
-                  <span>Tuổi, giới tính và mã bệnh nhân chưa có từ hệ thống</span>
+                  <span>
+                    Tuổi, giới tính và mã bệnh nhân chưa có từ hệ thống
+                  </span>
                 ) : null}
               </div>
             </div>

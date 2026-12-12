@@ -125,7 +125,11 @@ export function WalkInVisitForm({
     !loadError &&
     slots.length === 0;
   const canSubmit =
-    !busy && !unpaidVisit && doctorId !== "" && serviceId !== "" && selectedSlot !== undefined;
+    !busy &&
+    !unpaidVisit &&
+    doctorId !== "" &&
+    serviceId !== "" &&
+    selectedSlot !== undefined;
 
   async function submit() {
     if (!canSubmit) return;

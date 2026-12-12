@@ -114,8 +114,8 @@ export function QueueRoomPanel({
                     {statusView(current.status).label}
                   </StatusBadge>
                   <span className="text-xs font-medium text-muted-foreground">
-                    {current.status === "CALLED" ? "Đang gọi" : "Đang phục vụ"}
-                    : Số {current.queueNumber ?? "—"} –{" "}
+                    {current.status === "CALLED" ? "Đang gọi" : "Đang phục vụ"}:
+                    Số {current.queueNumber ?? "—"} –{" "}
                     {stageLabel(current.stage)}
                   </span>
                 </div>

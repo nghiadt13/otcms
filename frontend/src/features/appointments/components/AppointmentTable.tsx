@@ -119,7 +119,9 @@ export function AppointmentTable({
                         appointment.examFeePaid,
                         appointment.examFeeStatus,
                       );
-                      return <StatusBadge tone={fee.tone}>{fee.label}</StatusBadge>;
+                      return (
+                        <StatusBadge tone={fee.tone}>{fee.label}</StatusBadge>
+                      );
                     })()}
                   </TableCell>
                   <TableCell className="text-right">

@@ -83,15 +83,25 @@ export function ShiftFormFields({
         >
           <option value="">Tùy chỉnh giờ</option>
           {templates.map((template) => (
-            <option key={template.id} value={template.id}
-              disabled={!template.active && template.id !== editing?.templateId}>
-              {template.displayName} ({template.startsAtLocal.slice(0, 5)}–{template.endsAtLocal.slice(0, 5)})
+            <option
+              key={template.id}
+              value={template.id}
+              disabled={!template.active && template.id !== editing?.templateId}
+            >
+              {template.displayName} ({template.startsAtLocal.slice(0, 5)}–
+              {template.endsAtLocal.slice(0, 5)})
               {!template.active ? " · Đã ngừng" : ""}
             </option>
           ))}
         </NativeSelect>
-        {templatesLoading ? <p className="text-xs text-muted-foreground">Đang tải mẫu ca…</p> : null}
-        {templatesError ? <p role="alert" className="text-xs text-destructive">{templatesError}</p> : null}
+        {templatesLoading ? (
+          <p className="text-xs text-muted-foreground">Đang tải mẫu ca…</p>
+        ) : null}
+        {templatesError ? (
+          <p role="alert" className="text-xs text-destructive">
+            {templatesError}
+          </p>
+        ) : null}
       </div>
 
       <div className="grid gap-1.5">

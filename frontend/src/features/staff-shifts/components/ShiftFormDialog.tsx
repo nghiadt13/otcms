@@ -12,7 +12,10 @@ import {
 import { isApiError, toFieldErrorMap } from "@/lib/api/apiError";
 import { notifyError, notifySuccess } from "@/lib/messages/notify";
 import { createShift, updateShift } from "../api/shiftApi";
-import { listShiftTemplates, type ShiftTemplate } from "../api/shiftTemplateApi";
+import {
+  listShiftTemplates,
+  type ShiftTemplate,
+} from "../api/shiftTemplateApi";
 import {
   validateShiftForm,
   type ShiftFormErrors,
@@ -64,7 +67,16 @@ export function ShiftFormDialog(props: ShiftFormDialogProps) {
           </DialogDescription>
         </DialogHeader>
         {/* Form gắn/gỡ cùng dialog nên state tự đặt lại mỗi lần mở. */}
-        {target ? <ShiftForm key={target.shift?.id ?? `new-${target.staffId ?? ""}-${target.date ?? ""}`} {...props} target={target} /> : null}
+        {target ? (
+          <ShiftForm
+            key={
+              target.shift?.id ??
+              `new-${target.staffId ?? ""}-${target.date ?? ""}`
+            }
+            {...props}
+            target={target}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   );
@@ -101,12 +113,25 @@ function ShiftForm({
 
   useEffect(() => {
     let cancelled = false;
-    listShiftTemplates().then(({ items }) => {
-      if (!cancelled) { setTemplates(items); setTemplatesError(null); }
-    }).catch(() => {
-      if (!cancelled) setTemplatesError("Không tải được mẫu ca. Hãy đóng và mở lại biểu mẫu.");
-    }).finally(() => { if (!cancelled) setTemplatesLoading(false); });
-    return () => { cancelled = true; };
+    listShiftTemplates()
+      .then(({ items }) => {
+        if (!cancelled) {
+          setTemplates(items);
+          setTemplatesError(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled)
+          setTemplatesError(
+            "Không tải được mẫu ca. Hãy đóng và mở lại biểu mẫu.",
+          );
+      })
+      .finally(() => {
+        if (!cancelled) setTemplatesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const role =
@@ -135,7 +160,10 @@ function ShiftForm({
   ];
 
   const change = (patch: Partial<ShiftFormValues>) => {
-    if (("startTime" in patch || "endTime" in patch) && !("templateId" in patch))
+    if (
+      ("startTime" in patch || "endTime" in patch) &&
+      !("templateId" in patch)
+    )
       patch = { ...patch, templateId: null };
     setValues((current) => ({ ...current, ...patch }));
     setErrors((current) => {
@@ -246,12 +274,18 @@ function ShiftForm({
           change({ roomId });
         }}
         onTemplateChange={(templateId) => {
-          const selected = templates.find((template) => template.id === templateId);
-          change(selected ? {
-            templateId: selected.id,
-            startTime: selected.startsAtLocal.slice(0, 5),
-            endTime: selected.endsAtLocal.slice(0, 5),
-          } : { templateId: null });
+          const selected = templates.find(
+            (template) => template.id === templateId,
+          );
+          change(
+            selected
+              ? {
+                  templateId: selected.id,
+                  startTime: selected.startsAtLocal.slice(0, 5),
+                  endTime: selected.endsAtLocal.slice(0, 5),
+                }
+              : { templateId: null },
+          );
         }}
       />
       <div className="flex flex-wrap items-center gap-2 border-t pt-4 sm:flex-nowrap">

@@ -92,9 +92,7 @@ export function DoctorAppointmentDetailSheet({
       `/api/v1/appointments/${encodeURIComponent(appointmentId)}`,
       { signal: controller.signal },
     )
-      .then((data) =>
-        setLoadedDetail({ key, appointment: data, error: "" }),
-      )
+      .then((data) => setLoadedDetail({ key, appointment: data, error: "" }))
       .catch((cause: unknown) => {
         if (!controller.signal.aborted)
           setLoadedDetail({

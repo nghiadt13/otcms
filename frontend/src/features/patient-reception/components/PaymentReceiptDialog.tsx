@@ -82,7 +82,13 @@ export function PaymentReceiptDialog({
           <dl>
             <InfoRow label="Số biên lai">{receipt.receiptNumber}</InfoRow>
             <InfoRow label="Bệnh nhân">{receipt.patientName}</InfoRow>
-            <InfoRow label={(receipt.invoiceNumbers?.length ?? 0) > 1 ? "Hóa đơn liên quan" : "Hóa đơn"}>
+            <InfoRow
+              label={
+                (receipt.invoiceNumbers?.length ?? 0) > 1
+                  ? "Hóa đơn liên quan"
+                  : "Hóa đơn"
+              }
+            >
               {receipt.invoiceNumbers?.join(", ") || receipt.invoiceNumber}
             </InfoRow>
             <InfoRow label="Thời điểm">

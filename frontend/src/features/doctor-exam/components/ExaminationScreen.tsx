@@ -42,7 +42,11 @@ export function ExaminationScreen({
           visitId={visitId}
           initial={data}
           locked={isVisitClosed(context?.status ?? null)}
-          aside={embedded ? undefined : <ParaclinicalResultsSummary visitId={visitId} />}
+          aside={
+            embedded ? undefined : (
+              <ParaclinicalResultsSummary visitId={visitId} />
+            )
+          }
           lockedDirections={directionsLockedByAdvice(advice.data)}
           onSaved={() => {
             refresh();

@@ -90,13 +90,17 @@ export function LaboratoryLiveInfo({
           : Promise.all([
               fetchCurrentAccount(),
               apiRequest<{
-                profile: { displayName: string; workContact: string | null } | null;
+                profile: {
+                  displayName: string;
+                  workContact: string | null;
+                } | null;
               }>("/api/v1/me/staff-profile", {
                 signal: controller.signal,
               }).catch(() => ({ profile: null })),
             ]).then(async ([data, staff]) => {
-              const image =
-                data?.avatarUrl ? await loadAccountAvatarUrl(data.id) : null;
+              const image = data?.avatarUrl
+                ? await loadAccountAvatarUrl(data.id)
+                : null;
               if (active) {
                 setAccount(data);
                 setWorkProfile(staff.profile);
@@ -119,7 +123,10 @@ export function LaboratoryLiveInfo({
   if (loading) return <p role="status">Đang tải thông tin...</p>;
   if (error)
     return (
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card p-5" role="alert">
+      <section
+        className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card p-5"
+        role="alert"
+      >
         <div>
           <h2 className="font-semibold">Không thể tải thông tin</h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -194,7 +201,10 @@ export function LaboratoryLiveInfo({
           </div>
         </section>
 
-        <section aria-labelledby="laboratory-rooms-heading" className="space-y-3">
+        <section
+          aria-labelledby="laboratory-rooms-heading"
+          className="space-y-3"
+        >
           <div>
             <h2 id="laboratory-rooms-heading" className="font-semibold">
               Các phòng hiện có
@@ -315,7 +325,9 @@ export function LaboratoryLiveInfo({
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <h3 className="font-semibold">{notice.title}</h3>
-                          <Badge variant={notice.read ? "outline" : "secondary"}>
+                          <Badge
+                            variant={notice.read ? "outline" : "secondary"}
+                          >
                             {notice.read ? "Đã đọc" : "Chưa đọc"}
                           </Badge>
                         </div>
@@ -358,7 +370,9 @@ export function LaboratoryLiveInfo({
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <Avatar className="size-16 shrink-0">
-            {avatarUrl ? <AvatarImage src={avatarUrl} alt={displayName} /> : null}
+            {avatarUrl ? (
+              <AvatarImage src={avatarUrl} alt={displayName} />
+            ) : null}
             <AvatarFallback className="text-lg">{initials}</AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1 space-y-1">
@@ -374,7 +388,9 @@ export function LaboratoryLiveInfo({
               ) : null}
             </div>
             <p className="text-sm text-muted-foreground">
-              {account?.username ? `Tên đăng nhập: ${account.username}` : "Tài khoản đang đăng nhập"}
+              {account?.username
+                ? `Tên đăng nhập: ${account.username}`
+                : "Tài khoản đang đăng nhập"}
             </p>
           </div>
         </div>
@@ -386,9 +402,15 @@ export function LaboratoryLiveInfo({
           className="flex flex-col rounded-xl border bg-card p-5 md:p-6"
         >
           <div className="flex items-start gap-2.5">
-            <Briefcase className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+            <Briefcase
+              className="mt-0.5 size-5 shrink-0 text-primary"
+              aria-hidden="true"
+            />
             <div>
-              <h2 id="lab-work-profile-heading" className="text-lg font-semibold">
+              <h2
+                id="lab-work-profile-heading"
+                className="text-lg font-semibold"
+              >
                 Hồ sơ công việc
               </h2>
               <p className="mt-0.5 text-sm text-muted-foreground">
@@ -401,7 +423,10 @@ export function LaboratoryLiveInfo({
               items={[
                 {
                   label: "Họ tên",
-                  value: workProfile?.displayName || account?.displayName || "Chưa cập nhật",
+                  value:
+                    workProfile?.displayName ||
+                    account?.displayName ||
+                    "Chưa cập nhật",
                 },
                 {
                   label: "Liên hệ công việc",
@@ -420,9 +445,15 @@ export function LaboratoryLiveInfo({
           className="flex flex-col rounded-xl border bg-card p-5 md:p-6"
         >
           <div className="flex items-start gap-2.5">
-            <ShieldCheck className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+            <ShieldCheck
+              className="mt-0.5 size-5 shrink-0 text-primary"
+              aria-hidden="true"
+            />
             <div>
-              <h2 id="account-details-heading" className="text-lg font-semibold">
+              <h2
+                id="account-details-heading"
+                className="text-lg font-semibold"
+              >
                 Thông tin tài khoản
               </h2>
               <p className="mt-0.5 text-sm text-muted-foreground">
@@ -434,7 +465,10 @@ export function LaboratoryLiveInfo({
             <DetailList
               items={[
                 { label: "Tên hiển thị", value: displayName },
-                { label: "Tên đăng nhập", value: account?.username || "Chưa cập nhật" },
+                {
+                  label: "Tên đăng nhập",
+                  value: account?.username || "Chưa cập nhật",
+                },
                 { label: "Vai trò", value: "Kỹ thuật viên xét nghiệm" },
                 {
                   label: "Trạng thái",

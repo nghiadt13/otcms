@@ -93,14 +93,21 @@ export function RoomServicePicker({
         aria-label="Dịch vụ hỗ trợ"
         aria-invalid={invalid || undefined}
         value={selectedIds.length === 1 ? selectedIds[0] : ""}
-        onValueChange={(id) => { if (id) onChange([id]); }}
+        onValueChange={(id) => {
+          if (id) onChange([id]);
+        }}
         className="max-h-56 gap-1 overflow-y-auto rounded-lg border p-2 aria-invalid:border-destructive"
       >
         {rows.map((row) => (
-          <label key={row.id} className="flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-1 text-sm hover:bg-muted">
+          <label
+            key={row.id}
+            className="flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-1 text-sm hover:bg-muted"
+          >
             <RadioGroupItem value={row.id} disabled={disabled} />
             <span className="min-w-0 flex-1 break-words">{row.name}</span>
-            {row.retired ? <StatusBadge tone="neutral">Đã ngừng</StatusBadge> : null}
+            {row.retired ? (
+              <StatusBadge tone="neutral">Đã ngừng</StatusBadge>
+            ) : null}
           </label>
         ))}
       </RadioGroup>

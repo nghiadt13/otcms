@@ -111,9 +111,7 @@ describe("AccountManagement", () => {
       { name: /lan\.tran@mail\.vn/ },
       SLOW,
     );
-    await user.click(
-      within(row).getByRole("button", { name: "Vô hiệu hóa" }),
-    );
+    await user.click(within(row).getByRole("button", { name: "Vô hiệu hóa" }));
     await user.click(
       screen.getAllByRole("button", { name: "Vô hiệu hóa" }).at(-1)!,
     );

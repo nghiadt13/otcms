@@ -443,10 +443,7 @@ export function PatientSearchScreen() {
           </div>
         }
       />
-      <form
-        onSubmit={search}
-        className="mb-4 rounded-lg border bg-card p-4"
-      >
+      <form onSubmit={search} className="mb-4 rounded-lg border bg-card p-4">
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <TextField
             label="Tên, số điện thoại hoặc mã bệnh nhân"

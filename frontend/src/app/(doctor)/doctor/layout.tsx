@@ -13,7 +13,9 @@ import { formatAppMessage } from "@/lib/messages/appMessages";
 
 function DoctorAuthGate({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const [state, setState] = useState<"checking" | "ready" | "error">("checking");
+  const [state, setState] = useState<"checking" | "ready" | "error">(
+    "checking",
+  );
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -22,8 +24,7 @@ function DoctorAuthGate({ children }: { children: ReactNode }) {
       .then((session) => {
         if (!active) return;
         if (!session) router.replace("/staff-login");
-        else if (session.accountType !== "DOCTOR")
-          router.replace("/workspace");
+        else if (session.accountType !== "DOCTOR") router.replace("/workspace");
         else if (session.mustChangePassword)
           router.replace("/first-login-password");
         else setState("ready");
@@ -64,11 +65,7 @@ function DoctorAuthGate({ children }: { children: ReactNode }) {
   );
 }
 
-export default function DoctorLayout({
-  children,
-}: {
-  children: ReactNode;
-}) {
+export default function DoctorLayout({ children }: { children: ReactNode }) {
   return (
     <>
       <DoctorAuthGate>

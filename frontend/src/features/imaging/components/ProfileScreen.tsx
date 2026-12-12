@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Briefcase, ImagePlus, KeyRound, ShieldCheck, Trash2 } from "lucide-react";
+import {
+  Briefcase,
+  ImagePlus,
+  KeyRound,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { DetailList } from "@/components/admin/DetailList";
 import { StatusBadge } from "@/components/admin/StatusBadge";
@@ -208,8 +214,12 @@ export function ProfileScreen({ edit = false }: { edit?: boolean }) {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-xl font-semibold tracking-tight">{name}</h2>
-                  <Badge variant="secondary">Kỹ thuật viên chẩn đoán hình ảnh</Badge>
+                  <h2 className="text-xl font-semibold tracking-tight">
+                    {name}
+                  </h2>
+                  <Badge variant="secondary">
+                    Kỹ thuật viên chẩn đoán hình ảnh
+                  </Badge>
                   {account.status ? (
                     <StatusBadge tone={isActive ? "success" : "neutral"}>
                       {isActive ? "Đang hoạt động" : "Đã khóa"}
@@ -219,7 +229,9 @@ export function ProfileScreen({ edit = false }: { edit?: boolean }) {
                 {account.username ? (
                   <p className="text-sm text-muted-foreground">
                     Tên đăng nhập:{" "}
-                    <span className="font-medium text-foreground">{account.username}</span>
+                    <span className="font-medium text-foreground">
+                      {account.username}
+                    </span>
                   </p>
                 ) : null}
               </div>
@@ -233,9 +245,14 @@ export function ProfileScreen({ edit = false }: { edit?: boolean }) {
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                 <Avatar className="size-16">
                   {shownAvatar ? (
-                    <AvatarImage src={shownAvatar} alt={`Ảnh đại diện của ${name}`} />
+                    <AvatarImage
+                      src={shownAvatar}
+                      alt={`Ảnh đại diện của ${name}`}
+                    />
                   ) : null}
-                  <AvatarFallback>{name.slice(0, 2).toUpperCase()}</AvatarFallback>
+                  <AvatarFallback>
+                    {name.slice(0, 2).toUpperCase()}
+                  </AvatarFallback>
                 </Avatar>
                 <div className="grid gap-2">
                   <Input

@@ -23,21 +23,34 @@ const service = {
 };
 
 it("lọc loại dịch vụ cùng tên và trạng thái, rồi trở về trang đầu", async () => {
-  request.mockResolvedValue({ items: [service], page: 0, size: 10, totalItems: 20, totalPages: 2 });
+  request.mockResolvedValue({
+    items: [service],
+    page: 0,
+    size: 10,
+    totalItems: 20,
+    totalPages: 2,
+  });
   render(<AdminServicesLive />);
   await screen.findByText(service.name);
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: /Sau/ }));
-  await waitFor(() => expect(request).toHaveBeenCalledWith(
-    expect.stringContaining("page=1"), expect.anything(),
-  ));
+  await waitFor(() =>
+    expect(request).toHaveBeenCalledWith(
+      expect.stringContaining("page=1"),
+      expect.anything(),
+    ),
+  );
   await user.type(screen.getByLabelText("Tên dịch vụ"), "khám");
   await user.selectOptions(screen.getByLabelText("Trạng thái"), "active");
   await user.selectOptions(screen.getByLabelText("Loại dịch vụ"), "IMAGING");
-  await waitFor(() => expect(request).toHaveBeenCalledWith(
-    expect.stringMatching(/q=kh%C3%A1m&type=IMAGING&active=true&page=0&size=10/),
-    expect.anything(),
-  ));
+  await waitFor(() =>
+    expect(request).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /q=kh%C3%A1m&type=IMAGING&active=true&page=0&size=10/,
+      ),
+      expect.anything(),
+    ),
+  );
 });
 
 it("loads real admin services and keeps entered data when the save is rejected", async () => {
