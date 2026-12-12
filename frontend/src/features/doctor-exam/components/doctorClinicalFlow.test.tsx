@@ -530,8 +530,9 @@ it("tóm tắt số chỉ định có kết quả và trạng thái lượt ở 
   expect(
     screen.getByRole("navigation", { name: "Điều hướng nhanh phần khám" }),
   ).toBeVisible();
-  expect(screen.getByRole("link", { name: "Đến mục Cận lâm sàng" }))
-    .toHaveAttribute("href", "#paraclinical");
+  expect(
+    screen.getByRole("link", { name: "Đến mục Cận lâm sàng" }),
+  ).toHaveAttribute("href", "#paraclinical");
   for (const id of ["examination", "paraclinical", "treatment", "closing"]) {
     expect(container.querySelectorAll(`[id="${id}"]`)).toHaveLength(1);
   }
