@@ -71,7 +71,7 @@ export function RefundsManagement({
         title="Chờ hoàn tiền"
         description={
           isReception
-            ? "Khoản đã thu nhưng phòng khám phải hoàn. Bệnh nhân đến quầy nhận tiền: xác minh người nhận rồi bấm \"Đã đưa tiền\". Khoản khác gửi yêu cầu để admin duyệt."
+            ? 'Khoản đã thu nhưng phòng khám phải hoàn. Bệnh nhân đến quầy nhận tiền: xác minh người nhận rồi bấm "Đã đưa tiền". Khoản khác gửi yêu cầu để admin duyệt.'
             : "Khoản đã thu nhưng phòng khám phải hoàn. Duyệt yêu cầu của lễ tân: hoàn tiền ngoài hệ thống, rồi bấm xác nhận."
         }
         actions={

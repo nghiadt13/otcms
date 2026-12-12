@@ -48,8 +48,7 @@ class FakeBackend {
   otpIssued = 0;
   wrongOtpSubmissions = 0;
   /** Thông báo BE thật sẽ gửi, để kiểm tra ai được báo. */
-  notifications: { to: "PATIENT" | "ADMIN"; type: string; text: string }[] =
-    [];
+  notifications: { to: "PATIENT" | "ADMIN"; type: string; text: string }[] = [];
 
   appointmentDto() {
     const cancelled = this.refund !== null;
@@ -244,7 +243,8 @@ async function openAs(
         { bin: "970418", shortName: "BIDV", name: "Ngân hàng TMCP BIDV" },
       ]);
     if (
-      path === `/api/v1/appointments/${APPOINTMENT_ID}/unavailability-refund/otp`
+      path ===
+      `/api/v1/appointments/${APPOINTMENT_ID}/unavailability-refund/otp`
     ) {
       be.otpIssued += 1;
       return json(route, 200, { maskedEmail: "a***@example.com" });
@@ -382,7 +382,9 @@ test.describe("Hoàn tiền khi bác sĩ báo nghỉ: hai cách nhận tiền", 
     await expect(
       dialog.getByRole("button", { name: /Nhận tại phòng khám/ }),
     ).toBeVisible();
-    await dialog.getByRole("button", { name: /Nhận bằng chuyển khoản/ }).click();
+    await dialog
+      .getByRole("button", { name: /Nhận bằng chuyển khoản/ })
+      .click();
 
     // 2. Form chuyển khoản: thiếu thông tin thì không gửi mã.
     await dialog.getByRole("button", { name: "Xác minh" }).click();
@@ -403,7 +405,9 @@ test.describe("Hoàn tiền khi bác sĩ báo nghỉ: hai cách nhận tiền", 
 
     // 3. Xác minh → mã gửi tới email đã che.
     await dialog.getByRole("button", { name: "Xác minh" }).click();
-    await expect(dialog.getByText(/Mã xác minh đã gửi tới a\*\*\*@example\.com/)).toBeVisible();
+    await expect(
+      dialog.getByText(/Mã xác minh đã gửi tới a\*\*\*@example\.com/),
+    ).toBeVisible();
     expect(be.otpIssued).toBe(1);
     await expect(
       dialog.getByRole("button", { name: /Gửi lại mã \(\d+s\)/ }),
@@ -454,7 +458,9 @@ test.describe("Hoàn tiền khi bác sĩ báo nghỉ: hai cách nhận tiền", 
     await expect(refundRow(admin)).toBeVisible();
 
     // 7. Bấm hoàn tiền → hộp thoại QR với thông tin bệnh nhân, dịch vụ, số tiền.
-    await refundRow(admin).getByRole("button", { name: "Đã hoàn tiền" }).click();
+    await refundRow(admin)
+      .getByRole("button", { name: "Đã hoàn tiền" })
+      .click();
     const transfer = admin.getByRole("dialog");
     await expect(
       transfer.getByRole("heading", { name: "Chuyển khoản hoàn tiền" }),
@@ -466,7 +472,9 @@ test.describe("Hoàn tiền khi bác sĩ báo nghỉ: hai cách nhận tiền", 
     const payload = (await qr.getAttribute("data-payload")) ?? "";
     expect(payload).toContain(VIETCOMBANK.bin);
     expect(payload).toContain(ACCOUNT_NUMBER);
-    expect(payload).toContain(`54${String(FEE).length.toString().padStart(2, "0")}${FEE}`);
+    expect(payload).toContain(
+      `54${String(FEE).length.toString().padStart(2, "0")}${FEE}`,
+    );
     expect(payload).toContain("HOAN TIEN INV0001");
     expect(payload).toMatch(/6304[0-9A-F]{4}$/);
     await expect(transfer).toContainText(PATIENT_NAME);
@@ -611,7 +619,10 @@ test.describe("Hoàn tiền khi bác sĩ báo nghỉ: hai cách nhận tiền", 
       refundNote: "Đã đối chiếu CCCD của bệnh nhân",
     });
     expect(be.notifications).toContainEqual(
-      expect.objectContaining({ to: "PATIENT", type: "REFUND_PAID_AT_COUNTER" }),
+      expect.objectContaining({
+        to: "PATIENT",
+        type: "REFUND_PAID_AT_COUNTER",
+      }),
     );
 
     // Bệnh nhân: được hỏi đã nhận tiền tại quầy chưa, xác nhận đã nhận.

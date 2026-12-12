@@ -713,10 +713,7 @@ function RequestDetail({
                         </span>
                         {appointment.patientName || appointment.serviceName ? (
                           <span className="block text-xs text-muted-foreground">
-                            {[
-                              appointment.patientName,
-                              appointment.serviceName,
-                            ]
+                            {[appointment.patientName, appointment.serviceName]
                               .filter(Boolean)
                               .join(" · ")}
                           </span>
