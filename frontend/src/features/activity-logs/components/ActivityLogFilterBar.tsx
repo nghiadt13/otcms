@@ -10,7 +10,10 @@ import {
 } from "@/components/ui/native-select";
 import { formatAppMessage } from "@/lib/messages/appMessages";
 import type { MsgCode } from "@/lib/api/apiError";
-import { CATEGORY_FILTER_LABELS } from "../labels/activityLabels";
+import {
+  activityCategory,
+  CATEGORY_FILTER_OPTIONS,
+} from "../labels/activityLabels";
 import type {
   ActivityCategory,
   ActivityLogFilters,
@@ -48,21 +51,16 @@ export function ActivityLogFilterBar({
           }
         >
           <NativeSelectOption value="">Tất cả</NativeSelectOption>
-          {(
-            Object.entries(CATEGORY_FILTER_LABELS) as [
-              ActivityCategory,
-              string,
-            ][]
-          ).map(([value, label]) => (
+          {CATEGORY_FILTER_OPTIONS.map((value) => (
             <NativeSelectOption key={value} value={value}>
-              {label}
+              {activityCategory(value).label}
             </NativeSelectOption>
           ))}
         </NativeSelect>
       </div>
       <SearchField
         label="Bản ghi bị tác động"
-        placeholder="Bản ghi: nhập mã hoặc tên"
+        placeholder="Bản ghi: tên bệnh nhân, nhân viên, mã…"
         value={draft.record}
         onChange={(record) => onChange({ record })}
       />

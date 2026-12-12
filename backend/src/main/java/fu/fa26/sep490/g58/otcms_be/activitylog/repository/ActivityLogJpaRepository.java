@@ -14,22 +14,26 @@ public interface ActivityLogJpaRepository extends JpaRepository<ActivityLogViewJ
         Instant getOccurredAt();
         String getActorUsername();
         String getActorRole();
+        String getCategory();
         String getAction();
+        String getStatusAfter();
         String getRecordType();
         String getRecordLabel();
-        String getCorrectionReason();
+        String getReason();
         String getRecordCode();
     }
 
     String SAFE_SELECT = "SELECT e.id AS id, e.occurred_at AS \"occurredAt\", "
             + "coalesce(a.username, a.normalized_email, e.actor_account_id::text, 'system') AS \"actorUsername\", "
             + "CASE a.account_type WHEN 'OWNER' THEN 'CLINIC_OWNER' WHEN 'DOCTOR' THEN 'ORTHOPEDIC_DOCTOR' "
-            + "ELSE a.account_type END AS \"actorRole\", e.action AS action, e.category AS \"recordType\", "
-            + "e.record_label AS \"recordLabel\", e.correction_reason AS \"correctionReason\", e.record_id::text AS \"recordCode\" ";
+            + "ELSE a.account_type END AS \"actorRole\", e.category AS category, e.action AS action, "
+            + "e.status_after AS \"statusAfter\", e.record_type AS \"recordType\", e.record_label AS \"recordLabel\", "
+            + "e.reason AS reason, e.record_id::text AS \"recordCode\" ";
     String PAYMENT_HOLD_FILTER = " AND NOT (e.id LIKE 'appointment:%' AND EXISTS (SELECT 1 FROM appointments h "
             + "WHERE h.id=e.record_id AND h.status IN ('AWAITING_PAYMENT','PAYMENT_EXPIRED'))) ";
     String FILTERS = " FROM activity_log_entries e LEFT JOIN accounts a ON a.id=e.actor_account_id "
-            + "WHERE strpos(lower(coalesce(e.record_label, '')), lower(:record)) > 0 "
+            + "WHERE (strpos(lower(coalesce(e.record_label, '')), lower(:record)) > 0 "
+            + "OR strpos(coalesce(e.record_id::text, ''), lower(:record)) > 0) "
             + "AND strpos(lower(coalesce(a.username, a.normalized_email, e.actor_account_id::text, 'system')), lower(:actor)) > 0 "
             + PAYMENT_HOLD_FILTER
             + "AND (:category = '' OR e.category=:category) "

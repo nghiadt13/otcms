@@ -15,9 +15,11 @@ import { formatDateTime } from "@/lib/format/formatDate";
 import { notifyError } from "@/lib/messages/notify";
 import { useActivityLogDetail } from "../hooks/useActivityLogDetail";
 import {
+  activityCategory,
   formatActivityAction,
-  formatActivityRecord,
+  formatActivityReason,
   formatActorRole,
+  formatRecordType,
 } from "../labels/activityLabels";
 
 type ActivityLogDetailSheetProps = {
@@ -53,16 +55,12 @@ export function ActivityLogDetailSheet({
           label: "Người thực hiện",
           value: `${data.actorUsername} · ${formatActorRole(data.actorRole)}`,
         },
-        {
-          label: "Hành động",
-          value: formatActivityAction(data.action, data.actionRole),
-        },
-        {
-          label: "Bản ghi",
-          value: formatActivityRecord(data.recordType, data.recordLabel),
-        },
+        { label: "Nhóm", value: activityCategory(data.category).label },
+        { label: "Hành động", value: formatActivityAction(data) },
+        { label: "Loại bản ghi", value: formatRecordType(data.recordType) },
+        { label: "Bản ghi", value: data.recordLabel || "—" },
         { label: "Mã bản ghi", value: data.recordCode ?? "—" },
-        { label: "Lý do chỉnh sửa", value: data.correctionReason ?? "—" },
+        { label: "Lý do", value: formatActivityReason(data.reason) ?? "—" },
         ...(data.systemNote
           ? [{ label: "Ghi chú hệ thống", value: data.systemNote }]
           : []),
@@ -75,7 +73,7 @@ export function ActivityLogDetailSheet({
         <SheetHeader>
           <SheetTitle>Chi tiết hoạt động</SheetTitle>
           <SheetDescription>
-            Chỉ hiện người thực hiện, thời gian và bản ghi bị tác động.
+            Chỉ hiện người thực hiện, thời gian, bản ghi bị tác động và lý do.
           </SheetDescription>
         </SheetHeader>
         <div className="flex-1 overflow-y-auto px-4">

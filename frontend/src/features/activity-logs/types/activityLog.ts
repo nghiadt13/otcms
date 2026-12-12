@@ -1,11 +1,21 @@
 import type { PageResponse } from "@/lib/api/pagination";
 import type { ActorRole, StaffRole } from "@/lib/domain/clinicRoles";
 
-/** Nhóm cho bộ lọc "Loại hành động". BE map mã hành động sang nhóm. */
+/**
+ * Nhóm nghiệp vụ của hành động (bộ lọc "Loại hành động" và biểu tượng ở bảng).
+ * BE có thể thêm nhóm mới: dạng `string` để mã lạ vẫn hiển thị được.
+ */
 export type ActivityCategory =
   | "ACCOUNT"
   | "STAFF_PROFILE"
   | "STAFF_SHIFT"
+  | "SCHEDULING"
+  | "APPOINTMENT"
+  | "VISIT"
+  | "LABORATORY"
+  | "DIAGNOSTIC"
+  | "CLINICAL"
+  | "BILLING"
   | "ROOM"
   | "SERVICE"
   | "CONTENT"
@@ -14,39 +24,6 @@ export type ActivityCategory =
   | "PAYMENT"
   | "RESULT_CORRECTION";
 
-/** Đối tượng bị tác động (cột "Bản ghi"): như nhóm, trừ RESULT_CORRECTION -> CLINICAL_RESULT. */
-export type ActivityRecordType =
-  Exclude<ActivityCategory, "RESULT_CORRECTION"> | "CLINICAL_RESULT";
-
-/** Mã hành động cụ thể (cột "Hành động"). Bảng nhãn: labels/activityLabels.ts. */
-export type ActivityAction =
-  | "CREATE_ACCOUNT"
-  | "DEACTIVATE_ACCOUNT"
-  | "REACTIVATE_ACCOUNT"
-  | "CHANGE_ACCOUNT_ROLE"
-  | "CHANGE_ACCOUNT_EMAIL"
-  | "REISSUE_PASSWORD"
-  | "CREATE_STAFF_PROFILE"
-  | "UPDATE_STAFF_PROFILE"
-  | "CREATE_STAFF_SHIFT"
-  | "UPDATE_STAFF_SHIFT"
-  | "CANCEL_STAFF_SHIFT"
-  | "CREATE_ROOM"
-  | "UPDATE_ROOM"
-  | "CHANGE_ROOM_STATUS"
-  | "CREATE_SERVICE"
-  | "UPDATE_SERVICE"
-  | "CHANGE_SERVICE_STATUS"
-  | "UPDATE_CONTENT"
-  | "DELETE_CONTENT"
-  | "UNPUBLISH_CONTENT"
-  | "CREATE_ANNOUNCEMENT"
-  | "UPDATE_ANNOUNCEMENT"
-  | "HIDE_REVIEW"
-  | "SHOW_REVIEW"
-  | "RECORD_PAYMENT"
-  | "CORRECT_APPROVED_RESULT";
-
 /** Không có khóa before/after/payload: nhật ký không bao giờ trả nội dung thay đổi. */
 export type ActivityLogItem = {
   id: string;
@@ -54,13 +31,18 @@ export type ActivityLogItem = {
   occurredAt: string;
   actorUsername: string;
   actorRole: ActorRole;
-  action: ActivityAction;
+  category: string;
+  /** Mã hành động do module ghi, có thể kèm hậu tố ":ALLOWED". Bảng nhãn: labels/activityLabels.ts. */
+  action: string;
   /** Vai trò được tạo/đổi (CREATE_ACCOUNT, CHANGE_ACCOUNT_ROLE). */
   actionRole: StaffRole | null;
-  recordType: ActivityRecordType;
-  recordLabel: string;
-  /** Chỉ có với CORRECT_APPROVED_RESULT. */
-  correctionReason: string | null;
+  /** Trạng thái mới, chỉ có khi đổi trạng thái lịch hẹn. */
+  statusAfter: string | null;
+  recordType: string;
+  /** Tên dễ nhận biết (bệnh nhân, nhân viên, dịch vụ...) do BE tra từ mã bản ghi. */
+  recordLabel: string | null;
+  /** Lý do người thao tác nhập: sửa kết quả, hủy/đổi lịch, hoàn tiền, báo nghỉ... */
+  reason: string | null;
   allowedActions: "view"[];
 };
 
