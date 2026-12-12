@@ -28,7 +28,10 @@ const room = (overrides: Record<string, unknown>) => ({
   ...overrides,
 });
 
-const pageResult = (items: Record<string, unknown>[], overrides: Record<string, unknown> = {}) => ({
+const pageResult = (
+  items: Record<string, unknown>[],
+  overrides: Record<string, unknown> = {},
+) => ({
   items,
   page: 0,
   size: 6,

@@ -496,7 +496,10 @@ describe("QueueScreen (hàng chờ theo phòng, UC-32/UC-33)", () => {
 
   it("hàng chờ rỗng hiện hướng dẫn thay vì bảng trống", async () => {
     request.mockImplementation(async (path: string) => {
-      if (path.startsWith("/api/v1/staff/rooms") || path === "/api/v1/exam-queue")
+      if (
+        path.startsWith("/api/v1/staff/rooms") ||
+        path === "/api/v1/exam-queue"
+      )
         return { items: [] };
       throw new Error(`Unexpected request ${path}`);
     });

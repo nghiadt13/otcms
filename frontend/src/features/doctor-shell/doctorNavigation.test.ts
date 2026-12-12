@@ -15,9 +15,7 @@ describe("findActiveNavItem", () => {
 
   it("khớp cả đường dẫn con của một mục", () => {
     expect(findActiveNavItem("/doctor/today")?.href).toBe("/doctor/today");
-    expect(findActiveNavItem("/doctor/imaging/study-1")?.href).toBe(
-      undefined,
-    );
+    expect(findActiveNavItem("/doctor/imaging/study-1")?.href).toBe(undefined);
   });
 
   it("không khớp nhầm mục có tiền tố giống nhau", () => {

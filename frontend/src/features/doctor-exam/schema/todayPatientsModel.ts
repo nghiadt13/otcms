@@ -37,9 +37,7 @@ function fold(text: string): string {
 
 function patientSearchText(patient: TodayPatient): string {
   return fold(
-    [patient.patientName, patient.patientCode]
-      .filter(Boolean)
-      .join(" "),
+    [patient.patientName, patient.patientCode].filter(Boolean).join(" "),
   );
 }
 
@@ -83,7 +81,9 @@ export function filterPatients(
   return sortTodayPatients(
     patients
       .filter((patient) => filter === "ALL" || patient.status === filter)
-      .filter((patient) => !needle || patientSearchText(patient).includes(needle)),
+      .filter(
+        (patient) => !needle || patientSearchText(patient).includes(needle),
+      ),
   );
 }
 

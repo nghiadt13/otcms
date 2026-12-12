@@ -93,6 +93,7 @@ public class AppointmentQueryController {
         var responses = result.items().stream().map(AppointmentMapper::toResponse).toList();
         var ids = responses.stream().map(AppointmentResponse::getId).toList();
         var paidByAppointment = billingStatus.paidStatus(ids);
+        var feeStatusByAppointment = billingStatus.feeStatuses(ids);
         var reschedulesByAppointment = rescheduleCounts.countPatientReschedules(ids);
         var queueKeys = responses.stream()
                 .map(item -> new AppointmentSlotKey(item.getId(), item.getStartTime(), item.getStatus()))
@@ -112,7 +113,9 @@ public class AppointmentQueryController {
                                 receptionQueueNumbers.get(item.getId()),
                                 counterLabels.get(item.getId()))
                         .withDoctorUnavailable(unavailableIds.contains(item.getId()))
-                        .withRefundEligible(refundEligibleIds.contains(item.getId())))
+                        .withRefundEligible(refundEligibleIds.contains(item.getId()))
+                        .withExamFeeStatus(item.getServicePrice() == null
+                                ? null : feeStatusByAppointment.getOrDefault(item.getId(), "UNPAID")))
                 .toList();
         return ResponseEntity.ok().header(CorrelationIdFilter.HEADER, CorrelationIdFilter.current(request))
                 .body(new AppointmentPageResponse(items, result.page(), result.size(), result.totalElements(), result.totalPages()));
@@ -126,6 +129,8 @@ public class AppointmentQueryController {
         AppointmentResponse response = AppointmentMapper.toResponse(result);
         Boolean paid = response.getServicePrice() == null ? null
                 : billingStatus.paidStatus(java.util.List.of(response.getId())).getOrDefault(response.getId(), false);
+        String feeStatus = response.getServicePrice() == null ? null
+                : billingStatus.feeStatuses(java.util.List.of(response.getId())).getOrDefault(response.getId(), "UNPAID");
         int rescheduleCount = rescheduleCounts.countPatientReschedules(response.getId());
         Integer receptionQueueNumber = receptionQueues
                 .receptionQueueNumbers(List.of(new AppointmentSlotKey(
@@ -142,7 +147,8 @@ public class AppointmentQueryController {
                         .withPatientRescheduleStats(rescheduleCount, AppointmentRescheduleCountQueryService.MAX_PATIENT_RESCHEDULES)
                         .withReceptionQueueInfo(receptionQueueNumber, calledCounterLabel)
                         .withDoctorUnavailable(doctorUnavailable)
-                        .withRefundEligible(refundEligible));
+                        .withRefundEligible(refundEligible)
+                        .withExamFeeStatus(feeStatus));
     }
 
     private static int integer(String raw, int fallback) {

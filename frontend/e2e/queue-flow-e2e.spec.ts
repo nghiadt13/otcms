@@ -243,7 +243,10 @@ async function setupQueueFlowApi(page: Page) {
         ],
       });
     }
-    if (url.pathname === "/api/v1/reception/counter-claims" && request.method() === "GET") {
+    if (
+      url.pathname === "/api/v1/reception/counter-claims" &&
+      request.method() === "GET"
+    ) {
       return respond({
         currentAccountId: "rec-1",
         assignedCounterLabel: "Quầy lễ tân 01",
@@ -454,25 +457,40 @@ test("luồng hàng đợi end-to-end: 4 quầy lễ tân A/B/C → check-in →
   });
   await expect(counterBar).toBeVisible();
   await expect(counterBar.getByText("Quầy lễ tân 01")).toBeVisible();
-  await expect(counterBar.getByRole("button", { name: /Hàng A · Đã thanh toán/ })).toContainText("1");
-  await expect(counterBar.getByRole("button", { name: /Hàng B · Chưa thanh toán/ })).toContainText("1");
-  await expect(counterBar.getByRole("button", { name: /Hàng C · Thu phí chỉ định/ })).toContainText("1");
+  await expect(
+    counterBar.getByRole("button", { name: /Hàng A · Đã thanh toán/ }),
+  ).toContainText("1");
+  await expect(
+    counterBar.getByRole("button", { name: /Hàng B · Chưa thanh toán/ }),
+  ).toContainText("1");
+  await expect(
+    counterBar.getByRole("button", { name: /Hàng C · Thu phí chỉ định/ }),
+  ).toContainText("1");
 
   // 2. Lọc Hàng A (Đã thanh toán) -> chỉ thấy Nguyễn Văn A
-  await counterBar.getByRole("button", { name: /Hàng A · Đã thanh toán/ }).click();
+  await counterBar
+    .getByRole("button", { name: /Hàng A · Đã thanh toán/ })
+    .click();
   await expect(page.getByText("Nguyễn Văn A")).toBeVisible();
   await expect(page.getByText("Trần Thị B")).toBeHidden();
 
   // 3. Bấm "Gọi lượt tiếp theo" ở Quầy 1 -> mở màn check-in inline cho Nguyễn Văn A -> Xác minh & Check-in vào PK-01
   await counterBar.getByRole("button", { name: "Gọi lượt tiếp theo" }).click();
-  await expect(page.getByRole("button", { name: "Xác minh hồ sơ bệnh nhân" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Xác minh hồ sơ bệnh nhân" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Xác minh hồ sơ bệnh nhân" }).click();
   await expect(page.getByText(/Đã xác minh hồ sơ: Nguyễn Văn A/)).toBeVisible();
   await page.getByRole("button", { name: "Check-in lịch hẹn" }).click();
-  await expect(page.getByText(/Đã tiếp nhận bệnh nhân.*Số thứ tự 4/).first()).toBeVisible();
+  await expect(
+    page.getByText(/Đã tiếp nhận bệnh nhân.*Số thứ tự 4/).first(),
+  ).toBeVisible();
 
   // Quay lại danh sách tiếp nhận
-  await page.getByRole("button", { name: "Quay lại danh sách" }).first().click();
+  await page
+    .getByRole("button", { name: "Quay lại danh sách" })
+    .first()
+    .click();
 
   // 4. Chuyển sang chế độ Thu phí chỉ định -> bấm "Gọi lượt tiếp theo" -> chuyển sang /reception/orders (Hàng C)
   await counterBar.getByLabel("Chế độ quầy").selectOption("BILLING");
@@ -482,7 +500,9 @@ test("luồng hàng đợi end-to-end: 4 quầy lễ tân A/B/C → check-in →
 
   // 5. Sang màn Hàng đợi phòng (/reception/queues) -> kiểm tra xen kẽ 1:1 giữa Đọc KQ (RESULT_REVIEW) và Khám mới (EXAM)
   await page.goto("reception/queues");
-  await expect(page.getByText(/PK-01 · Phòng khám 1 · đang phục vụ/)).toBeVisible();
+  await expect(
+    page.getByText(/PK-01 · Phòng khám 1 · đang phục vụ/),
+  ).toBeVisible();
   await expect(page.getByText("Phạm Minh Đọc KQ 1")).toBeVisible();
   await expect(page.getByText("Nguyễn Văn A")).toBeVisible();
 
@@ -714,7 +734,13 @@ test("màn Bác sĩ 1 nút gọi xen kẽ 1:1 (Đọc kết quả ↔ Khám mớ
       return respond({ items: doctorPatients });
     }
     if (url.pathname === "/api/v1/appointments") {
-      return respond({ items: [], page: 0, size: 100, totalItems: 0, totalPages: 0 });
+      return respond({
+        items: [],
+        page: 0,
+        size: 100,
+        totalItems: 0,
+        totalPages: 0,
+      });
     }
     if (url.pathname === "/api/v1/queue/rooms/room-pk01") {
       return respond(buildUnified());
@@ -789,16 +815,16 @@ test("màn Bác sĩ 1 nút gọi xen kẽ 1:1 (Đọc kết quả ↔ Khám mớ
   await expect(
     page.getByRole("button", { name: "Gọi bệnh nhân tiếp theo (3)" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: /Gọi khám mới/ }),
-  ).toBeHidden();
+  await expect(page.getByRole("button", { name: /Gọi khám mới/ })).toBeHidden();
   await expect(
     page.getByRole("button", { name: /Gọi đọc kết quả/ }),
   ).toBeHidden();
   await expect(page.getByText(/Hàng chờ khám & đọc kết quả/)).toBeVisible();
 
   // Lần gọi 1 -> Gọi Đọc kết quả (Số 1 - Phạm Minh Đọc KQ 1)
-  await page.getByRole("button", { name: "Gọi bệnh nhân tiếp theo (3)" }).click();
+  await page
+    .getByRole("button", { name: "Gọi bệnh nhân tiếp theo (3)" })
+    .click();
   await expect(page.getByText("Đang gọi: Số 1 – Đọc kết quả")).toBeVisible();
 
   // Giả lập ca 1 đã xong (phòng trống) -> làm mới -> lần gọi 2 phải xen kẽ 1:1 gọi Khám mới (Số 4 - Nguyễn Văn A)
@@ -809,7 +835,9 @@ test("màn Bác sĩ 1 nút gọi xen kẽ 1:1 (Đọc kết quả ↔ Khám mớ
   await expect(
     page.getByRole("button", { name: "Gọi bệnh nhân tiếp theo (2)" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Gọi bệnh nhân tiếp theo (2)" }).click();
+  await page
+    .getByRole("button", { name: "Gọi bệnh nhân tiếp theo (2)" })
+    .click();
   await expect(page.getByText("Đang gọi: Số 4 – Khám")).toBeVisible();
 
   // 2. Màn Bệnh nhân (/portal/visits/visit-rev-2): bước Bác sĩ kết luận hiện số cũ (Số 3) & số người trước theo hàng gộp 1:1

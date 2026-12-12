@@ -127,7 +127,14 @@ export function StaffRoomsScreen({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [availability, debouncedSearch, hideReceptionCounters, page, reload, type]);
+  }, [
+    availability,
+    debouncedSearch,
+    hideReceptionCounters,
+    page,
+    reload,
+    type,
+  ]);
 
   const detailRoomId = detail?.id;
   useEffect(() => {
@@ -137,7 +144,10 @@ export function StaffRoomsScreen({
     const loadOccupants = async () => {
       setOccupantsLoading(true);
       try {
-        const result = await getStaffRoomOccupants(detailRoomId, controller.signal);
+        const result = await getStaffRoomOccupants(
+          detailRoomId,
+          controller.signal,
+        );
         if (!active) return;
         setOccupants(result.occupants);
         setWaiting(result.waiting ?? []);
@@ -177,7 +187,10 @@ export function StaffRoomsScreen({
     setOccupantsLoading(showOccupants);
     if (typeof window !== "undefined" && window.innerWidth < 1024) {
       window.requestAnimationFrame(() => {
-        detailPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        detailPanelRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "nearest",
+        });
       });
     }
     try {
@@ -311,9 +324,14 @@ export function StaffRoomsScreen({
                       )}
                       {room.responsibleStaff.length > 0 ? (
                         <p className="text-sm text-muted-foreground">
-                          <span className="font-medium text-foreground">Phụ trách: </span>
+                          <span className="font-medium text-foreground">
+                            Phụ trách:{" "}
+                          </span>
                           {room.responsibleStaff
-                            .map((staff) => `${staff.fullName} · ${staffRoleLabels[staff.role] ?? staff.role}`)
+                            .map(
+                              (staff) =>
+                                `${staff.fullName} · ${staffRoleLabels[staff.role] ?? staff.role}`,
+                            )
                             .join(", ")}
                         </p>
                       ) : (
@@ -355,7 +373,10 @@ export function StaffRoomsScreen({
               </p>
             ) : !detail ? (
               <div className="flex flex-col items-center justify-center gap-2 py-10 text-center text-sm text-muted-foreground">
-                <DoorOpen className="size-8 text-muted-foreground/70" aria-hidden="true" />
+                <DoorOpen
+                  className="size-8 text-muted-foreground/70"
+                  aria-hidden="true"
+                />
                 <p>Chọn một phòng ở danh sách bên trái để xem chi tiết.</p>
               </div>
             ) : (
@@ -381,7 +402,10 @@ export function StaffRoomsScreen({
                   <>
                     <div className="space-y-2 rounded-md border bg-muted/40 p-3">
                       <div className="flex items-center gap-2 text-sm font-medium">
-                        <UserCheck className="size-4 text-primary" aria-hidden="true" />
+                        <UserCheck
+                          className="size-4 text-primary"
+                          aria-hidden="true"
+                        />
                         <span>Người phụ trách</span>
                       </div>
                       {detail.responsibleStaff.length > 0 ? (
@@ -391,7 +415,9 @@ export function StaffRoomsScreen({
                               key={`${staff.fullName}-${staff.role}-${idx}`}
                               className="flex flex-wrap items-center justify-between gap-2"
                             >
-                              <span className="font-medium">{staff.fullName}</span>
+                              <span className="font-medium">
+                                {staff.fullName}
+                              </span>
                               <span className="text-xs text-muted-foreground">
                                 {staffRoleLabels[staff.role] ?? staff.role}
                               </span>
@@ -408,7 +434,10 @@ export function StaffRoomsScreen({
                     <div className="space-y-4">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 text-sm font-semibold">
-                          <Users className="size-4 text-primary" aria-hidden="true" />
+                          <Users
+                            className="size-4 text-primary"
+                            aria-hidden="true"
+                          />
                           <span>Theo dõi bệnh nhân</span>
                         </div>
                         <Button
@@ -416,7 +445,9 @@ export function StaffRoomsScreen({
                           variant="outline"
                           size="sm"
                           disabled={occupantsLoading}
-                          onClick={() => setOccupantsReload((value) => value + 1)}
+                          onClick={() =>
+                            setOccupantsReload((value) => value + 1)
+                          }
                         >
                           <RefreshCw
                             className={`mr-1.5 size-3.5 ${occupantsLoading ? "animate-spin" : ""}`}
@@ -427,7 +458,11 @@ export function StaffRoomsScreen({
                       </div>
 
                       {occupantsLoading && occupants === null ? (
-                        <div className="space-y-2" role="status" aria-label="Đang tải người trong phòng">
+                        <div
+                          className="space-y-2"
+                          role="status"
+                          aria-label="Đang tải người trong phòng"
+                        >
                           <Skeleton className="h-10 w-full rounded-md" />
                           <Skeleton className="h-10 w-full rounded-md" />
                         </div>
@@ -468,7 +503,10 @@ export function StaffRoomsScreen({
                     <dd>
                       {detail.responsibleStaff.length > 0
                         ? detail.responsibleStaff
-                            .map((staff) => `${staff.fullName} · ${staffRoleLabels[staff.role] ?? staff.role}`)
+                            .map(
+                              (staff) =>
+                                `${staff.fullName} · ${staffRoleLabels[staff.role] ?? staff.role}`,
+                            )
                             .join(", ")
                         : "Chưa có người phụ trách tại thời điểm hiện tại"}
                     </dd>
@@ -523,7 +561,9 @@ function PatientQueueList({
               </div>
               {showStatus && (
                 <StatusBadge
-                  tone={patient.status === "IN_EXAMINATION" ? "success" : "warning"}
+                  tone={
+                    patient.status === "IN_EXAMINATION" ? "success" : "warning"
+                  }
                 >
                   {occupancyStatusLabels[patient.status] ?? patient.status}
                 </StatusBadge>

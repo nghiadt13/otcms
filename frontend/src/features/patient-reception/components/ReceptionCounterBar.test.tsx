@@ -22,12 +22,18 @@ describe("ReceptionCounterBar", () => {
 
     expect(screen.getByText("Quầy lễ tân 01")).toBeInTheDocument();
     expect(screen.queryByLabelText("Chế độ quầy")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Luồng chờ quầy/i })).toHaveTextContent("5");
+    expect(
+      screen.getByRole("button", { name: /Luồng chờ quầy/i }),
+    ).toHaveTextContent("5");
 
-    fireEvent.click(screen.getByRole("button", { name: /Gọi lượt tiếp theo/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /Gọi lượt tiếp theo/i }),
+    );
     expect(onCallNext).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("button", { name: /Chờ quét QR · Đã TT/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /Chờ quét QR · Đã TT/i }),
+    );
     expect(onLaneFilterChange).toHaveBeenCalledWith("PAID_QR");
   });
 
@@ -45,6 +51,8 @@ describe("ReceptionCounterBar", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: /Gọi lượt tiếp theo/i })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: /Gọi lượt tiếp theo/i }),
+    ).toBeDisabled();
   });
 });

@@ -56,6 +56,7 @@ export function ticketOfProgress(progress: VisitProgress): QueueTicket | null {
     peopleAhead: progress.peopleAhead,
     beingCalled: progress.beingCalled,
     room: progress.currentRoom,
-    stage: progress.queueStage,
+    stage:
+      progress.queueStage === "RESULT_REVIEW" ? "EXAM" : progress.queueStage,
   };
 }

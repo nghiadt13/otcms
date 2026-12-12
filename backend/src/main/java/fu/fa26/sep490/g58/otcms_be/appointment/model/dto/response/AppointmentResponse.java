@@ -37,6 +37,7 @@ public class AppointmentResponse {
     private final String calledCounterLabel;
     private Boolean doctorUnavailable;
     private Boolean refundEligible;
+    private String examFeeStatus;
     public AppointmentResponse(UUID id, UUID patientProfileId, UUID serviceId, String serviceName, BigDecimal servicePrice, UUID doctorId, String doctorDisplayName, String status, String bookingSource, String purpose, Instant startTime, Instant endTime, int durationMinutes, int bufferMinutes, Instant occupiedUntil, UUID visitId, UUID sourceVisitId, Instant createdAt, Instant updatedAt) {
         this(id, patientProfileId, serviceId, serviceName, servicePrice, doctorId, doctorDisplayName, status,
                 bookingSource, purpose, startTime, endTime, durationMinutes, bufferMinutes, occupiedUntil,
@@ -206,6 +207,12 @@ public class AppointmentResponse {
     public Boolean getRefundEligible() { return refundEligible; }
     public AppointmentResponse withRefundEligible(Boolean refundEligible) {
         this.refundEligible = refundEligible;
+        return this;
+    }
+    @JsonProperty("examFeeStatus")
+    public String getExamFeeStatus() { return examFeeStatus; }
+    public AppointmentResponse withExamFeeStatus(String examFeeStatus) {
+        this.examFeeStatus = examFeeStatus;
         return this;
     }
     public AppointmentResponse withExamFeePaid(Boolean paid) {

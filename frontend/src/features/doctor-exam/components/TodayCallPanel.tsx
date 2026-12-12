@@ -41,10 +41,10 @@ export function TodayCallPanel({
   const waitingCount = countWaiting(board?.entries);
   const calling = board?.calling ?? null;
   const callingPatient = calling
-    ? patients.find((p) => p.visitId === calling.visitId) ?? null
+    ? (patients.find((p) => p.visitId === calling.visitId) ?? null)
     : null;
   const inExamPatient = !calling
-    ? patients.find((p) => p.status === "IN_EXAMINATION" && p.visitId) ?? null
+    ? (patients.find((p) => p.status === "IN_EXAMINATION" && p.visitId) ?? null)
     : null;
   const callDisabled =
     pending || waitingCount === 0 || Boolean(calling) || Boolean(inExamPatient);
@@ -125,7 +125,8 @@ export function TodayCallPanel({
                     ) : null}
                   </div>
                   <p className="truncate text-base font-semibold">
-                    {callingPatient?.patientName ?? `Lượt số ${calling.queueNumber}`}
+                    {callingPatient?.patientName ??
+                      `Lượt số ${calling.queueNumber}`}
                   </p>
                   {callingPatient?.serviceName ? (
                     <p className="truncate text-sm text-muted-foreground">

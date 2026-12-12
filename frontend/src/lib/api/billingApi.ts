@@ -276,7 +276,9 @@ export async function getActiveInvoicePaymentAttempt(
   return result ?? null;
 }
 
-export function cancelCounterQrAttempt(attemptId: string): Promise<PayOsPaymentAttempt> {
+export function cancelCounterQrAttempt(
+  attemptId: string,
+): Promise<PayOsPaymentAttempt> {
   return apiRequest<PayOsPaymentAttempt>(
     `/api/v1/payment-attempts/${encodeURIComponent(attemptId)}/counter-qr-cancellation`,
     { method: "POST" },

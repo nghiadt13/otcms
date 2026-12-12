@@ -249,13 +249,13 @@ class ManageDoctorResourcesT032Test {
         var ended = new DoctorWorkShiftJpaEntity(UUID.randomUUID(), doctorId, START.minusSeconds(3600), START);
         when(profiles.existsByIdAndDoctorTrue(doctorId)).thenReturn(true);
         when(shifts.findByIdAndDoctorProfileId(shiftId, doctorId)).thenReturn(Optional.of(ongoing));
-        when(shifts.findByIdAndDoctorProfileId(ended.getId(), doctorId)).thenReturn(Optional.of(ended));
+        when(shifts.findByIdAndDoctorProfileId(ended.id(), doctorId)).thenReturn(Optional.of(ended));
 
         var published = service.publishShift(doctorId, shiftId, admin, "publish-ongoing");
 
         assertTrue(published.isBookingPublished());
         var failure = assertThrows(fu.fa26.sep490.g58.otcms_be.staff.exception.DoctorProfileException.class,
-                () -> service.publishShift(doctorId, ended.getId(), admin, "publish-ended"));
+                () -> service.publishShift(doctorId, ended.id(), admin, "publish-ended"));
         assertEquals("DOCTOR_RESOURCE_IN_PAST", failure.getMessage());
     }
 }

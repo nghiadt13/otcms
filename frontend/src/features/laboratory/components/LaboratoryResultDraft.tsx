@@ -41,7 +41,9 @@ export function LaboratoryResultDraft({
   onIssued?: () => void;
 }) {
   const [values, setValues] = useState<Value[]>([]);
-  const [touchedResults, setTouchedResults] = useState<Record<number, boolean>>({});
+  const [touchedResults, setTouchedResults] = useState<Record<number, boolean>>(
+    {},
+  );
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -179,7 +181,9 @@ export function LaboratoryResultDraft({
   return (
     <section className="space-y-4 border-t pt-4">
       <h3 className="font-semibold">
-        {issued ? "Kết quả xét nghiệm đã gửi bác sĩ" : "Nhập kết quả xét nghiệm"}
+        {issued
+          ? "Kết quả xét nghiệm đã gửi bác sĩ"
+          : "Nhập kết quả xét nghiệm"}
       </h3>
       <p className="text-sm text-muted-foreground">
         Nhập kết quả dạng số không âm cho từng chỉ số. Tên chỉ số, đơn vị và
@@ -209,7 +213,10 @@ export function LaboratoryResultDraft({
                 inputMode={field === "value" ? "decimal" : undefined}
                 onBlur={() => {
                   if (field === "value") {
-                    setTouchedResults((current) => ({ ...current, [index]: true }));
+                    setTouchedResults((current) => ({
+                      ...current,
+                      [index]: true,
+                    }));
                   }
                 }}
                 aria-invalid={
@@ -239,7 +246,10 @@ export function LaboratoryResultDraft({
                   setDirty(true);
                   setChecked(false);
                   if (field === "value") {
-                    setTouchedResults((current) => ({ ...current, [index]: true }));
+                    setTouchedResults((current) => ({
+                      ...current,
+                      [index]: true,
+                    }));
                   }
                   setValues((current) =>
                     current.map((row, i) =>

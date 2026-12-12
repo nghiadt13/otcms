@@ -9,7 +9,10 @@ import { StatusBadge, type StatusTone } from "@/components/admin/StatusBadge";
 import { TablePagination } from "@/components/admin/TablePagination";
 import { PageHeader } from "@/components/PageHeader";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError } from "@/lib/api/apiError";
@@ -66,7 +69,11 @@ type StatusCounts = {
   withdrawn: number;
 };
 
-const TABS: { value: RequestStatus; label: string; count: keyof StatusCounts }[] = [
+const TABS: {
+  value: RequestStatus;
+  label: string;
+  count: keyof StatusCounts;
+}[] = [
   { value: "PENDING", label: "Chờ duyệt", count: "pending" },
   { value: "APPROVED", label: "Đã duyệt", count: "approved" },
   { value: "REJECTED", label: "Đã từ chối", count: "rejected" },
@@ -80,7 +87,10 @@ const ROLE_OPTIONS = [
   { value: "IMAGING_TECHNICIAN", label: "KTV chẩn đoán hình ảnh" },
 ];
 
-const REQUEST_STATUS_LABEL: Record<string, { label: string; tone: StatusTone }> = {
+const REQUEST_STATUS_LABEL: Record<
+  string,
+  { label: string; tone: StatusTone }
+> = {
   PENDING: { label: "Chờ duyệt", tone: "warning" },
   APPROVED: { label: "Đã duyệt", tone: "success" },
   REJECTED: { label: "Đã từ chối", tone: "danger" },
@@ -95,17 +105,23 @@ const APPOINTMENT_STATUS_LABEL: Record<string, string> = {
 };
 
 const EMPTY_HINT: Record<RequestStatus, string> = {
-  PENDING: "Không có yêu cầu nào đang chờ duyệt. Yêu cầu mới của nhân viên sẽ xuất hiện ở đây.",
+  PENDING:
+    "Không có yêu cầu nào đang chờ duyệt. Yêu cầu mới của nhân viên sẽ xuất hiện ở đây.",
   APPROVED: "Chưa có yêu cầu nào được duyệt.",
   REJECTED: "Chưa có yêu cầu nào bị từ chối.",
   WITHDRAWN: "Chưa có yêu cầu nào được nhân viên rút lại.",
 };
 
 const clinicFormat = (options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", ...options });
+  new Intl.DateTimeFormat("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    ...options,
+  });
 
 const formatDateTime = (value: string) =>
-  clinicFormat({ dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+  clinicFormat({ dateStyle: "medium", timeStyle: "short" }).format(
+    new Date(value),
+  );
 
 const formatRange = (from: string, to: string) =>
   `${formatDateTime(from)} – ${formatDateTime(to)}`;
@@ -129,7 +145,8 @@ function clinicDate(value: string) {
     month: "2-digit",
     day: "2-digit",
   }).formatToParts(new Date(value));
-  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+  const part = (type: string) =>
+    parts.find((item) => item.type === type)?.value ?? "";
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
@@ -151,7 +168,11 @@ export function AdminShiftUnavailabilityReview({
   const [selectedId, setSelectedId] = useState("");
   const [revision, setRevision] = useState(0);
   const [counts, setCounts] = useState<StatusCounts | null>(null);
-  const [loaded, setLoaded] = useState<{ key: string; data: RequestPage | null; failed: boolean }>({
+  const [loaded, setLoaded] = useState<{
+    key: string;
+    data: RequestPage | null;
+    failed: boolean;
+  }>({
     key: "",
     data: null,
     failed: false,
@@ -168,26 +189,38 @@ export function AdminShiftUnavailabilityReview({
   const listKey = `${status}|${query}|${role}|${page}|${revision}`;
   useEffect(() => {
     const controller = new AbortController();
-    const params = new URLSearchParams({ status, page: String(page), size: "20" });
+    const params = new URLSearchParams({
+      status,
+      page: String(page),
+      size: "20",
+    });
     if (query) params.set("q", query);
     if (role) params.set("role", role);
-    apiRequest<RequestPage>(`/api/v1/admin/shift-unavailability-requests?${params}`, {
-      signal: controller.signal,
-    })
+    apiRequest<RequestPage>(
+      `/api/v1/admin/shift-unavailability-requests?${params}`,
+      {
+        signal: controller.signal,
+      },
+    )
       .then((data) => {
-        if (!controller.signal.aborted) setLoaded({ key: listKey, data, failed: false });
+        if (!controller.signal.aborted)
+          setLoaded({ key: listKey, data, failed: false });
       })
       .catch(() => {
-        if (!controller.signal.aborted) setLoaded({ key: listKey, data: null, failed: true });
+        if (!controller.signal.aborted)
+          setLoaded({ key: listKey, data: null, failed: true });
       });
     return () => controller.abort();
   }, [listKey, page, query, role, status]);
 
   useEffect(() => {
     const controller = new AbortController();
-    apiRequest<StatusCounts>("/api/v1/admin/shift-unavailability-requests/counts", {
-      signal: controller.signal,
-    })
+    apiRequest<StatusCounts>(
+      "/api/v1/admin/shift-unavailability-requests/counts",
+      {
+        signal: controller.signal,
+      },
+    )
       .then((data) => {
         if (!controller.signal.aborted) setCounts(data);
       })
@@ -197,7 +230,9 @@ export function AdminShiftUnavailabilityReview({
 
   const listLoading = loaded.key !== listKey;
   const items = !listLoading && loaded.data ? loaded.data.items : [];
-  const activeId = items.some((item) => item.id === selectedId) ? selectedId : (items[0]?.id ?? "");
+  const activeId = items.some((item) => item.id === selectedId)
+    ? selectedId
+    : (items[0]?.id ?? "");
   const activeItem = items.find((item) => item.id === activeId) ?? null;
 
   function changeStatus(next: RequestStatus) {
@@ -217,7 +252,11 @@ export function AdminShiftUnavailabilityReview({
       <PageHeader title="Yêu cầu báo nghỉ" />
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="Trạng thái yêu cầu" className="flex flex-wrap gap-1">
+        <div
+          role="tablist"
+          aria-label="Trạng thái yêu cầu"
+          className="flex flex-wrap gap-1"
+        >
           {TABS.map((tab) => {
             const selected = status === tab.value;
             const total = counts?.[tab.count];
@@ -236,8 +275,12 @@ export function AdminShiftUnavailabilityReview({
                   <span
                     className={cn(
                       "ml-1.5 rounded-4xl px-1.5 text-xs tabular-nums",
-                      selected ? "bg-background text-foreground" : "bg-muted text-muted-foreground",
-                      tab.value === "PENDING" && total > 0 && "bg-primary text-primary-foreground",
+                      selected
+                        ? "bg-background text-foreground"
+                        : "bg-muted text-muted-foreground",
+                      tab.value === "PENDING" &&
+                        total > 0 &&
+                        "bg-primary text-primary-foreground",
                     )}
                   >
                     {total}
@@ -277,9 +320,16 @@ export function AdminShiftUnavailabilityReview({
         <section aria-label="Danh sách yêu cầu" className="space-y-3">
           <div className="overflow-hidden rounded-lg border bg-card">
             {listLoading ? (
-              <div className="space-y-px" role="status" aria-label="Đang tải yêu cầu">
+              <div
+                className="space-y-px"
+                role="status"
+                aria-label="Đang tải yêu cầu"
+              >
                 {[0, 1, 2].map((row) => (
-                  <div key={row} className="space-y-2 border-b p-4 last:border-b-0">
+                  <div
+                    key={row}
+                    className="space-y-2 border-b p-4 last:border-b-0"
+                  >
                     <Skeleton className="h-4 w-40" />
                     <Skeleton className="h-3 w-56" />
                     <Skeleton className="h-3 w-32" />
@@ -287,9 +337,19 @@ export function AdminShiftUnavailabilityReview({
                 ))}
               </div>
             ) : loaded.failed ? (
-              <div role="alert" className="space-y-2 p-4 text-sm text-destructive">
-                <p>Không tải được danh sách yêu cầu. Kiểm tra kết nối rồi thử lại.</p>
-                <Button variant="outline" size="sm" onClick={() => setRevision((value) => value + 1)}>
+              <div
+                role="alert"
+                className="space-y-2 p-4 text-sm text-destructive"
+              >
+                <p>
+                  Không tải được danh sách yêu cầu. Kiểm tra kết nối rồi thử
+                  lại.
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setRevision((value) => value + 1)}
+                >
                   Thử lại
                 </Button>
               </div>
@@ -318,7 +378,9 @@ export function AdminShiftUnavailabilityReview({
                         )}
                       >
                         <span className="flex items-center justify-between gap-2">
-                          <span className="truncate text-sm font-semibold">{item.staffName}</span>
+                          <span className="truncate text-sm font-semibold">
+                            {item.staffName}
+                          </span>
                           <span className="shrink-0 text-xs text-muted-foreground">
                             {roleLabel(item.staffRole)}
                           </span>
@@ -326,7 +388,9 @@ export function AdminShiftUnavailabilityReview({
                         <span className="text-sm tabular-nums">
                           {formatRange(item.startsAt, item.endsAt)}
                         </span>
-                        <span className="line-clamp-1 text-xs text-muted-foreground">{item.reason}</span>
+                        <span className="line-clamp-1 text-xs text-muted-foreground">
+                          {item.reason}
+                        </span>
                       </button>
                     </li>
                   );
@@ -357,7 +421,11 @@ export function AdminShiftUnavailabilityReview({
           ) : (
             <div className="flex min-h-48 flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
               <CalendarClock aria-hidden className="size-8" />
-              <p>{listLoading ? "Đang tải…" : "Chọn một yêu cầu ở danh sách để xem tác động và xử lý."}</p>
+              <p>
+                {listLoading
+                  ? "Đang tải…"
+                  : "Chọn một yêu cầu ở danh sách để xem tác động và xử lý."}
+              </p>
             </div>
           )}
         </section>
@@ -389,9 +457,12 @@ function RequestDetail({
 
   useEffect(() => {
     const controller = new AbortController();
-    apiRequest<Impact>(`/api/v1/admin/shift-unavailability-requests/${item.id}/impact`, {
-      signal: controller.signal,
-    })
+    apiRequest<Impact>(
+      `/api/v1/admin/shift-unavailability-requests/${item.id}/impact`,
+      {
+        signal: controller.signal,
+      },
+    )
       .then((data) => {
         if (controller.signal.aborted) return;
         setImpact(data);
@@ -404,7 +475,10 @@ function RequestDetail({
   }, [item.id, attempt]);
 
   const pending = item.status === "PENDING";
-  const statusInfo = REQUEST_STATUS_LABEL[item.status] ?? { label: item.status, tone: "neutral" as StatusTone };
+  const statusInfo = REQUEST_STATUS_LABEL[item.status] ?? {
+    label: item.status,
+    tone: "neutral" as StatusTone,
+  };
 
   async function decide(decision: "APPROVE" | "REJECT") {
     if (!impact) return;
@@ -415,7 +489,10 @@ function RequestDetail({
         `/api/v1/admin/shift-unavailability-requests/${item.id}/decision?decision=${decision}`,
         {
           method: "POST",
-          body: JSON.stringify({ version: item.version, note: note.trim() || null }),
+          body: JSON.stringify({
+            version: item.version,
+            note: note.trim() || null,
+          }),
         },
       );
       notifySuccess(
@@ -426,7 +503,8 @@ function RequestDetail({
       onDecided();
     } catch (cause) {
       setError(errorText(cause));
-      if (cause instanceof ApiError && cause.status === 409) setAttempt((value) => value + 1);
+      if (cause instanceof ApiError && cause.status === 409)
+        setAttempt((value) => value + 1);
       throw cause;
     } finally {
       setBusy(false);
@@ -438,9 +516,12 @@ function RequestDetail({
     setError("");
     setRefundSuccess("");
     try {
-      await apiRequest<void>(`/api/v1/admin/appointments/${appointmentId}/unavailability-refund-offer`, {
-        method: "POST",
-      });
+      await apiRequest<void>(
+        `/api/v1/admin/appointments/${appointmentId}/unavailability-refund-offer`,
+        {
+          method: "POST",
+        },
+      );
       setRefundSuccess("Đã gửi thông báo cho phép hoàn tiền đến bệnh nhân.");
       setAttempt((value) => value + 1);
     } catch (cause) {
@@ -460,12 +541,16 @@ function RequestDetail({
           <StatusBadge tone="info">{roleLabel(item.staffRole)}</StatusBadge>
           <StatusBadge tone={statusInfo.tone}>{statusInfo.label}</StatusBadge>
         </div>
-        <p className="text-sm font-medium tabular-nums">{formatRange(item.startsAt, item.endsAt)}</p>
+        <p className="text-sm font-medium tabular-nums">
+          {formatRange(item.startsAt, item.endsAt)}
+        </p>
         <p className="text-sm text-muted-foreground">
           <span className="font-medium text-foreground">Lý do: </span>
           {item.reason}
         </p>
-        <p className="text-xs text-muted-foreground">Gửi lúc {formatDateTime(item.createdAt)}</p>
+        <p className="text-xs text-muted-foreground">
+          Gửi lúc {formatDateTime(item.createdAt)}
+        </p>
         {item.resolutionNote ? (
           <p className="text-sm text-muted-foreground">
             <span className="font-medium text-foreground">Ghi chú xử lý: </span>
@@ -476,7 +561,11 @@ function RequestDetail({
 
       <div className="space-y-5 p-4">
         {!impact && !loadFailed ? (
-          <div role="status" aria-label="Đang tải tác động" className="space-y-3">
+          <div
+            role="status"
+            aria-label="Đang tải tác động"
+            className="space-y-3"
+          >
             <Skeleton className="h-16 w-full" />
             <Skeleton className="h-24 w-full" />
           </div>
@@ -484,7 +573,11 @@ function RequestDetail({
         {loadFailed ? (
           <div role="alert" className="space-y-2 text-sm text-destructive">
             <p>Không tải được tác động của yêu cầu này.</p>
-            <Button variant="outline" size="sm" onClick={() => setAttempt((value) => value + 1)}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setAttempt((value) => value + 1)}
+            >
               Thử lại
             </Button>
           </div>
@@ -499,39 +592,56 @@ function RequestDetail({
                 ["Lượt khám đang khám", impact.activeCareCount],
               ].map(([label, value]) => (
                 <div key={label} className="px-2 py-3">
-                  <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+                  <dd className="text-xl font-semibold tabular-nums">
+                    {value}
+                  </dd>
                   <dt className="text-xs text-muted-foreground">{label}</dt>
                 </div>
               ))}
             </dl>
 
             {blockedByCare ? (
-              <p role="alert" className="flex items-start gap-2 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+              <p
+                role="alert"
+                className="flex items-start gap-2 rounded-md bg-destructive/10 p-3 text-sm text-destructive"
+              >
                 <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-                Còn lượt khám đang thực hiện trong khoảng này. Chờ hoàn tất rồi mới duyệt được.
+                Còn lượt khám đang thực hiện trong khoảng này. Chờ hoàn tất rồi
+                mới duyệt được.
               </p>
             ) : null}
             {!impact.canApprove && !blockedByCare && pending ? (
               <p role="alert" className="text-sm text-destructive">
-                Yêu cầu hiện không thể duyệt. Hãy tải lại trang để cập nhật tác động.
+                Yêu cầu hiện không thể duyệt. Hãy tải lại trang để cập nhật tác
+                động.
               </p>
             ) : null}
 
             <section className="space-y-2">
-              <h3 className="text-sm font-semibold">Ca làm việc bị ảnh hưởng</h3>
+              <h3 className="text-sm font-semibold">
+                Ca làm việc bị ảnh hưởng
+              </h3>
               {impact.shifts.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Không có ca nào trong khoảng này.</p>
+                <p className="text-sm text-muted-foreground">
+                  Không có ca nào trong khoảng này.
+                </p>
               ) : (
                 <ul className="divide-y rounded-lg border">
                   {impact.shifts.map((shift) => (
-                    <li key={shift.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-sm">
+                    <li
+                      key={shift.id}
+                      className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-sm"
+                    >
                       <span className="tabular-nums">
                         {formatRange(shift.startsAt, shift.endsAt)}
                         {shift.roomName ? ` · ${shift.roomName}` : ""}
                       </span>
                       {shiftsHref ? (
                         <Link
-                          className={buttonVariants({ variant: "outline", size: "sm" })}
+                          className={buttonVariants({
+                            variant: "outline",
+                            size: "sm",
+                          })}
                           href={`${shiftsHref}?${new URLSearchParams({
                             date: clinicDate(shift.startsAt),
                             staffId: item.staffProfileId,
@@ -551,8 +661,9 @@ function RequestDetail({
                 <h3 className="text-sm font-semibold">Lịch hẹn bị ảnh hưởng</h3>
                 {pending && impact.canApprove ? (
                   <p className="text-sm text-muted-foreground">
-                    Khi duyệt, bệnh nhân sẽ được thông báo để tự đổi hoặc hủy lịch. Lịch đã thanh toán mà không có bác
-                    sĩ thay thế thì thông báo cho phép hoàn tiền.
+                    Khi duyệt, bệnh nhân sẽ được thông báo để tự đổi hoặc hủy
+                    lịch. Lịch đã thanh toán mà không có bác sĩ thay thế thì
+                    thông báo cho phép hoàn tiền.
                   </p>
                 ) : null}
                 {refundSuccess ? (
@@ -568,10 +679,14 @@ function RequestDetail({
                     >
                       <span className="space-y-0.5">
                         <span className="block tabular-nums">
-                          {formatRange(appointment.startsAt, appointment.occupiedUntil)}
+                          {formatRange(
+                            appointment.startsAt,
+                            appointment.occupiedUntil,
+                          )}
                         </span>
                         <span className="block text-xs text-muted-foreground">
-                          {APPOINTMENT_STATUS_LABEL[appointment.status] ?? appointment.status}
+                          {APPOINTMENT_STATUS_LABEL[appointment.status] ??
+                            appointment.status}
                           {appointment.status === "AWAITING_PAYMENT"
                             ? " · chưa hiện trong danh sách lịch hẹn"
                             : ""}
@@ -580,7 +695,10 @@ function RequestDetail({
                       {appointment.status !== "AWAITING_PAYMENT" ? (
                         <span className="flex flex-wrap gap-2">
                           <Link
-                            className={buttonVariants({ variant: "ghost", size: "sm" })}
+                            className={buttonVariants({
+                              variant: "ghost",
+                              size: "sm",
+                            })}
                             href={`${appointmentsHref}?${new URLSearchParams({
                               from: clinicDate(appointment.startsAt),
                               to: clinicDate(appointment.startsAt),
@@ -593,7 +711,9 @@ function RequestDetail({
                             variant="outline"
                             size="sm"
                             disabled={busy}
-                            onClick={() => void offerRefund(appointment.appointmentId)}
+                            onClick={() =>
+                              void offerRefund(appointment.appointmentId)
+                            }
                           >
                             Cho phép hoàn tiền
                           </Button>
@@ -631,7 +751,15 @@ function RequestDetail({
           <div className="flex flex-wrap justify-end gap-2">
             {rejecting ? (
               <>
-                <Button variant="ghost" disabled={busy} onClick={() => { setRejecting(false); setNote(""); setError(""); }}>
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => {
+                    setRejecting(false);
+                    setNote("");
+                    setError("");
+                  }}
+                >
                   Hủy
                 </Button>
                 <Button
@@ -644,10 +772,20 @@ function RequestDetail({
               </>
             ) : (
               <>
-                <Button variant="outline" disabled={busy} onClick={() => { setRejecting(true); setError(""); }}>
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => {
+                    setRejecting(true);
+                    setError("");
+                  }}
+                >
                   Từ chối
                 </Button>
-                <Button disabled={busy || !impact.canApprove} onClick={() => setConfirmApprove(true)}>
+                <Button
+                  disabled={busy || !impact.canApprove}
+                  onClick={() => setConfirmApprove(true)}
+                >
                   Duyệt yêu cầu
                 </Button>
               </>
@@ -663,9 +801,10 @@ function RequestDetail({
           title="Duyệt yêu cầu này?"
           description={
             <>
-              {item.staffName} sẽ được ghi nhận không làm việc trong {formatRange(item.startsAt, item.endsAt)}.{" "}
-              {impact.shifts.length} ca và {impact.appointments.length} lịch hẹn bị ảnh hưởng; hệ thống không tự hủy hay
-              chuyển, bạn cần xử lý tiếp sau khi duyệt.
+              {item.staffName} sẽ được ghi nhận không làm việc trong{" "}
+              {formatRange(item.startsAt, item.endsAt)}. {impact.shifts.length}{" "}
+              ca và {impact.appointments.length} lịch hẹn bị ảnh hưởng; hệ thống
+              không tự hủy hay chuyển, bạn cần xử lý tiếp sau khi duyệt.
             </>
           }
           confirmLabel="Duyệt yêu cầu"

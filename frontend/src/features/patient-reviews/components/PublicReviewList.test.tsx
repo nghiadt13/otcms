@@ -49,23 +49,27 @@ describe("PublicReviewList", () => {
 
   it("còn trang sau thì hiện phân trang 'Trang trước' (khóa ở trang 1) và 'Trang sau' trỏ tới trang kế (?page= đánh số từ 1)", () => {
     render(<PublicReviewList page={pageOf({ page: 0, totalPages: 2 })} />);
-    expect(
-      screen.getByRole("link", { name: "Trang trước" }),
-    ).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("link", { name: "Trang trước" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     expect(screen.getByText("Trang 1/2")).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Trang sau" }),
-    ).toHaveAttribute("href", "/reviews?page=2");
+    expect(screen.getByRole("link", { name: "Trang sau" })).toHaveAttribute(
+      "href",
+      "/reviews?page=2",
+    );
   });
 
   it("trang cuối thì 'Trang sau' bị khóa và 'Trang trước' trỏ về trang trước", () => {
     render(<PublicReviewList page={pageOf({ page: 1, totalPages: 2 })} />);
-    expect(
-      screen.getByRole("link", { name: "Trang trước" }),
-    ).toHaveAttribute("href", "/reviews?page=1");
-    expect(
-      screen.getByRole("link", { name: "Trang sau" }),
-    ).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("link", { name: "Trang trước" })).toHaveAttribute(
+      "href",
+      "/reviews?page=1",
+    );
+    expect(screen.getByRole("link", { name: "Trang sau" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
   it("chưa có đánh giá nào thì hiện câu trống", () => {

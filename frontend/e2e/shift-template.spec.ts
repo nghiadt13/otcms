@@ -180,12 +180,18 @@ test("admin edits a shift template and sends its version", async ({ page }) => {
   await dialog.getByLabel("Bắt đầu").fill("07:30");
   await dialog.getByLabel("Kết thúc", { exact: true }).fill("00:30");
   await dialog.getByRole("button", { name: "Lưu 1 thay đổi" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("Giờ kết thúc phải sau giờ bắt đầu");
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Giờ kết thúc phải sau giờ bắt đầu",
+  );
   expect(saved).toBeUndefined();
   await dialog.getByLabel("Kết thúc", { exact: true }).fill("11:30");
   await dialog.getByRole("button", { name: "Lưu 1 thay đổi" }).click();
   await expect(dialog.getByRole("status")).toHaveText("Đã lưu 1 cấu hình ca.");
-  expect(saved).toMatchObject({ startsAtLocal: "07:30", endsAtLocal: "11:30", endDayOffset: 0 });
+  expect(saved).toMatchObject({
+    startsAtLocal: "07:30",
+    endsAtLocal: "11:30",
+    endDayOffset: 0,
+  });
 });
 
 test("admin assigns a shift using the selected template", async ({ page }) => {
@@ -318,11 +324,15 @@ test("admin previews and assigns the selected shift on multiple dates", async ({
   await page.getByRole("button", { name: "Xếp nhiều ngày" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Vai trò").selectOption("LAB_TECHNICIAN");
-  await expect(dialog.getByLabel("Nhân viên").locator("option[value='staff-1']")).toHaveCount(0);
+  await expect(
+    dialog.getByLabel("Nhân viên").locator("option[value='staff-1']"),
+  ).toHaveCount(0);
   await dialog.getByLabel("Nhân viên").selectOption("staff-2");
   await dialog.getByLabel("Vai trò").selectOption("RECEPTIONIST");
   await expect(dialog.getByLabel("Nhân viên")).toHaveValue("");
-  await expect(dialog.getByLabel("Nhân viên").locator("option[value='staff-2']")).toHaveCount(0);
+  await expect(
+    dialog.getByLabel("Nhân viên").locator("option[value='staff-2']"),
+  ).toHaveCount(0);
   await dialog.getByLabel("Nhân viên").selectOption("staff-1");
   await dialog.getByLabel("Phòng hoặc quầy").selectOption("room-1");
   await dialog.getByLabel("Mẫu ca").selectOption("template-1");
@@ -365,14 +375,41 @@ test("admin previews and copies a week to another week", async ({ page }) => {
     .toEqual({ sourceWeekStart: "2026-12-14", targetWeekStart: "2026-12-21" });
 });
 
-test("copy preview keeps the active portions of a cancelled shift", async ({ page }) => {
+test("copy preview keeps the active portions of a cancelled shift", async ({
+  page,
+}) => {
   await setupPhase3Api(page);
   await page.route("**/api/v1/admin/staff-shifts?**", async (route) => {
-    await route.fulfill({ json: { items: [
-      { ...phase3Shift, id: "a", originShiftId: "a", startTime: "07:00", endTime: "08:00", segmentStatus: "ACTIVE" },
-      { ...phase3Shift, id: "b", originShiftId: "a", startTime: "08:00", endTime: "09:00", segmentStatus: "CANCELLED" },
-      { ...phase3Shift, id: "c", originShiftId: "a", startTime: "09:00", endTime: "12:00", segmentStatus: "ACTIVE" },
-    ] } });
+    await route.fulfill({
+      json: {
+        items: [
+          {
+            ...phase3Shift,
+            id: "a",
+            originShiftId: "a",
+            startTime: "07:00",
+            endTime: "08:00",
+            segmentStatus: "ACTIVE",
+          },
+          {
+            ...phase3Shift,
+            id: "b",
+            originShiftId: "a",
+            startTime: "08:00",
+            endTime: "09:00",
+            segmentStatus: "CANCELLED",
+          },
+          {
+            ...phase3Shift,
+            id: "c",
+            originShiftId: "a",
+            startTime: "09:00",
+            endTime: "12:00",
+            segmentStatus: "ACTIVE",
+          },
+        ],
+      },
+    });
   });
   await page.goto("admin/staff-shifts?date=2026-12-14&period=week");
   await page.getByRole("button", { name: "Sao chép tuần" }).click();

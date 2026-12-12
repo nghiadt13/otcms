@@ -11,9 +11,7 @@ export const metadata = {
 export default function PatientNotificationsPage() {
   return (
     <>
-      <PortalPageHeader
-        title="Thông báo"
-      />
+      <PortalPageHeader title="Thông báo" />
       <PatientNotificationsClient />
       <PatientAnnouncements />
     </>

@@ -138,7 +138,9 @@ export function PrescriptionDocumentView({
                   <TableHead className="text-muted-foreground">
                     Liều dùng
                   </TableHead>
-                  <TableHead className="text-muted-foreground">Số lần</TableHead>
+                  <TableHead className="text-muted-foreground">
+                    Số lần
+                  </TableHead>
                   <TableHead className="text-muted-foreground">
                     Cách dùng
                   </TableHead>

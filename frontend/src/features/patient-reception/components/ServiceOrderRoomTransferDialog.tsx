@@ -51,11 +51,14 @@ export function ServiceOrderRoomTransferDialog({
 
   useEffect(() => {
     let active = true;
-    const request = serviceType === "LABORATORY"
-      ? listLaboratoryRooms(orderId)
-      : listClinicalImagingRoomOptions([orderId]).then(
-          (groups) => groups.find((group) => group.serviceOrderId === orderId)?.items ?? [],
-        );
+    const request =
+      serviceType === "LABORATORY"
+        ? listLaboratoryRooms(orderId)
+        : listClinicalImagingRoomOptions([orderId]).then(
+            (groups) =>
+              groups.find((group) => group.serviceOrderId === orderId)?.items ??
+              [],
+          );
     request
       .then((items) => {
         if (!active) return;

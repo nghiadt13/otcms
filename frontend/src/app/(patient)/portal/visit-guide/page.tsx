@@ -130,7 +130,8 @@ function StepList({ steps }: { steps: GuideStep[] }) {
 function VisitGuideContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initial = searchParams.get("type") === "prepaid" ? "prepaid" : "postpaid";
+  const initial =
+    searchParams.get("type") === "prepaid" ? "prepaid" : "postpaid";
   const [tab, setTab] = useState<"prepaid" | "postpaid">(initial);
 
   return (
@@ -173,7 +174,11 @@ function VisitGuideContent() {
 
 export default function VisitGuidePage() {
   return (
-    <Suspense fallback={<div className="p-4 text-sm text-muted-foreground">Đang tải...</div>}>
+    <Suspense
+      fallback={
+        <div className="p-4 text-sm text-muted-foreground">Đang tải...</div>
+      }
+    >
       <VisitGuideContent />
     </Suspense>
   );

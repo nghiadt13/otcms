@@ -152,7 +152,9 @@ export function RoomDetailSheet({
                       <span>Mô tả chi tiết</span>
                       <span className="flex shrink-0 items-center gap-2 text-xs font-normal text-muted-foreground">
                         <span className="group-open:hidden">Xem nội dung</span>
-                        <span className="hidden group-open:inline">Thu gọn</span>
+                        <span className="hidden group-open:inline">
+                          Thu gọn
+                        </span>
                         <ChevronDown
                           aria-hidden="true"
                           className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none"

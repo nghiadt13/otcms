@@ -14,7 +14,15 @@ it("does not interpret a result when no abnormality assessment is supplied", asy
     {
       orderId: "order-1",
       serviceName: "CRP",
-      lines: [{ indicator: "CRP", value: "< 0.5", unit: "mg/L", reference: "", abnormal: null }],
+      lines: [
+        {
+          indicator: "CRP",
+          value: "< 0.5",
+          unit: "mg/L",
+          reference: "",
+          abnormal: null,
+        },
+      ],
     },
   ]);
   render(<LabResultsPanel visitId="visit-1" available />);
@@ -23,12 +31,17 @@ it("does not interpret a result when no abnormality assessment is supplied", asy
 });
 
 it("shows a loading failure instead of an empty result and supports retry", async () => {
-  const load = vi.spyOn(doctorLiveApi, "listLabResults")
+  const load = vi
+    .spyOn(doctorLiveApi, "listLabResults")
     .mockRejectedValueOnce(new Error("unavailable"))
     .mockResolvedValueOnce([]);
   render(<LabResultsPanel visitId="visit-1" available />);
-  expect(await screen.findByRole("alert")).toHaveTextContent("Không thể tải kết quả xét nghiệm");
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Không thể tải kết quả xét nghiệm",
+  );
   await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
-  expect(await screen.findByText("Chưa có kết quả xét nghiệm nào được duyệt.")).toBeInTheDocument();
+  expect(
+    await screen.findByText("Chưa có kết quả xét nghiệm nào được duyệt."),
+  ).toBeInTheDocument();
   expect(load).toHaveBeenCalledTimes(2);
 });

@@ -33,10 +33,7 @@ import {
 import { Toaster } from "@/components/ui/sonner";
 import { ConfirmActionDialog } from "@/components/admin/ConfirmActionDialog";
 import { cn } from "@/lib/utils";
-import {
-  receptionHref,
-  receptionNavigation,
-} from "../navigation";
+import { receptionHref, receptionNavigation } from "../navigation";
 import { getReceptionCounterClaimsState } from "../api/receptionLiveApi";
 import { ReceptionAccountMenu } from "./ReceptionAccountMenu";
 import { ReceptionProvider } from "./ReceptionProvider";
@@ -146,9 +143,12 @@ function Frame({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => {
     const controller = new AbortController();
-    apiRequest<{ unreadCount: number }>("/api/v1/me/notifications/unread-count", {
-      signal: controller.signal,
-    })
+    apiRequest<{ unreadCount: number }>(
+      "/api/v1/me/notifications/unread-count",
+      {
+        signal: controller.signal,
+      },
+    )
       .then((result) => {
         if (!controller.signal.aborted) setUnread(result.unreadCount);
       })

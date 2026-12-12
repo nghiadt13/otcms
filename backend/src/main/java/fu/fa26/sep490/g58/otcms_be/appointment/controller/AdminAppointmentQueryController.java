@@ -69,11 +69,16 @@ public class AdminAppointmentQueryController {
         var result = appointments.list(new AppointmentSearchFilter(lower, upper, normalizedStatus,
                 uuid(doctorId), null), p, s);
         var projected = result.items().stream().map(AdminAppointmentResponse::from).toList();
-        var paidByAppointment = billingStatus.paidStatus(projected.stream()
-                .map(AdminAppointmentResponse::id).toList());
+        var projectedIds = projected.stream().map(AdminAppointmentResponse::id).toList();
+        var paidByAppointment = billingStatus.paidStatus(projectedIds);
+        var feeStatusByAppointment = billingStatus.feeStatuses(projectedIds);
         var response = new AdminAppointmentPageResponse(projected.stream()
-                .map(item -> item.withExamFeePaid(item.servicePrice() == null ? null
-                        : paidByAppointment.getOrDefault(item.id(), false))).toList(), result.page(), result.size(),
+                .map(item -> item
+                        .withExamFeePaid(item.servicePrice() == null ? null
+                                : paidByAppointment.getOrDefault(item.id(), false))
+                        .withExamFeeStatus(item.servicePrice() == null ? null
+                                : feeStatusByAppointment.getOrDefault(item.id(), "UNPAID")))
+                .toList(), result.page(), result.size(),
                 result.totalElements(), result.totalPages());
         return ResponseEntity.ok().header(CorrelationIdFilter.HEADER, CorrelationIdFilter.current(request))
                 .body(response);
