@@ -140,22 +140,7 @@ public class AdminAppointmentQueryController {
         return ResponseEntity.noContent().build();
     }
 
-    @PostMapping("/api/v1/admin/appointments/{appointmentId}/unavailability-checked-in-cancel")
-    public ResponseEntity<Void> cancelCheckedInForUnavailability(
-            @PathVariable UUID appointmentId,
-            @RequestBody(required = false) UnavailabilityCheckedInCancelRequest body) {
-        try {
-            impactService.cancelAndRefundCheckedInForUnavailability(
-                    appointmentId, body == null ? null : body.reason());
-        } catch (IllegalArgumentException | IllegalStateException exception) {
-            throw invalid();
-        }
-        return ResponseEntity.noContent().build();
-    }
-
     public record UnavailabilityRefundRequest(Instant refundAppointmentTime, String reason) { }
-
-    public record UnavailabilityCheckedInCancelRequest(String reason) { }
 
     private static AppointmentQueryException invalid() {
         return new AppointmentQueryException("VALIDATION_FAILED");

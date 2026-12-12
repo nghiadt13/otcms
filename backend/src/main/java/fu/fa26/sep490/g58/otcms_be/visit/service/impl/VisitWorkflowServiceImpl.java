@@ -123,12 +123,22 @@ public class VisitWorkflowServiceImpl implements VisitWorkflowService, Reception
         }
     }
 
+    /*
+     * Commits on its own (REQUIRES_NEW). The deferred DB trigger enforce_appointment_visit_link checks, at commit, that
+     * every visit changed in the transaction is still its appointment's linked visit; the reschedule unlinks the
+     * appointment afterwards (CONFIRMED requires visit_id null), so both writes cannot share one transaction.
+     * Nothing here locks the appointment row or the coordination guard the caller already holds.
+     * Idempotent: if the caller failed after this committed, the visit is already closed and a retry goes on.
+     */
     @Override
-    @Transactional
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
     public void cancelVisitForReschedule(ScheduledCareCommand command) {
         validateScheduledCare(command);
-        if (!workflowRepository.lockScheduledVisit(command.visitId(), command.appointmentId(), command.patientProfileId()))
+        if (!workflowRepository.lockScheduledVisit(command.visitId(), command.appointmentId(), command.patientProfileId())) {
+            if (workflowRepository.isClosedUnexaminedScheduledVisit(
+                    command.visitId(), command.appointmentId(), command.patientProfileId())) return;
             throw new VisitWorkflowException("VISIT_LINK_CONFLICT");
+        }
         if (!workflowRepository.closeReschedulableVisit(persistenceData(command)))
             throw new VisitWorkflowException("VISIT_CANCELLATION_NOT_ALLOWED");
         workflowRepository.releaseActiveOrReservedCare(command.visitId(), command.occurredAt());

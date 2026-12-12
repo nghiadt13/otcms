@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -14,6 +16,7 @@ import fu.fa26.sep490.g58.otcms_be.appointment.repository.AppointmentJpaReposito
 import fu.fa26.sep490.g58.otcms_be.appointment.repository.AppointmentOccupancyRepository;
 import fu.fa26.sep490.g58.otcms_be.billing.service.BillingRefundService;
 import fu.fa26.sep490.g58.otcms_be.notification.service.NotificationPublisher;
+import fu.fa26.sep490.g58.otcms_be.visit.service.VisitMutationImpactService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -60,6 +63,39 @@ class AppointmentMutationImpactServiceImplTest {
         verify(entity).setUnavailabilityRequestId(requestId);
         verify(notifications).publishToPatient(eq(patientProfileId), any());
         verify(appointmentRepository).saveAll(List.of(entity));
+    }
+
+    @Test
+    void absenceAffectsCheckedInPatientStillWaitingAfterTheirSlot() {
+        UUID doctorId = UUID.randomUUID();
+        UUID waitingId = UUID.randomUUID();
+        // Clock 2026-12-10T10:00Z = 17:00 in the clinic; absence 17:15-17:30, the patient's slot was 16:30-16:55.
+        Instant from = Instant.parse("2026-12-10T10:15:00Z");
+        Instant to = Instant.parse("2026-12-10T10:30:00Z");
+        Instant clinicDayStart = Instant.parse("2026-12-09T17:00:00Z");
+        Object[] waiting = {waitingId, Instant.parse("2026-12-10T09:30:00Z"), Instant.parse("2026-12-10T09:55:00Z"),
+                "CHECKED_IN", "Nguyễn Xuân Anh", "Khám chuyên khoa"};
+        when(occupancy.findProtectedBookingIntervalsOverlapping(doctorId, from, to, clock.instant()))
+                .thenReturn(List.of());
+        when(occupancy.findCheckedInWaitingFrom(doctorId, clinicDayStart, to)).thenReturn(List.<Object[]>of(waiting));
+
+        var intervals = service.findProtectedBookingIntervals(doctorId, from, to);
+
+        assertEquals(1, intervals.size());
+        assertEquals(waitingId, intervals.getFirst().appointmentId());
+        assertEquals("CHECKED_IN", intervals.getFirst().status());
+    }
+
+    @Test
+    void absenceThatAlreadyEndedDoesNotPullInWaitingPatients() {
+        UUID doctorId = UUID.randomUUID();
+        Instant from = Instant.parse("2026-12-10T08:00:00Z");
+        Instant to = Instant.parse("2026-12-10T09:00:00Z");
+        when(occupancy.findProtectedBookingIntervalsOverlapping(doctorId, from, to, clock.instant()))
+                .thenReturn(List.of());
+
+        assertEquals(0, service.findProtectedBookingIntervals(doctorId, from, to).size());
+        verify(occupancy, never()).findCheckedInWaitingFrom(any(), any(), any());
     }
 
     @Test
@@ -129,6 +165,54 @@ class AppointmentMutationImpactServiceImplTest {
         verify(entity).setRefundEligible(true);
         verify(appointmentRepository).save(entity);
         verify(notifications).publishToPatient(eq(patientProfileId), any());
+    }
+
+    @Test
+    void enableRefundForUnavailability_checkedIn_leavesQueueThenLetsPatientChoose() {
+        UUID appointmentId = UUID.randomUUID();
+        UUID visitId = UUID.randomUUID();
+        UUID patientProfileId = UUID.randomUUID();
+        VisitMutationImpactService visitImpact = mock(VisitMutationImpactService.class);
+        service = new AppointmentMutationImpactServiceImpl(
+                occupancy, appointmentRepository, notifications, billingRefund, null, visitImpact, clock);
+
+        AppointmentJpaEntity entity = mock(AppointmentJpaEntity.class);
+        when(entity.getStatus()).thenReturn("CHECKED_IN");
+        when(entity.getVisitId()).thenReturn(visitId);
+        when(entity.getStartTime()).thenReturn(Instant.parse("2026-12-10T09:30:00Z"));
+        when(entity.getPatientProfileId()).thenReturn(patientProfileId);
+        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(entity));
+
+        service.enableRefundForUnavailability(appointmentId);
+
+        var order = inOrder(visitImpact, entity, appointmentRepository);
+        order.verify(visitImpact).cancelWaitingVisitForAppointmentCancellation(visitId, clock.instant());
+        order.verify(entity).releaseCheckIn();
+        order.verify(appointmentRepository).save(entity);
+        verify(entity).setRefundEligible(true);
+        verify(billingRefund, never()).refundAppointmentFee(any(), any(), any());
+        verify(notifications).publishToPatient(eq(patientProfileId), any());
+    }
+
+    @Test
+    void enableRefundForUnavailability_examAlreadyStarted_changesNothing() {
+        UUID appointmentId = UUID.randomUUID();
+        UUID visitId = UUID.randomUUID();
+        VisitMutationImpactService visitImpact = mock(VisitMutationImpactService.class);
+        service = new AppointmentMutationImpactServiceImpl(
+                occupancy, appointmentRepository, notifications, billingRefund, null, visitImpact, clock);
+        AppointmentJpaEntity entity = mock(AppointmentJpaEntity.class);
+        when(entity.getStatus()).thenReturn("CHECKED_IN");
+        when(entity.getVisitId()).thenReturn(visitId);
+        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(entity));
+        org.mockito.Mockito.doThrow(new IllegalStateException("started"))
+                .when(visitImpact).cancelWaitingVisitForAppointmentCancellation(any(), any());
+
+        assertThrows(IllegalStateException.class, () -> service.enableRefundForUnavailability(appointmentId));
+
+        verify(entity, never()).releaseCheckIn();
+        verify(appointmentRepository, never()).save(any(AppointmentJpaEntity.class));
+        verify(notifications, never()).publishToPatient(any(), any());
     }
 
     @Test

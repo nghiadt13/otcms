@@ -452,7 +452,7 @@ function RequestDetail({
   const [note, setNote] = useState("");
   const [rejecting, setRejecting] = useState(false);
   const [confirmApprove, setConfirmApprove] = useState(false);
-  const [confirmCancelCheckedInId, setConfirmCancelCheckedInId] = useState<
+  const [confirmOfferCheckedInId, setConfirmOfferCheckedInId] = useState<
     string | null
   >(null);
   const [refundSuccess, setRefundSuccess] = useState("");
@@ -525,31 +525,6 @@ function RequestDetail({
         },
       );
       setRefundSuccess("Đã gửi thông báo cho phép hoàn tiền đến bệnh nhân.");
-      setAttempt((value) => value + 1);
-    } catch (cause) {
-      setError(errorText(cause));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function cancelCheckedInAndRefund(appointmentId: string) {
-    setBusy(true);
-    setError("");
-    setRefundSuccess("");
-    try {
-      await apiRequest<void>(
-        `/api/v1/admin/appointments/${appointmentId}/unavailability-checked-in-cancel`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            reason: "Bác sĩ báo bận và không có bác sĩ thay thế",
-          }),
-        },
-      );
-      setRefundSuccess(
-        "Đã hủy lượt chờ của bệnh nhân và chuyển phí khám (nếu đã thu) sang chờ hoàn tiền.",
-      );
       setAttempt((value) => value + 1);
     } catch (cause) {
       setError(errorText(cause));
@@ -648,7 +623,8 @@ function RequestDetail({
               >
                 <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
                 Còn bệnh nhân đã tiếp nhận (check-in). Vui lòng chuyển bác sĩ
-                phụ trách và sắp xếp lại khung trực trước khi duyệt.
+                phụ trách và sắp xếp lại khung trực, hoặc cho phép bệnh nhân đổi
+                lịch/hoàn tiền trước khi duyệt.
               </p>
             ) : null}
             {!impact.canApprove &&
@@ -779,12 +755,12 @@ function RequestDetail({
                               size="sm"
                               disabled={busy}
                               onClick={() =>
-                                setConfirmCancelCheckedInId(
+                                setConfirmOfferCheckedInId(
                                   appointment.appointmentId,
                                 )
                               }
                             >
-                              Hủy lượt &amp; hoàn tiền
+                              Cho phép hoàn tiền
                             </Button>
                           ) : null}
                         </span>
@@ -865,18 +841,17 @@ function RequestDetail({
       ) : null}
 
       <ConfirmActionDialog
-        open={confirmCancelCheckedInId !== null}
+        open={confirmOfferCheckedInId !== null}
         onOpenChange={(open) => {
-          if (!open) setConfirmCancelCheckedInId(null);
+          if (!open) setConfirmOfferCheckedInId(null);
         }}
-        title="Hủy lượt chờ và hoàn tiền?"
-        description="Bệnh nhân sẽ được rút khỏi hàng đợi phòng khám, lịch hẹn chuyển sang Đã hủy và phí khám (nếu đã thu) chuyển sang chờ hoàn tiền."
-        confirmLabel="Hủy lượt & hoàn tiền"
-        pendingLabel="Đang hủy lượt…"
-        destructive
+        title="Cho phép bệnh nhân đổi lịch hoặc hoàn tiền?"
+        description="Bệnh nhân sẽ được rút khỏi hàng đợi phòng khám và lịch hẹn quay về Đã đặt. Bệnh nhân tự chọn đổi lịch hẹn hoặc hoàn tiền phí khám đã thanh toán."
+        confirmLabel="Cho phép hoàn tiền"
+        pendingLabel="Đang xử lý…"
         onConfirm={async () => {
-          if (!confirmCancelCheckedInId) return;
-          await cancelCheckedInAndRefund(confirmCancelCheckedInId);
+          if (!confirmOfferCheckedInId) return;
+          await offerRefund(confirmOfferCheckedInId);
         }}
       />
       {impact ? (

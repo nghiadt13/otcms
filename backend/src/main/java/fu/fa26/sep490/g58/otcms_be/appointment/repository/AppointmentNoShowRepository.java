@@ -61,11 +61,13 @@ public interface AppointmentNoShowRepository extends JpaRepository<AppointmentJp
     /**
      * Auto no-show candidates (BR-64): CONFIRMED, not checked in, started inside the look-back window. Read without a
      * lock; each one is re-checked under its row lock. Paged by offset because rows still inside their shift stay in
-     * the result set.
+     * the result set. An appointment whose doctor was reported absent is left alone: the patient did not miss it, the
+     * clinic did, and they may still be choosing between rescheduling and a refund.
      */
     @Query(value = """
             select id from appointments
             where status = 'CONFIRMED' and visit_id is null and start_time < :now and start_time >= :since
+              and unavailability_request_id is null and refund_eligible = false
             order by start_time, id
             limit :limit offset :offset
             """, nativeQuery = true)

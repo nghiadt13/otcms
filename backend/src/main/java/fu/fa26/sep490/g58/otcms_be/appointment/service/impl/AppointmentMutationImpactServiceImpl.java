@@ -17,7 +17,10 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import org.springframework.beans.factory.annotation.Autowired;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -83,10 +86,25 @@ public class AppointmentMutationImpactServiceImpl implements AppointmentMutation
         if (doctorId == null || fromInclusive == null || toExclusive == null || !fromInclusive.isBefore(toExclusive)) {
             throw new IllegalArgumentException("Doctor and positive booking interval are required");
         }
-        return occupancy.findProtectedBookingIntervalsOverlapping(doctorId, fromInclusive, toExclusive, clock.instant())
-                .stream().map(row -> new OccupiedBookingInterval(UUID.fromString(row[0].toString()), toInstant(row[1]),
-                        toInstant(row[2]), (String) row[3], row.length > 4 ? (String) row[4] : null,
-                        row.length > 5 ? (String) row[5] : null)).toList();
+        Instant now = clock.instant();
+        Map<UUID, OccupiedBookingInterval> byId = new LinkedHashMap<>();
+        occupancy.findProtectedBookingIntervalsOverlapping(doctorId, fromInclusive, toExclusive, now)
+                .forEach(row -> addInterval(byId, row));
+        // A checked-in patient keeps waiting for the doctor after their slot when the queue runs late, so the slot
+        // alone misses them. Count those of the same clinic day while the absence has not ended yet.
+        if (toExclusive.isAfter(now)) {
+            Instant dayStart = fromInclusive.atZone(CLINIC_ZONE).toLocalDate().atStartOfDay(CLINIC_ZONE).toInstant();
+            occupancy.findCheckedInWaitingFrom(doctorId, dayStart, toExclusive)
+                    .forEach(row -> addInterval(byId, row));
+        }
+        return byId.values().stream()
+                .sorted(Comparator.comparing(OccupiedBookingInterval::startsAt)).toList();
+    }
+
+    private static void addInterval(Map<UUID, OccupiedBookingInterval> byId, Object[] row) {
+        UUID id = UUID.fromString(row[0].toString());
+        byId.putIfAbsent(id, new OccupiedBookingInterval(id, toInstant(row[1]), toInstant(row[2]), (String) row[3],
+                row.length > 4 ? (String) row[4] : null, row.length > 5 ? (String) row[5] : null));
     }
 
     @Override
@@ -156,31 +174,6 @@ public class AppointmentMutationImpactServiceImpl implements AppointmentMutation
     }
 
     @Override
-    @Transactional
-    public void cancelAndRefundCheckedInForUnavailability(UUID appointmentId, String reason) {
-        if (appointmentId == null) {
-            throw new IllegalArgumentException("Appointment ID is required");
-        }
-        AppointmentJpaEntity appointment = appointmentRepository.findById(appointmentId)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy lịch hẹn"));
-        if (!"CHECKED_IN".equals(appointment.getStatus())) {
-            throw new IllegalStateException("Chỉ có thể hủy và hoàn tiền cho lịch hẹn đang ở trạng thái Đã tiếp nhận");
-        }
-        if (appointment.getVisitId() != null && visitImpact != null) {
-            visitImpact.cancelWaitingVisitForAppointmentCancellation(appointment.getVisitId(), clock.instant());
-        }
-        appointment.setStatus("CANCELLED");
-        appointment.setUnavailabilityRequestId(null);
-        appointment.setRefundEligible(false);
-        appointmentRepository.save(appointment);
-
-        String refundReason = (reason == null || reason.isBlank())
-                ? "Bác sĩ báo bận và không có bác sĩ thay thế"
-                : reason.trim();
-        billingRefund.refundAppointmentFee(appointmentId, refundReason, appointment.getStartTime());
-    }
-
-    @Override
     @Transactional(readOnly = true)
     public Set<UUID> findUnavailabilityImpactedIds(List<UUID> appointmentIds) {
         if (appointmentIds == null || appointmentIds.isEmpty()) {
@@ -200,8 +193,19 @@ public class AppointmentMutationImpactServiceImpl implements AppointmentMutation
         }
         AppointmentJpaEntity appointment = appointmentRepository.findById(appointmentId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy lịch hẹn"));
-        if (!"CONFIRMED".equals(appointment.getStatus())) {
-            throw new IllegalStateException("Chỉ có thể mở quyền hoàn tiền cho lịch hẹn đang ở trạng thái Đã đặt");
+        if ("CHECKED_IN".equals(appointment.getStatus())) {
+            // The patient cannot be examined by the absent doctor: close the waiting visit first (fails while the
+            // exam has started), then unlink it so the booking is back to booked and the patient can choose.
+            // The visit closes in its own transaction (see VisitMutationImpactServiceImpl): the DB rejects closing a
+            // visit and unlinking it from its appointment in the same transaction.
+            if (appointment.getVisitId() != null) {
+                if (visitImpact == null) throw new IllegalStateException("Không thể rút bệnh nhân khỏi hàng đợi");
+                visitImpact.cancelWaitingVisitForAppointmentCancellation(appointment.getVisitId(), clock.instant());
+            }
+            appointment.releaseCheckIn();
+        } else if (!"CONFIRMED".equals(appointment.getStatus())) {
+            throw new IllegalStateException(
+                    "Chỉ có thể mở quyền hoàn tiền cho lịch hẹn đang ở trạng thái Đã đặt hoặc Đã tiếp nhận");
         }
         appointment.setRefundEligible(true);
         appointmentRepository.save(appointment);

@@ -67,8 +67,14 @@ public class VisitMutationImpactServiceImpl implements VisitMutationImpactServic
                 .toList();
     }
 
+    /*
+     * Commits on its own (REQUIRES_NEW). The deferred DB trigger enforce_appointment_visit_link checks, at commit, that
+     * every visit changed in the transaction is still its appointment's linked visit; the caller unlinks the
+     * appointment afterwards (CONFIRMED requires visit_id null), so both writes cannot share one transaction.
+     * Idempotent: a visit that is no longer OPEN is left as is, so a failed caller can simply retry.
+     */
     @Override
-    @Transactional
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
     public void cancelWaitingVisitForAppointmentCancellation(UUID visitId, Instant now) {
         if (visitId == null || visits == null || examQueue == null || lifecycle == null || visitWrites == null) {
             return;

@@ -96,6 +96,16 @@ public class VisitWorkflowRepository {
         return changed.intValue() == 1;
     }
 
+    /** The scheduled visit was already closed before any care was completed (left the queue without an exam). */
+    public boolean isClosedUnexaminedScheduledVisit(UUID visitId, UUID appointmentId, UUID patientId) {
+        return entityManager.createNativeQuery("""
+                select v.id from visits v where v.id = :visitId and v.originating_appointment_id = :appointmentId
+                  and v.patient_profile_id = :patientId and v.source = 'SCHEDULED' and v.status = 'CLOSED'
+                  and not exists (select 1 from visit_assignments c where c.visit_id = v.id and c.status = 'COMPLETED')
+                """).setParameter("visitId", visitId).setParameter("appointmentId", appointmentId)
+                .setParameter("patientId", patientId).getResultStream().findFirst().isPresent();
+    }
+
     public void releaseActiveOrReservedCare(UUID visitId, Instant now) {
         entityManager.createNativeQuery("update visit_assignments set status = 'RELEASED', released_at = :now where visit_id = :visitId and status in ('RESERVED', 'IN_PROGRESS')")
                 .setParameter("now", Timestamp.from(now)).setParameter("visitId", visitId).executeUpdate();

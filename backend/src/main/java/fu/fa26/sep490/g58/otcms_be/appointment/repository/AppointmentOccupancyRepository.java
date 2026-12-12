@@ -45,6 +45,22 @@ public interface AppointmentOccupancyRepository extends JpaRepository<Appointmen
             @Param("fromInclusive") Instant fromInclusive, @Param("toExclusive") Instant toExclusive,
             @Param("now") Instant now);
 
+    /**
+     * Checked-in patients of the doctor whose slot started in [dayStart, toExclusive): they still wait for this doctor
+     * even after their slot has passed (the queue runs late), so an absence inside that day affects them.
+     */
+    @Query(value = """
+            select a.id, a.start_time, a.occupied_until, a.status, pp.full_name, cs.name
+            from appointments a
+            left join patient_profiles pp on pp.id = a.patient_profile_id
+            left join clinic_services cs on cs.id = a.service_id
+            where a.doctor_profile_id = :doctorId and a.status = 'CHECKED_IN'
+              and a.start_time >= :dayStart and a.start_time < :toExclusive
+            order by a.start_time, a.id
+            """, nativeQuery = true)
+    List<Object[]> findCheckedInWaitingFrom(@Param("doctorId") UUID doctorId,
+            @Param("dayStart") Instant dayStart, @Param("toExclusive") Instant toExclusive);
+
     @Query(value = """
             select count(*) from appointments a where a.doctor_profile_id = :doctorId
               and a.service_id = :serviceId and (a.status in ('CONFIRMED', 'CHECKED_IN')

@@ -15,7 +15,10 @@ public interface AppointmentMutationImpactService {
     boolean hasUpcomingLiveBookings(UUID patientProfileId);
     void markImpactedByUnavailability(List<UUID> appointmentIds, UUID unavailabilityRequestId, String doctorName);
     void scheduleRefundForUnavailability(UUID appointmentId, Instant refundAppointmentTime, String reason);
-    void cancelAndRefundCheckedInForUnavailability(UUID appointmentId, String reason);
+    /**
+     * The doctor is absent with no replacement: let the patient choose to reschedule or get a refund. A booked
+     * appointment stays booked; a checked-in one leaves the waiting queue and goes back to booked first.
+     */
     void enableRefundForUnavailability(UUID appointmentId);
     void requestRefundByPatient(UUID appointmentId, UUID actorAccountId, LocalDate refundDate, String reason);
     Set<UUID> findUnavailabilityImpactedIds(List<UUID> appointmentIds);
