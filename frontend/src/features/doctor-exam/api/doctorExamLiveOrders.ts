@@ -272,15 +272,18 @@ export async function submitOrders(
     headers: { "Idempotency-Key": idempotencyKey },
     body: JSON.stringify({ patientConsentConfirmed, orders: items }),
   });
-  return round.orders.map((order) =>
-    clinicalOrder(
+  return round.orders.map((order) => {
+    const kind = kinds.get(order.serviceId);
+    const fallbackType =
+      kind === "IMAGING" || kind === "LABORATORY" ? kind : undefined;
+    return clinicalOrder(
       {
         ...order,
-        serviceType: order.serviceType ?? kinds.get(order.serviceId),
+        serviceType: order.serviceType ?? fallbackType,
       },
       round.roundNumber,
-    ),
-  );
+    );
+  });
 }
 
 const idem = () => ({ "Idempotency-Key": crypto.randomUUID() });

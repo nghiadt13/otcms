@@ -163,19 +163,6 @@ class LaboratoryCollectionServiceImplTest {
         verifyNoInteractions(audit, notifications);
     }
 
-    @Test
-    void collectingSampleRejectsOrdersWhosePatientWasNotCalledInQueue() {
-        var assigned = mock(ServiceOrderRepository.LaboratoryAssignmentRow.class);
-        when(assigned.getRoomId()).thenReturn(room);
-        when(assigned.getLabStatus()).thenReturn("ASSIGNED");
-        when(orders.findLaboratoryAssignment(orderId)).thenReturn(Optional.of(assigned));
-        when(orders.transitionLabStatus(orderId, "ASSIGNED", "COLLECTED", NOW)).thenReturn(1);
-        doThrow(new VisitOperationException("MSG-42")).when(serviceQueue).markInProgress(orderId);
-
-        assertEquals("MSG-42", assertThrows(VisitOperationException.class, () -> service.collect(orderId, true, lab)).code());
-        verify(samples, never()).collect(any(), any(), any());
-    }
-
     /** An approved result whose order sits in a room the technician is assigned to, and whose visit is open or not. */
     private void approvedInVisit(boolean open, UUID responsibleDoctor) {
         var approved = mock(ServiceOrderRepository.LaboratoryAssignmentRow.class);

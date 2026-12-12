@@ -45,7 +45,10 @@ describe("PATIENT_ROUTES", () => {
 
   it("mọi đường dẫn nằm trong /portal", () => {
     for (const value of Object.values(PATIENT_ROUTES)) {
-      const path = typeof value === "function" ? value("sample") : value;
+      const path =
+        typeof value === "function"
+          ? (value as (id: string) => string)("sample")
+          : value;
       expect(path.startsWith("/portal")).toBe(true);
     }
   });

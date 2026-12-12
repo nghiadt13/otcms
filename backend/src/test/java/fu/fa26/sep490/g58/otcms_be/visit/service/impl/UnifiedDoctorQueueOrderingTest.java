@@ -15,7 +15,7 @@ class UnifiedDoctorQueueOrderingTest {
     private static final LocalDate DAY = LocalDate.of(2026, 12, 7);
 
     private static QueueEntryJpaEntity exam(int number, long sortOrder, Instant enteredAt) {
-        var entry = QueueEntryJpaEntity.exam(UUID.randomUUID(), DOCTOR, ROOM, DAY, number, enteredAt);
+        var entry = QueueEntryJpaEntity.waiting(UUID.randomUUID(), DOCTOR, ROOM, UUID.randomUUID(), DAY, number, enteredAt);
         entry.changeSortOrder(sortOrder);
         return entry;
     }
