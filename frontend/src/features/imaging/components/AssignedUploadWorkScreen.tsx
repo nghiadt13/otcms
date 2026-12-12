@@ -53,7 +53,9 @@ function WorkTable({
           {items.map((item) => (
             <tr key={item.requestId} className="border-t">
               <td className="p-3 font-mono text-xs sm:text-sm">
-                <span title={item.requestId}>{formatImagingDisplayCode("CD", item.requestId)}</span>
+                <span title={item.requestId}>
+                  {formatImagingDisplayCode("CD", item.requestId)}
+                </span>
               </td>
               <td className="p-3">
                 {item.serviceName ?? item.imagingType}

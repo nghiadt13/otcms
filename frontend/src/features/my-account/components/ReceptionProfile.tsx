@@ -37,7 +37,10 @@ export function ReceptionProfile() {
       className="flex flex-col rounded-xl border bg-card p-5 sm:p-6"
     >
       <div className="flex items-start gap-2.5">
-        <Briefcase className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+        <Briefcase
+          className="mt-0.5 size-5 shrink-0 text-primary"
+          aria-hidden="true"
+        />
         <div>
           <h2 id="work-profile-heading" className="text-lg font-semibold">
             Hồ sơ công việc

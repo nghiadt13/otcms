@@ -25,11 +25,16 @@ function DateInput({
   );
   const currentValue = value !== undefined ? value : uncontrolled;
   const formatted = formatIsoDateDisplay(currentValue);
-  const hasWidthClass = Boolean(className && WIDTH_CLASS_PATTERN.test(className));
+  const hasWidthClass = Boolean(
+    className && WIDTH_CLASS_PATTERN.test(className),
+  );
 
   return (
     <div
-      className={cn("relative inline-flex items-center", !hasWidthClass && "w-full")}
+      className={cn(
+        "relative inline-flex items-center",
+        !hasWidthClass && "w-full",
+      )}
     >
       <InputPrimitive
         type="date"

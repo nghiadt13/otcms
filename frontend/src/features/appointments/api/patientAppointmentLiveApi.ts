@@ -39,6 +39,7 @@ interface AppointmentDto {
   startTime: string;
   endTime: string;
   examFeePaid: boolean | null;
+  examFeeStatus?: string | null;
   visitId: string | null;
   sourceVisitId: string | null;
   patientRescheduleCount?: number | null;
@@ -157,9 +158,13 @@ function toPatientAppointment(
       status:
         dto.servicePrice == null
           ? "NOT_REQUIRED"
-          : dto.examFeePaid
-            ? "PAID"
-            : "PENDING_PAYMENT",
+          : dto.examFeeStatus === "REFUNDED"
+            ? "REFUNDED"
+            : dto.examFeeStatus === "REFUND_PENDING"
+              ? "REFUND_PENDING"
+              : dto.examFeePaid
+                ? "PAID"
+                : "PENDING_PAYMENT",
     },
     doctorUnavailable: Boolean(dto.doctorUnavailable),
     refundEligible: Boolean(dto.refundEligible),

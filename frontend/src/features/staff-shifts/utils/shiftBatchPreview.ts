@@ -24,15 +24,15 @@ interface Interval {
   endsAt: number;
 }
 
-type IntervalInput = Pick<Shift, "staffId" | "date" | "startTime" | "endTime"> & {
+type IntervalInput = Pick<
+  Shift,
+  "staffId" | "date" | "startTime" | "endTime"
+> & {
   roomId: string | null;
   templateId?: string | null;
 };
 
-function interval(
-  item: IntervalInput,
-  endDayOffset?: number,
-): Interval | null {
+function interval(item: IntervalInput, endDayOffset?: number): Interval | null {
   const startMinutes = timeToMinutes(item.startTime);
   const endMinutes = timeToMinutes(item.endTime);
   if (

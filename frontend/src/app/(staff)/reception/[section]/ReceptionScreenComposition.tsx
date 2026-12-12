@@ -111,9 +111,12 @@ function QueueAppointmentRescheduleDialog({
 }: QueueRescheduleDialogProps) {
   const loadSlots = useCallback(
     (date: string, signal: AbortSignal) =>
-      getReceptionRescheduleAvailability(appointmentId, date, date, signal).then(
-        (result) => result.slots,
-      ),
+      getReceptionRescheduleAvailability(
+        appointmentId,
+        date,
+        date,
+        signal,
+      ).then((result) => result.slots),
     [appointmentId],
   );
   return (

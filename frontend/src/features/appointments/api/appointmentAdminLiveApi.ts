@@ -21,6 +21,7 @@ type AdminAppointmentDto = {
   status: string;
   startTime: string;
   examFeePaid: boolean | null;
+  examFeeStatus?: string | null;
 };
 
 export function getAdminRescheduleSlots(
@@ -92,6 +93,7 @@ function toAppointment(dto: AdminAppointmentDto): Appointment {
     status,
     requiresReception: status === "BOOKED" && expired,
     examFeePaid: dto.examFeePaid,
+    examFeeStatus: dto.examFeeStatus ?? null,
     allowedActions: status === "BOOKED" && !expired ? ["reassign"] : [],
   };
 }

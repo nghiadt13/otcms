@@ -222,10 +222,7 @@ export function CheckInDialog({
         </div>
       )}
       {!initialPatient && (
-        <ReceptionPatientPicker
-          onPick={pickPatient}
-          onTyping={resetPatient}
-        />
+        <ReceptionPatientPicker onPick={pickPatient} onTyping={resetPatient} />
       )}
       {selected && (
         <p className="text-sm">
@@ -235,7 +232,10 @@ export function CheckInDialog({
       {verified && (
         <>
           <div className="flex items-center gap-2 rounded-md border bg-muted/50 p-3 text-sm">
-            <CheckCircle2 className="size-4 shrink-0 text-primary" aria-hidden="true" />
+            <CheckCircle2
+              className="size-4 shrink-0 text-primary"
+              aria-hidden="true"
+            />
             <p>
               <span className="font-medium">Bước 1 · Đã xác minh hồ sơ:</span>{" "}
               {verified.fullName} · {dateText(verified.dateOfBirth)}.

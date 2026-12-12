@@ -126,7 +126,9 @@ export function ShiftFilterBar({
           ))}
         </NativeSelect>
         {roomOptions.loading ? (
-          <p className="text-xs text-muted-foreground">Đang tải phòng phù hợp…</p>
+          <p className="text-xs text-muted-foreground">
+            Đang tải phòng phù hợp…
+          </p>
         ) : roomOptions.error ? (
           <div className="flex items-center gap-2 text-xs text-destructive">
             <span>{roomOptions.error}</span>

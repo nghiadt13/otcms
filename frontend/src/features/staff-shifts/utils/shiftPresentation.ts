@@ -11,7 +11,8 @@ export function shiftPeriods(startTime: string, endTime: string) {
     const [hour, minute] = time.split(":").map(Number);
     return hour * 60 + minute;
   };
-  const format = (value: number) => `${String(Math.floor((value % 1440) / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+  const format = (value: number) =>
+    `${String(Math.floor((value % 1440) / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
   const start = minutes(startTime);
   let end = minutes(endTime);
   if (!Number.isFinite(start) || !Number.isFinite(end)) return [];
@@ -20,21 +21,27 @@ export function shiftPeriods(startTime: string, endTime: string) {
   for (let cursor = start; cursor < end;) {
     const day = Math.floor(cursor / 1440) * 1440;
     const withinDay = cursor - day;
-    const boundary = day + (withinDay < 720 ? 720 : withinDay < 1020 ? 1020 : 1440);
+    const boundary =
+      day + (withinDay < 720 ? 720 : withinDay < 1020 ? 1020 : 1440);
     const next = Math.min(end, boundary);
-    periods.push({ label: shiftPeriodLabel(format(cursor)), start: format(cursor), end: format(next) });
+    periods.push({
+      label: shiftPeriodLabel(format(cursor)),
+      start: format(cursor),
+      end: format(next),
+    });
     cursor = next;
   }
   return periods;
 }
 import type { Shift } from "../types/shift";
 
-
 export function shiftDisplayPeriods(shift: Shift) {
   const periods = (shift.segments ?? [shift]).flatMap((segment) =>
     shiftPeriods(segment.startTime, segment.endTime),
   );
-  return periods.filter((period, index) =>
-    periods.findIndex((candidate) => candidate.label === period.label) === index,
+  return periods.filter(
+    (period, index) =>
+      periods.findIndex((candidate) => candidate.label === period.label) ===
+      index,
   );
 }

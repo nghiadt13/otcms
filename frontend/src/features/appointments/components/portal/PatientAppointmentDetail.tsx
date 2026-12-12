@@ -43,9 +43,7 @@ import { PatientAppointmentFacts } from "./PatientAppointmentFacts";
 import { PatientCancelDialog } from "./PatientCancelDialog";
 import { PatientExamQueueStatus } from "./PatientExamQueueStatus";
 import { PatientLoadError } from "./PatientLoadError";
-import {
-  appointmentDetailTitle,
-} from "./patientAppointmentPresentation";
+import { appointmentDetailTitle } from "./patientAppointmentPresentation";
 
 // Chi tiết một lịch hẹn (UC23, UC24). Lịch không có hoặc ngoài phạm vi (404/403 MSG-29) đi tới
 // trang không tìm thấy của khu, không lộ lý do. Mọi nút theo `allowedActions` của BE.
@@ -164,8 +162,8 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
       ) : appointment.status === "BOOKED" && appointment.calledCounterLabel ? (
         <Alert role="status">
           <AlertDescription className="text-base font-medium">
-            Đang gọi tới {appointment.calledCounterLabel}. Vui lòng di chuyển đến
-            quầy để làm thủ tục tiếp nhận.
+            Đang gọi tới {appointment.calledCounterLabel}. Vui lòng di chuyển
+            đến quầy để làm thủ tục tiếp nhận.
           </AlertDescription>
         </Alert>
       ) : null}
@@ -192,7 +190,10 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
         >
           <div className="flex items-center gap-2">
             <Info aria-hidden className="size-5 shrink-0" />
-            <h2 className="text-base font-semibold" id="appointment-visit-notes">
+            <h2
+              className="text-base font-semibold"
+              id="appointment-visit-notes"
+            >
               Lưu ý khi đến khám
             </h2>
           </div>
@@ -240,7 +241,8 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
           <DialogHeader>
             <DialogTitle>Chọn ngày đến nhận hoàn tiền</DialogTitle>
             <DialogDescription>
-              Vui lòng chọn ngày đến phòng khám để nhận lại tiền (trừ Thứ 7 và Chủ nhật).
+              Vui lòng chọn ngày đến phòng khám để nhận lại tiền (trừ Thứ 7 và
+              Chủ nhật).
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">

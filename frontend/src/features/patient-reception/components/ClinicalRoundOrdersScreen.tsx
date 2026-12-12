@@ -1,12 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  FlaskConical,
-  Search,
-  ScanLine,
-  Wallet,
-} from "lucide-react";
+import { FlaskConical, Search, ScanLine, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { RefreshButton } from "@/components/RefreshButton";
 import { Badge } from "@/components/ui/badge";
@@ -101,9 +96,7 @@ const statusPresentation: Record<
 function isOrderDispatched(order: ClinicalRoundOrder) {
   if (order.orderStatus === "CANCELLED") return false;
   if (order.serviceType === "IMAGING") {
-    return Boolean(
-      order.diagnostic && order.diagnostic.status !== "CANCELLED",
-    );
+    return Boolean(order.diagnostic && order.diagnostic.status !== "CANCELLED");
   }
   if (order.serviceType === "LABORATORY") {
     return Boolean(
@@ -127,7 +120,8 @@ function collectVisits(rounds: ClinicalOrderingRound[]): VisitGroup[] {
         (left, right) => left.roundNumber - right.roundNumber,
       );
       const newestRound = orderedRounds.reduce((latest, round) =>
-        new Date(round.orderedAt).getTime() > new Date(latest.orderedAt).getTime()
+        new Date(round.orderedAt).getTime() >
+        new Date(latest.orderedAt).getTime()
           ? round
           : latest,
       );
@@ -183,7 +177,10 @@ function collectVisits(rounds: ClinicalOrderingRound[]): VisitGroup[] {
     );
 }
 
-function commonRoomsFor(entries: OrderEntry[], roomOptions: Record<string, ImagingQueueRoom[]>) {
+function commonRoomsFor(
+  entries: OrderEntry[],
+  roomOptions: Record<string, ImagingQueueRoom[]>,
+) {
   if (entries.length === 0) return [];
   const firstRooms = roomOptions[entries[0].order.orderId] ?? [];
   return firstRooms.filter((room) =>
@@ -354,7 +351,9 @@ export function ClinicalRoundOrdersScreen() {
       const matchesSearch =
         !query ||
         visit.patientName.toLocaleLowerCase("vi").includes(query) ||
-        formatVisitDisplayId(visit.visitId).toLocaleLowerCase("vi").includes(query);
+        formatVisitDisplayId(visit.visitId)
+          .toLocaleLowerCase("vi")
+          .includes(query);
       return matchesStatus && matchesSearch;
     });
   }, [visits, search, statusFilter]);
@@ -410,7 +409,10 @@ export function ClinicalRoundOrdersScreen() {
     await action(async () => {
       const preview: ClinicalVisitOrderPaymentItems =
         await getClinicalVisitOrderPaymentItems(visitId);
-      const total = preview.items.reduce((sum, item) => sum + item.lineTotal, 0);
+      const total = preview.items.reduce(
+        (sum, item) => sum + item.lineTotal,
+        0,
+      );
       setVisitPayment({
         visitId,
         blockedReason: preview.blockedReason,
@@ -600,8 +602,14 @@ export function ClinicalRoundOrdersScreen() {
           },
         ].map((item) => (
           <div key={item.key} className="min-w-0 px-3 py-3 sm:px-5">
-            <p className="truncate text-sm text-muted-foreground">{item.label}</p>
-            <p className={"mt-1 text-2xl font-semibold tabular-nums " + item.color}>
+            <p className="truncate text-sm text-muted-foreground">
+              {item.label}
+            </p>
+            <p
+              className={
+                "mt-1 text-2xl font-semibold tabular-nums " + item.color
+              }
+            >
               {item.count}
               <span className="ml-1 text-xs font-normal text-muted-foreground">
                 lượt
@@ -645,7 +653,9 @@ export function ClinicalRoundOrdersScreen() {
               }
             >
               {tab.label}
-              <span className="ml-1.5 tabular-nums opacity-75">{tab.count}</span>
+              <span className="ml-1.5 tabular-nums opacity-75">
+                {tab.count}
+              </span>
             </button>
           ))}
         </div>
@@ -757,7 +767,9 @@ export function ClinicalRoundOrdersScreen() {
                         <Button
                           variant={isSelected ? "secondary" : "outline"}
                           size="sm"
-                          aria-label={"Xử lý lượt khám của " + visit.patientName}
+                          aria-label={
+                            "Xử lý lượt khám của " + visit.patientName
+                          }
                           onClick={() => setSelectedVisitId(visit.visitId)}
                         >
                           Xử lý
@@ -798,7 +810,9 @@ export function ClinicalRoundOrdersScreen() {
                     </div>
                     <Badge
                       variant="secondary"
-                      className={statusPresentation[selectedVisit.status].className}
+                      className={
+                        statusPresentation[selectedVisit.status].className
+                      }
                     >
                       {statusPresentation[selectedVisit.status].label}
                     </Badge>
@@ -806,9 +820,7 @@ export function ClinicalRoundOrdersScreen() {
                   <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
                     <span>{selectedVisit.rounds.length} đợt chỉ định</span>
                     <span>{selectedVisit.activeEntries.length} dịch vụ</span>
-                    <span>
-                      Tổng giá trị {money(selectedVisit.amount)}
-                    </span>
+                    <span>Tổng giá trị {money(selectedVisit.amount)}</span>
                   </div>
                 </header>
 
@@ -822,10 +834,7 @@ export function ClinicalRoundOrdersScreen() {
                     const actionable = selectedVisit.pendingDispatch.filter(
                       ({ order }) => order.serviceType === category.type,
                     );
-                    const sharedRooms = commonRoomsFor(
-                      actionable,
-                      roomOptions,
-                    );
+                    const sharedRooms = commonRoomsFor(actionable, roomOptions);
                     const sharedRoomId =
                       actionable.length > 0 &&
                       actionable.every(
@@ -833,7 +842,7 @@ export function ClinicalRoundOrdersScreen() {
                           selectedRooms[order.orderId] ===
                           selectedRooms[actionable[0].order.orderId],
                       )
-                        ? selectedRooms[actionable[0].order.orderId] ?? ""
+                        ? (selectedRooms[actionable[0].order.orderId] ?? "")
                         : "";
                     const groupKey = roomChoiceKey(
                       selectedVisit.visitId,
@@ -854,13 +863,19 @@ export function ClinicalRoundOrdersScreen() {
                       >
                         <div className="mb-2 flex items-center justify-between border-b pb-2">
                           <h3 className="flex items-center gap-2 font-semibold">
-                            <Icon aria-hidden="true" className="size-4 text-primary" />
+                            <Icon
+                              aria-hidden="true"
+                              className="size-4 text-primary"
+                            />
                             {category.title}
                           </h3>
                           <span className="text-sm text-muted-foreground">
-                            {entries.filter(
-                              ({ order }) => order.orderStatus !== "CANCELLED",
-                            ).length}{" "}
+                            {
+                              entries.filter(
+                                ({ order }) =>
+                                  order.orderStatus !== "CANCELLED",
+                              ).length
+                            }{" "}
                             dịch vụ
                           </span>
                         </div>
@@ -883,7 +898,9 @@ export function ClinicalRoundOrdersScreen() {
                               <label className="min-w-48 flex-1 text-sm font-medium">
                                 {roomLabel} cho {actionable.length} chỉ định
                                 <select
-                                  aria-label={roomLabel + " cho tất cả chỉ định"}
+                                  aria-label={
+                                    roomLabel + " cho tất cả chỉ định"
+                                  }
                                   className="mt-1 block h-9 w-full rounded-md border border-input bg-background px-3 font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                   value={sharedRoomId}
                                   disabled={pending}
@@ -897,7 +914,10 @@ export function ClinicalRoundOrdersScreen() {
                                 >
                                   <option value="">Chọn phòng phù hợp</option>
                                   {sharedRooms.map((room) => (
-                                    <option key={room.roomId} value={room.roomId}>
+                                    <option
+                                      key={room.roomId}
+                                      value={room.roomId}
+                                    >
                                       {room.roomCode} · {room.displayLabel}
                                     </option>
                                   ))}
@@ -960,13 +980,15 @@ export function ClinicalRoundOrdersScreen() {
                                 ? order.diagnostic?.roomId
                                 : order.laboratoryAssignment?.roomId;
                             const room = roomId
-                              ? options.find((option) => option.roomId === roomId)
+                              ? options.find(
+                                  (option) => option.roomId === roomId,
+                                )
                               : null;
                             const roomName =
-                              (order.diagnostic?.displayLabel ??
-                                order.diagnostic?.roomCode ??
-                                room?.displayLabel ??
-                                room?.roomCode) ??
+                              order.diagnostic?.displayLabel ??
+                              order.diagnostic?.roomCode ??
+                              room?.displayLabel ??
+                              room?.roomCode ??
                               null;
                             const itemStatus = cancelled
                               ? "Đã hủy"
@@ -1025,15 +1047,19 @@ export function ClinicalRoundOrdersScreen() {
                                         Phòng thực hiện
                                         <select
                                           aria-label={
-                                            "Phòng thực hiện · " + order.serviceName
+                                            "Phòng thực hiện · " +
+                                            order.serviceName
                                           }
                                           className="mt-1 block h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                          value={selectedRooms[order.orderId] ?? ""}
+                                          value={
+                                            selectedRooms[order.orderId] ?? ""
+                                          }
                                           disabled={pending}
                                           onChange={(event) =>
                                             setSelectedRooms((current) => ({
                                               ...current,
-                                              [order.orderId]: event.target.value,
+                                              [order.orderId]:
+                                                event.target.value,
                                             }))
                                           }
                                         >
@@ -1085,7 +1111,8 @@ export function ClinicalRoundOrdersScreen() {
                                       </Button>
                                     )}
                                   {order.serviceType === "LABORATORY" &&
-                                    order.laboratoryAssignment?.status === "ASSIGNED" &&
+                                    order.laboratoryAssignment?.status ===
+                                      "ASSIGNED" &&
                                     order.laboratoryAssignment.roomId &&
                                     order.orderStatus === "ORDERED" && (
                                       <Button
@@ -1097,7 +1124,9 @@ export function ClinicalRoundOrdersScreen() {
                                           setMoving({
                                             orderId: order.orderId,
                                             serviceName: order.serviceName,
-                                            roomId: order.laboratoryAssignment!.roomId!,
+                                            roomId:
+                                              order.laboratoryAssignment!
+                                                .roomId!,
                                             serviceType: "LABORATORY",
                                           })
                                         }
@@ -1134,7 +1163,8 @@ export function ClinicalRoundOrdersScreen() {
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          Trang {page + 1}. Thống kê phía trên tính trên toàn bộ lượt khám; lọc và tìm kiếm tính trên trang này.
+          Trang {page + 1}. Thống kê phía trên tính trên toàn bộ lượt khám; lọc
+          và tìm kiếm tính trên trang này.
         </p>
         <div className="flex gap-2">
           <Button
@@ -1181,9 +1211,7 @@ export function ClinicalRoundOrdersScreen() {
               ) : null}
               {selectedVisit.pendingDispatch.length > 0 ? (
                 <Button
-                  variant={
-                    selectedVisit.amountDue > 0 ? "outline" : "default"
-                  }
+                  variant={selectedVisit.amountDue > 0 ? "outline" : "default"}
                   disabled={
                     pending ||
                     loading ||

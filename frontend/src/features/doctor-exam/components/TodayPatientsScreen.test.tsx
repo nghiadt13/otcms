@@ -23,6 +23,7 @@ const api = vi.hoisted(() => ({
   getCurrentRoomId: vi.fn(),
   listRoomQueue: vi.fn(),
   callNextPatient: vi.fn(),
+  markQueueEntryAbsent: vi.fn(),
 }));
 vi.mock("../api/doctorExamApi", () => ({ getDoctorExamApi: () => api }));
 
@@ -71,7 +72,11 @@ function entry(
 }
 
 const PATIENTS: TodayPatient[] = [
-  patient("v-done", { name: "Phạm Thu Hà", status: "COMPLETED", queueNumber: 1 }),
+  patient("v-done", {
+    name: "Phạm Thu Hà",
+    status: "COMPLETED",
+    queueNumber: 1,
+  }),
   patient("v-review", {
     name: "Lê Quang Huy",
     status: "AWAITING_CONCLUSION",
@@ -79,7 +84,11 @@ const PATIENTS: TodayPatient[] = [
     serviceOrders: [order("RESULTS_AVAILABLE")],
   }),
   patient("v-wait", { name: "Nguyễn Văn An", queueNumber: 3 }),
-  patient("v-walk", { name: "Đỗ Thanh Bình", queueNumber: 4, source: "WALK_IN" }),
+  patient("v-walk", {
+    name: "Đỗ Thanh Bình",
+    queueNumber: 4,
+    source: "WALK_IN",
+  }),
   patient("v-ct", {
     name: "Trần Thị Bích",
     status: "AWAITING_CONCLUSION",
@@ -102,9 +111,7 @@ beforeEach(() => {
   ];
   api.listTodayPatients.mockReset().mockResolvedValue(PATIENTS);
   api.getCurrentRoomId.mockReset().mockResolvedValue("room-1");
-  api.listRoomQueue
-    .mockReset()
-    .mockImplementation(async () => unifiedQueue);
+  api.listRoomQueue.mockReset().mockImplementation(async () => unifiedQueue);
   api.callNextPatient.mockReset();
 });
 
@@ -132,7 +139,9 @@ describe("Bệnh nhân hôm nay: nhóm", () => {
     ].map(at);
 
     expect(within(table).queryByText("Phạm Thu Hà")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Đã hoàn tất/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Đã hoàn tất/ }),
+    ).not.toBeInTheDocument();
     expect(sequence.every((index) => index >= 0)).toBe(true);
     expect([...sequence].sort((a, b) => a - b)).toEqual(sequence);
   });
@@ -142,9 +151,14 @@ describe("Bệnh nhân hôm nay: nhóm", () => {
     await screen.findByRole("table");
     expect(
       within(rowOf("Lê Quang Huy")).getByRole("link", { name: /Mở lượt khám/ }),
-    ).toHaveAttribute("href", "/doctor/visits/v-review/examination#paraclinical");
+    ).toHaveAttribute(
+      "href",
+      "/doctor/visits/v-review/examination#paraclinical",
+    );
     expect(
-      within(rowOf("Nguyễn Văn An")).getByRole("link", { name: /Xem lượt khám/ }),
+      within(rowOf("Nguyễn Văn An")).getByRole("link", {
+        name: /Xem lượt khám/,
+      }),
     ).toHaveAttribute("href", "/doctor/visits/v-wait");
   });
 
@@ -199,7 +213,9 @@ describe("Bệnh nhân hôm nay: gọi bệnh nhân theo 1 luồng duy nhất", 
     expect(
       screen.getByRole("button", { name: "Đánh dấu vắng" }),
     ).toBeInTheDocument();
-    expect(within(rowOf("Lê Quang Huy")).getByText("Đang gọi")).toBeInTheDocument();
+    expect(
+      within(rowOf("Lê Quang Huy")).getByText("Đang gọi"),
+    ).toBeInTheDocument();
     expect(
       within(rowOf("Lê Quang Huy")).getByRole("link", { name: /Mở lượt khám/ }),
     ).toBeInTheDocument();
@@ -274,29 +290,34 @@ describe("Bệnh nhân hôm nay: gọi bệnh nhân theo 1 luồng duy nhất", 
 
     expect(api.markQueueEntryAbsent).toHaveBeenCalledWith("entry-wait-3");
     await waitFor(() =>
-      expect(screen.queryByText("Đang gọi: Số 3 – Khám")).not.toBeInTheDocument(),
+      expect(
+        screen.queryByText("Đang gọi: Số 3 – Khám"),
+      ).not.toBeInTheDocument(),
     );
   });
 
   it.each([
     ["MSG-42 khi phòng đang bận", 409, "MSG-42"],
     ["MSG-41 khi không còn ai chờ", 404, "MSG-41"],
-  ])("%s: báo lỗi bằng toast và không đổi hàng", async (_label, status, code) => {
-    api.callNextPatient.mockRejectedValueOnce(
-      new ApiError(status, { code: code as `MSG-${string}` }),
-    );
-    render(<TodayPatientsScreen />);
+  ])(
+    "%s: báo lỗi bằng toast và không đổi hàng",
+    async (_label, status, code) => {
+      api.callNextPatient.mockRejectedValueOnce(
+        new ApiError(status, { code: code as `MSG-${string}` }),
+      );
+      render(<TodayPatientsScreen />);
 
-    await userEvent.click(
-      await screen.findByRole("button", { name: /Gọi bệnh nhân tiếp theo/ }),
-    );
+      await userEvent.click(
+        await screen.findByRole("button", { name: /Gọi bệnh nhân tiếp theo/ }),
+      );
 
-    await waitFor(() =>
-      expect(notify.error).toHaveBeenCalledWith(
-        expect.objectContaining({ code }),
-      ),
-    );
-    expect(screen.queryByText(/Đang gọi:/)).not.toBeInTheDocument();
-    expect(api.listTodayPatients).toHaveBeenCalledTimes(1);
-  });
+      await waitFor(() =>
+        expect(notify.error).toHaveBeenCalledWith(
+          expect.objectContaining({ code }),
+        ),
+      );
+      expect(screen.queryByText(/Đang gọi:/)).not.toBeInTheDocument();
+      expect(api.listTodayPatients).toHaveBeenCalledTimes(1);
+    },
+  );
 });

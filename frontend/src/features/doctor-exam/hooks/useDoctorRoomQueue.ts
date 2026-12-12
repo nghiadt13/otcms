@@ -78,9 +78,7 @@ export function useDoctorRoomQueue() {
   const markCalled = useCallback(
     (entry: RoomQueueEntry) =>
       setResult((cur) =>
-        cur.board
-          ? { ...cur, board: { ...cur.board, calling: entry } }
-          : cur,
+        cur.board ? { ...cur, board: { ...cur.board, calling: entry } } : cur,
       ),
     [],
   );
@@ -89,9 +87,7 @@ export function useDoctorRoomQueue() {
   const clearCalling = useCallback(
     () =>
       setResult((cur) =>
-        cur.board
-          ? { ...cur, board: { ...cur.board, calling: null } }
-          : cur,
+        cur.board ? { ...cur, board: { ...cur.board, calling: null } } : cur,
       ),
     [],
   );

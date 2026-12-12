@@ -203,7 +203,11 @@ async function mockGetDoctorShiftSlots(
 ): Promise<DoctorShiftSlots> {
   await pause();
   const shift = findShift(shiftId);
-  if (!shift || shift.staffId !== doctorId || shift.role !== "ORTHOPEDIC_DOCTOR")
+  if (
+    !shift ||
+    shift.staffId !== doctorId ||
+    shift.role !== "ORTHOPEDIC_DOCTOR"
+  )
     mockFail(404, "MSG-33");
   const start = timeToMinutes(shift.startTime);
   const end = timeToMinutes(shift.endTime) - 30;
@@ -216,8 +220,10 @@ async function mockGetDoctorShiftSlots(
       startTime: new Date(key).toISOString(),
       endTime: new Date(new Date(key).getTime() + 30 * 60000).toISOString(),
       status: shift.bookingPublished
-        ? blocked ? "BLOCKED" as const : "AVAILABLE" as const
-        : "UNPUBLISHED" as const,
+        ? blocked
+          ? ("BLOCKED" as const)
+          : ("AVAILABLE" as const)
+        : ("UNPUBLISHED" as const),
     });
   }
   return {
@@ -240,7 +246,11 @@ async function mockGetDoctorShiftSlots(
 async function mockPublishDoctorShift(doctorId: string, shiftId: string) {
   await pause();
   const shift = findShift(shiftId);
-  if (!shift || shift.staffId !== doctorId || shift.role !== "ORTHOPEDIC_DOCTOR")
+  if (
+    !shift ||
+    shift.staffId !== doctorId ||
+    shift.role !== "ORTHOPEDIC_DOCTOR"
+  )
     mockFail(404, "MSG-33");
   shift.bookingPublished = true;
   return present(shift);
@@ -254,7 +264,11 @@ async function mockSetDoctorShiftSlotBlocked(
 ) {
   await pause();
   const shift = findShift(shiftId);
-  if (!shift || shift.staffId !== doctorId || shift.role !== "ORTHOPEDIC_DOCTOR")
+  if (
+    !shift ||
+    shift.staffId !== doctorId ||
+    shift.role !== "ORTHOPEDIC_DOCTOR"
+  )
     mockFail(404, "MSG-33");
   const current = blockedSlotStarts[shiftId] ?? [];
   blockedSlotStarts[shiftId] = blocked

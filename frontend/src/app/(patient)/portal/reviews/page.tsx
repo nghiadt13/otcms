@@ -9,9 +9,7 @@ export const metadata = {
 export default function PatientReviewsPage() {
   return (
     <>
-      <PortalPageHeader
-        title="Đánh giá phòng khám"
-      />
+      <PortalPageHeader title="Đánh giá phòng khám" />
       <MyReviewsPage />
     </>
   );

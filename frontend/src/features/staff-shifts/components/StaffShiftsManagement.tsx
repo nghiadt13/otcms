@@ -23,7 +23,10 @@ import { ShiftTemplateDialog } from "./ShiftTemplateDialog";
 import { ShiftBulkDialog } from "./ShiftBulkDialog";
 import { ShiftCopyWeekDialog } from "./ShiftCopyWeekDialog";
 import { getShiftRange } from "../utils/shiftWeekRange";
-import { listShiftTemplates, type ShiftTemplate } from "../api/shiftTemplateApi";
+import {
+  listShiftTemplates,
+  type ShiftTemplate,
+} from "../api/shiftTemplateApi";
 import { groupShiftSegments } from "../utils/groupShiftSegments";
 
 /** Màn Ca làm việc: lọc, điều hướng kỳ, lưới tuần hoặc danh sách, thêm/sửa/xóa ca. */
@@ -51,17 +54,25 @@ export function StaffShiftsManagement() {
     const controller = new AbortController();
     void listShiftTemplates(controller.signal)
       .then(({ items }) => setTemplates(items))
-      .catch(() => { if (!controller.signal.aborted) setTemplates([]); });
+      .catch(() => {
+        if (!controller.signal.aborted) setTemplates([]);
+      });
     return () => controller.abort();
   }, [templatesOpen]);
 
   const { filters, today } = week;
   const shifts = useMemo(() => {
-    const names = new Map(templates.map((template) => [template.id, template.displayName]));
-    return groupShiftSegments(week.shifts.map((shift) => ({
-      ...shift,
-      templateName: shift.templateId ? names.get(shift.templateId) : undefined,
-    })));
+    const names = new Map(
+      templates.map((template) => [template.id, template.displayName]),
+    );
+    return groupShiftSegments(
+      week.shifts.map((shift) => ({
+        ...shift,
+        templateName: shift.templateId
+          ? names.get(shift.templateId)
+          : undefined,
+      })),
+    );
   }, [week.shifts, templates]);
   const filtered = Boolean(filters.staffId || filters.role || filters.roomId);
 
@@ -92,7 +103,10 @@ export function StaffShiftsManagement() {
 
   const openAdd = (staffId?: string, date?: string) =>
     setForm({ open: true, target: { staffId, date } });
-  const openShift = (shift: Shift, period?: string) => { setViewingPeriod(period); setViewing(shift); };
+  const openShift = (shift: Shift, period?: string) => {
+    setViewingPeriod(period);
+    setViewing(shift);
+  };
   const goToAppointments = (staffId: string, date: string) => {
     setForm({ open: false, target: null });
     setDeleting(null);

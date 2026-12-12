@@ -103,7 +103,9 @@ export function AppointmentDetailSheet({
                         appointment.examFeePaid,
                         appointment.examFeeStatus,
                       );
-                      return <StatusBadge tone={fee.tone}>{fee.label}</StatusBadge>;
+                      return (
+                        <StatusBadge tone={fee.tone}>{fee.label}</StatusBadge>
+                      );
                     })(),
                   },
                 ]}
@@ -114,15 +116,21 @@ export function AppointmentDetailSheet({
                 <div className="mt-4 space-y-2">
                   {appointment.status === "NO_SHOW" ? (
                     <p className="text-xs text-muted-foreground">
-                      Bệnh nhân đã thanh toán phí khám. Bạn có thể đổi lịch hẹn sang ca hoặc bác sĩ khác.
+                      Bệnh nhân đã thanh toán phí khám. Bạn có thể đổi lịch hẹn
+                      sang ca hoặc bác sĩ khác.
                     </p>
                   ) : null}
                   <div className="flex gap-2">
                     <Button onClick={() => setAction("reschedule")}>
-                      {appointment.status === "NO_SHOW" ? "Đổi sang ca khác" : "Đổi giờ"}
+                      {appointment.status === "NO_SHOW"
+                        ? "Đổi sang ca khác"
+                        : "Đổi giờ"}
                     </Button>
                     {appointment.status === "BOOKED" ? (
-                      <Button variant="outline" onClick={() => setAction("cancel")}>
+                      <Button
+                        variant="outline"
+                        onClick={() => setAction("cancel")}
+                      >
                         Hủy lịch
                       </Button>
                     ) : null}

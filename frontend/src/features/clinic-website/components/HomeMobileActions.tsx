@@ -19,7 +19,11 @@ const shortcuts = [
     label: "Đặt lịch",
     href: PATIENT_ROUTES.newAppointment,
   },
-  { icon: FileSearch, label: "Lịch sử khám", href: PATIENT_ROUTES.visitHistory },
+  {
+    icon: FileSearch,
+    label: "Lịch sử khám",
+    href: PATIENT_ROUTES.visitHistory,
+  },
   { icon: Stethoscope, label: "Bác sĩ", href: "/doctors" },
   { icon: BookOpen, label: "Hướng dẫn", href: "#quy-trinh-kham" },
 ];

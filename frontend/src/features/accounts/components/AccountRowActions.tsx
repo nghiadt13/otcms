@@ -39,7 +39,12 @@ export function AccountRowActions({
           variant="ghost"
           size="sm"
           onClick={() =>
-            onStatusRequest({ id: account.id, label, action: "activate", scope })
+            onStatusRequest({
+              id: account.id,
+              label,
+              action: "activate",
+              scope,
+            })
           }
         >
           <Power aria-hidden="true" />

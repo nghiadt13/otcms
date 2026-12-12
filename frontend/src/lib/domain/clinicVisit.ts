@@ -30,7 +30,8 @@ export type QueueEntryStatus =
   "WAITING" | "BEING_SERVED" | "DONE" | "ABSENT" | "CLOSED";
 export type ServiceOrderStatus =
   "PENDING_PAYMENT" | "PAID" | "RESULTS_AVAILABLE" | "CANCELLED";
-export type ExamFeeStatus = "PAID" | "PENDING_PAYMENT" | "NOT_REQUIRED";
+export type ExamFeeStatus =
+  "PAID" | "PENDING_PAYMENT" | "NOT_REQUIRED" | "REFUND_PENDING" | "REFUNDED";
 /** R3 ERD: Cash, VNPay. Thu bằng QR tại quầy cũng là VNPAY. */
 export type PaymentMethod = "CASH" | "VNPAY";
 export type PaymentStatus = "SUCCESS" | "PENDING" | "FAILED";
@@ -115,12 +116,45 @@ export const EXAM_FEE_STATUS_LABELS: Record<ExamFeeStatus, string> = {
   PAID: "Đã thanh toán",
   PENDING_PAYMENT: "Chưa thanh toán",
   NOT_REQUIRED: "Không thu",
+  REFUND_PENDING: "Chờ hoàn tiền",
+  REFUNDED: "Đã hoàn tiền",
 };
 export const EXAM_FEE_STATUS_TONE: Record<ExamFeeStatus, StatusTone> = {
   PAID: "success",
   PENDING_PAYMENT: "warning",
   NOT_REQUIRED: "neutral",
+  REFUND_PENDING: "warning",
+  REFUNDED: "info",
 };
+
+export function resolveExamFeeDisplay(
+  examFeePaid: boolean | null,
+  examFeeStatus?: string | null,
+  unpaidLabel = "Còn dư nợ",
+): { label: string; tone: StatusTone } {
+  if (examFeeStatus === "REFUNDED") {
+    return {
+      label: EXAM_FEE_STATUS_LABELS.REFUNDED,
+      tone: EXAM_FEE_STATUS_TONE.REFUNDED,
+    };
+  }
+  if (examFeeStatus === "REFUND_PENDING") {
+    return {
+      label: EXAM_FEE_STATUS_LABELS.REFUND_PENDING,
+      tone: EXAM_FEE_STATUS_TONE.REFUND_PENDING,
+    };
+  }
+  if (examFeePaid === null) {
+    return { label: "Không có phí", tone: "neutral" };
+  }
+  if (examFeePaid) {
+    return {
+      label: EXAM_FEE_STATUS_LABELS.PAID,
+      tone: EXAM_FEE_STATUS_TONE.PAID,
+    };
+  }
+  return { label: unpaidLabel, tone: "warning" };
+}
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   CASH: "Tiền mặt",

@@ -2,6 +2,7 @@ package fu.fa26.sep490.g58.otcms_be.billing.repository;
 
 import fu.fa26.sep490.g58.otcms_be.billing.model.entity.InvoiceItemJpaEntity;
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -12,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface InvoiceItemRepository extends JpaRepository<InvoiceItemJpaEntity, InvoiceItemJpaEntity.Key> {
     List<InvoiceItemJpaEntity> findAllByInvoiceIdOrderByLineNumber(UUID invoiceId);
+    List<InvoiceItemJpaEntity> findAllByInvoiceIdIn(Collection<UUID> invoiceIds);
     @org.springframework.data.jpa.repository.Query("select i from InvoiceItemJpaEntity i where i.id in :ids order by i.invoiceId, i.lineNumber")
     List<InvoiceItemJpaEntity> findAllByItemIds(@Param("ids") java.util.Collection<UUID> ids);
     Optional<InvoiceItemJpaEntity> findFirstById(UUID id);

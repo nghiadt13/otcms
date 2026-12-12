@@ -204,90 +204,90 @@ export function AdminDoctorsLive() {
                     accountStatuses[d.accountId] === "INACTIVE";
                   const isDeactivated = accountInactive || !d.inActiveDirectory;
                   return (
-                  <TableRow key={d.doctorProfileId}>
-                    <TableCell className="min-w-48">
-                      <p className="font-medium">{d.fullName}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {d.specialties || "Chưa cập nhật chuyên khoa"}
-                      </p>
-                      {!d.inActiveDirectory && (
-                        <StatusBadge tone="neutral">
-                          Đã gỡ khỏi danh mục
-                        </StatusBadge>
-                      )}
-                    </TableCell>
-                    <TableCell>{d.workContact || "—"}</TableCell>
-                    <TableCell>
-                      {d.publiclyVisible && d.inActiveDirectory
-                        ? "Có"
-                        : "Không"}
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge
-                        tone={
-                          d.acceptingNewBookings && d.inActiveDirectory
-                            ? "success"
-                            : "neutral"
-                        }
-                      >
-                        {d.acceptingNewBookings && d.inActiveDirectory
-                          ? "Đang nhận"
-                          : "Tạm dừng"}
-                      </StatusBadge>
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge
-                        tone={accountInactive ? "neutral" : "success"}
-                      >
-                        {accountInactive ? "Vô hiệu hóa" : "Đang hoạt động"}
-                      </StatusBadge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setViewing(d)}
-                        >
-                          <Eye aria-hidden="true" />
-                          Xem
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setEditing(d)}
-                        >
-                          <Pencil aria-hidden="true" />
-                          Sửa
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className={
-                            !isDeactivated
-                              ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
-                              : undefined
+                    <TableRow key={d.doctorProfileId}>
+                      <TableCell className="min-w-48">
+                        <p className="font-medium">{d.fullName}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {d.specialties || "Chưa cập nhật chuyên khoa"}
+                        </p>
+                        {!d.inActiveDirectory && (
+                          <StatusBadge tone="neutral">
+                            Đã gỡ khỏi danh mục
+                          </StatusBadge>
+                        )}
+                      </TableCell>
+                      <TableCell>{d.workContact || "—"}</TableCell>
+                      <TableCell>
+                        {d.publiclyVisible && d.inActiveDirectory
+                          ? "Có"
+                          : "Không"}
+                      </TableCell>
+                      <TableCell>
+                        <StatusBadge
+                          tone={
+                            d.acceptingNewBookings && d.inActiveDirectory
+                              ? "success"
+                              : "neutral"
                           }
-                          onClick={() => setDirectoryTarget(d)}
                         >
-                          {!isDeactivated ? (
-                            <>
-                              <Ban aria-hidden="true" />
-                              Vô hiệu hóa
-                            </>
-                          ) : (
-                            <>
-                              <RotateCcw aria-hidden="true" />
-                              Kích hoạt lại
-                            </>
-                          )}
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
+                          {d.acceptingNewBookings && d.inActiveDirectory
+                            ? "Đang nhận"
+                            : "Tạm dừng"}
+                        </StatusBadge>
+                      </TableCell>
+                      <TableCell>
+                        <StatusBadge
+                          tone={accountInactive ? "neutral" : "success"}
+                        >
+                          {accountInactive ? "Vô hiệu hóa" : "Đang hoạt động"}
+                        </StatusBadge>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setViewing(d)}
+                          >
+                            <Eye aria-hidden="true" />
+                            Xem
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setEditing(d)}
+                          >
+                            <Pencil aria-hidden="true" />
+                            Sửa
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className={
+                              !isDeactivated
+                                ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                : undefined
+                            }
+                            onClick={() => setDirectoryTarget(d)}
+                          >
+                            {!isDeactivated ? (
+                              <>
+                                <Ban aria-hidden="true" />
+                                Vô hiệu hóa
+                              </>
+                            ) : (
+                              <>
+                                <RotateCcw aria-hidden="true" />
+                                Kích hoạt lại
+                              </>
+                            )}
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
                   );
                 })}
                 {!items.length && (
@@ -363,8 +363,8 @@ export function AdminDoctorsLive() {
         pendingLabel="Đang cập nhật..."
         destructive={Boolean(
           directoryTarget &&
-            accountStatuses[directoryTarget.accountId] !== "INACTIVE" &&
-            directoryTarget.inActiveDirectory,
+          accountStatuses[directoryTarget.accountId] !== "INACTIVE" &&
+          directoryTarget.inActiveDirectory,
         )}
         onConfirm={async () => {
           if (!directoryTarget) return;
@@ -382,9 +382,7 @@ export function AdminDoctorsLive() {
                 publiclyVisible: false,
                 acceptingNewBookings: false,
               });
-              toast.success(
-                "Đã vô hiệu hóa tài khoản và ẩn hồ sơ bác sĩ.",
-              );
+              toast.success("Đã vô hiệu hóa tài khoản và ẩn hồ sơ bác sĩ.");
             } else {
               if (accountInactive && directoryTarget.accountId) {
                 await activateStaffAccount(directoryTarget.accountId);

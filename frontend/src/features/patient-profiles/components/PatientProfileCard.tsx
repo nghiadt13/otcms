@@ -35,7 +35,8 @@ export function PatientProfileCard({
   const { detail, loading, error, reload } = usePatientProfile(profile.id);
   const [editOpen, setEditOpen] = useState(false);
   const [unlinkOpen, setUnlinkOpen] = useState(false);
-  const canEditHistory = detail?.allowedActions.includes("editHistory") ?? false;
+  const canEditHistory =
+    detail?.allowedActions.includes("editHistory") ?? false;
   const canUpdate = detail?.allowedActions.includes("update") ?? false;
   const canUnlink = detail?.allowedActions.includes("unlink") ?? false;
 

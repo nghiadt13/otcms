@@ -35,7 +35,9 @@ export function TodayPatientsScreen() {
   const room = useDoctorRoomQueue();
   const [filter, setFilter] = useState<TodayFilter>("ALL");
   const [query, setQuery] = useState("");
-  const activePatients = (data ?? []).filter((patient) => patient.status !== "COMPLETED");
+  const activePatients = (data ?? []).filter(
+    (patient) => patient.status !== "COMPLETED",
+  );
   const counts = countByStatus(activePatients);
   const rows = filterPatients(activePatients, filter, query);
   const unifiedEntries = room.board?.entries ?? [];

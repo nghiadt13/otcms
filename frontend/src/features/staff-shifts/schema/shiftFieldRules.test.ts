@@ -18,7 +18,14 @@ describe("validateShiftForm", () => {
 
   it("thiếu trường -> MSG-12 đúng ô", () => {
     const errors = validateShiftForm(
-      { staffId: "", date: "", startTime: "", endTime: "", roomId: "", templateId: null },
+      {
+        staffId: "",
+        date: "",
+        startTime: "",
+        endTime: "",
+        roomId: "",
+        templateId: null,
+      },
       TODAY,
       { requireStaff: true },
     );
@@ -65,8 +72,18 @@ describe("validateShiftForm", () => {
   });
 
   it("mẫu ca được dùng làm nguồn giờ, không áp dụng lại bước giờ tùy chỉnh", () => {
-    expect(validateShiftForm({ ...valid, templateId: "template-1", startTime: "07:05", endTime: "11:55" },
-      TODAY, { requireStaff: true, templateSelected: true })).toEqual({});
+    expect(
+      validateShiftForm(
+        {
+          ...valid,
+          templateId: "template-1",
+          startTime: "07:05",
+          endTime: "11:55",
+        },
+        TODAY,
+        { requireStaff: true, templateSelected: true },
+      ),
+    ).toEqual({});
   });
 
   it("ca ngắn hơn 30 phút hoặc dài hơn 12 giờ bị chặn", () => {
