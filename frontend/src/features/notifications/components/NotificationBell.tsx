@@ -42,9 +42,11 @@ function RecentPanel({
 export function NotificationBell({
   allNotificationsHref = ADMIN_ROUTES.notifications,
   resolveRecordHref = adminRecordHref,
+  iconClassName,
 }: {
   allNotificationsHref?: string;
   resolveRecordHref?: NotificationRecordHrefResolver;
+  iconClassName?: string;
 }) {
   const unreadCount = useUnreadNotificationCount();
   const [popoverOpen, setPopoverOpen] = useState(false);
@@ -74,7 +76,7 @@ export function NotificationBell({
             />
           }
         >
-          <Bell aria-hidden />
+          <Bell aria-hidden className={iconClassName} />
           <UnreadCountBadge count={unreadCount} />
         </PopoverTrigger>
         <PopoverContent align="end" className="w-[min(22rem,calc(100vw-2rem))]">

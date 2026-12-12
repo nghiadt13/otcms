@@ -45,10 +45,12 @@ import type {
 } from "../types/doctorExam";
 import { CharacterLimitHint } from "./CharacterLimitHint";
 import { DoctorLoadState } from "./DoctorLoadState";
+import { FormSection } from "./FormSection";
 import { IcdDiagnosisPicker } from "./IcdDiagnosisPicker";
 import { InjuryFields } from "./InjuryFields";
 
 type AmendErrorKey = ExaminationField | "reason" | "followUpDate";
+const sectionClass = "rounded-xl p-3 sm:p-4";
 
 // UC38: bác sĩ phụ trách sửa chẩn đoán, phát hiện khám hoặc lời dặn của lượt đã hoàn tất. Lý do bắt buộc
 // (BR-47, MSG-39); BE giữ giá trị cũ trong nhật ký và sinh phiên bản phiếu mới (MSG-76).
@@ -102,9 +104,11 @@ export function AmendResultDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Sửa kết quả khám</DialogTitle>
+      <DialogContent className="flex max-h-[calc(100dvh-1rem)] max-w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl motion-reduce:animate-none">
+        <DialogHeader className="shrink-0 border-b bg-primary/5 py-4 pl-4 pr-12 sm:pl-5">
+          <DialogTitle className="text-lg font-semibold leading-snug">
+            Sửa kết quả khám
+          </DialogTitle>
           <DialogDescription>
             Giá trị cũ được lưu trong nhật ký hoạt động. Hệ thống sinh phiên bản
             phiếu kết quả mới và thông báo cho bệnh nhân.
@@ -122,6 +126,32 @@ export function AmendResultDialog({
   );
 }
 
+function AmendFooter({
+  onClose,
+  pending = false,
+  ready = true,
+}: {
+  onClose: () => void;
+  pending?: boolean;
+  ready?: boolean;
+}) {
+  return (
+    <DialogFooter className="m-0 shrink-0 flex-row flex-wrap justify-end bg-card p-3 sm:px-5">
+      <Button
+        type="button"
+        variant="outline"
+        className="h-11"
+        onClick={onClose}
+      >
+        Hủy
+      </Button>
+      <Button type="submit" className="h-11" disabled={pending || !ready}>
+        {pending ? "Đang lưu..." : "Lưu sửa đổi"}
+      </Button>
+    </DialogFooter>
+  );
+}
+
 function AmendForm({
   visitId,
   onClose,
@@ -136,11 +166,16 @@ function AmendForm({
   );
   if (current.loading || current.error || !current.data)
     return (
-      <DoctorLoadState
-        loading={current.loading}
-        error={current.error}
-        retry={current.refresh}
-      />
+      <>
+        <div className="min-h-0 overflow-y-auto p-4 sm:px-5">
+          <DoctorLoadState
+            loading={current.loading}
+            error={current.error}
+            retry={current.refresh}
+          />
+        </div>
+        <AmendFooter onClose={onClose} ready={false} />
+      </>
     );
   return (
     <AmendFields
@@ -261,7 +296,7 @@ function AmendFields({
 
   return (
     <form
-      className="space-y-4"
+      className="flex min-h-0 flex-col"
       noValidate
       // Enter trong ô một dòng không được gửi sửa đổi ngay; chỉ nút "Lưu sửa đổi" mới gửi (C-01).
       onKeyDown={(event) => {
@@ -273,199 +308,237 @@ function AmendFields({
         void submit();
       }}
     >
-      <fieldset disabled={pending} className="space-y-4">
-        <AdminFormField id="amend-findings" label="Phát hiện khi khám">
-          <Textarea
-            id="amend-findings"
-            rows={3}
-            maxLength={CLINICAL_TEXT_MAX_LENGTH}
-            value={examination.examinationFindings}
-            aria-invalid={!!errors.examinationFindings}
-            onChange={(e) => setExam("examinationFindings", e.target.value)}
-          />
-          <CharacterLimitHint
-            value={examination.examinationFindings}
-            max={CLINICAL_TEXT_MAX_LENGTH}
-          />
-          <FieldError message={errors.examinationFindings} />
-        </AdminFormField>
-        <AdminFormField
-          id="amend-reason-visit"
-          label="Lý do bệnh nhân đến khám"
-        >
-          <Textarea
-            id="amend-reason-visit"
-            rows={2}
-            maxLength={CLINICAL_TEXT_MAX_LENGTH}
-            value={examination.reasonForVisit}
-            aria-invalid={!!errors.reasonForVisit}
-            onChange={(e) => setExam("reasonForVisit", e.target.value)}
-          />
-          <CharacterLimitHint
-            value={examination.reasonForVisit}
-            max={CLINICAL_TEXT_MAX_LENGTH}
-          />
-          <FieldError message={errors.reasonForVisit} />
-        </AdminFormField>
-        <AdminFormField id="amend-symptoms" label="Triệu chứng">
-          <Textarea
-            id="amend-symptoms"
-            rows={2}
-            maxLength={CLINICAL_TEXT_MAX_LENGTH}
-            value={examination.symptoms}
-            aria-invalid={!!errors.symptoms}
-            onChange={(e) => setExam("symptoms", e.target.value)}
-          />
-          <CharacterLimitHint
-            value={examination.symptoms}
-            max={CLINICAL_TEXT_MAX_LENGTH}
-          />
-          <FieldError message={errors.symptoms} />
-        </AdminFormField>
-        <InjuryFields
-          idPrefix="amend-"
-          input={examination}
-          errors={errors}
-          onSet={setExam}
-          lockedDirections={lockedDirections}
-        />
-        <IcdDiagnosisPicker
-          value={examination.diagnoses}
-          onChange={(next) => setExam("diagnoses", next)}
-          error={errors.diagnoses}
-          disabled={pending}
-        />
-        {ADVICE_FIELDS.map(({ key, label }) => (
-          <AdminFormField key={key} id={`amend-${key}`} label={label}>
-            <Textarea
-              id={`amend-${key}`}
-              rows={2}
-              maxLength={CLINICAL_TEXT_MAX_LENGTH}
-              disabled={isAdviceFieldClosed(
-                key,
-                initialAdvice[key],
-                chosenDirections,
-              )}
-              value={advice[key]}
-              onChange={(e) =>
-                setAdvice((existing) => ({
-                  ...existing,
-                  [key]: e.target.value,
-                }))
-              }
+      <div className="min-h-0 overflow-y-auto overscroll-contain px-3 py-4 sm:px-5">
+        <fieldset disabled={pending} className="min-w-0 space-y-4">
+          <FormSection
+            title="Ghi nhận lâm sàng và chấn thương"
+            className={sectionClass}
+          >
+            <AdminFormField id="amend-findings" label="Phát hiện khi khám">
+              <Textarea
+                id="amend-findings"
+                rows={3}
+                maxLength={CLINICAL_TEXT_MAX_LENGTH}
+                value={examination.examinationFindings}
+                aria-invalid={!!errors.examinationFindings}
+                onChange={(e) => setExam("examinationFindings", e.target.value)}
+              />
+              <CharacterLimitHint
+                value={examination.examinationFindings}
+                max={CLINICAL_TEXT_MAX_LENGTH}
+              />
+              <FieldError message={errors.examinationFindings} />
+            </AdminFormField>
+            <AdminFormField
+              id="amend-reason-visit"
+              label="Lý do bệnh nhân đến khám"
+            >
+              <Textarea
+                id="amend-reason-visit"
+                rows={2}
+                maxLength={CLINICAL_TEXT_MAX_LENGTH}
+                value={examination.reasonForVisit}
+                aria-invalid={!!errors.reasonForVisit}
+                onChange={(e) => setExam("reasonForVisit", e.target.value)}
+              />
+              <CharacterLimitHint
+                value={examination.reasonForVisit}
+                max={CLINICAL_TEXT_MAX_LENGTH}
+              />
+              <FieldError message={errors.reasonForVisit} />
+            </AdminFormField>
+            <AdminFormField id="amend-symptoms" label="Triệu chứng">
+              <Textarea
+                id="amend-symptoms"
+                rows={2}
+                maxLength={CLINICAL_TEXT_MAX_LENGTH}
+                value={examination.symptoms}
+                aria-invalid={!!errors.symptoms}
+                onChange={(e) => setExam("symptoms", e.target.value)}
+              />
+              <CharacterLimitHint
+                value={examination.symptoms}
+                max={CLINICAL_TEXT_MAX_LENGTH}
+              />
+              <FieldError message={errors.symptoms} />
+            </AdminFormField>
+            <InjuryFields
+              idPrefix="amend-"
+              input={examination}
+              errors={errors}
+              onSet={setExam}
+              part="injury"
             />
-            <CharacterLimitHint
-              value={advice[key]}
-              max={CLINICAL_TEXT_MAX_LENGTH}
+          </FormSection>
+          <FormSection
+            title="Chẩn đoán và hướng điều trị"
+            className={sectionClass}
+          >
+            <IcdDiagnosisPicker
+              value={examination.diagnoses}
+              onChange={(next) => setExam("diagnoses", next)}
+              error={errors.diagnoses}
+              disabled={pending}
             />
-          </AdminFormField>
-        ))}
-        <AdminFormField id="amend-followUpDate" label="Ngày tái khám dự kiến">
-          <Input
-            id="amend-followUpDate"
-            type="date"
-            min={todayIsoDate()}
-            aria-invalid={!!errors.followUpDate}
-            value={advice.followUpDate ?? ""}
-            onChange={(e) =>
-              setAdvice((existing) => ({
-                ...existing,
-                followUpDate: e.target.value,
-              }))
-            }
-          />
-          <FieldError message={errors.followUpDate} />
-        </AdminFormField>
-        {initialPrescription.length > 0 ? (
-          <section className="space-y-3" aria-label="Đơn thuốc">
-            <h3 className="font-semibold">Đơn thuốc</h3>
-            {prescription.map((line, index) => (
-              <div
-                key={index}
-                className="grid gap-2 rounded-md border p-3 sm:grid-cols-2"
+            <InjuryFields
+              idPrefix="amend-"
+              input={examination}
+              errors={errors}
+              onSet={setExam}
+              lockedDirections={lockedDirections}
+              part="directions"
+            />
+          </FormSection>
+          <FormSection title="Lời dặn và tái khám" className={sectionClass}>
+            {ADVICE_FIELDS.map(({ key, label }) => (
+              <AdminFormField key={key} id={`amend-${key}`} label={label}>
+                <Textarea
+                  id={`amend-${key}`}
+                  rows={2}
+                  maxLength={CLINICAL_TEXT_MAX_LENGTH}
+                  disabled={isAdviceFieldClosed(
+                    key,
+                    initialAdvice[key],
+                    chosenDirections,
+                  )}
+                  value={advice[key]}
+                  onChange={(e) =>
+                    setAdvice((existing) => ({
+                      ...existing,
+                      [key]: e.target.value,
+                    }))
+                  }
+                />
+                <CharacterLimitHint
+                  value={advice[key]}
+                  max={CLINICAL_TEXT_MAX_LENGTH}
+                />
+              </AdminFormField>
+            ))}
+            <div className="max-w-xs">
+              <AdminFormField
+                id="amend-followUpDate"
+                label="Ngày tái khám dự kiến"
               >
-                {(
-                  [
-                    ["medicine", "Tên thuốc"],
-                    ["dose", "Liều dùng"],
-                    ["frequency", "Tần suất"],
-                    ["usage", "Cách dùng"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <AdminFormField
-                    key={key}
-                    id={`amend-rx-${index}-${key}`}
-                    label={`${label} ${index + 1}`}
+                <Input
+                  id="amend-followUpDate"
+                  type="date"
+                  min={todayIsoDate()}
+                  aria-invalid={!!errors.followUpDate}
+                  value={advice.followUpDate ?? ""}
+                  onChange={(e) =>
+                    setAdvice((existing) => ({
+                      ...existing,
+                      followUpDate: e.target.value,
+                    }))
+                  }
+                />
+                <FieldError message={errors.followUpDate} />
+              </AdminFormField>
+            </div>
+          </FormSection>
+          <FormSection title="Đơn thuốc" className={sectionClass}>
+            {initialPrescription.length > 0 ? (
+              <>
+                {prescription.map((line, index) => (
+                  <div
+                    key={index}
+                    className="grid min-w-0 gap-3 rounded-lg border bg-muted/25 p-3 sm:grid-cols-2"
                   >
-                    <Input
-                      id={`amend-rx-${index}-${key}`}
-                      maxLength={PRESCRIPTION_MAX_LENGTHS[key]}
-                      value={line[key]}
-                      onChange={(e) =>
+                    {(
+                      [
+                        ["medicine", "Tên thuốc"],
+                        ["dose", "Liều dùng"],
+                        ["frequency", "Tần suất"],
+                        ["usage", "Cách dùng"],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <div
+                        key={key}
+                        className={
+                          key === "medicine" || key === "usage"
+                            ? "min-w-0 sm:col-span-2"
+                            : "min-w-0"
+                        }
+                      >
+                        <AdminFormField
+                          id={`amend-rx-${index}-${key}`}
+                          label={`${label} ${index + 1}`}
+                        >
+                          <Input
+                            id={`amend-rx-${index}-${key}`}
+                            maxLength={PRESCRIPTION_MAX_LENGTHS[key]}
+                            value={line[key]}
+                            onChange={(e) =>
+                              setPrescription((rows) =>
+                                rows.map((row, i) =>
+                                  i === index
+                                    ? { ...row, [key]: e.target.value }
+                                    : row,
+                                ),
+                              )
+                            }
+                          />
+                        </AdminFormField>
+                      </div>
+                    ))}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="justify-self-start sm:col-span-2"
+                      disabled={prescription.length === 1}
+                      onClick={() =>
                         setPrescription((rows) =>
-                          rows.map((row, i) =>
-                            i === index
-                              ? { ...row, [key]: e.target.value }
-                              : row,
-                          ),
+                          rows.filter((_, i) => i !== index),
                         )
                       }
-                    />
-                  </AdminFormField>
+                    >
+                      Xóa thuốc {index + 1}
+                    </Button>
+                  </div>
                 ))}
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={prescription.length === 1}
                   onClick={() =>
-                    setPrescription((rows) =>
-                      rows.filter((_, i) => i !== index),
-                    )
+                    setPrescription((rows) => [
+                      ...rows,
+                      { medicine: "", dose: "", frequency: "", usage: "" },
+                    ])
                   }
                 >
-                  Xóa thuốc {index + 1}
+                  Thêm thuốc
                 </Button>
-              </div>
-            ))}
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() =>
-                setPrescription((rows) => [
-                  ...rows,
-                  { medicine: "", dose: "", frequency: "", usage: "" },
-                ])
-              }
-            >
-              Thêm thuốc
-            </Button>
-            <FieldError message={prescriptionError} />
-          </section>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Không có đơn thuốc đã phát hành để sửa.
-          </p>
-        )}
-        <AdminFormField id="amend-reason" label="Lý do sửa (bắt buộc)">
+                <FieldError message={prescriptionError} />
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Không có đơn thuốc đã phát hành để sửa.
+              </p>
+            )}
+          </FormSection>
+        </fieldset>
+      </div>
+      <div className="shrink-0 border-t border-primary/20 bg-primary/5 px-3 py-3 sm:px-5">
+        <AdminFormField
+          id="amend-reason"
+          label="Lý do sửa (bắt buộc)"
+          error={errors.reason}
+        >
           <Input
             id="amend-reason"
+            className="h-10"
+            disabled={pending}
             maxLength={2000}
             aria-required="true"
             value={reason}
             aria-invalid={!!errors.reason}
+            aria-describedby={errors.reason ? "amend-reason-error" : undefined}
             onChange={(e) => setReason(e.target.value)}
           />
-          <FieldError message={errors.reason} />
         </AdminFormField>
-      </fieldset>
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onClose}>
-          Hủy
-        </Button>
-        <Button type="submit" disabled={pending}>
-          {pending ? "Đang lưu..." : "Lưu sửa đổi"}
-        </Button>
-      </DialogFooter>
+      </div>
+      <AmendFooter onClose={onClose} pending={pending} />
     </form>
   );
 }

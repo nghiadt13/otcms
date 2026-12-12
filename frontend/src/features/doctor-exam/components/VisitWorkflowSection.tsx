@@ -1,9 +1,23 @@
 "use client";
 
-import { ChevronDown, ChevronUp } from "lucide-react";
+import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ClipboardPlus,
+  FileText,
+  Stethoscope,
+} from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { Button } from "@/components/ui/button";
+
+const sectionIcons = {
+  examination: Stethoscope,
+  paraclinical: ClipboardPlus,
+  treatment: FileText,
+  closing: CheckCircle2,
+};
 
 export function VisitWorkflowSection({
   id,
@@ -14,7 +28,7 @@ export function VisitWorkflowSection({
   unsaved,
   children,
 }: {
-  id: string;
+  id: keyof typeof sectionIcons;
   title: string;
   description: string;
   actions?: ReactNode;
@@ -25,59 +39,73 @@ export function VisitWorkflowSection({
   const [expanded, setExpanded] = useState(true);
   const action = expanded ? "Thu gọn" : "Mở rộng";
   const Icon = expanded ? ChevronUp : ChevronDown;
+  const SectionIcon = sectionIcons[id];
   const Heading = id === "examination" ? "h1" : "h2";
 
   return (
     <section
       id={id}
       aria-labelledby={`${id}-heading`}
-      className="scroll-mt-24 border-t pt-6 first-of-type:border-t-0 first-of-type:pt-0"
+      className="min-w-0 scroll-mt-28 rounded-xl border bg-card"
     >
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <Heading
-          id={`${id}-heading`}
-          className="text-2xl font-semibold tracking-tight"
-        >
-          {title}
-        </Heading>
-        <div className="flex flex-wrap items-center gap-2">
-          {expanded ? actions : null}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            aria-label={`${action} ${title}`}
-            aria-expanded={expanded}
-            aria-controls={`${id}-content`}
-            onClick={() => setExpanded((current) => !current)}
+      <div className="space-y-3 rounded-t-xl bg-primary/5 px-4 py-3 md:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Heading
+            id={`${id}-heading`}
+            className="flex min-w-0 items-center gap-2 text-lg font-semibold tracking-tight"
           >
-            <Icon aria-hidden />
-            {action}
-          </Button>
+            <SectionIcon aria-hidden className="size-5 shrink-0 text-primary" />
+            {title}
+          </Heading>
+          <div className="flex flex-wrap items-center gap-2">
+            {unsaved ? (
+              <StatusBadge tone="warning" className="shrink-0">
+                Chưa lưu
+              </StatusBadge>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9"
+              aria-label={`${action} ${title}`}
+              aria-expanded={expanded}
+              aria-controls={`${id}-content`}
+              onClick={() => setExpanded((current) => !current)}
+            >
+              <Icon aria-hidden />
+              {action}
+            </Button>
+          </div>
         </div>
-      </div>
-      {expanded ? (
-        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-      ) : (
-        <div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
-          <div className="flex min-w-0 gap-2">
+        {expanded ? (
+          <>
+            <p className="text-sm text-muted-foreground">{description}</p>
+            {actions ? (
+              <div className="flex flex-wrap items-center gap-2">{actions}</div>
+            ) : null}
+          </>
+        ) : (
+          <div className="grid min-w-0 gap-1 text-sm text-muted-foreground">
             {summary.length === 0
               ? "Chưa có dữ liệu"
               : summary.map((part, index) => (
-                  <span key={index} className="min-w-0 truncate" title={part}>
+                  <span
+                    key={index}
+                    className="line-clamp-2 min-w-0 wrap-anywhere"
+                    title={part}
+                  >
                     {part}
                   </span>
                 ))}
           </div>
-          {unsaved ? (
-            <StatusBadge tone="warning" className="shrink-0">
-              Chưa lưu
-            </StatusBadge>
-          ) : null}
-        </div>
-      )}
-      <div id={`${id}-content`} hidden={!expanded}>
-        <div className="mt-6">{children}</div>
+        )}
+      </div>
+      <div
+        id={`${id}-content`}
+        hidden={!expanded}
+        className="min-w-0 border-t px-4 py-4 md:px-6"
+      >
+        {children}
       </div>
     </section>
   );

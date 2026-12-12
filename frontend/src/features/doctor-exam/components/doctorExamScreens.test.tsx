@@ -41,16 +41,20 @@ describe("Bệnh nhân hôm nay", () => {
       .getAllByRole("row")
       .slice(1)
       .filter((row) => within(row).queryAllByRole("cell").length > 1);
-    // Cột: STT, Mã bệnh nhân, Tên bệnh nhân, ...
-    const names = rows.map(
-      (row) => within(row).getAllByRole("cell")[2].textContent,
-    );
-    expect(names[0]).toContain("Nguyễn Văn An"); // chờ khám (nhóm đầu), số 3
-    expect(names[1]).toContain("Đỗ Thanh Bình"); // chờ khám, số 4 (vãng lai)
-    expect(names[2]).toContain("Trần Thị Bích"); // các lượt khác: đang khám
-    expect(names[3]).toContain("Lê Quang Huy"); // các lượt khác: chờ kết luận
-    expect(names[4]).toContain("Hoàng Minh Tuấn"); // chưa đến
-    expect(names[5]).toContain("Phạm Thu Hà"); // đã xong
+    const names = [
+      "Nguyễn Văn An", // chờ khám (nhóm đầu), số 3
+      "Đỗ Thanh Bình", // chờ khám, số 4 (vãng lai)
+      "Trần Thị Bích", // các lượt khác: đang khám
+      "Lê Quang Huy", // các lượt khác: chờ kết luận
+      "Hoàng Minh Tuấn", // chưa đến
+    ];
+    expect(rows).toHaveLength(names.length);
+    names.forEach((name, index) => {
+      expect(
+        within(rows[index]).getByText(name, { exact: true }),
+      ).toBeVisible();
+    });
+    expect(within(table).queryByText("Phạm Thu Hà")).not.toBeInTheDocument();
     expect(within(rows[1]).getAllByRole("cell")[0]).toHaveTextContent("4");
 
     expect(
@@ -60,7 +64,7 @@ describe("Bệnh nhân hôm nay", () => {
     expect(notArrived.closest("tr")).toHaveTextContent("Hoàng Minh Tuấn");
     expect(
       within(table).getAllByRole("link", { name: /lượt khám/i }),
-    ).toHaveLength(5);
+    ).toHaveLength(4);
 
     await userEvent.type(screen.getByLabelText("Tìm bệnh nhân"), "tran thi");
     // Tiêu đề cột, tiêu đề nhóm "Các lượt khác (1)" và một bệnh nhân.

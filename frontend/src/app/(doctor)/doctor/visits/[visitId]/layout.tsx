@@ -5,7 +5,7 @@ import {
   VisitWorkspaceProvider,
 } from "@/features/doctor-exam/components/VisitWorkspaceProvider";
 
-// Khung workspace khám: thông tin tối thiểu của bệnh nhân (BR-13) luôn hiện ở mọi tab của lượt khám.
+// Chia sẻ ngữ cảnh và thông tin bệnh nhân (BR-13). Từng trang quyết định nội dung theo trạng thái lượt.
 export default async function DoctorVisitLayout({
   children,
   params,

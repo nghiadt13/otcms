@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/sidebar";
 import { SidebarNavGroup } from "@/components/shell/SidebarNavGroup";
 import { DOCTOR_ROUTES } from "@/lib/routes/doctorRoutes";
+import { cn } from "@/lib/utils";
 import { doctorNavGroups, findActiveNavItem } from "../doctorNavigation";
 import {
   buildVisitSidebarGroups,
@@ -65,7 +66,14 @@ export function DoctorSidebar() {
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent
+        className={cn(
+          "[&_[data-sidebar=menu-button]>svg]:size-4.5 [&_[data-sidebar=menu-button]>svg]:[stroke-width:1.75]",
+          "[&_[data-sidebar=menu-button]:not([data-active])>svg]:text-muted-foreground [&_[data-sidebar=menu-button][data-active]>svg]:text-primary",
+          "[&_[data-sidebar=menu-button][data-active]]:bg-primary/10 [&_[data-sidebar=menu-button][data-active]:hover]:bg-primary/15",
+          "group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]]:justify-center group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]>span]:sr-only",
+        )}
+      >
         {visit ? (
           <SidebarMenu className="px-2 pt-2">
             <SidebarMenuItem>
@@ -73,7 +81,7 @@ export function DoctorSidebar() {
                 render={<Link href={DOCTOR_ROUTES.todayPatients} />}
                 tooltip="Về bệnh nhân hôm nay"
               >
-                <ArrowLeft />
+                <ArrowLeft aria-hidden />
                 <span>Bệnh nhân hôm nay</span>
               </SidebarMenuButton>
             </SidebarMenuItem>

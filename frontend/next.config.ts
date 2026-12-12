@@ -3,6 +3,7 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   // Required by the local imaging viewer when Next is served under /otcms.
   basePath: process.env.NEXT_BASE_PATH || "",
   // Public images are referenced from React components and need the same prefix as routes.
