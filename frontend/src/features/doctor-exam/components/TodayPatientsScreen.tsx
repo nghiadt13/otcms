@@ -1,6 +1,6 @@
 "use client";
 
-import { RefreshCw, Search } from "lucide-react";
+import { RefreshCw, Search, SlidersHorizontal, UsersRound } from "lucide-react";
 import { useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -86,58 +86,89 @@ export function TodayPatientsScreen() {
         onMarkedAbsent={onMarkedAbsent}
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div
-          role="group"
-          aria-label="Lọc theo trạng thái"
-          className="flex flex-wrap gap-1.5"
+      <section
+        aria-labelledby="today-patients-filters"
+        className="mb-4 space-y-3 rounded-xl border bg-card p-4"
+      >
+        <h2
+          id="today-patients-filters"
+          className="flex items-center gap-2 text-base font-semibold"
         >
-          {TODAY_FILTERS.filter((item) => item !== "COMPLETED").map((item) => (
-            <Button
-              key={item}
-              size="sm"
-              variant={filter === item ? "default" : "outline"}
-              aria-pressed={filter === item}
-              onClick={() => setFilter(item)}
-            >
-              {FILTER_LABELS[item]}
-              <span
-                className={cn(
-                  "tabular-nums",
-                  filter === item ? "opacity-90" : "text-muted-foreground",
-                )}
-              >
-                {counts[item]}
-              </span>
-            </Button>
-          ))}
-        </div>
-        <div className="relative ml-auto w-full sm:w-72 lg:w-80">
-          <Search
+          <SlidersHorizontal
             aria-hidden
-            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+            className="size-4.5 shrink-0 text-primary"
+            strokeWidth={1.75}
           />
-          <Input
-            type="search"
-            maxLength={100}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Tìm theo tên hoặc mã bệnh nhân"
-            aria-label="Tìm bệnh nhân"
-            className="pl-8"
-          />
+          Bộ lọc
+        </h2>
+        <div className="flex flex-wrap items-center gap-3">
+          <div
+            role="group"
+            aria-label="Lọc theo trạng thái"
+            className="flex flex-wrap gap-2"
+          >
+            {TODAY_FILTERS.filter((item) => item !== "COMPLETED").map(
+              (item) => (
+                <Button
+                  key={item}
+                  variant="outline"
+                  className="h-9 aria-pressed:border-primary/40 aria-pressed:bg-primary/10 aria-pressed:text-primary"
+                  aria-pressed={filter === item}
+                  onClick={() => setFilter(item)}
+                >
+                  {FILTER_LABELS[item]}
+                  <span
+                    className={cn(
+                      "rounded-full bg-muted px-1.5 text-xs tabular-nums",
+                      filter === item
+                        ? "bg-primary/10 text-primary"
+                        : "text-muted-foreground",
+                    )}
+                  >
+                    {counts[item]}
+                  </span>
+                </Button>
+              ),
+            )}
+          </div>
+          <div className="group/patient-search relative w-full sm:ml-auto sm:w-80">
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-3 size-4.5 -translate-y-1/2 text-muted-foreground group-focus-within/patient-search:text-primary"
+              strokeWidth={1.75}
+            />
+            <Input
+              type="search"
+              maxLength={100}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Tìm theo tên hoặc mã bệnh nhân"
+              aria-label="Tìm bệnh nhân"
+              className="h-10 pl-9"
+            />
+          </div>
         </div>
-      </div>
+      </section>
 
       {loading || error ? (
         <DoctorLoadState loading={loading} error={error} retry={refresh} />
       ) : rows.length === 0 ? (
-        <div className="rounded-lg border bg-card px-4 py-12 text-center">
-          <p className="font-medium">
+        <div
+          role="status"
+          className="rounded-xl border bg-card px-4 py-8 text-center"
+        >
+          <div className="mx-auto mb-3 grid size-10 place-items-center rounded-lg bg-primary/5 text-primary">
+            {activePatients.length ? (
+              <Search aria-hidden className="size-4.5" strokeWidth={1.75} />
+            ) : (
+              <UsersRound aria-hidden className="size-4.5" strokeWidth={1.75} />
+            )}
+          </div>
+          <h2 className="text-base font-semibold">
             {activePatients.length
               ? "Không có bệnh nhân phù hợp"
               : "Hôm nay chưa có bệnh nhân"}
-          </p>
+          </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {activePatients.length
               ? "Thử đổi bộ lọc hoặc từ khóa tìm kiếm."

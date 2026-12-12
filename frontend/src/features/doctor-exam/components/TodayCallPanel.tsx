@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Megaphone, Stethoscope, UserX } from "lucide-react";
+import { DoorOpen, Megaphone, Stethoscope, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -48,6 +48,11 @@ export function TodayCallPanel({
     : null;
   const callDisabled =
     pending || waitingCount === 0 || Boolean(calling) || Boolean(inExamPatient);
+  const currentPatient = calling ? callingPatient : inExamPatient;
+  const currentVisitId = calling?.visitId ?? inExamPatient?.visitId;
+  const currentQueueNumber = calling
+    ? calling.queueNumber
+    : inExamPatient?.queueNumber;
 
   async function callNext(room: string) {
     const result = await run(() => getDoctorExamApi().callNextPatient(room));
@@ -67,141 +72,108 @@ export function TodayCallPanel({
   return (
     <section
       aria-label="Gọi bệnh nhân"
-      className="mb-4 space-y-3 rounded-xl border bg-card p-4"
+      className="mb-4 space-y-3 rounded-xl border border-primary/20 bg-card p-4"
     >
-      {roomId ? (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              {calling ? (
-                <p className="text-sm text-muted-foreground">
-                  Hoàn tất tiếp nhận hoặc đánh dấu vắng lượt đang gọi trước khi
-                  gọi tiếp.
-                </p>
-              ) : inExamPatient ? (
-                <p className="text-sm text-muted-foreground">
-                  Đang khám lượt hiện tại — hoàn tất hoặc chuyển chờ kết luận
-                  trước khi gọi tiếp.
-                </p>
-              ) : waitingCount === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  Hiện chưa có bệnh nhân nào đang chờ trong hàng phòng khám.
-                </p>
-              ) : null}
-            </div>
-            <Button
-              className="ml-auto"
-              onClick={() => void callNext(roomId)}
-              disabled={callDisabled}
-            >
-              <Megaphone aria-hidden />
-              Gọi bệnh nhân tiếp theo ({waitingCount})
-            </Button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+            <DoorOpen aria-hidden className="size-4.5" strokeWidth={1.75} />
           </div>
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold">Phòng trực</h2>
+            {roomId ? (
+              <p className="text-sm text-muted-foreground">
+                {waitingCount === 0
+                  ? "Hiện chưa có bệnh nhân nào đang chờ trong hàng phòng khám."
+                  : `${waitingCount} lượt đang chờ trong phòng khám`}
+              </p>
+            ) : board ? (
+              <p className="text-sm text-muted-foreground">
+                Bạn không trực phòng khám nào lúc này nên chưa gọi được bệnh
+                nhân.
+              </p>
+            ) : null}
+          </div>
+        </div>
+        {roomId ? (
+          <Button
+            variant={currentVisitId ? "outline" : "default"}
+            className="h-10"
+            onClick={() => void callNext(roomId)}
+            disabled={callDisabled}
+          >
+            <Megaphone aria-hidden />
+            Gọi bệnh nhân tiếp theo ({waitingCount})
+          </Button>
+        ) : null}
+      </div>
 
-          {calling ? (
-            <div
-              aria-live="polite"
-              className="flex flex-col gap-3 rounded-xl border border-primary/35 bg-primary/5 p-3.5 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="flex min-w-0 items-center gap-3.5">
-                <div className="flex min-w-14 shrink-0 flex-col items-center justify-center rounded-lg border border-primary/25 bg-card px-2.5 py-1.5 text-center">
-                  <span className="text-[0.625rem] font-semibold tracking-wider text-muted-foreground uppercase">
-                    STT
-                  </span>
-                  <span className="text-xl leading-tight font-bold text-primary tabular-nums">
-                    #{calling.queueNumber}
+      {roomId && currentVisitId ? (
+        <div className="@container rounded-xl border border-primary/25 bg-primary/5 p-3">
+          <div className="flex flex-col gap-3 @3xl:flex-row @3xl:items-center @3xl:justify-between">
+            <div aria-live="polite" className="flex min-w-0 items-start gap-3">
+              {currentQueueNumber != null ? (
+                <div className="flex min-w-14 shrink-0 flex-col items-center rounded-lg border border-primary/15 bg-card px-2 py-1.5 text-center">
+                  <span className="text-xs text-muted-foreground">STT</span>
+                  <span className="text-xl leading-tight font-semibold text-primary tabular-nums">
+                    #{currentQueueNumber}
                   </span>
                 </div>
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <StatusBadge tone="info">
-                      {callingLabel(calling)}
-                    </StatusBadge>
-                    {callingPatient?.patientCode ? (
-                      <span className="font-mono text-xs text-muted-foreground">
-                        {callingPatient.patientCode}
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="truncate text-base font-semibold">
-                    {callingPatient?.patientName ??
-                      `Lượt số ${calling.queueNumber}`}
+              ) : null}
+              <div className="min-w-0 space-y-1 wrap-anywhere">
+                <StatusBadge tone="info">
+                  {calling ? callingLabel(calling) : "Đang khám hiện tại"}
+                </StatusBadge>
+                <p className="text-base font-semibold">
+                  {currentPatient?.patientName ??
+                    (currentQueueNumber != null
+                      ? `Lượt số ${currentQueueNumber}`
+                      : "Bệnh nhân đang gọi")}
+                </p>
+                {currentPatient?.patientCode ? (
+                  <p className="text-xs text-muted-foreground">
+                    Mã bệnh nhân: {currentPatient.patientCode}
                   </p>
-                  {callingPatient?.serviceName ? (
-                    <p className="truncate text-sm text-muted-foreground">
-                      {callingPatient.serviceName}
-                    </p>
-                  ) : null}
-                </div>
+                ) : null}
+                {currentPatient?.serviceName ? (
+                  <p className="text-sm text-muted-foreground">
+                    {currentPatient.serviceName}
+                  </p>
+                ) : null}
               </div>
-              <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-                <Link
-                  href={doctorVisitHref(
-                    calling.visitId,
-                    calling.stage === "RESULT_REVIEW"
-                      ? "paraclinical"
-                      : undefined,
-                  )}
-                  className={buttonVariants({ variant: "default" })}
-                >
-                  <Stethoscope aria-hidden />
-                  Mở lượt khám
-                </Link>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 border-t border-primary/15 pt-3 @3xl:shrink-0 @3xl:border-0 @3xl:pt-0">
+              <Link
+                href={doctorVisitHref(
+                  currentVisitId,
+                  calling?.stage === "RESULT_REVIEW"
+                    ? "paraclinical"
+                    : undefined,
+                )}
+                className={buttonVariants({ className: "h-10" })}
+              >
+                <Stethoscope aria-hidden />
+                Mở lượt khám
+              </Link>
+              {calling ? (
                 <Button
                   variant="outline"
+                  className="h-10"
                   disabled={pending}
                   onClick={() => void markAbsent(calling.id)}
                 >
                   <UserX aria-hidden />
                   Đánh dấu vắng
                 </Button>
-              </div>
+              ) : null}
             </div>
-          ) : inExamPatient ? (
-            <div className="flex flex-col gap-3 rounded-xl border border-primary/25 bg-muted/40 p-3.5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex min-w-0 items-center gap-3.5">
-                {inExamPatient.queueNumber != null ? (
-                  <div className="flex min-w-14 shrink-0 flex-col items-center justify-center rounded-lg border bg-card px-2.5 py-1.5 text-center">
-                    <span className="text-[0.625rem] font-semibold tracking-wider text-muted-foreground uppercase">
-                      STT
-                    </span>
-                    <span className="text-xl leading-tight font-bold text-primary tabular-nums">
-                      #{inExamPatient.queueNumber}
-                    </span>
-                  </div>
-                ) : null}
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <StatusBadge tone="info">Đang khám hiện tại</StatusBadge>
-                    {inExamPatient.patientCode ? (
-                      <span className="font-mono text-xs text-muted-foreground">
-                        {inExamPatient.patientCode}
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="truncate text-base font-semibold">
-                    {inExamPatient.patientName}
-                  </p>
-                  <p className="truncate text-sm text-muted-foreground">
-                    {inExamPatient.serviceName}
-                  </p>
-                </div>
-              </div>
-              <Link
-                href={doctorVisitHref(inExamPatient.visitId!)}
-                className={buttonVariants({ variant: "default" })}
-              >
-                <Stethoscope aria-hidden />
-                Mở lượt khám
-              </Link>
-            </div>
-          ) : null}
-        </>
-      ) : board ? (
-        <p className="text-sm text-muted-foreground">
-          Bạn không trực phòng khám nào lúc này nên chưa gọi được bệnh nhân.
-        </p>
+          </div>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {calling
+              ? "Hoàn tất tiếp nhận hoặc đánh dấu vắng lượt đang gọi trước khi gọi tiếp."
+              : "Hoàn tất lượt đang khám hoặc chuyển chờ kết luận trước khi gọi tiếp."}
+          </p>
+        </div>
       ) : null}
       {error ? (
         <p role="alert" className="text-sm text-destructive">

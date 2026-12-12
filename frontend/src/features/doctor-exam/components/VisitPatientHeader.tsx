@@ -6,6 +6,7 @@ import {
   ChevronUp,
   Clock,
   History,
+  Info,
   PlayCircle,
   ShieldAlert,
   Stethoscope,
@@ -50,13 +51,13 @@ export function VisitPatientHeader() {
     return (
       <Skeleton
         aria-label="Đang tải thông tin bệnh nhân"
-        className="mb-5 h-32 w-full rounded-xl"
+        className="mb-4 h-32 w-full rounded-xl"
       />
     );
   if (error || !context)
     return (
-      <Alert variant="destructive" className="mb-5">
-        <AlertDescription className="flex items-center justify-between gap-3">
+      <Alert variant="destructive" className="mb-4 rounded-xl">
+        <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
           Không tải được thông tin bệnh nhân của lượt khám này.
           <Button size="sm" variant="outline" onClick={refresh}>
             Thử lại
@@ -88,52 +89,65 @@ export function VisitPatientHeader() {
   ].filter(Boolean);
   const hasAllergyAlert =
     Boolean(context.allergies) && context.allergies !== "Không";
+  const missingAllergies = !context.allergiesLoaded && context.patientProfileId;
+  const AllergyIcon = missingAllergies
+    ? AlertTriangle
+    : hasAllergyAlert
+      ? ShieldAlert
+      : Info;
   const medicalHistory = context.medicalHistory?.trim() || "";
   const isLongHistory = medicalHistory.length > LONG_HISTORY_THRESHOLD;
 
   return (
-    <Card className="mb-5" aria-label="Thông tin bệnh nhân của lượt khám">
-      <CardContent className="space-y-4 py-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex min-w-0 flex-1 items-center gap-3.5">
+    <Card
+      className="@container mb-4 border border-primary/20 py-0 ring-0"
+      aria-label="Thông tin bệnh nhân của lượt khám"
+    >
+      <CardContent className="space-y-4 p-4 @3xl:p-5">
+        <div className="grid gap-3 @2xl:grid-cols-[minmax(0,1fr)_auto] @2xl:items-start">
+          <div className="flex min-w-0 items-start gap-3">
             <span
               aria-hidden
-              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-primary"
+              className="grid size-12 shrink-0 place-items-center rounded-xl bg-primary/10 font-semibold text-primary"
             >
               {initials(context.patientName)}
             </span>
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="truncate text-lg font-semibold tracking-tight">
-                  {context.patientName ?? "Chưa tải được tên bệnh nhân"}
-                </h2>
+            <div className="min-w-0 flex-1 space-y-1 wrap-anywhere">
+              <h2 className="text-xl font-semibold tracking-tight">
+                {context.patientName ?? "Chưa tải được tên bệnh nhân"}
+              </h2>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                 {context.patientCode ? (
-                  <span className="rounded-md bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
-                    {context.patientCode}
+                  <span>
+                    Mã bệnh nhân{" "}
+                    <span className="font-medium text-primary tabular-nums">
+                      {context.patientCode}
+                    </span>
                   </span>
                 ) : null}
                 {demographics.length > 0 ? (
-                  <span className="text-sm text-muted-foreground">
-                    · {demographics.join(" · ")}
-                  </span>
+                  <span>{demographics.join(" · ")}</span>
                 ) : null}
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                 {context.serviceName ? (
-                  <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-flex min-w-0 items-start gap-1.5">
                     <Stethoscope
-                      className="size-3.5 text-primary"
+                      className="mt-0.5 size-4 shrink-0 text-primary"
                       aria-hidden
                     />
-                    {context.serviceName}
+                    <span>{context.serviceName}</span>
                   </span>
                 ) : null}
                 {context.scheduledAt ? (
-                  <span className="inline-flex items-center gap-1.5 tabular-nums">
-                    <Clock className="size-3.5" aria-hidden />
+                  <time
+                    dateTime={context.scheduledAt}
+                    className="inline-flex items-center gap-1.5 font-medium text-primary tabular-nums"
+                  >
+                    <Clock className="size-4" aria-hidden />
                     {formatTime(context.scheduledAt)}
-                  </span>
+                  </time>
                 ) : null}
                 {demographics.length === 0 && !context.patientCode ? (
                   <span>
@@ -144,12 +158,16 @@ export function VisitPatientHeader() {
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 @2xl:justify-end @2xl:border-0 @2xl:pt-0">
             {context.status ? (
               <TodayStatusBadge status={context.status} />
             ) : null}
             {canStart ? (
-              <Button size="sm" onClick={start} disabled={starting || loading}>
+              <Button
+                className="h-11"
+                onClick={start}
+                disabled={starting || loading}
+              >
                 <PlayCircle aria-hidden />
                 {starting ? "Đang bắt đầu..." : "Bắt đầu khám"}
               </Button>
@@ -158,45 +176,48 @@ export function VisitPatientHeader() {
         </div>
 
         {context.status !== "COMPLETED" && (
-          <div className="grid gap-3 border-t pt-3.5 md:grid-cols-12">
+          <div className="grid gap-3 border-t pt-4 @2xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
             {/* Dị ứng: luôn hiển thị đầy đủ 100% để bác sĩ không bỏ sót */}
             <div
               className={cn(
-                "rounded-lg border px-3.5 py-2.5 md:col-span-5",
-                !context.allergiesLoaded && context.patientProfileId
+                "min-w-0 rounded-lg border p-3",
+                missingAllergies
                   ? "border-warning/40 bg-warning-soft/70"
                   : hasAllergyAlert
                     ? "border-destructive/30 bg-destructive/5"
                     : "border-border bg-muted/30",
               )}
             >
-              <div className="flex items-start gap-2.5">
-                {!context.allergiesLoaded && context.patientProfileId ? (
-                  <AlertTriangle
-                    className="mt-0.5 size-4 shrink-0 text-warning"
-                    aria-hidden
-                  />
-                ) : hasAllergyAlert ? (
-                  <ShieldAlert
-                    className="mt-0.5 size-4 shrink-0 text-destructive"
-                    aria-hidden
-                  />
-                ) : null}
+              <div
+                className="flex items-start gap-2.5"
+                role={missingAllergies || hasAllergyAlert ? "alert" : undefined}
+              >
+                <AllergyIcon
+                  aria-hidden
+                  className={cn(
+                    "mt-0.5 size-5 shrink-0",
+                    missingAllergies
+                      ? "text-warning"
+                      : hasAllergyAlert
+                        ? "text-destructive"
+                        : "text-primary",
+                  )}
+                />
                 <div className="min-w-0 flex-1 space-y-0.5">
                   <p
                     className={cn(
-                      "text-xs font-semibold tracking-wide uppercase",
-                      !context.allergiesLoaded && context.patientProfileId
+                      "text-sm font-semibold",
+                      missingAllergies
                         ? "text-warning"
                         : hasAllergyAlert
                           ? "text-destructive"
-                          : "text-muted-foreground",
+                          : "text-foreground",
                     )}
                   >
                     Dị ứng
                   </p>
-                  <p className="text-sm leading-relaxed break-words text-foreground">
-                    {!context.allergiesLoaded && context.patientProfileId
+                  <p className="text-sm leading-relaxed wrap-anywhere text-foreground">
+                    {missingAllergies
                       ? "Chưa đọc được dị ứng, hỏi bệnh nhân trước khi chỉ định"
                       : context.allergies || "Chưa ghi nhận"}
                   </p>
@@ -205,22 +226,23 @@ export function VisitPatientHeader() {
             </div>
 
             {/* Tiền sử bệnh: gọn 2 dòng + nút Xem thêm / Thu gọn khi dài */}
-            <div className="rounded-lg border bg-muted/30 px-3.5 py-2.5 md:col-span-7">
+            <div className="min-w-0 rounded-lg border bg-muted/30 p-3">
               <div className="flex items-start gap-2.5">
                 <History
-                  className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                  className="mt-0.5 size-5 shrink-0 text-primary"
                   aria-hidden
                 />
                 <div className="min-w-0 flex-1 space-y-0.5">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                      Tiền sử bệnh
-                    </p>
+                    <p className="text-sm font-semibold">Tiền sử bệnh</p>
                     {isLongHistory ? (
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-expanded={historyExpanded}
                         onClick={() => setHistoryExpanded((v) => !v)}
-                        className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-primary hover:underline"
+                        className="text-primary"
                       >
                         {historyExpanded ? (
                           <>
@@ -233,12 +255,12 @@ export function VisitPatientHeader() {
                             <ChevronDown className="size-3.5" aria-hidden />
                           </>
                         )}
-                      </button>
+                      </Button>
                     ) : null}
                   </div>
                   <p
                     className={cn(
-                      "text-sm leading-relaxed break-words text-foreground",
+                      "text-sm leading-relaxed wrap-anywhere text-foreground",
                       !historyExpanded && isLongHistory && "line-clamp-2",
                     )}
                   >

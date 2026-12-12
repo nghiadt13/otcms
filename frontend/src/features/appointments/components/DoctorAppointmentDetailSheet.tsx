@@ -1,5 +1,6 @@
 "use client";
 
+import { CalendarClock, Stethoscope, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { StatusBadge, type StatusTone } from "@/components/admin/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -12,9 +13,12 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { apiRequest } from "@/lib/api/client";
-import { formatDateTime } from "@/lib/format/formatDate";
+import {
+  formatDate,
+  formatDateTime,
+  formatTime,
+} from "@/lib/format/formatDate";
 import { messageFromError } from "@/lib/messages/appMessages";
-import { cn } from "@/lib/utils";
 
 type AppointmentDetail = {
   id: string;
@@ -119,25 +123,40 @@ export function DoctorAppointmentDetailSheet({
         if (!open) onClose();
       }}
     >
-      <SheetContent className="data-[side=right]:w-full data-[side=right]:overflow-hidden data-[side=right]:sm:max-w-2xl">
-        <SheetHeader className="border-b pr-14">
+      <SheetContent className="motion-reduce:transition-none data-[side=right]:w-full data-[side=right]:overflow-hidden data-[side=right]:sm:max-w-2xl">
+        <SheetHeader className="shrink-0 gap-3 border-b pr-14 sm:pl-6">
           <SheetTitle>Chi tiết lịch hẹn</SheetTitle>
-          <SheetDescription>
+          <SheetDescription className="sr-only">
             Thông tin bệnh nhân, thời gian khám và tình trạng lịch.
           </SheetDescription>
+          {appointment && status ? (
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0 wrap-anywhere">
+                <p className="text-xl font-semibold">
+                  {appointment.patientName ?? "Chưa có tên bệnh nhân"}
+                </p>
+                {appointment.patientCode ? (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Mã bệnh nhân: {appointment.patientCode}
+                  </p>
+                ) : null}
+              </div>
+              <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+            </div>
+          ) : null}
         </SheetHeader>
 
         {loading ? (
           <div
             aria-label="Đang tải chi tiết lịch hẹn"
-            className="space-y-4 px-4"
+            className="space-y-4 px-4 sm:px-6"
           >
             <Skeleton className="h-6 w-48" />
             <Skeleton className="h-28 w-full" />
             <Skeleton className="h-36 w-full" />
           </div>
         ) : error ? (
-          <div role="alert" className="space-y-3 px-4">
+          <div role="alert" className="space-y-3 px-4 sm:px-6">
             <p className="text-sm text-destructive">{error}</p>
             <Button
               variant="outline"
@@ -146,33 +165,38 @@ export function DoctorAppointmentDetailSheet({
               Thử tải lại
             </Button>
           </div>
-        ) : appointment && status ? (
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-4">
+        ) : appointment ? (
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-4 sm:px-6 sm:pb-6">
             <section
-              aria-labelledby="appointment-detail-patient"
+              aria-labelledby="appointment-detail-time"
               className="space-y-2"
             >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2
-                    id="appointment-detail-patient"
-                    className="text-lg font-semibold"
-                  >
-                    {appointment.patientName ?? "Chưa có tên bệnh nhân"}
-                  </h2>
-                  {appointment.patientCode ? (
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Mã bệnh nhân: {appointment.patientCode}
-                    </p>
-                  ) : null}
+              <h2
+                id="appointment-detail-time"
+                className="flex items-center gap-2 text-sm font-semibold"
+              >
+                <CalendarClock aria-hidden className="size-4 text-primary" />
+                Thời gian
+              </h2>
+              <dl className="divide-y rounded-xl border bg-card">
+                <div className="rounded-t-xl bg-primary/5 px-4 py-3">
+                  <dt className="text-sm font-medium text-muted-foreground">
+                    Giờ khám
+                  </dt>
+                  <dd>
+                    <time
+                      className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums"
+                      dateTime={appointment.startTime}
+                    >
+                      <span className="text-2xl leading-none font-semibold text-primary">
+                        {formatTime(appointment.startTime)}
+                      </span>
+                      <span className="text-sm font-medium">
+                        {formatDate(appointment.startTime)}
+                      </span>
+                    </time>
+                  </dd>
                 </div>
-                <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
-              </div>
-              <dl className="grid gap-2 sm:grid-cols-2">
-                <DetailCell
-                  label="Thời gian khám"
-                  value={formatDateTime(appointment.startTime)}
-                />
                 <DetailCell
                   label="Dự kiến kết thúc"
                   value={formatDateTime(appointment.endTime)}
@@ -185,6 +209,12 @@ export function DoctorAppointmentDetailSheet({
                   label="Ngày tạo lịch"
                   value={formatDateTime(appointment.createdAt)}
                 />
+                {appointment.maxPatientReschedules != null ? (
+                  <DetailCell
+                    label="Đã đổi lịch"
+                    value={`${appointment.patientRescheduleCount ?? 0} / ${appointment.maxPatientReschedules} lần${appointment.remainingReschedules != null ? ` · Còn ${appointment.remainingReschedules} lần` : ""}`}
+                  />
+                ) : null}
               </dl>
             </section>
 
@@ -194,13 +224,13 @@ export function DoctorAppointmentDetailSheet({
             >
               <h2
                 id="appointment-detail-service"
-                className="text-sm font-semibold"
+                className="flex items-center gap-2 text-sm font-semibold"
               >
+                <Stethoscope aria-hidden className="size-4 text-primary" />
                 Thông tin khám
               </h2>
-              <dl className="grid gap-2 sm:grid-cols-2">
+              <dl className="divide-y rounded-xl border bg-card">
                 <DetailCell
-                  className="sm:col-span-2"
                   label="Dịch vụ"
                   value={appointment.serviceName ?? "Chưa xác định"}
                 />
@@ -210,7 +240,6 @@ export function DoctorAppointmentDetailSheet({
                 />
                 {appointment.purpose ? (
                   <DetailCell
-                    className="sm:col-span-2"
                     label="Lý do đặt lịch"
                     value={appointment.purpose}
                   />
@@ -233,11 +262,12 @@ export function DoctorAppointmentDetailSheet({
             >
               <h2
                 id="appointment-detail-payment"
-                className="text-sm font-semibold"
+                className="flex items-center gap-2 text-sm font-semibold"
               >
+                <Wallet aria-hidden className="size-4 text-primary" />
                 Phí khám
               </h2>
-              <dl className="grid gap-2 sm:grid-cols-2">
+              <dl className="divide-y rounded-xl border bg-card">
                 <DetailCell
                   label="Mức phí dịch vụ"
                   value={
@@ -262,16 +292,6 @@ export function DoctorAppointmentDetailSheet({
                 />
               </dl>
             </section>
-
-            {appointment.maxPatientReschedules != null ? (
-              <p className="text-sm text-muted-foreground">
-                Đã đổi lịch {appointment.patientRescheduleCount ?? 0} /{" "}
-                {appointment.maxPatientReschedules} lần
-                {appointment.remainingReschedules != null
-                  ? ` · Còn ${appointment.remainingReschedules} lần`
-                  : ""}
-              </p>
-            ) : null}
           </div>
         ) : null}
       </SheetContent>
@@ -279,24 +299,11 @@ export function DoctorAppointmentDetailSheet({
   );
 }
 
-function DetailCell({
-  label,
-  value,
-  className,
-}: {
-  label: string;
-  value: string;
-  className?: string;
-}) {
+function DetailCell({ label, value }: { label: string; value: string }) {
   return (
-    <div
-      className={cn(
-        "grid content-start gap-1 rounded-lg border px-3 py-2.5",
-        className,
-      )}
-    >
-      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-      <dd className="whitespace-pre-wrap text-sm font-medium leading-5">
+    <div className="grid gap-1 px-4 py-2.5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-3">
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 text-sm font-medium wrap-anywhere whitespace-pre-wrap">
         {value}
       </dd>
     </div>

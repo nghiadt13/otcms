@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarClock, RotateCcw } from "lucide-react";
+import { CalendarClock, ClipboardList, RotateCcw, Send } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { StatusBadge, type StatusTone } from "@/components/admin/StatusBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,7 +16,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { apiRequest } from "@/lib/api/client";
+import { formatDateTime } from "@/lib/format/formatDate";
 import { messageFromError } from "@/lib/messages/appMessages";
+import { cn } from "@/lib/utils";
 
 type RequestItem = {
   id: string;
@@ -33,6 +36,12 @@ const labels: Record<RequestItem["status"], string> = {
   APPROVED: "Đã duyệt",
   REJECTED: "Đã từ chối",
   WITHDRAWN: "Đã rút",
+};
+const tones: Record<RequestItem["status"], StatusTone> = {
+  PENDING: "warning",
+  APPROVED: "success",
+  REJECTED: "danger",
+  WITHDRAWN: "neutral",
 };
 
 function formatInterval(start: string, end: string) {
@@ -52,7 +61,15 @@ function errorText(error: unknown) {
   return messageFromError(error);
 }
 
-export function ShiftUnavailabilityRequests() {
+export function ShiftUnavailabilityRequests({
+  title = "Báo nghỉ / báo bận",
+  variant = "default",
+}: {
+  title?: string;
+  variant?: "default" | "doctor";
+} = {}) {
+  const doctorView = variant === "doctor";
+  const Container = doctorView ? "div" : "main";
   const [items, setItems] = useState<RequestItem[]>([]);
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
@@ -135,16 +152,25 @@ export function ShiftUnavailabilityRequests() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-6">
+    <Container
+      className={cn(
+        "mx-auto w-full max-w-5xl space-y-6",
+        doctorView && "@container min-w-0",
+      )}
+    >
       <PageHeader
-        title="Báo nghỉ / báo bận"
+        title={title}
         description="Gửi khoảng thời gian bạn không thể làm việc và theo dõi quyết định của quản trị viên."
       />
       <Card>
-        <CardHeader>
+        <CardHeader className={doctorView ? "gap-2 border-b" : undefined}>
           <CardTitle className="flex items-center gap-2">
             <CalendarClock aria-hidden className="size-5 text-primary" />
-            Tạo yêu cầu
+            {doctorView ? (
+              <h2 className="font-semibold">Tạo yêu cầu nghỉ</h2>
+            ) : (
+              "Tạo yêu cầu"
+            )}
           </CardTitle>
           <CardDescription>
             Yêu cầu đang chờ duyệt sẽ tạm ẩn giờ đặt lịch khám của bác sĩ trong
@@ -153,22 +179,39 @@ export function ShiftUnavailabilityRequests() {
         </CardHeader>
         <CardContent>
           <form className="space-y-4" onSubmit={submit}>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="space-y-1.5 text-sm font-medium">
+            <div
+              className={cn(
+                "grid gap-4",
+                doctorView ? "@xl:grid-cols-2" : "sm:grid-cols-2",
+              )}
+            >
+              <label
+                className={cn(
+                  "space-y-1.5 text-sm font-medium",
+                  doctorView && "block min-w-0",
+                )}
+              >
                 <span>Bắt đầu</span>
                 <Input
                   aria-label="Bắt đầu"
                   type="datetime-local"
+                  className={doctorView ? "h-11" : undefined}
                   value={startsAt}
                   onChange={(event) => setStartsAt(event.target.value)}
                   required
                 />
               </label>
-              <label className="space-y-1.5 text-sm font-medium">
+              <label
+                className={cn(
+                  "space-y-1.5 text-sm font-medium",
+                  doctorView && "block min-w-0",
+                )}
+              >
                 <span>Kết thúc</span>
                 <Input
                   aria-label="Kết thúc"
                   type="datetime-local"
+                  className={doctorView ? "h-11" : undefined}
                   value={endsAt}
                   onChange={(event) => setEndsAt(event.target.value)}
                   required
@@ -191,69 +234,149 @@ export function ShiftUnavailabilityRequests() {
                 {error}
               </p>
             ) : null}
-            <Button type="submit" disabled={saving}>
-              {saving ? "Đang gửi…" : "Gửi yêu cầu"}
+            <Button
+              type="submit"
+              disabled={saving}
+              className={doctorView ? "h-11" : undefined}
+            >
+              {doctorView ? <Send aria-hidden /> : null}
+              {saving
+                ? "Đang gửi…"
+                : doctorView
+                  ? "Gửi yêu cầu nghỉ"
+                  : "Gửi yêu cầu"}
             </Button>
           </form>
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Yêu cầu của tôi</CardTitle>
+      <Card
+        className={
+          doctorView ? "overflow-visible bg-transparent py-0 ring-0" : undefined
+        }
+      >
+        <CardHeader className={doctorView ? "px-0" : undefined}>
+          <CardTitle>
+            {doctorView ? (
+              <h2 className="text-lg font-semibold">Yêu cầu của tôi</h2>
+            ) : (
+              "Yêu cầu của tôi"
+            )}
+          </CardTitle>
           <CardDescription>
             Chỉ yêu cầu đang chờ mới có thể rút.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className={cn("space-y-3", doctorView && "px-0")}>
           {loading ? (
             <p role="status" className="text-sm text-muted-foreground">
               Đang tải yêu cầu…
             </p>
           ) : null}
           {!loading && items.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
+            <p
+              className={cn(
+                "text-sm text-muted-foreground",
+                doctorView &&
+                  "flex items-center gap-3 rounded-xl border bg-card p-4",
+              )}
+            >
+              {doctorView ? (
+                <ClipboardList
+                  aria-hidden
+                  className="size-5 shrink-0 text-primary"
+                />
+              ) : null}
               Bạn chưa gửi yêu cầu nào.
             </p>
           ) : null}
-          {items.map((item) => (
-            <article
-              key={item.id}
-              className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-start sm:justify-between"
-            >
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge
-                    variant={
-                      item.status === "REJECTED" ? "destructive" : "outline"
-                    }
-                  >
-                    {labels[item.status]}
-                  </Badge>
-                  <time className="text-sm text-muted-foreground">
-                    {formatInterval(item.startsAt, item.endsAt)}
-                  </time>
-                </div>
-                <p className="text-sm">{item.reason}</p>
-                {item.resolutionNote ? (
-                  <p className="text-sm text-muted-foreground">
-                    Phản hồi: {item.resolutionNote}
-                  </p>
-                ) : null}
-              </div>
-              {item.status === "PENDING" ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={saving}
-                  onClick={() => void withdraw(item)}
+          <ul className="space-y-3">
+            {items.map((item) => (
+              <li
+                key={item.id}
+                className={cn(
+                  "flex flex-col gap-3 rounded-lg border p-4",
+                  doctorView
+                    ? "rounded-xl bg-card @2xl:flex-row @2xl:items-start @2xl:justify-between"
+                    : "sm:flex-row sm:items-start sm:justify-between",
+                )}
+              >
+                <div
+                  className={cn(
+                    "space-y-2",
+                    doctorView && "min-w-0 wrap-anywhere",
+                  )}
                 >
-                  <RotateCcw aria-hidden />
-                  Rút yêu cầu
-                </Button>
-              ) : null}
-            </article>
-          ))}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {doctorView ? (
+                      <>
+                        <div className="flex min-w-0 items-start gap-2 text-sm font-semibold text-primary tabular-nums">
+                          <CalendarClock
+                            aria-hidden
+                            className="mt-0.5 size-4 shrink-0"
+                          />
+                          <span>
+                            <time dateTime={item.startsAt}>
+                              {formatDateTime(item.startsAt)}
+                            </time>
+                            {" – "}
+                            <time dateTime={item.endsAt}>
+                              {formatDateTime(item.endsAt)}
+                            </time>
+                          </span>
+                        </div>
+                        <StatusBadge tone={tones[item.status]}>
+                          {labels[item.status]}
+                        </StatusBadge>
+                      </>
+                    ) : (
+                      <>
+                        <Badge
+                          variant={
+                            item.status === "REJECTED"
+                              ? "destructive"
+                              : "outline"
+                          }
+                        >
+                          {labels[item.status]}
+                        </Badge>
+                        <time className="text-sm text-muted-foreground">
+                          {formatInterval(item.startsAt, item.endsAt)}
+                        </time>
+                      </>
+                    )}
+                  </div>
+                  <p className="text-sm">
+                    {doctorView ? (
+                      <span className="font-medium">Lý do: </span>
+                    ) : null}
+                    {item.reason}
+                  </p>
+                  {item.resolutionNote ? (
+                    <p className="text-sm text-muted-foreground">
+                      Phản hồi: {item.resolutionNote}
+                    </p>
+                  ) : null}
+                </div>
+                {item.status === "PENDING" ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={
+                      doctorView
+                        ? "h-10 self-end text-primary @2xl:self-start"
+                        : undefined
+                    }
+                    disabled={saving}
+                    onClick={() => void withdraw(item)}
+                  >
+                    <RotateCcw aria-hidden />
+                    Rút yêu cầu
+                  </Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
           {error && !loading ? (
             <Button
               type="button"
@@ -269,6 +392,6 @@ export function ShiftUnavailabilityRequests() {
           ) : null}
         </CardContent>
       </Card>
-    </main>
+    </Container>
   );
 }

@@ -9,6 +9,7 @@ import { ClosingScreen } from "./ClosingScreen";
 import { DoctorClinicalCockpit } from "./DoctorClinicalCockpit";
 import { ExaminationScreen } from "./ExaminationScreen";
 import { VisitPatientHeader } from "./VisitPatientHeader";
+import { VisitOverview } from "./VisitOverview";
 import {
   VisitWorkspaceContent,
   VisitWorkspaceProvider,
@@ -142,34 +143,126 @@ beforeEach(() => {
   });
 });
 function workspace(child: React.ReactNode) {
-  return render(
-    <VisitWorkspaceProvider visitId="current">{child}</VisitWorkspaceProvider>,
-  );
+  return render(child, {
+    wrapper: ({ children }) => (
+      <VisitWorkspaceProvider visitId="current">
+        {children}
+      </VisitWorkspaceProvider>
+    ),
+  });
 }
-it("lượt đã hoàn tất mở phiếu kết quả và không đọc các API dành cho lượt đang khám", async () => {
+
+const activeVisitApi =
+  /\/(?:examination|after-visit-advice|prescription|imaging-orders|laboratory-orders|laboratory-results|clinic-services|icd10-codes)(?:\?|$)/;
+
+it("lượt đã hoàn tất giữ nội dung riêng cho Tổng quan, Hồ sơ bệnh nhân và Khám bệnh", async () => {
   const base = request.getMockImplementation()!;
   request.mockImplementation(async (path: string, init?: RequestInit) => {
     if (path === "/api/v1/visits/current/exam-queue-entry")
-      return { ...(await base(path, init)), examStatus: "COMPLETED" };
-    if (path === "/api/v1/visits/current/result-sheets") return { items: [] };
+      return {
+        ...(await base(path, init)),
+        examStatus: "COMPLETED",
+        queuedAt: "2026-11-06T01:15:00Z",
+      };
+    if (path === "/api/v1/visits/current/result-sheets")
+      return {
+        items: [
+          {
+            documentId: "pdf-current",
+            status: "ACTIVE",
+            version: 2,
+            releasedAt: "2026-11-06T02:15:00Z",
+          },
+        ],
+      };
     return base(path, init);
   });
-  workspace(
+  const { rerender } = workspace(
     <VisitWorkspaceContent>
-      <ClosingScreen />
+      <VisitOverview />
+    </VisitWorkspaceContent>,
+  );
+  const summary = within(
+    await screen.findByRole("region", { name: "Tóm tắt lượt khám" }),
+  );
+  expect(summary.getByText("Patient")).toBeVisible();
+  expect(summary.getByText("Đã hoàn tất")).toBeVisible();
+  expect(summary.getByText("06/11/2026 08:15")).toBeVisible();
+  expect(
+    summary.getByRole("link", { name: "Xem phiếu kết quả" }),
+  ).toHaveAttribute("href", "/doctor/visits/current/examination");
+  expect(screen.queryByText("Phiếu kết quả khám")).not.toBeInTheDocument();
+  expect(screen.queryByText("Trạng thái chỉ định")).not.toBeInTheDocument();
+  expect(request.mock.calls.map(([path]) => path)).toEqual([
+    "/api/v1/visits/current/exam-queue-entry",
+  ]);
+
+  rerender(
+    <VisitWorkspaceContent>
+      <RecordsScreen />
+    </VisitWorkspaceContent>,
+  );
+  expect(
+    await screen.findByRole("heading", { name: "Hồ sơ bệnh nhân" }),
+  ).toBeVisible();
+  expect(
+    await screen.findByText("Bệnh nhân chưa có lượt khám nào trước đây."),
+  ).toBeVisible();
+  expect(request).toHaveBeenCalledWith(
+    "/api/v1/patient-profiles/patient/medical-history",
+    expect.anything(),
+  );
+  expect(request).toHaveBeenCalledWith(
+    "/api/v1/visits/current/past-medical-records?page=0&size=5",
+    expect.anything(),
+  );
+  expect(screen.queryByText("Phiếu kết quả khám")).not.toBeInTheDocument();
+  expect(request.mock.calls.map(([path]) => path)).not.toContain(
+    "/api/v1/visits/current/result-sheets",
+  );
+
+  rerender(
+    <VisitWorkspaceContent>
+      <DoctorClinicalCockpit />
     </VisitWorkspaceContent>,
   );
   expect(
     await screen.findByRole("heading", { name: "Phiếu kết quả khám" }),
-  ).toBeInTheDocument();
-  expect(screen.queryByText("Điều kiện hoàn tất")).not.toBeInTheDocument();
+  ).toBeVisible();
   expect(
-    request.mock.calls.some(([path]) =>
-      /\/examination$|\/after-visit-advice$|imaging-requests|medical-history/.test(
-        path,
-      ),
-    ),
-  ).toBe(false);
+    await screen.findByRole("button", { name: "Xem phiếu kết quả" }),
+  ).toBeVisible();
+  expect(screen.getByRole("button", { name: "Sửa kết quả" })).toBeVisible();
+  expect(screen.queryByText("Điều kiện hoàn tất")).not.toBeInTheDocument();
+  const paths = request.mock.calls.map(([path]) => path);
+  expect(paths).toContain("/api/v1/visits/current/result-sheets");
+  expect(
+    paths.filter((path) => path.endsWith("/exam-queue-entry")),
+  ).toHaveLength(1);
+  expect(paths.filter((path) => activeVisitApi.test(path))).toEqual([]);
+});
+it("hồ sơ của lượt hoàn tất hiện lỗi quyền từ backend", async () => {
+  const base = request.getMockImplementation()!;
+  request.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (path === "/api/v1/visits/current/exam-queue-entry")
+      return { ...(await base(path, init)), examStatus: "COMPLETED" };
+    if (path.includes("/past-medical-records"))
+      throw new ApiError(403, { code: "MSG-40" });
+    return base(path, init);
+  });
+  workspace(
+    <VisitWorkspaceContent>
+      <RecordsScreen />
+    </VisitWorkspaceContent>,
+  );
+  const records = within(
+    await screen.findByRole("region", { name: "Hồ sơ bệnh án cũ" }),
+  );
+  expect(await records.findByRole("alert")).toHaveTextContent(
+    "Bạn không có quyền truy cập hoặc thực hiện thao tác này.",
+  );
+  expect(records.queryByText(/chưa có lượt khám nào/)).not.toBeInTheDocument();
+  expect(screen.queryByText("Phiếu kết quả khám")).not.toBeInTheDocument();
 });
 it("sau khi kết thúc lượt chỉ tải phiếu kết quả, không tải lại checklist", async () => {
   const user = userEvent.setup();
@@ -184,6 +277,12 @@ it("sau khi kết thúc lượt chỉ tải phiếu kết quả, không tải l�
     if (path === "/api/v1/visits/current/imaging-orders") return { items: [] };
     if (path === "/api/v1/visits/current/laboratory-orders")
       return { items: [] };
+    if (
+      path.endsWith("/laboratory-results") ||
+      path.endsWith("/clinic-services")
+    )
+      return { items: [] };
+    if (path.endsWith("/icd10-codes")) return [];
     if (path === "/api/v1/visits/current/completion") {
       closed = true;
       return {};
@@ -193,7 +292,7 @@ it("sau khi kết thúc lượt chỉ tải phiếu kết quả, không tải l�
   });
   workspace(
     <VisitWorkspaceContent>
-      <ClosingScreen />
+      <DoctorClinicalCockpit />
     </VisitWorkspaceContent>,
   );
   await user.click(
@@ -210,13 +309,15 @@ it("sau khi kết thúc lượt chỉ tải phiếu kết quả, không tải l�
   const completion = request.mock.calls.findIndex(([path]) =>
     path.endsWith("/completion"),
   );
+  const afterCompletion = request.mock.calls
+    .slice(completion + 1)
+    .map(([path]) => path);
+  expect(afterCompletion).toContain("/api/v1/visits/current/result-sheets");
   expect(
-    request.mock.calls
-      .slice(completion + 1)
-      .some(([path]) =>
-        /\/examination$|\/imaging-orders$|\/medical-history$/.test(path),
-      ),
-  ).toBe(false);
+    afterCompletion.filter(
+      (path) => activeVisitApi.test(path) || path.endsWith("/medical-history"),
+    ),
+  ).toEqual([]);
 });
 it("issued prescription has read-only fields and no reissue/save action", () => {
   render(

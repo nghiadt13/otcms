@@ -2,7 +2,7 @@ import {
   Bell,
   CalendarClock,
   CalendarDays,
-  Clock3,
+  CalendarMinus,
   DoorOpen,
   History,
   LayoutDashboard,
@@ -109,7 +109,7 @@ export const doctorNavGroups: DoctorNavGroup[] = [
       {
         title: "Lịch làm việc",
         href: DOCTOR_ROUTES.schedule,
-        icon: Clock3,
+        icon: CalendarClock,
         ucs: "UC25",
         description: "Xem các ca làm việc của bạn.",
         parts: [
@@ -121,14 +121,14 @@ export const doctorNavGroups: DoctorNavGroup[] = [
         ],
       },
       {
-        title: "Báo nghỉ / báo bận",
+        title: "Báo nghỉ",
         href: "/doctor/shift-requests",
-        icon: CalendarClock,
+        icon: CalendarMinus,
         description:
           "Gửi và theo dõi yêu cầu báo thời gian không thể làm việc.",
         parts: [
           {
-            title: "Yêu cầu báo nghỉ / báo bận",
+            title: "Yêu cầu báo nghỉ",
             description: "Gửi yêu cầu và theo dõi phản hồi của quản trị viên.",
           },
         ],

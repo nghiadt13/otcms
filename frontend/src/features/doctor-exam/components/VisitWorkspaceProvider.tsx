@@ -12,7 +12,6 @@ import {
 import { useAdminRemoteData } from "@/hooks/useAdminRemoteData";
 import { getDoctorExamApi } from "../api/doctorExamApi";
 import type { ParaclinicalOrder, VisitContext } from "../types/doctorExam";
-import { ResultSheetPanel } from "./ResultSheetPanel";
 import { DoctorLoadState } from "./DoctorLoadState";
 import { useDoctorDemoMode } from "../hooks/useDoctorData";
 
@@ -160,12 +159,9 @@ export function useVisitWorkspace(): VisitWorkspaceValue {
 }
 
 export function VisitWorkspaceContent({ children }: { children: ReactNode }) {
-  const { visitId, context, loading, error, refresh } = useVisitWorkspace();
-  const demo = useDoctorDemoMode();
+  const { context, loading, error, refresh } = useVisitWorkspace();
   if (error || !context)
     return <DoctorLoadState loading={loading} error={error} retry={refresh} />;
-  if (!demo && context.status === "COMPLETED")
-    return <ResultSheetPanel visitId={visitId} />;
   return children;
 }
 

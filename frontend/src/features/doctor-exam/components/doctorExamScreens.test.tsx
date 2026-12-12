@@ -41,18 +41,21 @@ describe("Bệnh nhân hôm nay", () => {
       .getAllByRole("row")
       .slice(1)
       .filter((row) => within(row).queryAllByRole("cell").length > 1);
-    // Cột: STT, Mã bệnh nhân, Tên bệnh nhân, ...
-    const names = rows.map(
-      (row) => within(row).getAllByRole("cell")[2].textContent,
-    );
-    expect(names[0]).toContain("Nguyễn Văn An"); // chờ khám (nhóm đầu), số 3
-    expect(names[1]).toContain("Đỗ Thanh Bình"); // chờ khám, số 4 (vãng lai)
-    expect(names[2]).toContain("Trần Thị Bích"); // các lượt khác: đang khám
-    expect(names[3]).toContain("Lê Quang Huy"); // các lượt khác: chờ kết luận
-    expect(names[4]).toContain("Hoàng Minh Tuấn"); // chưa đến
     // Lượt đã hoàn tất không còn nằm trong danh sách hôm nay (xem lịch sử khám bệnh).
-    expect(names).toHaveLength(5);
-    expect(names.join("|")).not.toContain("Phạm Thu Hà");
+    const names = [
+      "Nguyễn Văn An", // chờ khám (nhóm đầu), số 3
+      "Đỗ Thanh Bình", // chờ khám, số 4 (vãng lai)
+      "Trần Thị Bích", // các lượt khác: đang khám
+      "Lê Quang Huy", // các lượt khác: chờ kết luận
+      "Hoàng Minh Tuấn", // chưa đến
+    ];
+    expect(rows).toHaveLength(names.length);
+    names.forEach((name, index) => {
+      expect(
+        within(rows[index]).getByText(name, { exact: true }),
+      ).toBeVisible();
+    });
+    expect(within(table).queryByText("Phạm Thu Hà")).not.toBeInTheDocument();
     expect(within(rows[1]).getAllByRole("cell")[0]).toHaveTextContent("4");
 
     expect(

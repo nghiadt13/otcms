@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  CalendarClock,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+} from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { StatusBadge, type StatusTone } from "@/components/admin/StatusBadge";
@@ -29,6 +35,7 @@ import {
   todayIsoDate,
 } from "@/lib/format/formatDate";
 import { messageFromError } from "@/lib/messages/appMessages";
+import { cn } from "@/lib/utils";
 import { DoctorAppointmentDetailSheet } from "./DoctorAppointmentDetailSheet";
 
 type Shift = {
@@ -58,6 +65,8 @@ type View = "grid" | "list";
 
 const TIME_ZONE = "Asia/Ho_Chi_Minh";
 const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+const TOGGLE_ITEM_CLASS =
+  "h-11 motion-reduce:transition-none aria-pressed:bg-primary/10 aria-pressed:text-primary";
 
 function startOfWeek(date: string): string {
   const [year, month, day] = date.split("-").map(Number);
@@ -85,6 +94,32 @@ function weekdayShort(date: string): string {
 
 function shiftTime(shift: Shift): string {
   return `${formatTime(shift.startsAt)}–${formatTime(shift.endsAt)}`;
+}
+
+function ShiftButton({
+  shift,
+  onSelect,
+  className,
+}: {
+  shift: Shift;
+  onSelect: (shift: Shift) => void;
+  className?: string;
+}) {
+  const label = shiftTime(shift);
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      className={cn(
+        "h-11 border-primary/20 bg-card px-1.5 font-semibold text-primary tabular-nums hover:border-primary/40 hover:bg-primary/10 hover:text-primary motion-reduce:transition-none",
+        className,
+      )}
+      onClick={() => onSelect(shift)}
+      aria-label={`Xem chi tiết ca ${label} ngày ${formatDate(shift.startsAt)}`}
+    >
+      {label}
+    </Button>
+  );
 }
 
 const APPOINTMENT_STATUS: Record<string, { label: string; tone: StatusTone }> =
@@ -207,12 +242,15 @@ export function DoctorSchedule() {
 
   const shiftsByDay = useMemo(() => {
     const grouped = new Map<string, Shift[]>();
-    for (const shift of shifts ?? []) {
+    const ordered = [...(shifts ?? [])].sort((a, b) =>
+      a.startsAt.localeCompare(b.startsAt),
+    );
+    for (const shift of ordered) {
       const date = localDateKey(shift.startsAt);
-      grouped.set(date, [...(grouped.get(date) ?? []), shift]);
+      const dayShifts = grouped.get(date);
+      if (dayShifts) dayShifts.push(shift);
+      else grouped.set(date, [shift]);
     }
-    for (const dayShifts of grouped.values())
-      dayShifts.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
     return grouped;
   }, [shifts]);
 
@@ -231,49 +269,77 @@ export function DoctorSchedule() {
       ? `${formatDate(firstDay)} – ${formatDate(lastDay)}`
       : `${weekdayShort(firstDay)} ${formatDate(firstDay)}`;
   const isLoading = shifts === null && !error;
+  const hasShifts = Boolean(shifts?.length);
+  const scheduleNotice = (
+    <p
+      role="status"
+      className="flex items-center gap-3 p-4 text-sm text-muted-foreground"
+    >
+      <CalendarClock aria-hidden className="size-5 shrink-0 text-primary" />
+      {isLoading
+        ? "Đang tải lịch làm việc..."
+        : "Không có ca làm việc trong khoảng thời gian này."}
+    </p>
+  );
 
   return (
-    <div className="space-y-4">
+    <div className="@container min-w-0 space-y-4">
       <PageHeader
         title="Lịch làm việc"
         description="Xem các ca làm việc của bạn theo tuần hoặc ngày."
       />
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="flex items-center gap-1.5">
-          <Button
-            variant="outline"
-            size="icon"
-            className="size-11"
-            aria-label={period === "week" ? "Tuần trước" : "Ngày trước"}
-            onClick={() => movePeriod(-1)}
+      <section
+        aria-label="Điều khiển lịch"
+        className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-xl border bg-card p-4"
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <div
+            role="group"
+            aria-label="Chuyển thời gian"
+            className="flex items-center gap-1.5"
           >
-            <ChevronLeft aria-hidden />
-          </Button>
-          <Button
-            variant="outline"
-            className="h-11"
-            disabled={days.includes(today)}
-            onClick={goToToday}
+            <Button
+              variant="outline"
+              size="icon"
+              className="size-11"
+              aria-label={period === "week" ? "Tuần trước" : "Ngày trước"}
+              onClick={() => movePeriod(-1)}
+            >
+              <ChevronLeft aria-hidden />
+            </Button>
+            <Button
+              variant="outline"
+              className="h-11"
+              disabled={days.includes(today)}
+              onClick={goToToday}
+            >
+              Hôm nay
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              className="size-11"
+              aria-label={period === "week" ? "Tuần sau" : "Ngày sau"}
+              onClick={() => movePeriod(1)}
+            >
+              <ChevronRight aria-hidden />
+            </Button>
+          </div>
+
+          <p
+            className="flex items-center gap-2 text-sm font-semibold tabular-nums"
+            aria-live="polite"
           >
-            Hôm nay
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            className="size-11"
-            aria-label={period === "week" ? "Tuần sau" : "Ngày sau"}
-            onClick={() => movePeriod(1)}
-          >
-            <ChevronRight aria-hidden />
-          </Button>
+            <CalendarDays
+              aria-hidden
+              className="size-4 shrink-0 text-primary"
+            />
+            {rangeLabel}
+          </p>
         </div>
 
-        <p className="text-base font-medium tabular-nums" aria-live="polite">
-          {rangeLabel}
-        </p>
-
-        <div className="flex items-center gap-2 sm:ml-auto">
+        <div className="flex flex-wrap items-center gap-3">
           <ToggleGroup
             variant="outline"
             spacing={0}
@@ -284,10 +350,18 @@ export function DoctorSchedule() {
               if (value) setPeriod(value);
             }}
           >
-            <ToggleGroupItem value="week" aria-label="Xem theo tuần">
+            <ToggleGroupItem
+              value="week"
+              className={TOGGLE_ITEM_CLASS}
+              aria-label="Xem theo tuần"
+            >
               Tuần
             </ToggleGroupItem>
-            <ToggleGroupItem value="day" aria-label="Xem theo ngày">
+            <ToggleGroupItem
+              value="day"
+              className={TOGGLE_ITEM_CLASS}
+              aria-label="Xem theo ngày"
+            >
               Ngày
             </ToggleGroupItem>
           </ToggleGroup>
@@ -301,22 +375,30 @@ export function DoctorSchedule() {
               if (value) setView(value);
             }}
           >
-            <ToggleGroupItem value="grid" aria-label="Xem dạng lưới">
+            <ToggleGroupItem
+              value="grid"
+              className={TOGGLE_ITEM_CLASS}
+              aria-label="Xem dạng lưới"
+            >
               Lưới
             </ToggleGroupItem>
-            <ToggleGroupItem value="list" aria-label="Xem dạng danh sách">
+            <ToggleGroupItem
+              value="list"
+              className={TOGGLE_ITEM_CLASS}
+              aria-label="Xem dạng danh sách"
+            >
               Danh sách
             </ToggleGroupItem>
           </ToggleGroup>
         </div>
-      </div>
+      </section>
 
       {error ? (
         <div
           role="alert"
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4 text-sm"
         >
-          <span>{error}</span>
+          <span className="text-destructive">{error}</span>
           <Button
             variant="outline"
             onClick={() => setReload((value) => value + 1)}
@@ -325,9 +407,9 @@ export function DoctorSchedule() {
           </Button>
         </div>
       ) : view === "grid" ? (
-        <div className="overflow-x-auto rounded-xl border bg-card">
+        <div className="min-w-0 overflow-hidden rounded-xl border bg-card">
           <Table
-            className="min-w-[58rem] table-fixed"
+            className={cn("table-fixed", period === "week" && "min-w-[60rem]")}
             aria-label={
               period === "week"
                 ? "Lịch làm việc theo tuần"
@@ -335,10 +417,10 @@ export function DoctorSchedule() {
             }
           >
             <TableHeader>
-              <TableRow>
+              <TableRow className="bg-muted/40 hover:bg-muted/40">
                 <TableHead
                   scope="col"
-                  className="sticky left-0 z-10 w-52 bg-card"
+                  className="sticky left-0 z-10 w-28 border-r bg-card px-3 @3xl:w-36"
                 >
                   Nhân viên
                 </TableHead>
@@ -347,37 +429,28 @@ export function DoctorSchedule() {
                     key={day}
                     scope="col"
                     aria-current={day === today ? "date" : undefined}
-                    className={`text-center tabular-nums ${day === today ? "text-primary" : ""}`}
+                    className={cn(
+                      "h-auto border-l py-2 text-center tabular-nums",
+                      day === today &&
+                        "bg-primary/10 font-semibold text-primary",
+                    )}
                   >
-                    {weekdayShort(day)} {day.slice(8, 10)}/{day.slice(5, 7)}
+                    <time dateTime={day} className="flex flex-col">
+                      <span className="text-xs">{weekdayShort(day)}</span>
+                      <span className="text-base font-semibold">
+                        {day.slice(8, 10)}/{day.slice(5, 7)}
+                      </span>
+                    </time>
                   </TableHead>
                 ))}
               </TableRow>
             </TableHeader>
-            <TableBody>
-              {isLoading ? (
-                <TableRow>
-                  <TableCell
-                    colSpan={days.length + 1}
-                    className="h-24 text-center text-muted-foreground"
-                  >
-                    Đang tải lịch làm việc...
-                  </TableCell>
-                </TableRow>
-              ) : shifts?.length === 0 ? (
-                <TableRow>
-                  <TableCell
-                    colSpan={days.length + 1}
-                    className="h-24 text-center text-muted-foreground"
-                  >
-                    Không có ca làm việc trong khoảng thời gian này.
-                  </TableCell>
-                </TableRow>
-              ) : (
-                <TableRow className="align-top">
+            {hasShifts ? (
+              <TableBody>
+                <TableRow className="align-top hover:bg-transparent">
                   <TableHead
                     scope="row"
-                    className="sticky left-0 z-10 h-auto bg-card py-4 font-normal whitespace-normal"
+                    className="sticky left-0 z-10 h-auto border-r bg-card px-3 py-4 align-top font-normal whitespace-normal"
                   >
                     <span className="block font-medium text-foreground">
                       Lịch của tôi
@@ -389,90 +462,128 @@ export function DoctorSchedule() {
                   {days.map((day) => (
                     <TableCell
                       key={day}
-                      className="p-2 align-top whitespace-normal"
+                      className={cn(
+                        "border-l p-1.5 align-top",
+                        day === today && "bg-primary/5",
+                      )}
                     >
-                      <div className="flex min-h-14 flex-col gap-1">
+                      <div className="flex min-h-20 flex-col items-stretch gap-2">
                         {(shiftsByDay.get(day) ?? []).map((shift) => (
-                          <button
+                          <ShiftButton
                             key={shift.id}
-                            type="button"
-                            className="rounded-lg bg-muted px-2.5 py-2 text-center text-sm font-medium tabular-nums text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            onClick={() => setSelectedShift(shift)}
-                            aria-label={`Xem chi tiết ca ${shiftTime(shift)} ngày ${formatDate(shift.startsAt)}`}
-                          >
-                            {shiftTime(shift)}
-                          </button>
+                            shift={shift}
+                            onSelect={setSelectedShift}
+                            className={
+                              period === "day" ? "self-start px-3" : undefined
+                            }
+                          />
                         ))}
                       </div>
                     </TableCell>
                   ))}
                 </TableRow>
-              )}
-            </TableBody>
+              </TableBody>
+            ) : null}
           </Table>
+          {!hasShifts ? scheduleNotice : null}
         </div>
-      ) : (
-        <div className="overflow-hidden rounded-xl border bg-card">
-          {isLoading ? (
-            <p className="p-5 text-sm text-muted-foreground">
-              Đang tải lịch làm việc...
-            </p>
-          ) : shifts?.length === 0 ? (
-            <p className="p-5 text-sm text-muted-foreground">
-              Không có ca làm việc trong khoảng thời gian này.
-            </p>
-          ) : (
-            <ul className="divide-y">
-              {(shifts ?? [])
-                .slice()
-                .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-                .map((shift) => (
-                  <li
-                    key={shift.id}
-                    className="flex flex-wrap items-center gap-x-6 gap-y-1 p-4"
+      ) : hasShifts ? (
+        <ul aria-label="Ca làm việc theo ngày" className="space-y-3">
+          {Array.from(shiftsByDay, ([day, dayShifts]) => (
+            <li key={day}>
+              <section
+                aria-labelledby={`shift-day-${day}`}
+                className={cn(
+                  "grid gap-3 rounded-xl border bg-card p-4 @xl:grid-cols-[10rem_minmax(0,1fr)] @xl:items-start",
+                  day === today && "border-primary/25 bg-primary/5",
+                )}
+              >
+                <h2
+                  id={`shift-day-${day}`}
+                  className="flex items-center gap-2 font-semibold tabular-nums @xl:min-h-11"
+                >
+                  <CalendarDays
+                    aria-hidden
+                    className="size-4 shrink-0 text-primary"
+                  />
+                  <time
+                    dateTime={day}
+                    aria-current={day === today ? "date" : undefined}
                   >
-                    <span className="min-w-40 text-sm font-medium tabular-nums">
-                      {weekdayShort(localDateKey(shift.startsAt))},{" "}
-                      {formatDate(shift.startsAt)}
-                    </span>
-                    <button
-                      type="button"
-                      className="rounded-lg bg-muted px-3 py-2 text-sm font-medium tabular-nums transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      onClick={() => setSelectedShift(shift)}
-                      aria-label={`Xem chi tiết ca ${shiftTime(shift)} ngày ${formatDate(shift.startsAt)}`}
-                    >
-                      {shiftTime(shift)}
-                    </button>
-                  </li>
-                ))}
-            </ul>
-          )}
-        </div>
+                    {weekdayShort(day)}, {formatDate(day)}
+                  </time>
+                </h2>
+                <ul className="flex flex-wrap gap-2">
+                  {dayShifts.map((shift) => (
+                    <li key={shift.id}>
+                      <ShiftButton
+                        shift={shift}
+                        onSelect={setSelectedShift}
+                        className="px-3"
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="rounded-xl border bg-card">{scheduleNotice}</div>
       )}
 
       <Sheet
         open={selectedShift !== null}
         onOpenChange={(open) => !open && setSelectedShift(null)}
       >
-        <SheetContent className="overflow-y-auto sm:max-w-xl">
-          <SheetHeader>
+        <SheetContent className="motion-reduce:transition-none data-[side=right]:w-full data-[side=right]:overflow-hidden data-[side=right]:sm:max-w-xl">
+          <SheetHeader className="shrink-0 gap-3 border-b pr-14 sm:pl-6">
             <SheetTitle>Chi tiết ca làm việc</SheetTitle>
-            <SheetDescription>
-              {selectedShift
-                ? `${weekdayShort(localDateKey(selectedShift.startsAt))}, ${formatDate(selectedShift.startsAt)} · ${shiftTime(selectedShift)}`
-                : "Các lịch hẹn thuộc ca làm việc này."}
+            <SheetDescription className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-primary/5 px-3 py-2.5">
+              {selectedShift ? (
+                <>
+                  <span className="inline-flex items-center gap-2">
+                    <CalendarDays
+                      aria-hidden
+                      className="size-4 shrink-0 text-primary"
+                    />
+                    <time
+                      dateTime={localDateKey(selectedShift.startsAt)}
+                      className="font-medium tabular-nums"
+                    >
+                      {weekdayShort(localDateKey(selectedShift.startsAt))},{" "}
+                      {formatDate(selectedShift.startsAt)}
+                    </time>
+                  </span>
+                  <span className="inline-flex items-center gap-2 text-base font-semibold text-primary tabular-nums">
+                    <Clock3 aria-hidden className="size-4 shrink-0" />
+                    {shiftTime(selectedShift)}
+                  </span>
+                </>
+              ) : (
+                "Các lịch hẹn thuộc ca làm việc này."
+              )}
             </SheetDescription>
           </SheetHeader>
           <section
-            className="px-4 pb-6 sm:px-6"
+            className="@container min-h-0 flex-1 overflow-y-auto px-4 pb-6 sm:px-6"
             aria-labelledby="shift-appointments-heading"
           >
-            <h2 id="shift-appointments-heading" className="mb-3 font-semibold">
+            <h2
+              id="shift-appointments-heading"
+              className="mb-3 flex items-center gap-2 text-base font-semibold"
+            >
+              <CalendarClock aria-hidden className="size-4 text-primary" />
               Lịch hẹn trong ca
+              {shiftAppointments ? (
+                <span className="text-sm font-normal text-muted-foreground tabular-nums">
+                  ({shiftAppointments.length})
+                </span>
+              ) : null}
             </h2>
             {shiftAppointmentsError ? (
               <div role="alert" className="rounded-lg border p-4 text-sm">
-                <p>{shiftAppointmentsError}</p>
+                <p className="text-destructive">{shiftAppointmentsError}</p>
                 <Button
                   className="mt-3"
                   variant="outline"
@@ -492,7 +603,7 @@ export function DoctorSchedule() {
                 Không tìm thấy lịch hẹn trùng với thời gian ca này.
               </p>
             ) : (
-              <ul className="divide-y rounded-lg border">
+              <ul className="space-y-3">
                 {shiftAppointments.map((appointment) => {
                   const status = APPOINTMENT_STATUS[appointment.status] ?? {
                     label: "Chưa xác định",
@@ -501,33 +612,43 @@ export function DoctorSchedule() {
                   return (
                     <li
                       key={appointment.id}
-                      className="flex flex-wrap items-center justify-between gap-3 p-4"
+                      className="grid gap-3 rounded-xl border bg-card p-3 @md:grid-cols-[minmax(0,1fr)_auto] @md:items-center"
                     >
-                      <div className="min-w-0">
-                        <p className="font-medium">
-                          {formatTime(appointment.startTime)} ·{" "}
-                          {appointment.patientName ?? "Chưa có tên bệnh nhân"}
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          {appointment.serviceName ?? "Chưa xác định dịch vụ"}
-                          {appointment.patientCode
-                            ? ` · ${appointment.patientCode}`
-                            : ""}
-                        </p>
+                      <div className="flex min-w-0 items-start gap-3">
+                        <time
+                          dateTime={appointment.startTime}
+                          className="shrink-0 rounded-lg bg-primary/5 px-2 py-1.5 font-semibold text-primary tabular-nums"
+                        >
+                          {formatTime(appointment.startTime)}
+                        </time>
+                        <div className="min-w-0 space-y-1 wrap-anywhere">
+                          <p className="font-semibold">
+                            {appointment.patientName ?? "Chưa có tên bệnh nhân"}
+                          </p>
+                          {appointment.patientCode ? (
+                            <p className="text-xs text-muted-foreground">
+                              Mã bệnh nhân: {appointment.patientCode}
+                            </p>
+                          ) : null}
+                          <p className="text-sm text-muted-foreground">
+                            {appointment.serviceName ?? "Chưa xác định dịch vụ"}
+                          </p>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 @md:flex-col @md:items-end @md:border-0 @md:pt-0">
                         <StatusBadge tone={status.tone}>
                           {status.label}
                         </StatusBadge>
                         <Button
                           variant="outline"
-                          size="sm"
+                          className="h-10 text-primary"
                           onClick={() => {
                             setSelectedAppointmentId(appointment.id);
                             setSelectedShift(null);
                           }}
                         >
                           Xem hồ sơ
+                          <ChevronRight aria-hidden />
                         </Button>
                       </div>
                     </li>
