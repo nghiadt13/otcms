@@ -31,7 +31,7 @@ public class JpaActivityLogRepositoryAdapter implements ActivityLogRepository {
 
     private static ActivityLogEntry toModel(ActivityLogJpaRepository.SafeActivityRow row) {
         return new ActivityLogEntry(row.getId(), row.getOccurredAt(), row.getActorUsername(), row.getActorRole(),
-                row.getAction(), null, row.getRecordType(), row.getRecordLabel(), row.getCorrectionReason(),
-                row.getRecordCode(), null);
+                row.getCategory(), row.getAction(), null, row.getStatusAfter(), row.getRecordType(),
+                row.getRecordLabel(), row.getReason(), row.getRecordCode(), null);
     }
 }

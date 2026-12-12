@@ -30,7 +30,7 @@ describe("resolvePatientRecordHref", () => {
         id: "pm-1029",
         available: true,
       }),
-    ).toBe("/portal/payments/history/pm-1029");
+    ).toBe("/portal/payments/history");
   });
 
   it("mã bản ghi được mã hóa để không vỡ URL", () => {

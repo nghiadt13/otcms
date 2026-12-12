@@ -17,12 +17,27 @@ const item = {
   occurredAt: "2026-11-01T02:00:00Z",
   actorUsername: "admin",
   actorRole: "ADMIN",
+  category: "ROOM",
   action: "CREATE_ROOM",
   actionRole: null,
+  statusAfter: null,
   recordType: "ROOM",
   recordLabel: "P.101",
-  correctionReason: null,
+  reason: null,
   allowedActions: ["view"],
+};
+const noShow = {
+  ...item,
+  id: "appointment:22222222-2222-2222-2222-222222222222",
+  occurredAt: "2026-11-01T01:00:00Z",
+  actorUsername: "receptionist2",
+  actorRole: "RECEPTIONIST",
+  category: "APPOINTMENT",
+  action: "STATUS_CHANGED",
+  statusAfter: "NO_SHOW",
+  recordType: "APPOINTMENT",
+  recordLabel: "Nguyễn Xuân Long (BN-000001)",
+  reason: "Hết ca làm việc của bác sĩ, bệnh nhân không đến",
 };
 beforeEach(() => {
   request.mockReset();
@@ -31,7 +46,7 @@ beforeEach(() => {
       return { ...item, recordCode: "P.101", systemNote: null };
     const q = new URL(path, "http://local").searchParams;
     return {
-      items: [item],
+      items: [item, noShow],
       page: Number(q.get("page") ?? 0),
       size: 20,
       totalItems: 21,
@@ -81,12 +96,7 @@ it("opens a read-only detail without old or new values", async () => {
   await screen.findByText(/Trang 1\/2/);
   const user = userEvent.setup();
   await user.click(
-    within(screen.getAllByRole("row")[1]).getByRole("button", {
-      name: /Thao tác cho/,
-    }),
-  );
-  await user.click(
-    await screen.findByRole("menuitem", { name: "Xem chi tiết" }),
+    screen.getAllByRole("button", { name: /Xem chi tiết hoạt động lúc/ })[0],
   );
   const dialog = await screen.findByRole("dialog");
   await within(dialog).findByText("Mã bản ghi");
@@ -106,4 +116,24 @@ it("shows backend failure with retry, without manufacturing audit rows", async (
   await screen.findByText(formatAppMessage("MSG-04"));
   await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
   await screen.findByText(/Trang 1\/2/);
+});
+it("names the action, the record and the reason in words admins recognise", async () => {
+  render(<ActivityLogManagement />);
+  await screen.findByText(/Trang 1\/2/);
+  expect(
+    screen.getByText(
+      (_, el) =>
+        el?.tagName === "TD" &&
+        /, 01\/11\/2026 · 2 hoạt động$/.test(el.textContent ?? ""),
+    ),
+  ).toBeInTheDocument();
+  const row = screen.getByText("Đánh dấu không đến").closest("tr")!;
+  expect(within(row).getAllByText("Lịch hẹn")).toHaveLength(2);
+  expect(
+    within(row).getByText("Nguyễn Xuân Long (BN-000001)"),
+  ).toBeInTheDocument();
+  expect(
+    within(row).getByText("Hết ca làm việc của bác sĩ, bệnh nhân không đến"),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/Thao tác khác/)).toBeNull();
 });

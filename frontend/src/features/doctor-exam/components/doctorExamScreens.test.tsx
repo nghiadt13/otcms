@@ -41,6 +41,7 @@ describe("Bệnh nhân hôm nay", () => {
       .getAllByRole("row")
       .slice(1)
       .filter((row) => within(row).queryAllByRole("cell").length > 1);
+    // Lượt đã hoàn tất không còn nằm trong danh sách hôm nay (xem lịch sử khám bệnh).
     const names = [
       "Nguyễn Văn An", // chờ khám (nhóm đầu), số 3
       "Đỗ Thanh Bình", // chờ khám, số 4 (vãng lai)

@@ -86,16 +86,13 @@ public final class RekeyDicomZip {
                 if (!entryNames.add(entry.getName())) {
                     throw new IllegalArgumentException("ZIP contains a duplicate entry name.");
                 }
+                if (!entry.isDirectory() && !entry.getName().toLowerCase(Locale.ROOT).endsWith(".dcm")) {
+                    continue;
+                }
                 ZipEntry copied = new ZipEntry(entry.getName());
                 if (entry.getTime() >= 0) copied.setTime(entry.getTime());
                 destination.putNextEntry(copied);
                 if (entry.isDirectory()) {
-                    destination.closeEntry();
-                    continue;
-                }
-
-                if (!entry.getName().toLowerCase(Locale.ROOT).endsWith(".dcm")) {
-                    try (var in = source.getInputStream(entry)) { in.transferTo(destination); }
                     destination.closeEntry();
                     continue;
                 }

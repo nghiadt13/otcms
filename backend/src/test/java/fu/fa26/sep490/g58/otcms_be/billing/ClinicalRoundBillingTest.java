@@ -161,6 +161,41 @@ class ClinicalRoundBillingTest {
         paymentService.reconcile(payment.getId(), receptionist); paymentService.reconcile(payment.getId(), receptionist);
         assertEquals(InvoiceStatus.PAID, invoiceRows.get(id).getStatus()); verify(clinical, times(1)).markRoundPaid(roundId);
     }
+    @Test void receptionCancelsUnpaidPatientCheckoutAtPayOsSoTheFeeCanBeCollectedAtTheCounter() {
+        UUID id = invoiceService.createForClinicalRound(roundId, receptionist).id(); var payment = online(id);
+        when(gateway.query(123L)).thenReturn(new PaymentGateway.GatewayPaymentStatus("PENDING", 123L, 500000L, 0L, null, null, "VND"));
+        when(gateway.cancel(123L)).thenReturn(new PaymentGateway.GatewayPaymentStatus("CANCELLED", 123L, 500000L, 0L, null, null, "VND"));
+        var result = paymentService.cancelOnlineAttemptForCounter(payment.getId(), receptionist);
+        assertEquals("CANCELLED", result.status());
+        assertEquals(PaymentAttemptStatus.CANCELLED, paymentRows.get(payment.getId()).getStatus());
+        assertEquals(InvoiceStatus.OPEN, invoiceRows.get(id).getStatus());
+        verify(audit).record(argThat(entry -> "ONLINE_ATTEMPT_CANCELLED_AT_COUNTER".equals(entry.action())
+                && payment.getId().equals(entry.entityId()) && receptionist.accountId().equals(entry.actorAccountId())));
+    }
+    @Test void receptionCancellingACheckoutThePatientAlreadyPaidRecordsThePaymentInstead() {
+        UUID id = invoiceService.createForClinicalRound(roundId, receptionist).id(); var payment = online(id);
+        when(gateway.query(123L)).thenReturn(new PaymentGateway.GatewayPaymentStatus("PAID", 123L, 500000L, 500000L, null, "transaction", "VND"));
+        paymentService.cancelOnlineAttemptForCounter(payment.getId(), receptionist);
+        assertEquals(InvoiceStatus.PAID, invoiceRows.get(id).getStatus());
+        verify(gateway, never()).cancel(anyLong());
+    }
+    @Test void patientCancellingOnPayOsReleasesTheirCheckoutAtTheProvider() {
+        UUID id = invoiceService.createForClinicalRound(roundId, receptionist).id(); var payment = online(id);
+        var patientActor = new AuthenticatedAccount(UUID.randomUUID(), AccountRole.PATIENT, UUID.randomUUID());
+        when(gateway.query(123L)).thenReturn(new PaymentGateway.GatewayPaymentStatus("PENDING", 123L, 500000L, 0L, null, null, "VND"));
+        when(gateway.cancel(123L)).thenReturn(new PaymentGateway.GatewayPaymentStatus("CANCELLED", 123L, 500000L, 0L, null, null, "VND"));
+        var result = paymentService.cancelOnlineAttemptForCounter(payment.getId(), patientActor);
+        assertEquals("CANCELLED", result.status());
+        assertEquals(InvoiceStatus.OPEN, invoiceRows.get(id).getStatus());
+        verify(audit).record(argThat(entry -> "ONLINE_ATTEMPT_CANCELLED_BY_PATIENT".equals(entry.action())));
+    }
+    @Test void onlyReceptionOrThePatientMayCancelAPatientCheckout() {
+        UUID id = invoiceService.createForClinicalRound(roundId, receptionist).id(); var payment = online(id);
+        for (var role : AccountRole.values()) if (role != AccountRole.RECEPTIONIST && role != AccountRole.PATIENT)
+            assertThrows(BillingException.class, () -> paymentService.cancelOnlineAttemptForCounter(payment.getId(),
+                    new AuthenticatedAccount(UUID.randomUUID(), role, UUID.randomUUID())));
+        verify(gateway, never()).query(anyLong()); verify(gateway, never()).cancel(anyLong());
+    }
     /** Persistence probe distinguishes managed mutations from writes flushed by the owning service. */
     private final class ClinicalSettlementOwner {
         final ServiceOrderRepository orders = mock(ServiceOrderRepository.class);

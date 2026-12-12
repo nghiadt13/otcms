@@ -8,6 +8,7 @@ import jakarta.persistence.Table;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -47,6 +48,20 @@ public class InvoiceItemJpaEntity {
     private UUID refundRequestedByAccountId;
     @Column(name = "refund_request_note", columnDefinition = "text")
     private String refundRequestNote;
+    @Column(name = "refund_method", length = 16)
+    private String refundMethod;
+    @Column(name = "refund_pickup_date")
+    private LocalDate refundPickupDate;
+    @Column(name = "refund_bank_bin", length = 8)
+    private String refundBankBin;
+    @Column(name = "refund_bank_account_number", length = 32)
+    private String refundBankAccountNumber;
+    @Column(name = "refund_bank_account_name", length = 100)
+    private String refundBankAccountName;
+    @Column(name = "refund_receipt_status", length = 16)
+    private String refundReceiptStatus;
+    @Column(name = "refund_receipt_at")
+    private Instant refundReceiptAt;
     @Column(name = "description_snapshot", nullable = false, length = 255)
     private String descriptionSnapshot;
     @Column(nullable = false)
@@ -98,6 +113,28 @@ public class InvoiceItemJpaEntity {
     /** The admin refused the request: the item is owed again and may be requested anew. */
     public void clearRefundRequest() {
         refundRequestedAt = null; refundRequestedByAccountId = null; refundRequestNote = null;
+    }
+    public String getRefundMethod() { return refundMethod; }
+    public LocalDate getRefundPickupDate() { return refundPickupDate; }
+    public String getRefundBankBin() { return refundBankBin; }
+    public String getRefundBankAccountNumber() { return refundBankAccountNumber; }
+    public String getRefundBankAccountName() { return refundBankAccountName; }
+    public String getRefundReceiptStatus() { return refundReceiptStatus; }
+    public Instant getRefundReceiptAt() { return refundReceiptAt; }
+    /** The patient will collect this owed refund at the counter on {@code pickupDate}. First choice wins. */
+    public void chooseCounterRefund(LocalDate pickupDate) {
+        if (refundMethod != null || !"REFUND_PENDING".equals(refundStatus)) return;
+        refundMethod = "COUNTER"; refundPickupDate = pickupDate;
+    }
+    /** The patient will receive this owed refund by bank transfer to a verified account. First choice wins. */
+    public void chooseBankRefund(String bankBin, String accountNumber, String accountName) {
+        if (refundMethod != null || !"REFUND_PENDING".equals(refundStatus)) return;
+        refundMethod = "BANK_TRANSFER"; refundBankBin = bankBin;
+        refundBankAccountNumber = accountNumber; refundBankAccountName = accountName;
+    }
+    /** The patient says whether the refund (counter payout or transfer) reached them. */
+    public void recordReceipt(boolean received, Instant now) {
+        refundReceiptStatus = received ? "RECEIVED" : "NOT_RECEIVED"; refundReceiptAt = now;
     }
     public int getLineNumber() { return lineNumber; }
     public UUID getServiceId() { return serviceId; }

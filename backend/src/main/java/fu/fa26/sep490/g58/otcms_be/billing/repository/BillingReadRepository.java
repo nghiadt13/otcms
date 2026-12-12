@@ -43,6 +43,13 @@ public interface BillingReadRepository extends Repository<InvoiceJpaEntity, UUID
         Instant getRefundedAt();
         UUID getRefundedByAccountId();
         String getRefundNote();
+        String getRefundMethod();
+        java.time.LocalDate getRefundPickupDate();
+        String getRefundBankBin();
+        String getRefundBankAccountNumber();
+        String getRefundBankAccountName();
+        String getRefundReceiptStatus();
+        Instant getRefundReceiptAt();
     }
     String PAYMENT_SCOPE = """
             from PaymentAttemptJpaEntity p, InvoiceJpaEntity i
@@ -65,27 +72,25 @@ public interface BillingReadRepository extends Repository<InvoiceJpaEntity, UUID
             @Param("fromTime") Instant from, @Param("toTime") Instant to, @Param("sourceType") String sourceType, Pageable pageable);
 
     String REFUNDS = " from InvoiceItemJpaEntity l, InvoiceJpaEntity i where i.id = l.invoiceId and l.refundStatus = :status";
-    /** Items waiting for / done with a manual refund; active request ordering is supplied by AdminRequestService. */
-    @Query(value = "select l.id as itemId, i.id as invoiceId, i.patientProfileId as patientId, i.invoiceNumber as invoiceNumber,"
+    /** An item without a refund method was owed before methods existed and is paid back at the counter. */
+    String REFUND_METHOD = " and (:method is null or coalesce(l.refundMethod, 'COUNTER') = :method)"
+            + " and (cast(:pickupDate as LocalDate) is null or l.refundPickupDate = :pickupDate)";
+    String REFUND_COLUMNS = "select l.id as itemId, i.id as invoiceId, i.patientProfileId as patientId, i.invoiceNumber as invoiceNumber,"
             + " l.descriptionSnapshot as description, l.unitPriceSnapshot as unitPrice, l.quantity as quantity,"
             + " l.refundStatus as refundStatus, l.refundReason as refundReason, l.refundedAt as refundedAt,"
-            + " l.refundedByAccountId as refundedByAccountId,"
-            + " l.refundNote as refundNote"
-            + REFUNDS
+            + " l.refundedByAccountId as refundedByAccountId, l.refundNote as refundNote,"
+            + " l.refundMethod as refundMethod, l.refundPickupDate as refundPickupDate, l.refundBankBin as refundBankBin,"
+            + " l.refundBankAccountNumber as refundBankAccountNumber, l.refundBankAccountName as refundBankAccountName,"
+            + " l.refundReceiptStatus as refundReceiptStatus, l.refundReceiptAt as refundReceiptAt";
+    /** Items waiting for / done with a manual refund; active request ordering is supplied by AdminRequestService. */
+    @Query(value = REFUND_COLUMNS + REFUNDS + REFUND_METHOD
             + " order by case when :requestedFirst = true and l.id in :requestedItemIds then 0 else 1 end,"
             + " i.issuedAt asc, l.lineNumber asc",
-            countQuery = "select count(l.id)" + REFUNDS)
-    Page<RefundRow> requestedRefunds(@Param("status") String status,
+            countQuery = "select count(l.id)" + REFUNDS + REFUND_METHOD)
+    Page<RefundRow> requestedRefunds(@Param("status") String status, @Param("method") String method,
+            @Param("pickupDate") java.time.LocalDate pickupDate,
             @Param("requestedItemIds") Collection<UUID> requestedItemIds,
             @Param("requestedFirst") boolean requestedFirst, Pageable pageable);
-
-    @Query(value = "select l.id as itemId, i.id as invoiceId, i.patientProfileId as patientId, i.invoiceNumber as invoiceNumber,"
-            + " l.descriptionSnapshot as description, l.unitPriceSnapshot as unitPrice, l.quantity as quantity,"
-            + " l.refundStatus as refundStatus, l.refundReason as refundReason, l.refundedAt as refundedAt,"
-            + " l.refundedByAccountId as refundedByAccountId, l.refundNote as refundNote"
-            + REFUNDS + " order by i.issuedAt asc, l.lineNumber asc",
-            countQuery = "select count(l.id)" + REFUNDS)
-    Page<RefundRow> refunds(@Param("status") String status, Pageable pageable);
 
     // Void items are not owed: they leave the total (same rule as the invoice response).
     String TOTAL = "(select coalesce(sum(l.unitPriceSnapshot * l.quantity), 0) from InvoiceItemJpaEntity l where l.invoiceId = i.id and l.voidedAt is null)";

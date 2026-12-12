@@ -27,4 +27,13 @@ public interface AppointmentChangeRepository extends JpaRepository<AppointmentJp
                 AppointmentRowMapper.integer(row[6]), AppointmentRowMapper.integer(row[7]),
                 row.length > 8 ? AppointmentRowMapper.uuid(row[8]) : null));
     }
+
+    @Query(value = "select (unavailability_request_id is not null or refund_eligible = true) from appointments where id = :id",
+            nativeQuery = true)
+    Boolean hasUnavailabilityImpactRaw(@Param("id") UUID id);
+
+    /** The doctor of this appointment was reported absent (or a refund was offered because of it). */
+    default boolean hasUnavailabilityImpact(UUID id) {
+        return Boolean.TRUE.equals(hasUnavailabilityImpactRaw(id));
+    }
 }

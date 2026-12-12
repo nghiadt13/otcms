@@ -1,15 +1,19 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
 import { publicButtonClass } from "@/components/brand/publicButtonStyles";
-import { PATIENT_ROUTES } from "@/lib/routes/patientRoutes";
 import { cn } from "@/lib/utils";
 import type { PatientAppointment } from "../../types/patientAppointment";
+import { PaymentTermsDialog } from "./PaymentTermsDialog";
 import { visitHrefOf } from "./patientAppointmentPresentation";
 
 // Nút của chi tiết lịch. Mỗi nút chỉ hiện khi `allowedActions` của BE có việc tương ứng (hoặc
 // lượt khám đã có): lịch chưa trả phí được hủy (>= 2 giờ trước giờ hẹn) hoặc trả online;
 // lịch đã trả phí được hủy (>= 2 giờ trước giờ hẹn, phí không hoàn).
 // Phân cấp thị giác: thao tác tiến tới (Thanh toán trực tuyến / Xem tiến độ lượt khám) là nút
-// chính (primary); Hủy lịch hẹn là nút phụ viền cảnh báo để tránh bấm nhầm.
+// chính (primary); trước khi sang trang thanh toán, người dùng phải đồng ý điều khoản thanh toán.
+// Hủy lịch hẹn là nút phụ viền cảnh báo để tránh bấm nhầm.
 
 export function PatientAppointmentActions({
   appointment,
@@ -22,6 +26,7 @@ export function PatientAppointmentActions({
   onRequestReschedule?: () => void;
   onRequestRefund?: () => void;
 }) {
+  const [termsOpen, setTermsOpen] = useState(false);
   const canPay = appointment.allowedActions.includes("payExamFee");
   const canCancel = appointment.allowedActions.includes("cancel");
   const canRescheduleForUnavailability =
@@ -78,15 +83,16 @@ export function PatientAppointmentActions({
         </button>
       ) : null}
       {canPay ? (
-        <Link
+        <button
           className={cn(
             publicButtonClass("primary"),
             "min-w-48 flex-1 sm:flex-none",
           )}
-          href={PATIENT_ROUTES.payAppointment(appointment.id)}
+          onClick={() => setTermsOpen(true)}
+          type="button"
         >
           Thanh toán trực tuyến
-        </Link>
+        </button>
       ) : null}
       {canCancel ? (
         <button
@@ -100,6 +106,13 @@ export function PatientAppointmentActions({
         >
           Hủy lịch hẹn
         </button>
+      ) : null}
+      {canPay ? (
+        <PaymentTermsDialog
+          appointmentId={appointment.id}
+          onOpenChange={setTermsOpen}
+          open={termsOpen}
+        />
       ) : null}
     </div>
   );

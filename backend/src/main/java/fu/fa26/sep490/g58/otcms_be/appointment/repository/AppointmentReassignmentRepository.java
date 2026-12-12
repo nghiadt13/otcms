@@ -26,7 +26,8 @@ public interface AppointmentReassignmentRepository extends JpaRepository<Appoint
 
     @Modifying
     @Query(value = """
-            update appointments set doctor_profile_id = :newDoctor, updated_at = :updated
+            update appointments set doctor_profile_id = :newDoctor, unavailability_request_id = null,
+                refund_eligible = false, updated_at = :updated
             where id = :id and status = 'CONFIRMED'
             """, nativeQuery = true)
     int updateDoctor(@Param("id") UUID id, @Param("newDoctor") UUID newDoctor,
@@ -46,7 +47,8 @@ public interface AppointmentReassignmentRepository extends JpaRepository<Appoint
 
     @Modifying
     @Query(value = """
-            update appointments set doctor_profile_id = :newDoctor, updated_at = :updated
+            update appointments set doctor_profile_id = :newDoctor, unavailability_request_id = null,
+                refund_eligible = false, updated_at = :updated
             where id = :id and doctor_profile_id = :oldDoctor and status in ('CONFIRMED', 'CHECKED_IN')
             """, nativeQuery = true)
     int updateDoctorForDutyTransfer(@Param("id") UUID id, @Param("oldDoctor") UUID oldDoctor,

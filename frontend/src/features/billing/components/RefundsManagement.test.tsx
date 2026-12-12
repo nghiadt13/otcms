@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { formatCurrencyVnd } from "@/lib/format/formatCurrencyVnd";
+import { todayIsoDate } from "@/lib/format/formatDate";
 import { RefundsManagement } from "./RefundsManagement";
 const { request, success } = vi.hoisted(() => ({
   request: vi.fn(),
@@ -195,4 +196,143 @@ it("tab Đã hoàn tiền hiện ghi chú admin nhập khi xác nhận", async (
   expect(
     within(row).getByText("Ghi chú hoàn tiền: Chuyển khoản tại quầy"),
   ).toBeInTheDocument();
+});
+
+const bankTransfer = {
+  ...owed,
+  itemId: "x3",
+  invoiceNumber: "INV-3",
+  patientName: "Lê Chi",
+  method: "BANK_TRANSFER",
+  pickupDate: null,
+  bankBin: "970436",
+  bankShortName: "VCB",
+  bankAccountNumber: "0123456789",
+  bankAccountName: "LE CHI",
+  receiptStatus: null,
+  receiptAt: null,
+};
+
+it("lọc theo cách nhận gửi tham số method và hiện badge cách nhận", async () => {
+  serve(bankTransfer);
+  render(<RefundsManagement />);
+  const row = await screen.findByRole("row", { name: /Lê Chi/ });
+  expect(within(row).getByText("Nhận bằng chuyển khoản")).toBeInTheDocument();
+  expect(within(row).getByText("VCB · ****6789")).toBeInTheDocument();
+
+  await userEvent.selectOptions(
+    screen.getByLabelText("Cách nhận tiền"),
+    "BANK_TRANSFER",
+  );
+  await waitFor(() =>
+    expect(request).toHaveBeenLastCalledWith(
+      "/api/v1/admin/refunds?status=PENDING&method=BANK_TRANSFER&page=0&size=20",
+      expect.anything(),
+    ),
+  );
+});
+
+it("khoản nhận tại quầy hiện ngày hẹn nhận", async () => {
+  serve({ ...owed, method: "COUNTER", pickupDate: "2026-12-16" });
+  render(<RefundsManagement />);
+  const row = await screen.findByRole("row", { name: /Trần Bình/ });
+  expect(within(row).getByText("Nhận tại phòng khám")).toBeInTheDocument();
+  expect(within(row).getByText("Hẹn nhận 16/12/2026")).toBeInTheDocument();
+});
+
+it("chuyển khoản: mở QR VietQR, bấm Đã chuyển khoản thì ghi nhận hoàn tiền", async () => {
+  serve(bankTransfer);
+  render(<RefundsManagement />);
+  const row = await screen.findByRole("row", { name: /Lê Chi/ });
+  await userEvent.click(
+    within(row).getByRole("button", { name: "Đã hoàn tiền" }),
+  );
+  const dialog = screen.getByRole("dialog");
+  const qr = within(dialog).getByRole("img", {
+    name: "Mã VietQR chuyển khoản hoàn tiền",
+  });
+  const payload = qr.getAttribute("data-payload") ?? "";
+  expect(payload).toContain("00069704360110" + "0123456789");
+  expect(payload).toContain("5406150000");
+  expect(payload).toContain("0814HOAN TIEN INV3");
+  expect(within(dialog).getByText("LE CHI")).toBeInTheDocument();
+  expect(
+    within(dialog).getByRole("button", { name: "Sao chép số tài khoản" }),
+  ).toBeInTheDocument();
+
+  await userEvent.click(
+    within(dialog).getByRole("button", { name: "Đã chuyển khoản" }),
+  );
+  await waitFor(() =>
+    expect(request).toHaveBeenCalledWith(
+      "/api/v1/invoice-items/x3/refund-confirmation",
+      expect.objectContaining({ method: "POST" }),
+    ),
+  );
+  expect(success).toHaveBeenCalledWith("MSG-96", {
+    amount: formatCurrencyVnd(150000),
+    patientName: "Lê Chi",
+  });
+});
+
+it("lễ tân ghi Đã đưa tiền cho khoản nhận tại quầy, bắt buộc ghi cách xác minh", async () => {
+  serve({ ...owed, method: "COUNTER", pickupDate: "2026-12-16" });
+  render(<RefundsManagement role="reception" />);
+  const row = await screen.findByRole("row", { name: /Trần Bình/ });
+  expect(
+    within(row).queryByRole("button", { name: "Gửi yêu cầu hoàn tiền" }),
+  ).toBeNull();
+  await userEvent.click(
+    within(row).getByRole("button", { name: "Đã đưa tiền cho bệnh nhân" }),
+  );
+  const dialog = screen.getByRole("dialog");
+  const submit = within(dialog).getByRole("button", { name: "Đã đưa tiền" });
+  expect(submit).toBeDisabled();
+  await userEvent.type(
+    within(dialog).getByLabelText(/Cách xác minh người nhận/),
+    "Đã đối chiếu CCCD",
+  );
+  await userEvent.click(submit);
+  await waitFor(() =>
+    expect(request).toHaveBeenCalledWith(
+      "/api/v1/invoice-items/x2/counter-refund-handover",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ note: "Đã đối chiếu CCCD" }),
+      }),
+    ),
+  );
+  expect(success).toHaveBeenCalledWith("Đã ghi nhận hoàn tiền tại quầy.");
+});
+
+it("nút Hôm nay lọc các khoản hẹn nhận tiền trong ngày", async () => {
+  serve({ ...owed, method: "COUNTER", pickupDate: todayIsoDate() });
+  render(<RefundsManagement role="reception" />);
+  await screen.findByRole("row", { name: /Trần Bình/ });
+  await userEvent.click(screen.getByRole("button", { name: "Hôm nay" }));
+  await waitFor(() =>
+    expect(request).toHaveBeenLastCalledWith(
+      `/api/v1/admin/refunds?status=PENDING&pickupDate=${todayIsoDate()}&page=0&size=20`,
+      expect.anything(),
+    ),
+  );
+  expect(screen.getByLabelText("Ngày hẹn nhận tiền")).toHaveValue(
+    todayIsoDate(),
+  );
+});
+
+it("tab Đã hoàn tiền hiện phản hồi chưa nhận được của bệnh nhân", async () => {
+  serve({
+    ...bankTransfer,
+    status: "REFUNDED",
+    refundedAt: "2026-11-30T05:00:00Z",
+    receiptStatus: "NOT_RECEIVED",
+    receiptAt: "2026-11-30T08:00:00Z",
+  });
+  render(<RefundsManagement />);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Đã hoàn tiền", pressed: false }),
+  );
+  const row = await screen.findByRole("row", { name: /Lê Chi/ });
+  expect(within(row).getByText("Chưa nhận")).toBeInTheDocument();
 });

@@ -5,6 +5,7 @@ import fu.fa26.sep490.g58.otcms_be.billing.model.InvoiceItemStatus;
 import fu.fa26.sep490.g58.otcms_be.billing.model.PaymentAllocationScope;
 import fu.fa26.sep490.g58.otcms_be.billing.model.PaymentAttemptStatus;
 import fu.fa26.sep490.g58.otcms_be.billing.model.PaymentChannel;
+import fu.fa26.sep490.g58.otcms_be.billing.model.RefundBanks;
 import fu.fa26.sep490.g58.otcms_be.billing.model.entity.InvoiceItemJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.billing.model.entity.InvoiceJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.billing.model.entity.PaymentAttemptJpaEntity;
@@ -162,11 +163,73 @@ public class BillingRefundServiceImpl implements BillingRefundService {
 
     @Override
     public void refundAppointmentFee(UUID appointmentId, String reason, Instant appointmentStart) {
+        refundAppointmentFee(appointmentId, reason, appointmentStart, null);
+    }
+
+    @Override
+    public void refundAppointmentFee(UUID appointmentId, String reason, Instant appointmentStart, RefundChoice choice) {
         UUID invoiceId = invoiceOfAppointment(appointmentId);
         if (invoiceId == null) return;
         transactions.executeWithoutResult(status -> {
             for (InvoiceItemJpaEntity item : items.findAllByInvoiceIdOrderByLineNumber(invoiceId)) {
                 requestRefund(item.getId(), reason, appointmentStart);
+                // Same persistence context: this is the item requestRefund just changed; only owed items take the choice.
+                if (choice instanceof CounterRefund counter) {
+                    item.chooseCounterRefund(counter.pickupDate());
+                } else if (choice instanceof BankTransferRefund bank) {
+                    item.chooseBankRefund(bank.bankBin(), bank.accountNumber(), bank.accountName());
+                }
+            }
+        });
+    }
+
+    @Override
+    public java.util.Optional<AppointmentRefund> findAppointmentRefund(UUID appointmentId) {
+        UUID invoiceId = invoiceOfAppointment(appointmentId);
+        if (invoiceId == null) return java.util.Optional.empty();
+        return items.findAllByInvoiceIdOrderByLineNumber(invoiceId).stream()
+                .filter(item -> item.getRefundStatus() != null)
+                .findFirst()
+                .map(item -> new AppointmentRefund(methodOf(item.getRefundMethod()), item.getRefundStatus(),
+                        item.getRefundPickupDate(), bankShortName(item.getRefundBankBin()),
+                        maskAccount(item.getRefundBankAccountNumber()), item.getRefundReceiptStatus()));
+    }
+
+    @Override
+    public void confirmAppointmentRefundReceipt(UUID appointmentId, boolean received, UUID actorAccountId) {
+        UUID invoiceId = invoiceOfAppointment(appointmentId);
+        if (invoiceId == null) throw new BillingException("MSG-42");
+        transactions.executeWithoutResult(status -> {
+            InvoiceJpaEntity invoice = settlement.lockInvoiceFresh(invoiceId).orElseThrow(() -> new BillingException("MSG-41"));
+            Instant now = Instant.now(clock);
+            List<InvoiceItemJpaEntity> answerable = settlement.lockItems(invoiceId, now).items().stream()
+                    // Only refunds whose method the patient chose (counter day or transfer) ask for their answer.
+                    .filter(item -> InvoiceItemStatus.REFUNDED_VALUE.equals(item.getRefundStatus())
+                            && item.getRefundMethod() != null && item.getRefundReceiptStatus() == null)
+                    .toList();
+            if (answerable.isEmpty()) throw new BillingException("MSG-42");
+            answerable.forEach(item -> item.recordReceipt(received, now));
+            InvoiceItemJpaEntity first = answerable.get(0);
+            Map<String, Object> metadata = new HashMap<>();
+            metadata.put("invoiceId", invoiceId.toString());
+            metadata.put("appointmentId", appointmentId.toString());
+            metadata.put("method", first.getRefundMethod());
+            metadata.put("refundedByAccountId", first.getRefundedByAccountId() == null ? null
+                    : first.getRefundedByAccountId().toString());
+            if ("BANK_TRANSFER".equals(first.getRefundMethod()))
+                metadata.put("account", maskAccount(first.getRefundBankAccountNumber()));
+            audit.record(AuditEntry.builder("invoice_items", "BILLING",
+                            received ? "REFUND_RECEIPT_CONFIRMED" : "REFUND_RECEIPT_DISPUTED", "INVOICE")
+                    .entityId(invoiceId).recordLabel(invoice.getInvoiceNumber())
+                    .actorAccountId(actorAccountId).actorType("ACCOUNT")
+                    .afterState(Map.of("receiptStatus", received ? "RECEIVED" : "NOT_RECEIVED"))
+                    .metadata(metadata).build());
+            if (!received) {
+                var message = NotificationMessages.refundReceiptDisputed(invoiceId, invoice.getInvoiceNumber(),
+                        nameOf(invoice.getPatientProfileId()), "BANK_TRANSFER".equals(first.getRefundMethod()));
+                String key = "refund-receipt:" + invoiceId + ":NOT_RECEIVED";
+                notifications.publishToRoleOnce(AccountRole.ADMIN, message, key);
+                notifications.publishToRoleOnce(AccountRole.OWNER, message, key);
             }
         });
     }
@@ -218,9 +281,53 @@ public class BillingRefundServiceImpl implements BillingRefundService {
                         NotificationMessages.refundApprovalApproved(completedRequest.id()),
                         refundEventKey(completedRequest, "APPROVED"));
             }
+            notifyPatientRefunded(locked);
             return toRefund(item, locked.invoice(), nameOf(locked.invoice().getPatientProfileId()),
                     completedRequest == null ? activeRefundRequest(itemId) : completedRequest);
         });
+    }
+
+    @Override
+    public Refund handOverCounterRefund(UUID itemId, String note, AuthenticatedAccount actor) {
+        requireReceptionist(actor);
+        String cleanNote = clean(note);
+        if (cleanNote == null) throw new BillingException("MSG-39");
+        return transactions.execute(status -> {
+            Locked locked = lockItem(itemId);
+            InvoiceItemJpaEntity item = locked.item();
+            if (!InvoiceItemStatus.REFUND_PENDING_VALUE.equals(item.getRefundStatus())
+                    || !"COUNTER".equals(item.getRefundMethod())) throw new BillingException("MSG-42");
+            Instant now = Instant.now(clock);
+            // The receptionist who hands over the cash is the one recorded as having paid it back.
+            AdminRequestView pendingRequest = adminRequests.pendingRefundApproval(itemId).orElse(null);
+            item.confirmRefund(now, actor.accountId(), cleanNote);
+            if (pendingRequest != null) {
+                // Paid at the desk: the approval asked for earlier has nothing left to approve.
+                resolveRefundRequest(pendingRequest, AdminRequestStatus.WITHDRAWN, actor, cleanNote, now);
+            }
+            recordRefundAudit("REFUND_HANDED_OVER", locked, actor,
+                    Map.of("refundStatus", InvoiceItemStatus.REFUND_PENDING_VALUE),
+                    Map.of("refundStatus", InvoiceItemStatus.REFUNDED_VALUE, "method", "COUNTER"), cleanNote, pendingRequest);
+            notifyPatientRefunded(locked);
+            return toRefund(item, locked.invoice(), nameOf(locked.invoice().getPatientProfileId()), null);
+        });
+    }
+
+    /**
+     * The patient chose how to be refunded: once nothing of the fee is owed any more, tell them it was paid back
+     * and ask them to confirm the money reached them (counter payout or transfer).
+     */
+    private void notifyPatientRefunded(Locked locked) {
+        InvoiceItemJpaEntity item = locked.item();
+        UUID appointmentId = locked.invoice().getAppointmentId();
+        boolean nothingLeftOwed = locked.snapshot().items().stream()
+                .noneMatch(other -> InvoiceItemStatus.REFUND_PENDING_VALUE.equals(other.getRefundStatus()));
+        if (appointmentId == null || item.getRefundMethod() == null || !nothingLeftOwed) return;
+        notifications.publishToPatient(locked.invoice().getPatientProfileId(),
+                "BANK_TRANSFER".equals(item.getRefundMethod())
+                        ? NotificationMessages.refundTransferred(appointmentId,
+                                bankShortName(item.getRefundBankBin()), maskAccount(item.getRefundBankAccountNumber()))
+                        : NotificationMessages.refundPaidAtCounter(appointmentId));
     }
 
     @Override
@@ -281,11 +388,16 @@ public class BillingRefundServiceImpl implements BillingRefundService {
     }
 
     @Override
-    public ResultPage<Refund> listRefunds(AuthenticatedAccount actor, String status, int page, int size) {
+    public ResultPage<Refund> listRefunds(AuthenticatedAccount actor, String status, String method,
+            java.time.LocalDate pickupDate, int page, int size) {
         requireRefundStaff(actor);
         String itemStatus = switch (status == null || status.isBlank() ? "PENDING" : status) {
             case "PENDING" -> InvoiceItemStatus.REFUND_PENDING_VALUE;
             case "REFUNDED" -> InvoiceItemStatus.REFUNDED_VALUE;
+            default -> throw new BillingException("MSG-54");
+        };
+        String methodFilter = method == null || method.isBlank() ? null : switch (method) {
+            case "COUNTER", "BANK_TRANSFER" -> method;
             default -> throw new BillingException("MSG-54");
         };
         if (page < 0 || size < 1 || size > 100 || (long) page * size > Integer.MAX_VALUE) throw new BillingException("MSG-39");
@@ -293,7 +405,8 @@ public class BillingRefundServiceImpl implements BillingRefundService {
                 ? adminRequests.refundItemIdsWithPendingRequest()
                 : adminRequests.refundItemIdsWithApprovedRequest();
         Collection<UUID> sortIds = requestedItems.isEmpty() ? List.of(new UUID(0L, 0L)) : requestedItems;
-        var result = reads.requestedRefunds(itemStatus, sortIds, !requestedItems.isEmpty(), PageRequest.of(page, size));
+        var result = reads.requestedRefunds(itemStatus, methodFilter, pickupDate, sortIds, !requestedItems.isEmpty(),
+                PageRequest.of(page, size));
         List<AdminRequestView> requestViews = adminRequests.refundApprovalsForItems(
                 result.stream().map(BillingReadRepository.RefundRow::getItemId).toList());
         Map<UUID, AdminRequestView> requestsByItem = new HashMap<>();
@@ -306,8 +419,24 @@ public class BillingRefundServiceImpl implements BillingRefundService {
                 row.getDescription(), amountOf(row.getUnitPrice(), row.getQuantity()), row.getRefundStatus(),
                 row.getRefundReason(), row.getRefundedAt(), row.getRefundedByAccountId(),
                 requestedAt(requestsByItem.get(row.getItemId())), requestedBy(requestsByItem.get(row.getItemId())),
-                requestNote(requestsByItem.get(row.getItemId())), row.getRefundNote())).toList(),
+                requestNote(requestsByItem.get(row.getItemId())), row.getRefundNote(),
+                methodOf(row.getRefundMethod()), row.getRefundPickupDate(), row.getRefundBankBin(),
+                bankShortName(row.getRefundBankBin()), row.getRefundBankAccountNumber(), row.getRefundBankAccountName(),
+                row.getRefundReceiptStatus(), row.getRefundReceiptAt())).toList(),
                 page, size, result.getTotalElements(), result.getTotalPages());
+    }
+
+    /** Items owed before refund methods existed are paid back at the counter. */
+    private static String methodOf(String method) { return method == null ? "COUNTER" : method; }
+
+    private static String bankShortName(String bin) {
+        return RefundBanks.byBin(bin).map(RefundBanks.RefundBank::shortName).orElse(null);
+    }
+
+    /** Only the last four digits of a bank account leave billing outside the admin refund screen. */
+    static String maskAccount(String accountNumber) {
+        if (accountNumber == null) return null;
+        return accountNumber.length() <= 4 ? "****" : "****" + accountNumber.substring(accountNumber.length() - 4);
     }
 
     /** Invoice lock first, then every item of it, then the wanted item taken from the locked snapshot. */
@@ -358,7 +487,10 @@ public class BillingRefundServiceImpl implements BillingRefundService {
         return new Refund(item.getId(), invoice.getId(), invoice.getInvoiceNumber(), invoice.getPatientProfileId(),
                 patientName, item.getDescriptionSnapshot(), amountOf(item.getUnitPriceSnapshot(), item.getQuantity()),
                 item.getRefundStatus(), item.getRefundReason(), item.getRefundedAt(), item.getRefundedByAccountId(),
-                requestedAt(request), requestedBy(request), requestNote(request), item.getRefundNote());
+                requestedAt(request), requestedBy(request), requestNote(request), item.getRefundNote(),
+                methodOf(item.getRefundMethod()), item.getRefundPickupDate(), item.getRefundBankBin(),
+                bankShortName(item.getRefundBankBin()), item.getRefundBankAccountNumber(), item.getRefundBankAccountName(),
+                item.getRefundReceiptStatus(), item.getRefundReceiptAt());
     }
 
     private static Instant requestedAt(AdminRequestView request) { return request == null ? null : request.createdAt(); }

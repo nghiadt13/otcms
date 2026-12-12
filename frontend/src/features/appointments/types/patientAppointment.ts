@@ -36,6 +36,8 @@ export interface PatientAppointment {
   doctorUnavailable: boolean;
   /** Admin đã mở quyền hoàn tiền do không có bác sĩ thay thế. */
   refundEligible?: boolean;
+  /** Yêu cầu hoàn tiền bệnh nhân đã chọn khi bác sĩ không khám được (null nếu chưa có). */
+  refund?: PatientRefund | null;
   /** Số lần người bệnh đã tự đổi lịch (không tính lễ tân/quản trị). */
   patientRescheduleCount?: number;
   /** Số lần tự đổi lịch còn lại (tối đa 2). */
@@ -46,6 +48,23 @@ export interface PatientAppointment {
   /** Vị trí quầy lễ tân đang gọi bệnh nhân vào làm thủ tục (ví dụ "Quầy lễ tân 02"). */
   calledCounterLabel?: string | null;
   allowedActions: PatientAppointmentAction[];
+}
+
+/** Cách nhận tiền hoàn: tại quầy phòng khám hoặc chuyển khoản. */
+export type RefundMethod = "COUNTER" | "BANK_TRANSFER";
+
+/** Phản hồi của bệnh nhân sau khi phòng khám ghi nhận đã hoàn tiền (chuyển khoản hoặc tại quầy). */
+export type RefundReceiptStatus = "RECEIVED" | "NOT_RECEIVED";
+
+export interface PatientRefund {
+  method: RefundMethod;
+  status: "REFUND_PENDING" | "REFUNDED";
+  /** YYYY-MM-DD, chỉ có với COUNTER. */
+  pickupDate: string | null;
+  bankShortName: string | null;
+  /** Số tài khoản đã che (BE che), chỉ có với BANK_TRANSFER. */
+  maskedAccountNumber: string | null;
+  receiptStatus: RefundReceiptStatus | null;
 }
 
 export interface PatientAppointmentQuery {

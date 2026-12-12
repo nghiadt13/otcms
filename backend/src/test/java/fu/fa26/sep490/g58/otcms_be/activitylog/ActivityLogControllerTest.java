@@ -51,13 +51,15 @@ class ActivityLogControllerTest {
     }
     @Test void authorizedResponsesHaveOnlySafeFieldsAndViewAction() throws Exception {
         var entry = new ActivityLogEntry("room:11111111-1111-1111-1111-111111111111", java.time.Instant.now(),
-        "admin", "ADMIN", "CREATE_ROOM", null, "ROOM", "P.101", null, "P.101", null);
+        "admin", "ADMIN", "ROOM", "CREATE_ROOM", null, null, "ROOM", "P.101", "Mở phòng mới", "P.101", null);
         when(query.list(anyString(), anyString(), anyString(), anyString(), anyString(), anyInt(), anyInt()))
         .thenReturn(new ActivityLogPage(List.of(entry), 0, 20, 1, 1));
         when(query.detail(entry.id())).thenReturn(entry);
         for (String role : List.of("ADMIN", "OWNER")) {
             mvc.perform(get(base).with(user("reader").roles(role))).andExpect(status().isOk())
             .andExpect(jsonPath("$.items[0].allowedActions[0]").value("view"))
+            .andExpect(jsonPath("$.items[0].category").value("ROOM"))
+            .andExpect(jsonPath("$.items[0].reason").value("Mở phòng mới"))
             .andExpect(jsonPath("$.items[0].before_state").doesNotExist())
             .andExpect(jsonPath("$.items[0].after_state").doesNotExist())
             .andExpect(jsonPath("$.items[0].recordCode").doesNotExist());

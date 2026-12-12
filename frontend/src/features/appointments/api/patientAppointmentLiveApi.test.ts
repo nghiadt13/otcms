@@ -114,10 +114,10 @@ describe("patientAppointmentLiveApi listMyAppointments", () => {
 });
 
 describe("patientAppointmentLiveApi expired appointments", () => {
-  it("marks expired unpaid appointments cancelled and removes actions", async () => {
+  it("keeps the backend status of expired unpaid appointments but removes actions", async () => {
     apiRequest.mockResolvedValueOnce(dto(false));
     const appointment = await getMyAppointment("apt-past");
-    expect(appointment.status).toBe("CANCELLED");
+    expect(appointment.status).toBe("BOOKED");
     expect(appointment.allowedActions).toEqual([]);
   });
 
@@ -128,13 +128,13 @@ describe("patientAppointmentLiveApi expired appointments", () => {
     expect(appointment.allowedActions).toEqual([]);
   });
 
-  it("marks an unpaid confirmed appointment cancelled as soon as it starts", async () => {
+  it("removes actions from an unpaid confirmed appointment as soon as it starts", async () => {
     apiRequest.mockResolvedValueOnce({
       ...dto(false),
       startTime: "2026-10-31T09:00:00+07:00",
     });
     const appointment = await getMyAppointment("apt-past");
-    expect(appointment.status).toBe("CANCELLED");
+    expect(appointment.status).toBe("BOOKED");
     expect(appointment.allowedActions).toEqual([]);
   });
 

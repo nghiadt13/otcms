@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError } from "@/lib/api/apiError";
 import { apiRequest } from "@/lib/api/client";
+import { messageFromError } from "@/lib/messages/appMessages";
 import { notifySuccess } from "@/lib/messages/notify";
 import { cn } from "@/lib/utils";
 
@@ -49,6 +50,8 @@ type Impact = {
     status: string;
     startsAt: string;
     occupiedUntil: string;
+    patientName?: string | null;
+    serviceName?: string | null;
   }[];
   activeCareCount: number;
   canApprove: boolean;
@@ -131,11 +134,7 @@ function roleLabel(role: string | null) {
 }
 
 function errorText(error: unknown) {
-  if (error instanceof ApiError && error.status === 409)
-    return "Yêu cầu vừa thay đổi hoặc còn lịch hẹn/lượt khám bị ảnh hưởng. Đã tải lại tác động, hãy kiểm tra trước khi quyết định.";
-  if (error instanceof ApiError && error.status === 404)
-    return "Yêu cầu không còn tồn tại. Hãy tải lại danh sách.";
-  return "Không thể hoàn tất thao tác. Vui lòng thử lại.";
+  return messageFromError(error);
 }
 
 function clinicDate(value: string) {
@@ -453,6 +452,9 @@ function RequestDetail({
   const [note, setNote] = useState("");
   const [rejecting, setRejecting] = useState(false);
   const [confirmApprove, setConfirmApprove] = useState(false);
+  const [confirmOfferCheckedInId, setConfirmOfferCheckedInId] = useState<
+    string | null
+  >(null);
   const [refundSuccess, setRefundSuccess] = useState("");
 
   useEffect(() => {
@@ -532,6 +534,10 @@ function RequestDetail({
   }
 
   const blockedByCare = (impact?.activeCareCount ?? 0) > 0;
+  const blockedByCheckedIn =
+    impact?.appointments.some(
+      (appointment) => appointment.status === "CHECKED_IN",
+    ) ?? false;
 
   return (
     <article className="flex flex-col rounded-lg border bg-card">
@@ -610,7 +616,21 @@ function RequestDetail({
                 mới duyệt được.
               </p>
             ) : null}
-            {!impact.canApprove && !blockedByCare && pending ? (
+            {blockedByCheckedIn ? (
+              <p
+                role="alert"
+                className="flex items-start gap-2 rounded-md bg-destructive/10 p-3 text-sm text-destructive"
+              >
+                <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                Còn bệnh nhân đã tiếp nhận (check-in). Vui lòng chuyển bác sĩ
+                phụ trách và sắp xếp lại khung trực, hoặc cho phép bệnh nhân đổi
+                lịch/hoàn tiền trước khi duyệt.
+              </p>
+            ) : null}
+            {!impact.canApprove &&
+            !blockedByCare &&
+            !blockedByCheckedIn &&
+            pending ? (
               <p role="alert" className="text-sm text-destructive">
                 Yêu cầu hiện không thể duyệt. Hãy tải lại trang để cập nhật tác
                 động.
@@ -691,6 +711,13 @@ function RequestDetail({
                             ? " · chưa hiện trong danh sách lịch hẹn"
                             : ""}
                         </span>
+                        {appointment.patientName || appointment.serviceName ? (
+                          <span className="block text-xs text-muted-foreground">
+                            {[appointment.patientName, appointment.serviceName]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </span>
+                        ) : null}
                       </span>
                       {appointment.status !== "AWAITING_PAYMENT" ? (
                         <span className="flex flex-wrap gap-2">
@@ -707,16 +734,32 @@ function RequestDetail({
                           >
                             Mở lịch hẹn
                           </Link>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={busy}
-                            onClick={() =>
-                              void offerRefund(appointment.appointmentId)
-                            }
-                          >
-                            Cho phép hoàn tiền
-                          </Button>
+                          {appointment.status === "CONFIRMED" ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() =>
+                                void offerRefund(appointment.appointmentId)
+                              }
+                            >
+                              Cho phép hoàn tiền
+                            </Button>
+                          ) : null}
+                          {appointment.status === "CHECKED_IN" ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() =>
+                                setConfirmOfferCheckedInId(
+                                  appointment.appointmentId,
+                                )
+                              }
+                            >
+                              Cho phép hoàn tiền
+                            </Button>
+                          ) : null}
                         </span>
                       ) : null}
                     </li>
@@ -794,6 +837,20 @@ function RequestDetail({
         </footer>
       ) : null}
 
+      <ConfirmActionDialog
+        open={confirmOfferCheckedInId !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmOfferCheckedInId(null);
+        }}
+        title="Cho phép bệnh nhân đổi lịch hoặc hoàn tiền?"
+        description="Bệnh nhân sẽ được rút khỏi hàng đợi phòng khám và lịch hẹn quay về Đã đặt. Bệnh nhân tự chọn đổi lịch hẹn hoặc hoàn tiền phí khám đã thanh toán."
+        confirmLabel="Cho phép hoàn tiền"
+        pendingLabel="Đang xử lý…"
+        onConfirm={async () => {
+          if (!confirmOfferCheckedInId) return;
+          await offerRefund(confirmOfferCheckedInId);
+        }}
+      />
       {impact ? (
         <ConfirmActionDialog
           open={confirmApprove}

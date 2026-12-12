@@ -77,7 +77,7 @@ class StaffUnavailabilityServiceImplTest {
     }
 
     @Test
-    void refusesApprovalWhileAProtectedAppointmentOverlapsTheRequestedInterval() {
+    void refusesApprovalWhileACheckedInAppointmentOverlapsTheRequestedInterval() {
         UUID profileId = UUID.randomUUID();
         UUID requestId = UUID.randomUUID();
         UUID accountId = UUID.randomUUID();
@@ -90,7 +90,7 @@ class StaffUnavailabilityServiceImplTest {
         when(shifts.findStaffShiftsOverlapping(profileId, start, start.plusSeconds(3600))).thenReturn(List.of());
         when(appointments.findProtectedBookingIntervals(profileId, start, start.plusSeconds(3600))).thenReturn(List.of(
                 new AppointmentMutationImpactService.OccupiedBookingInterval(UUID.randomUUID(), start,
-                        start.plusSeconds(1800), "CONFIRMED")));
+                        start.plusSeconds(1800), "CHECKED_IN")));
         when(visits.countActiveCareOverlapping(profileId, start, start.plusSeconds(3600))).thenReturn(0L);
 
         StaffProfileException failure = assertThrows(StaffProfileException.class,
@@ -101,6 +101,7 @@ class StaffUnavailabilityServiceImplTest {
         assertEquals("STAFF_UNAVAILABILITY_IMPACT_CONFLICT", failure.getMessage());
         verify(coordination).acquire();
         verify(requests, never()).resolve(any(), anyLong(), any(), any(), any(), any());
+        verify(appointments, never()).markImpactedByUnavailability(any(), any(), any());
     }
 
     private static AdminRequestView view(UUID id, UUID profileId, UUID accountId, Instant start, Instant end) {

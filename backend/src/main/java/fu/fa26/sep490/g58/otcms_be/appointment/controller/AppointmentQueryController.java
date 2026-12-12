@@ -142,12 +142,18 @@ public class AppointmentQueryController {
                 && impactService.findUnavailabilityImpactedIds(List.of(response.getId())).contains(response.getId());
         boolean refundEligible = impactService != null
                 && impactService.findRefundEligibleIds(List.of(response.getId())).contains(response.getId());
+        // handler.detail above already checked the caller may see this appointment.
+        AppointmentResponse.RefundInfo refund = impactService == null ? null : impactService.findRefund(response.getId())
+                .map(r -> new AppointmentResponse.RefundInfo(r.method(), r.status(), r.pickupDate(), r.bankShortName(),
+                        r.maskedAccountNumber(), r.receiptStatus()))
+                .orElse(null);
         return ResponseEntity.ok().header(CorrelationIdFilter.HEADER, CorrelationIdFilter.current(request))
                 .body(response.withExamFeePaid(paid)
                         .withPatientRescheduleStats(rescheduleCount, AppointmentRescheduleCountQueryService.MAX_PATIENT_RESCHEDULES)
                         .withReceptionQueueInfo(receptionQueueNumber, calledCounterLabel)
                         .withDoctorUnavailable(doctorUnavailable)
                         .withRefundEligible(refundEligible)
+                        .withRefund(refund)
                         .withExamFeeStatus(feeStatus));
     }
 

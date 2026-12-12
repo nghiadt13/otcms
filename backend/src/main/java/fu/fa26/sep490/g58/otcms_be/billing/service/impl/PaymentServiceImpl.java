@@ -550,6 +550,34 @@ public class PaymentServiceImpl implements PaymentService {
         authorizeInvoice(invoices.findById(attempt.getInvoiceId())
                 .orElseThrow(() -> new BillingException("INVOICE_NOT_FOUND")), actor);
         if (attempt.getChannel() != PaymentChannel.COUNTER_QR) throw new BillingException("MSG-49");
+        return cancelPendingAtProvider(attempt);
+    }
+
+    @Override
+    public PaymentAttemptResponse cancelOnlineAttemptForCounter(UUID attemptId, AuthenticatedAccount actor) {
+        // Reception releases the patient's checkout when the patient is at the counter; the patient (owner of the
+        // invoice, checked by authorizeInvoice) releases it when they cancel on the PayOS page. Either way PayOS is
+        // asked first and a paid checkout is recorded as paid instead of cancelled.
+        requireAnyRole(actor, AccountRole.RECEPTIONIST, AccountRole.PATIENT);
+        var attempt = attempts.findById(attemptId)
+                .orElseThrow(() -> new BillingException("PAYMENT_ATTEMPT_NOT_FOUND"));
+        authorizeInvoice(invoices.findById(attempt.getInvoiceId())
+                .orElseThrow(() -> new BillingException("INVOICE_NOT_FOUND")), actor);
+        if (attempt.getChannel() != PaymentChannel.ONLINE) throw new BillingException("MSG-49");
+        PaymentAttemptResponse result = cancelPendingAtProvider(attempt);
+        audit.record(AuditEntry.builder("payment_attempts", "BILLING", actor.accountRole() == AccountRole.PATIENT
+                                ? "ONLINE_ATTEMPT_CANCELLED_BY_PATIENT" : "ONLINE_ATTEMPT_CANCELLED_AT_COUNTER",
+                        "PAYMENT_ATTEMPT")
+                .entityId(attemptId).actorAccountId(actor.accountId()).actorType("ACCOUNT").outcome(result.status())
+                .metadata(Map.of("invoiceId", attempt.getInvoiceId().toString())).build());
+        return result;
+    }
+
+    /**
+     * Asks PayOS for the attempt's real state, cancels the checkout when it is still unpaid, then applies the
+     * authoritative status: a paid checkout is settled, a cancelled one frees its items for another payment.
+     */
+    private PaymentAttemptResponse cancelPendingAtProvider(PaymentAttemptJpaEntity attempt) {
         if (attempt.getStatus() != PaymentAttemptStatus.PENDING) return mapper.toPaymentAttempt(attempt);
 
         PaymentGateway.GatewayPaymentStatus providerStatus;
@@ -571,7 +599,7 @@ public class PaymentServiceImpl implements PaymentService {
                 || (!"PAID".equalsIgnoreCase(providerStatus.status()) && providerStatus.amountPaid() != 0)) {
             throw new BillingException("PAYMENT_RECONCILIATION_FAILED");
         }
-        return applyProviderStatus(attemptId, providerStatus);
+        return applyProviderStatus(attempt.getId(), providerStatus);
     }
 
     @Override

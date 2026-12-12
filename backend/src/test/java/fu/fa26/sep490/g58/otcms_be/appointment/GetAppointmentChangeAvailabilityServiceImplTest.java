@@ -89,6 +89,21 @@ class GetAppointmentChangeAvailabilityServiceImplTest {
     }
 
     @Test
+    void patientWhoseDoctorBecameUnavailableGetsSlotsEvenWhenUnpaidAndMaxedOut() {
+        Instant start = now.plusSeconds(3 * 86400L);
+        when(appointments.hasUnavailabilityImpact(appointmentId)).thenReturn(true);
+        when(invoicePaidStatus.paidStatus(List.of(appointmentId))).thenReturn(Map.of(appointmentId, false));
+        when(rescheduleCounts.countPatientReschedules(appointmentId)).thenReturn(2);
+        when(slots.generate(any())).thenReturn(List.of(
+                new AvailableSlot(serviceId, replacement, start, start.plusSeconds(1800), start.plusSeconds(2100))));
+
+        var result = handler.findRescheduleSlots(appointmentId, accountId, AppointmentAvailabilityQuery.Audience.PUBLIC,
+                LocalDate.of(2026, 10, 17), LocalDate.of(2026, 10, 17));
+
+        assertEquals(1, result.size());
+    }
+
+    @Test
     void rejectsUnpaidOrMaxedOutPatientRescheduleAvailability() {
         when(invoicePaidStatus.paidStatus(List.of(appointmentId))).thenReturn(Map.of(appointmentId, false));
         assertEquals("APPOINTMENT_NOT_CHANGEABLE", assertThrows(AppointmentAvailabilityException.class,

@@ -6,23 +6,38 @@ import type { PageQuery } from "@/lib/api/pagination";
 import {
   listRefunds,
   type RefundItem,
+  type RefundMethod,
   type RefundTab,
 } from "@/lib/api/refundsApi";
 
-type RefundFilters = { status: RefundTab };
+type RefundFilters = {
+  status: RefundTab;
+  method?: RefundMethod;
+  /** YYYY-MM-DD: ngày bệnh nhân hẹn đến quầy nhận tiền. */
+  pickupDate?: string;
+};
 
-/** Danh sách hoàn tiền thủ công (GET /api/v1/admin/refunds). Tab đổi thì về trang đầu. */
-export function useRefundList() {
+/**
+ * Danh sách hoàn tiền thủ công (GET /api/v1/admin/refunds), lọc theo trạng thái, cách nhận và ngày hẹn
+ * nhận tiền. Đổi bộ lọc thì về trang đầu.
+ */
+export function useRefundList(initialStatus: RefundTab = "PENDING") {
   const fetchPage = useCallback(
     (query: RefundFilters & PageQuery, signal: AbortSignal) =>
       listRefunds(
-        { status: query.status, page: query.page, size: query.size },
+        {
+          status: query.status,
+          method: query.method,
+          pickupDate: query.pickupDate,
+          page: query.page,
+          size: query.size,
+        },
         signal,
       ),
     [],
   );
   const list = usePagedList<RefundItem, RefundFilters>(fetchPage, {
-    status: "PENDING",
+    status: initialStatus,
   });
   const { setFilters } = list;
 
@@ -30,10 +45,22 @@ export function useRefundList() {
     (status: RefundTab) => setFilters({ status }),
     [setFilters],
   );
+  const selectMethod = useCallback(
+    (method: RefundMethod | undefined) => setFilters({ method }),
+    [setFilters],
+  );
+  const selectPickupDate = useCallback(
+    (pickupDate: string | undefined) => setFilters({ pickupDate }),
+    [setFilters],
+  );
 
   return {
     tab: list.filters.status,
     selectTab,
+    method: list.filters.method,
+    selectMethod,
+    pickupDate: list.filters.pickupDate,
+    selectPickupDate,
     items: list.data?.items ?? [],
     totalItems: list.data?.totalItems ?? 0,
     totalPages: list.data?.totalPages ?? 1,

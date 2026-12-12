@@ -59,7 +59,11 @@ public class StaffProfileExceptionHandler {
             case "STAFF_SHIFT_CONFLICT", "STAFF_SHIFT_UNAVAILABLE" -> "MSG-35";
             case "STAFF_SHIFT_NOT_EDITABLE" -> "MSG-33";
             case "STAFF_SHIFT_REQUEST_INVALID" -> "MSG-34";
-            case "STAFF_UNAVAILABILITY_REQUEST_INVALID" -> "MSG-34";
+            case "STAFF_UNAVAILABILITY_REQUEST_INVALID" -> "MSG-12";
+            case "STAFF_UNAVAILABILITY_REQUEST_NOT_FOUND" -> "MSG-41";
+            case "STAFF_UNAVAILABILITY_REQUEST_FORBIDDEN", "ACCESS_DENIED" -> "MSG-40";
+            case "STAFF_UNAVAILABILITY_REQUEST_VERSION_CONFLICT" -> "MSG-16";
+            case "STAFF_UNAVAILABILITY_REQUEST_CONFLICT", "STAFF_UNAVAILABILITY_IMPACT_CONFLICT" -> "MSG-42";
             case "VALIDATION_FAILED" -> "MSG-22";
             default -> "MSG-04";
         };
@@ -73,6 +77,18 @@ public class StaffProfileExceptionHandler {
                     "Nhân viên đã được duyệt báo nghỉ/báo bận trong khoảng thời gian này. Vui lòng chọn nhân viên khác hoặc thời gian khác.";
             case "STAFF_SHIFT_NOT_EDITABLE" ->
                     "Ca làm việc hoặc khung trực đã qua hoặc không còn hiệu lực để thao tác. Vui lòng tải lại danh sách.";
+            case "STAFF_UNAVAILABILITY_REQUEST_INVALID" ->
+                    "Khoảng thời gian hoặc lý do báo nghỉ/báo bận chưa hợp lệ. Hãy kiểm tra lại thông tin.";
+            case "STAFF_UNAVAILABILITY_REQUEST_NOT_FOUND" ->
+                    "Yêu cầu báo nghỉ/báo bận không còn tồn tại. Hãy tải lại danh sách.";
+            case "STAFF_UNAVAILABILITY_REQUEST_FORBIDDEN", "ACCESS_DENIED" ->
+                    "Bạn không có quyền thực hiện thao tác với yêu cầu báo nghỉ/báo bận này.";
+            case "STAFF_UNAVAILABILITY_REQUEST_VERSION_CONFLICT" ->
+                    "Yêu cầu vừa được cập nhật ở nơi khác. Hãy tải lại để xem trạng thái mới nhất.";
+            case "STAFF_UNAVAILABILITY_REQUEST_CONFLICT" ->
+                    "Yêu cầu trùng với một khoảng báo nghỉ/báo bận khác đã gửi hoặc đã duyệt.";
+            case "STAFF_UNAVAILABILITY_IMPACT_CONFLICT" ->
+                    "Còn lượt khám đang thực hiện trong khoảng thời gian này. Chờ hoàn tất rồi mới duyệt được.";
             default -> "Staff profile request could not be completed";
         };
     }

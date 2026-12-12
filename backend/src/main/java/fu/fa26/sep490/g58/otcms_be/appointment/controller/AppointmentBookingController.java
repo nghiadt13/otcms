@@ -27,7 +27,9 @@ import fu.fa26.sep490.g58.otcms_be.appointment.service.RescheduleAppointmentComm
 import fu.fa26.sep490.g58.otcms_be.appointment.service.RescheduleAppointmentService;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.UpdateAppointmentStatusCommand;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.UpdateAppointmentStatusService;
+import fu.fa26.sep490.g58.otcms_be.billing.exception.BillingException;
 import fu.fa26.sep490.g58.otcms_be.billing.service.AppointmentInvoicePaidStatusQueryService;
+import fu.fa26.sep490.g58.otcms_be.billing.service.BillingRefundService;
 import fu.fa26.sep490.g58.otcms_be.common.security.AccountRole;
 import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
 import fu.fa26.sep490.g58.otcms_be.common.web.CorrelationIdFilter;
@@ -215,18 +217,61 @@ public class AppointmentBookingController {
     public ResponseEntity<Void> requestPatientUnavailabilityRefund(@PathVariable UUID id,
             @RequestBody PatientRefundRequest body,
             @AuthenticationPrincipal AuthenticatedAccount account) {
-        if (body == null || body.refundDate() == null || account == null || impactService == null) {
-            throw invalid();
-        }
+        if (body == null || account == null || impactService == null) throw invalid();
+        // Older clients send only a pickup date: that is the counter method.
+        BillingRefundService.RefundChoice choice = switch (body.method() == null ? "COUNTER" : body.method()) {
+            case "COUNTER" -> new BillingRefundService.CounterRefund(body.refundDate());
+            case "BANK_TRANSFER" -> new BillingRefundService.BankTransferRefund(body.bankBin(), body.accountNumber(),
+                    body.accountName());
+            default -> throw invalid();
+        };
         try {
-            impactService.requestRefundByPatient(id, account.accountId(), body.refundDate(), body.reason());
+            impactService.requestRefundByPatient(id, account.accountId(), choice, body.otpCode(), body.reason());
         } catch (IllegalArgumentException | IllegalStateException exception) {
             throw invalid();
+        } catch (BillingException exception) {
+            throw new AppointmentBookingException(exception.code(), exception);
         }
         return ResponseEntity.noContent().build();
     }
 
-    public record PatientRefundRequest(java.time.LocalDate refundDate, String reason) { }
+    /** Sends the email code that confirms the bank account a refund will be transferred to. */
+    @PostMapping("/api/v1/appointments/{id}/unavailability-refund/otp")
+    @PreAuthorize("hasAuthority('ROLE_PATIENT')")
+    public ResponseEntity<RefundOtpResponse> sendRefundBankCode(@PathVariable UUID id,
+            @AuthenticationPrincipal AuthenticatedAccount account) {
+        if (account == null || impactService == null) throw invalid();
+        try {
+            return ResponseEntity.ok(new RefundOtpResponse(impactService.sendRefundBankCode(id, account.accountId())));
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            throw invalid();
+        } catch (BillingException exception) {
+            throw new AppointmentBookingException(exception.code(), exception);
+        }
+    }
+
+    /** The patient says whether the refund transfer arrived. */
+    @PostMapping("/api/v1/appointments/{id}/refund-receipt")
+    @PreAuthorize("hasAuthority('ROLE_PATIENT')")
+    public ResponseEntity<Void> confirmRefundReceipt(@PathVariable UUID id, @RequestBody RefundReceiptRequest body,
+            @AuthenticationPrincipal AuthenticatedAccount account) {
+        if (body == null || body.received() == null || account == null || impactService == null) throw invalid();
+        try {
+            impactService.confirmRefundReceiptByPatient(id, account.accountId(), body.received());
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            throw invalid();
+        } catch (BillingException exception) {
+            throw new AppointmentBookingException(
+                    "MSG-42".equals(exception.code()) ? "APPOINTMENT_NOT_CHANGEABLE" : exception.code(), exception);
+        }
+        return ResponseEntity.noContent().build();
+    }
+
+    /** {@code method} COUNTER (with {@code refundDate}) or BANK_TRANSFER (bank fields and {@code otpCode}). */
+    public record PatientRefundRequest(String method, java.time.LocalDate refundDate, String bankBin,
+            String accountNumber, String accountName, String otpCode, String reason) { }
+    public record RefundOtpResponse(String maskedEmail) { }
+    public record RefundReceiptRequest(Boolean received) { }
 
     private AppointmentBookingException invalid() {
         return new AppointmentBookingException("VALIDATION_FAILED");

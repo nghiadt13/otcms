@@ -7,6 +7,7 @@ import fu.fa26.sep490.g58.otcms_be.appointment.service.AppointmentMutationImpact
 import fu.fa26.sep490.g58.otcms_be.appointment.service.AppointmentSearchFilter;
 import fu.fa26.sep490.g58.otcms_be.appointment.service.GetAdminAppointmentsService;
 import fu.fa26.sep490.g58.otcms_be.billing.service.AppointmentInvoicePaidStatusQueryService;
+import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
 import fu.fa26.sep490.g58.otcms_be.common.web.CorrelationIdFilter;
 import fu.fa26.sep490.g58.otcms_be.config.AppointmentBookingProperties;
 import jakarta.servlet.http.HttpServletRequest;
@@ -17,6 +18,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -127,13 +129,15 @@ public class AdminAppointmentQueryController {
 
     @PostMapping("/api/v1/admin/appointments/{appointmentId}/unavailability-refund")
     public ResponseEntity<Void> scheduleUnavailabilityRefund(
+            @AuthenticationPrincipal AuthenticatedAccount actor,
             @PathVariable UUID appointmentId,
             @RequestBody UnavailabilityRefundRequest body) {
         if (body == null || body.refundAppointmentTime() == null) {
             throw invalid();
         }
         try {
-            impactService.scheduleRefundForUnavailability(appointmentId, body.refundAppointmentTime(), body.reason());
+            impactService.scheduleRefundForUnavailability(appointmentId, body.refundAppointmentTime(), body.reason(),
+                    actor == null ? null : actor.accountId());
         } catch (IllegalArgumentException | IllegalStateException exception) {
             throw invalid();
         }

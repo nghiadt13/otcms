@@ -547,7 +547,6 @@ export function IntakeScreen() {
     <>
       <PageHeader
         title="Tiếp nhận bệnh nhân"
-        description="Luồng gộp FIFO tại quầy cho bệnh nhân chưa thanh toán phí khám và thu tiền mặt chỉ định cận lâm sàng."
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <RefreshButton onClick={() => void reload()} />

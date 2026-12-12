@@ -101,6 +101,11 @@ public class AppointmentJpaEntity {
     public int getBufferMinutes() { return bufferMinutes; }
     public Instant getOccupiedUntil() { return occupiedUntil; }
     public UUID getVisitId() { return visitId; }
+    /** Back to booked after the linked waiting visit was closed (the patient left the queue before being examined). */
+    public void releaseCheckIn() {
+        this.status = "CONFIRMED";
+        this.visitId = null;
+    }
     public UUID getSourceVisitId() { return sourceVisitId; }
     public Instant getPaymentDeadline() { return paymentDeadline; }
     public UUID getUnavailabilityRequestId() { return unavailabilityRequestId; }

@@ -16,7 +16,7 @@ export function ActivityLogManagement() {
     <>
       <PageHeader
         title="Nhật ký hoạt động"
-        description="Theo dõi ai đã làm gì, lúc nào, trên bản ghi nào. Chỉ đọc."
+        description="Theo dõi ai đã làm gì, lúc nào, trên bản ghi nào. Chỉ đọc — bấm vào một dòng để xem chi tiết."
       />
       <ActivityLogFilterBar
         draft={list.draft}

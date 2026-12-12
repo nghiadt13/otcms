@@ -41,8 +41,14 @@ describe("findActiveBreadcrumb", () => {
 });
 
 describe("doctorNavItems", () => {
-  it("mỗi mục có ít nhất một phần để hiển thị", () => {
-    expect(doctorNavItems.every((item) => item.parts.length > 0)).toBe(true);
+  it("mỗi mục có ít nhất một phần để hiển thị, trừ màn đã có giao diện riêng", () => {
+    // Lịch sử khám bệnh dùng DoctorVisitHistoryScreen nên không cần phần mô tả của trang giữ chỗ.
+    const hasOwnScreen = new Set(["/doctor/visit-history"]);
+    expect(
+      doctorNavItems
+        .filter((item) => !hasOwnScreen.has(item.href))
+        .every((item) => item.parts.length > 0),
+    ).toBe(true);
   });
 
   it("không có href trùng", () => {

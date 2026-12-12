@@ -285,6 +285,16 @@ export function cancelCounterQrAttempt(
   );
 }
 
+/** Lễ tân hủy link PayOS trực tuyến đang chờ của bệnh nhân để thu tại quầy (BE hỏi PayOS trước khi hủy). */
+export function cancelOnlineAttemptForCounter(
+  attemptId: string,
+): Promise<PayOsPaymentAttempt> {
+  return apiRequest<PayOsPaymentAttempt>(
+    `/api/v1/payment-attempts/${encodeURIComponent(attemptId)}/online-cancellation`,
+    { method: "POST" },
+  );
+}
+
 export function reconcilePayOsAttempt(
   attemptId: string,
   signal?: AbortSignal,

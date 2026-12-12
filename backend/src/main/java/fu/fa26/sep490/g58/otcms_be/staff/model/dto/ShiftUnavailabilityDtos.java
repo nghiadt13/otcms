@@ -25,7 +25,8 @@ public final class ShiftUnavailabilityDtos {
 
     public record ShiftImpact(String id, Instant startsAt, Instant endsAt, String roomName) { }
 
-    public record AppointmentImpact(String appointmentId, String status, Instant startsAt, Instant occupiedUntil) { }
+    public record AppointmentImpact(String appointmentId, String status, Instant startsAt, Instant occupiedUntil,
+            String patientName, String serviceName) { }
 
     public record ImpactResponse(RequestItem request, List<ShiftImpact> shifts,
             List<AppointmentImpact> appointments, long activeCareCount, boolean canApprove) { }

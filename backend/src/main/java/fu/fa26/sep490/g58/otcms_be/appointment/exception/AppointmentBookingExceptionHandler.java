@@ -42,7 +42,10 @@ public class AppointmentBookingExceptionHandler {
             case "ARRIVAL_PROOF_INVALID", "ARRIVAL_PROOF_EXPIRED" -> HttpStatus.UNPROCESSABLE_ENTITY;
             case "FOLLOW_UP_NOT_ALLOWED" -> HttpStatus.UNPROCESSABLE_ENTITY;
             case "SLOT_UNAVAILABLE" -> HttpStatus.CONFLICT;
-            case "DEPENDENCY_UNAVAILABLE", "ARRIVAL_PROOF_UNAVAILABLE" -> HttpStatus.SERVICE_UNAVAILABLE;
+            case "DEPENDENCY_UNAVAILABLE", "ARRIVAL_PROOF_UNAVAILABLE", "EMAIL_DELIVERY_UNAVAILABLE" ->
+                    HttpStatus.SERVICE_UNAVAILABLE;
+            case "REFUND_OTP_INVALID" -> HttpStatus.UNPROCESSABLE_ENTITY;
+            case "RATE_LIMIT_EXCEEDED" -> HttpStatus.TOO_MANY_REQUESTS;
             default -> HttpStatus.BAD_REQUEST;
         };
         if ("ARRIVAL_PROOF_EXPIRED".equals(exception.code())) {

@@ -191,10 +191,13 @@ public class StaffUnavailabilityServiceImpl implements StaffUnavailabilityServic
                             request.endsAt()).stream()
                     .map(interval -> new ShiftUnavailabilityDtos.AppointmentImpact(
                             interval.appointmentId().toString(), interval.status(),
-                            interval.startsAt(), interval.occupiedUntil())).toList();
+                            interval.startsAt(), interval.occupiedUntil(),
+                            interval.patientName(), interval.serviceName())).toList();
             activeCareCount = visits.countActiveCareOverlapping(profile.id(), request.startsAt(), request.endsAt());
         }
-        boolean canApprove = activeCareCount == 0;
+        boolean hasCheckedIn = impactedAppointments.stream()
+                .anyMatch(appointment -> "CHECKED_IN".equals(appointment.status()));
+        boolean canApprove = activeCareCount == 0 && !hasCheckedIn;
         String role = profile == null ? null : profile.isDoctor() ? "DOCTOR" : activeRole(profile);
         return new ShiftUnavailabilityDtos.ImpactResponse(item(request,
                 profile == null ? "Nhân viên không còn hoạt động" : profile.displayName(), role),
