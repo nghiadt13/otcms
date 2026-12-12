@@ -29,6 +29,12 @@ public interface PaymentService {
     PaymentAttemptResponse reconcile(UUID attemptId, AuthenticatedAccount actor);
     PaymentAttemptResponse cancelCounterQr(UUID attemptId, AuthenticatedAccount actor);
     /**
+     * RECEPTIONIST, or the PATIENT who owns the invoice. Releases the pending PayOS checkout (so the fee can be
+     * collected at the counter, or after the patient cancelled on PayOS): cancelled at PayOS when unpaid, recorded
+     * as paid when PayOS says it was paid. Not ONLINE is MSG-49.
+     */
+    PaymentAttemptResponse cancelOnlineAttemptForCounter(UUID attemptId, AuthenticatedAccount actor);
+    /**
      * Cancels any active pending clinical-visit QR attempt before queueing for cash at reception.
      * Returns {@code true} if the attempt was actually paid at PayOS during cancellation/reconciliation.
      */

@@ -78,6 +78,23 @@ export function appointmentSentenceTime(startAt: string): string {
 export const refundNotice = (examFee: ExamFee): string =>
   `Phí khám ${formatCurrencyVnd(examFee.amount)} đã thanh toán trực tuyến sẽ không được hoàn lại.`;
 
+/**
+ * Lịch đã hủy mà phí khám phải hoàn (phòng khám hủy, hoặc bệnh nhân chọn hoàn khi bác sĩ báo nghỉ):
+ * nói rõ trạng thái tiền để bệnh nhân không phải đoán. Lịch còn hiệu lực hoặc phí không hoàn thì null.
+ */
+export const cancelledRefundNotice = (
+  status: PatientAppointment["status"],
+  examFee: ExamFee,
+): string | null => {
+  if (status !== "CANCELLED") return null;
+  const amount = formatCurrencyVnd(examFee.amount);
+  if (examFee.status === "REFUND_PENDING")
+    return `Lịch hẹn đã bị hủy và phí khám ${amount} đã thanh toán đang chờ hoàn lại. Phòng khám sẽ liên hệ với bạn về thời gian nhận tiền tại quầy lễ tân; bạn cũng có thể liên hệ lễ tân để được hỗ trợ.`;
+  if (examFee.status === "REFUNDED")
+    return `Lịch hẹn đã bị hủy và phí khám ${amount} đã được hoàn lại cho bạn.`;
+  return null;
+};
+
 /** Đường tới tiến độ lượt khám (phase 05) khi lịch đã có lượt khám. */
 export const visitHrefOf = (visitId: string | null): string | null =>
   visitId ? PATIENT_ROUTES.visitDetail(visitId) : null;

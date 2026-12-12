@@ -8,12 +8,21 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatCurrencyVnd } from "@/lib/format/formatCurrencyVnd";
 import { PATIENT_ROUTES } from "@/lib/routes/patientRoutes";
 import {
+  cancelOnlineAttemptForCounter,
   getPayOsAttempt,
   reconcilePayOsAttempt,
   type PayOsPaymentAttempt,
 } from "../../api/payOsPaymentApi";
 
 const POLL_INTERVAL_MS = 5_000;
+
+// Bệnh nhân bấm hủy trên PayOS: BE hỏi PayOS rồi hủy link (đã trả thì ghi nhận đã thu) để lễ tân không bị
+// chặn bởi giao dịch treo. Các trường hợp còn lại chỉ đối soát trạng thái.
+function settlePending(attemptId: string, cancelled: boolean) {
+  return cancelled
+    ? cancelOnlineAttemptForCounter(attemptId)
+    : reconcilePayOsAttempt(attemptId);
+}
 
 export function PayOsAttemptResultView({
   attemptId,
@@ -32,7 +41,7 @@ export function PayOsAttemptResultView({
     try {
       const next =
         cancelled || attemptStatus === "PENDING"
-          ? await reconcilePayOsAttempt(attemptId)
+          ? await settlePending(attemptId, cancelled)
           : await getPayOsAttempt(attemptId);
       setAttempt(next);
       setError(false);
@@ -51,7 +60,7 @@ export function PayOsAttemptResultView({
       try {
         let next = await getPayOsAttempt(attemptId);
         if (next.status === "PENDING")
-          next = await reconcilePayOsAttempt(attemptId);
+          next = await settlePending(attemptId, cancelled);
         if (stopped) return;
         setAttempt(next);
         setError(false);

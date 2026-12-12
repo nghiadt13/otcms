@@ -167,11 +167,16 @@ export function formatAppMessage(
 }
 
 const DETAILED_BACKEND_MESSAGE_CODES = new Set<string>([
+  "MSG-12",
+  "MSG-16",
   "MSG-29",
   "MSG-33",
   "MSG-34",
   "MSG-35",
   "MSG-36",
+  "MSG-40",
+  "MSG-41",
+  "MSG-42",
 ]);
 
 /** Chuỗi hiển thị cho một lỗi bất kỳ: ưu tiên message tiếng Việt cụ thể từ BE cho nhóm lỗi lịch/ca, còn lại → bảng MSG hoặc MSG-04. */

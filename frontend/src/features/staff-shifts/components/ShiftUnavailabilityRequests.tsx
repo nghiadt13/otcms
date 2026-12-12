@@ -15,7 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { apiRequest } from "@/lib/api/client";
-import { ApiError } from "@/lib/api/apiError";
+import { messageFromError } from "@/lib/messages/appMessages";
 
 type RequestItem = {
   id: string;
@@ -49,11 +49,7 @@ function clinicInstant(value: string) {
 }
 
 function errorText(error: unknown) {
-  if (error instanceof ApiError && error.status === 409)
-    return "Yêu cầu trùng với một khoảng báo nghỉ/báo bận khác hoặc vừa được cập nhật. Tải lại danh sách để kiểm tra.";
-  if (error instanceof ApiError && error.status === 400)
-    return "Khoảng thời gian hoặc lý do chưa hợp lệ. Hãy kiểm tra lại thông tin.";
-  return "Không thể hoàn tất yêu cầu. Vui lòng thử lại.";
+  return messageFromError(error);
 }
 
 export function ShiftUnavailabilityRequests() {

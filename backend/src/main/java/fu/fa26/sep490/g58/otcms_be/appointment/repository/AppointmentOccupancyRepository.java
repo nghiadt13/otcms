@@ -31,7 +31,10 @@ public interface AppointmentOccupancyRepository extends JpaRepository<Appointmen
     List<Object[]> findProtectedBookingIntervals(@Param("doctorId") UUID doctorId, @Param("now") Instant now);
 
     @Query(value = """
-            select a.id, a.start_time, a.occupied_until, a.status from appointments a
+            select a.id, a.start_time, a.occupied_until, a.status, pp.full_name, cs.name
+            from appointments a
+            left join patient_profiles pp on pp.id = a.patient_profile_id
+            left join clinic_services cs on cs.id = a.service_id
             where a.doctor_profile_id = :doctorId and a.start_time < :toExclusive
               and a.occupied_until > :fromInclusive
               and (a.status in ('CONFIRMED', 'CHECKED_IN')

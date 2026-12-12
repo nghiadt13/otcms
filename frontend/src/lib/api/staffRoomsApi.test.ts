@@ -28,6 +28,7 @@ it("maps the role-scoped room list", async () => {
       description: "",
       capabilities: [],
       supportedServiceCount: 2,
+      responsibleStaff: [],
       active: true,
     },
   ]);

@@ -43,7 +43,10 @@ import { PatientAppointmentFacts } from "./PatientAppointmentFacts";
 import { PatientCancelDialog } from "./PatientCancelDialog";
 import { PatientExamQueueStatus } from "./PatientExamQueueStatus";
 import { PatientLoadError } from "./PatientLoadError";
-import { appointmentDetailTitle } from "./patientAppointmentPresentation";
+import {
+  appointmentDetailTitle,
+  cancelledRefundNotice,
+} from "./patientAppointmentPresentation";
 
 // Chi tiết một lịch hẹn (UC23, UC24). Lịch không có hoặc ngoài phạm vi (404/403 MSG-29) đi tới
 // trang không tìm thấy của khu, không lộ lý do. Mọi nút theo `allowedActions` của BE.
@@ -96,6 +99,10 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
   const paidNote = canCancel
     ? "Nếu hủy lịch, phí khám đã thanh toán sẽ không được hoàn lại. Cần đổi giờ hoặc hỗ trợ hoàn tiền, vui lòng liên hệ quầy lễ tân."
     : "Đã quá hạn tự hủy lịch (ít nhất 2 giờ trước giờ hẹn). Lịch hẹn đã thanh toán không thể tự hủy trực tuyến; nếu cần đổi giờ hoặc hỗ trợ đặc biệt, vui lòng liên hệ quầy lễ tân.";
+  // Vừa chọn hoàn tiền trong phiên này thì đã có thông báo riêng (refundNoticeText), không nhắc lại.
+  const refundStatusText = refundNoticeText
+    ? null
+    : cancelledRefundNotice(appointment.status, appointment.examFee);
 
   return (
     <DetailFrame
@@ -171,6 +178,9 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
         appointment={appointment}
         hideReceptionQueueNumber={appointment.status === "BOOKED"}
       />
+      {refundStatusText ? (
+        <AppointmentNotice>{refundStatusText}</AppointmentNotice>
+      ) : null}
       {queue.entry ? <PatientExamQueueStatus entry={queue.entry} /> : null}
       {queue.error ? (
         <p className="text-base text-destructive" role="alert">

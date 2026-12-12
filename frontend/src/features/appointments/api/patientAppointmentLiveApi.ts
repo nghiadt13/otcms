@@ -9,7 +9,6 @@ import type { AppointmentStatus } from "@/lib/domain/clinicVisit";
 import type { RescheduleSlot } from "../components/RescheduleAppointmentDialog";
 import { vnIsoOf } from "../schema/bookingTime";
 import { isPatientCancellable } from "../schema/patientCancelWindow";
-import { effectiveAppointmentStatus } from "@/lib/domain/effectiveAppointmentStatus";
 import type {
   PatientAppointment,
   PatientAppointmentAction,
@@ -123,17 +122,9 @@ function toPatientAppointment(
   const remainingReschedules =
     dto.remainingReschedules ??
     Math.max(0, maxPatientReschedules - patientRescheduleCount);
-  // Lịch đã bắt đầu mà chưa thanh toán được đóng như lịch đã hủy. Nếu đã trả,
-  // giữ trạng thái để nhân viên xử lý nhưng không cho người bệnh thao tác tiếp.
-  const status =
-    effectiveAppointmentStatus(
-      dto.status,
-      dto.startTime,
-      dto.examFeePaid,
-      now,
-    ) === "CANCELLED"
-      ? "CANCELLED"
-      : backendStatus;
+  // Trạng thái lấy nguyên từ backend (job phía server đóng lịch quá giờ). Lịch đã tới giờ thì
+  // không còn thao tác nào cho bệnh nhân (allowedActionsOf), kể cả khi backend chưa kịp đóng.
+  const status = backendStatus;
   return {
     id: dto.id,
     startAt: vnIsoOf(new Date(dto.startTime)),

@@ -92,7 +92,11 @@ public class GetAppointmentChangeAvailabilityServiceImpl implements GetAppointme
         }
         requireReschedulable(appointment, actor);
         Instant now = Instant.now(clock);
-        if (actor == AppointmentAvailabilityQuery.Audience.PUBLIC) {
+        // Same exemption as RescheduleAppointmentServiceImpl: a patient whose doctor became unavailable may move
+        // the appointment without the paid / reschedule-count / deadline rules, so the slots must be offered too.
+        boolean impactedByUnavailability = actor == AppointmentAvailabilityQuery.Audience.PUBLIC
+                && appointments.hasUnavailabilityImpact(appointmentId);
+        if (actor == AppointmentAvailabilityQuery.Audience.PUBLIC && !impactedByUnavailability) {
             boolean paid = Boolean.TRUE.equals(
                     invoicePaidStatus.paidStatus(List.of(appointmentId)).get(appointmentId));
             if (!paid) {

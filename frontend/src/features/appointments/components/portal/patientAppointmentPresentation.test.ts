@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { formatCurrencyVnd } from "@/lib/format/formatCurrencyVnd";
 import {
+  cancelledRefundNotice,
   appointmentDetailTitle,
   appointmentSentenceTime,
   appointmentWhenLabel,
@@ -48,5 +49,20 @@ describe("patientAppointmentPresentation", () => {
   it("đường tới lượt khám chỉ có khi lịch có lượt khám", () => {
     expect(visitHrefOf(null)).toBeNull();
     expect(visitHrefOf("vis-an-today")).toBe("/portal/visits/vis-an-today");
+  });
+
+  it("cancelledRefundNotice: lịch đã hủy có phí chờ hoàn hoặc đã hoàn thì nói rõ, trường hợp khác thì không", () => {
+    const fee = (status: "PAID" | "REFUND_PENDING" | "REFUNDED") => ({
+      amount: 3000,
+      status,
+    });
+    expect(cancelledRefundNotice("CANCELLED", fee("REFUND_PENDING"))).toContain(
+      `phí khám ${formatCurrencyVnd(3000)} đã thanh toán đang chờ hoàn lại`,
+    );
+    expect(cancelledRefundNotice("CANCELLED", fee("REFUNDED"))).toContain(
+      "đã được hoàn lại cho bạn",
+    );
+    expect(cancelledRefundNotice("CANCELLED", fee("PAID"))).toBeNull();
+    expect(cancelledRefundNotice("BOOKED", fee("REFUND_PENDING"))).toBeNull();
   });
 });

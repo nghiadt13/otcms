@@ -152,7 +152,7 @@ describe("PatientAppointmentDetail: lịch đã thanh toán (Lan)", () => {
     expect(screen.getByText(money(200000))).toBeInTheDocument();
     expect(screen.getByText("Đã thanh toán")).toBeInTheDocument();
     expect(
-      screen.queryByRole("link", { name: "Thanh toán trực tuyến" }),
+      screen.queryByRole("button", { name: "Thanh toán trực tuyến" }),
     ).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Hủy lịch hẹn" }),
@@ -186,14 +186,34 @@ describe("PatientAppointmentDetail: lịch đã thanh toán (Lan)", () => {
 });
 
 describe("PatientAppointmentDetail: lịch chưa thanh toán (An)", () => {
-  it("có nút thanh toán dẫn tới trang thanh toán của lịch; hộp thoại hủy không nói về hoàn tiền", async () => {
+  it("nút thanh toán mở điều khoản; phải đồng ý mới sang trang thanh toán của lịch", async () => {
     const user = userEvent.setup();
     render(<PatientAppointmentDetail id="apt-1001" />);
 
-    expect(
-      await screen.findByRole("link", { name: "Thanh toán trực tuyến" }),
-    ).toHaveAttribute("href", "/portal/payments/appointment/apt-1001");
-    await user.click(screen.getByRole("button", { name: "Hủy lịch hẹn" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Thanh toán trực tuyến" }),
+    );
+    const terms = screen.getByRole("dialog");
+    expect(terms).toHaveTextContent(
+      "Phí khám đã thanh toán không được hoàn lại khi bạn tự hủy lịch hẹn",
+    );
+    const proceed = within(terms).getByRole("button", {
+      name: "Đồng ý và thanh toán",
+    });
+    expect(proceed).toBeDisabled();
+    await user.click(within(terms).getByRole("checkbox"));
+    await user.click(proceed);
+    expect(nav.push).toHaveBeenCalledWith(
+      "/portal/payments/appointment/apt-1001",
+    );
+  });
+
+  it("hộp thoại hủy lịch chưa thanh toán không nói về hoàn tiền", async () => {
+    const user = userEvent.setup();
+    render(<PatientAppointmentDetail id="apt-1001" />);
+    await user.click(
+      await screen.findByRole("button", { name: "Hủy lịch hẹn" }),
+    );
     expect(dialog()).not.toHaveTextContent("không được hoàn lại");
   });
 

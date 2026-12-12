@@ -8,6 +8,7 @@ import fu.fa26.sep490.g58.otcms_be.billing.service.BillingRefundService;
 import fu.fa26.sep490.g58.otcms_be.notification.model.NotificationMessages;
 import fu.fa26.sep490.g58.otcms_be.notification.service.NotificationPublisher;
 import fu.fa26.sep490.g58.otcms_be.patient.service.AuthorizePatientProfileService;
+import fu.fa26.sep490.g58.otcms_be.visit.service.VisitMutationImpactService;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.DayOfWeek;
@@ -32,23 +33,32 @@ public class AppointmentMutationImpactServiceImpl implements AppointmentMutation
     private final NotificationPublisher notifications;
     private final BillingRefundService billingRefund;
     private final AuthorizePatientProfileService patientAuthorization;
+    private final VisitMutationImpactService visitImpact;
     private final Clock clock;
 
     public AppointmentMutationImpactServiceImpl(AppointmentOccupancyRepository occupancy,
             AppointmentJpaRepository appointmentRepository, NotificationPublisher notifications,
             BillingRefundService billingRefund, Clock clock) {
-        this(occupancy, appointmentRepository, notifications, billingRefund, null, clock);
+        this(occupancy, appointmentRepository, notifications, billingRefund, null, null, clock);
+    }
+
+    public AppointmentMutationImpactServiceImpl(AppointmentOccupancyRepository occupancy,
+            AppointmentJpaRepository appointmentRepository, NotificationPublisher notifications,
+            BillingRefundService billingRefund, AuthorizePatientProfileService patientAuthorization, Clock clock) {
+        this(occupancy, appointmentRepository, notifications, billingRefund, patientAuthorization, null, clock);
     }
 
     @Autowired
     public AppointmentMutationImpactServiceImpl(AppointmentOccupancyRepository occupancy,
             AppointmentJpaRepository appointmentRepository, NotificationPublisher notifications,
-            BillingRefundService billingRefund, AuthorizePatientProfileService patientAuthorization, Clock clock) {
+            BillingRefundService billingRefund, AuthorizePatientProfileService patientAuthorization,
+            VisitMutationImpactService visitImpact, Clock clock) {
         this.occupancy = occupancy;
         this.appointmentRepository = appointmentRepository;
         this.notifications = notifications;
         this.billingRefund = billingRefund;
         this.patientAuthorization = patientAuthorization;
+        this.visitImpact = visitImpact;
         this.clock = clock;
     }
 
@@ -75,7 +85,8 @@ public class AppointmentMutationImpactServiceImpl implements AppointmentMutation
         }
         return occupancy.findProtectedBookingIntervalsOverlapping(doctorId, fromInclusive, toExclusive, clock.instant())
                 .stream().map(row -> new OccupiedBookingInterval(UUID.fromString(row[0].toString()), toInstant(row[1]),
-                        toInstant(row[2]), (String) row[3])).toList();
+                        toInstant(row[2]), (String) row[3], row.length > 4 ? (String) row[4] : null,
+                        row.length > 5 ? (String) row[5] : null)).toList();
     }
 
     @Override
@@ -98,14 +109,19 @@ public class AppointmentMutationImpactServiceImpl implements AppointmentMutation
             return;
         }
         List<AppointmentJpaEntity> impacted = appointmentRepository.findAllById(appointmentIds);
+        List<AppointmentJpaEntity> toMark = new java.util.ArrayList<>();
         for (AppointmentJpaEntity appointment : impacted) {
+            if ("CHECKED_IN".equals(appointment.getStatus())) {
+                continue;
+            }
             appointment.setUnavailabilityRequestId(unavailabilityRequestId);
             notifications.publishToPatient(
                     appointment.getPatientProfileId(),
                     NotificationMessages.appointmentDoctorUnavailable(
                             appointment.getId(), appointment.getStartTime(), doctorName));
+            toMark.add(appointment);
         }
-        appointmentRepository.saveAll(impacted);
+        appointmentRepository.saveAll(toMark);
     }
 
     @Override
@@ -137,6 +153,31 @@ public class AppointmentMutationImpactServiceImpl implements AppointmentMutation
         notifications.publishToPatient(
                 appointment.getPatientProfileId(),
                 NotificationMessages.appointmentRefundScheduled(appointmentId, refundAppointmentTime));
+    }
+
+    @Override
+    @Transactional
+    public void cancelAndRefundCheckedInForUnavailability(UUID appointmentId, String reason) {
+        if (appointmentId == null) {
+            throw new IllegalArgumentException("Appointment ID is required");
+        }
+        AppointmentJpaEntity appointment = appointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy lịch hẹn"));
+        if (!"CHECKED_IN".equals(appointment.getStatus())) {
+            throw new IllegalStateException("Chỉ có thể hủy và hoàn tiền cho lịch hẹn đang ở trạng thái Đã tiếp nhận");
+        }
+        if (appointment.getVisitId() != null && visitImpact != null) {
+            visitImpact.cancelWaitingVisitForAppointmentCancellation(appointment.getVisitId(), clock.instant());
+        }
+        appointment.setStatus("CANCELLED");
+        appointment.setUnavailabilityRequestId(null);
+        appointment.setRefundEligible(false);
+        appointmentRepository.save(appointment);
+
+        String refundReason = (reason == null || reason.isBlank())
+                ? "Bác sĩ báo bận và không có bác sĩ thay thế"
+                : reason.trim();
+        billingRefund.refundAppointmentFee(appointmentId, refundReason, appointment.getStartTime());
     }
 
     @Override

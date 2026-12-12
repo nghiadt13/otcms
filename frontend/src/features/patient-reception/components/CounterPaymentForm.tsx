@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   cancelCounterQrAttempt,
+  cancelOnlineAttemptForCounter,
   createCounterQrAttempt,
   createClinicalVisitCounterQrAttempt,
   getActiveInvoicePaymentAttempt,
@@ -124,7 +125,7 @@ export function CounterPaymentForm({
         }
         if (activeAttempt?.channel === "COUNTER_QR") {
           setSelected(
-            (latestInvoice?.items ?? lineItems)
+            (latestInvoice?.items ?? invoice.items)
               .filter((item) => item.status === "PAYMENT_PENDING")
               .map((item) => item.id),
           );
@@ -141,10 +142,13 @@ export function CounterPaymentForm({
       active = false;
       controller.abort();
     };
+    // Không đưa lineItems vào đây: effect tự setLineItems bằng mảng mới sau mỗi lần tải, nên sẽ chạy
+    // lại không dừng và gọi API dồn dập tới khi bị giới hạn 429. Chỉ chạy lại khi trạng thái tổng đổi
+    // hoặc người dùng bấm "Làm mới trạng thái".
   }, [
     hasPaymentPending,
     invoice.id,
-    lineItems,
+    invoice.items,
     localBlockedReason,
     payable.length,
     pendingCheckTick,
@@ -254,6 +258,45 @@ export function CounterPaymentForm({
       setLocalBlockedReason(null);
       renewQrKeyOnOpen.current = true;
       setQrAttempt(null);
+    } catch (cause) {
+      setError(messageFromError(cause));
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+
+  // Bệnh nhân đang đứng ở quầy nhưng link PayOS trực tuyến của họ còn giữ khoản phí: hủy link (BE hỏi PayOS
+  // trước). Nếu PayOS báo đã trả thì coi như đã thu; nếu đã đóng thì trả khoản về Chưa thanh toán để thu tại quầy.
+  async function releaseOnlineAttempt() {
+    if (!onlineAttempt || busy.current) return;
+    busy.current = true;
+    setPending(true);
+    setError("");
+    try {
+      const latest = await cancelOnlineAttemptForCounter(onlineAttempt.id);
+      if (latest.status === "CONFIRMED") {
+        await onPaid(latest.id);
+        return;
+      }
+      if (!["FAILED", "CANCELLED", "EXPIRED"].includes(latest.status)) {
+        setError(
+          "Chưa xác nhận được giao dịch trực tuyến đã đóng. Vui lòng thử lại sau ít phút.",
+        );
+        return;
+      }
+      const released = lineItems
+        .filter((item) => item.status === "PAYMENT_PENDING")
+        .map((item) => item.id);
+      setLineItems((current) =>
+        current.map((item) =>
+          released.includes(item.id) ? { ...item, status: "PENDING" } : item,
+        ),
+      );
+      setSelected(released);
+      setOnlineAttempt(null);
+      setMethod(allowedMethods[0] ?? "CASH");
+      setReceived(false);
     } catch (cause) {
       setError(messageFromError(cause));
     } finally {
@@ -448,15 +491,36 @@ export function CounterPaymentForm({
                     ? "Khoản này đang có giao dịch thanh toán trực tuyến qua PayOS chờ xác nhận."
                     : "Khoản này đang ở trạng thái chờ xác nhận thanh toán nên chưa thể tích chọn thu tiền mặt."}
                 </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={checkingPending}
-                  onClick={() => setPendingCheckTick((value) => value + 1)}
-                >
-                  Làm mới trạng thái
-                </Button>
+                {onlineAttempt?.channel === "ONLINE" ? (
+                  <p className="text-muted-foreground">
+                    Nếu bệnh nhân muốn trả tại quầy, hãy hủy giao dịch trực
+                    tuyến. Hệ thống kiểm tra với PayOS trước: nếu bệnh nhân đã
+                    trả thì ghi nhận đã thu, không hủy.
+                  </p>
+                ) : null}
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={checkingPending || pending}
+                    onClick={() => setPendingCheckTick((value) => value + 1)}
+                  >
+                    Làm mới trạng thái
+                  </Button>
+                  {onlineAttempt?.channel === "ONLINE" ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={pending}
+                      onClick={() => void releaseOnlineAttempt()}
+                    >
+                      {pending
+                        ? "Đang hủy giao dịch..."
+                        : "Hủy giao dịch trực tuyến để thu tại quầy"}
+                    </Button>
+                  ) : null}
+                </div>
               </>
             )}
           </div>

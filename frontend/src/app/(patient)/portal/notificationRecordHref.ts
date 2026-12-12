@@ -22,7 +22,8 @@ export function resolvePatientRecordHref(
     case "REVIEW":
       return PATIENT_ROUTES.reviews;
     case "PAYMENT":
-      return PATIENT_ROUTES.paymentDetail(record.id);
+      // relatedId của thông báo thanh toán là mã hóa đơn, không phải mã phiếu thu nên về danh sách thanh toán.
+      return PATIENT_ROUTES.paymentHistory;
     default:
       return null;
   }

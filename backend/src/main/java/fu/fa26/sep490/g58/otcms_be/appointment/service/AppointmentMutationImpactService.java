@@ -15,6 +15,7 @@ public interface AppointmentMutationImpactService {
     boolean hasUpcomingLiveBookings(UUID patientProfileId);
     void markImpactedByUnavailability(List<UUID> appointmentIds, UUID unavailabilityRequestId, String doctorName);
     void scheduleRefundForUnavailability(UUID appointmentId, Instant refundAppointmentTime, String reason);
+    void cancelAndRefundCheckedInForUnavailability(UUID appointmentId, String reason);
     void enableRefundForUnavailability(UUID appointmentId);
     void requestRefundByPatient(UUID appointmentId, UUID actorAccountId, LocalDate refundDate, String reason);
     Set<UUID> findUnavailabilityImpactedIds(List<UUID> appointmentIds);
@@ -25,21 +26,32 @@ public interface AppointmentMutationImpactService {
         private final Instant startsAt;
         private final Instant occupiedUntil;
         private final String status;
+        private final String patientName;
+        private final String serviceName;
 
         public OccupiedBookingInterval(Instant startsAt, Instant occupiedUntil) {
-            this(null, startsAt, occupiedUntil, null);
+            this(null, startsAt, occupiedUntil, null, null, null);
         }
 
         public OccupiedBookingInterval(UUID appointmentId, Instant startsAt, Instant occupiedUntil, String status) {
+            this(appointmentId, startsAt, occupiedUntil, status, null, null);
+        }
+
+        public OccupiedBookingInterval(UUID appointmentId, Instant startsAt, Instant occupiedUntil, String status,
+                String patientName, String serviceName) {
             this.appointmentId = appointmentId;
             this.startsAt = startsAt;
             this.occupiedUntil = occupiedUntil;
             this.status = status;
+            this.patientName = patientName;
+            this.serviceName = serviceName;
         }
 
         public UUID appointmentId() { return appointmentId; }
         public Instant startsAt() { return startsAt; }
         public Instant occupiedUntil() { return occupiedUntil; }
         public String status() { return status; }
+        public String patientName() { return patientName; }
+        public String serviceName() { return serviceName; }
     }
 }
