@@ -578,8 +578,15 @@ describe("CheckInDialog (tiếp nhận tại quầy)", () => {
       if (path.startsWith("/api/v1/staff/appointments/availability?"))
         return {
           slots: [
-            { ...walkInAvailabilitySlot(), startTime: "2099-01-01T10:30:00+07:00", shiftId: "shift-2" },
-            { ...walkInAvailabilitySlot(), startTime: "2099-01-01T10:00:00+07:00" },
+            {
+              ...walkInAvailabilitySlot(),
+              startTime: "2099-01-01T10:30:00+07:00",
+              shiftId: "shift-2",
+            },
+            {
+              ...walkInAvailabilitySlot(),
+              startTime: "2099-01-01T10:00:00+07:00",
+            },
           ],
         };
       return base(path, init);
