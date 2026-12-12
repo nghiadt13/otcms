@@ -8,21 +8,23 @@ import {
   Stethoscope,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useDoctorDemoMode } from "../hooks/useDoctorData";
 import { ClosingScreen } from "./ClosingScreen";
 import { ExaminationScreen } from "./ExaminationScreen";
 import { ParaclinicalResultsSummary } from "./ParaclinicalResultsSummary";
 import { ParaclinicalScreen } from "./ParaclinicalScreen";
+import { ResultSheetPanel } from "./ResultSheetPanel";
 import { TreatmentScreen } from "./TreatmentScreen";
 import { useVisitWorkspace } from "./VisitWorkspaceProvider";
 import { VisitWorkflowScroll } from "./VisitWorkflowScroll";
 
 const SECTIONS = [
-  { id: "examination", label: "1. Khám lâm sàng", icon: Stethoscope },
-  { id: "paraclinical", label: "2. Cận lâm sàng", icon: ClipboardPlus },
-  { id: "treatment", label: "3. Điều trị & Đơn thuốc", icon: FileText },
+  { id: "examination", label: "Khám bệnh", icon: Stethoscope },
+  { id: "paraclinical", label: "Cận lâm sàng", icon: ClipboardPlus },
+  { id: "treatment", label: "Điều trị và đơn thuốc", icon: FileText },
   {
     id: "closing",
-    label: "4. Điều kiện hoàn tất",
+    label: "Hoàn tất lượt khám",
     icon: CheckCircle2,
   },
 ] as const;
@@ -47,7 +49,8 @@ function getServerHash() {
  * - Cột phải dính (1/3): Tóm tắt kết quả cận lâm sàng + Checklist điều kiện hoàn tất & nút kết thúc lượt.
  */
 export function DoctorClinicalCockpit() {
-  const { visitId, ordersRevision } = useVisitWorkspace();
+  const { visitId, context, ordersRevision } = useVisitWorkspace();
+  const demo = useDoctorDemoMode();
   const hash = useSyncExternalStore(
     subscribeToHash,
     getLocationHash,
@@ -56,13 +59,16 @@ export function DoctorClinicalCockpit() {
   const activeId =
     SECTIONS.find(({ id }) => hash === `#${id}`)?.id ?? "examination";
 
+  if (!demo && context?.status === "COMPLETED")
+    return <ResultSheetPanel visitId={visitId} />;
+
   return (
-    <div className="space-y-6">
+    <div className="@container min-w-0 space-y-4">
       <VisitWorkflowScroll />
 
       <nav
         aria-label="Điều hướng nhanh phần khám"
-        className="sticky top-0 z-20 -mx-4 flex flex-wrap items-center gap-1.5 border-b bg-background/95 px-4 py-2.5 backdrop-blur md:-mx-6 md:px-6"
+        className="sticky top-0 z-20 grid grid-cols-2 gap-1.5 rounded-xl border bg-card p-2 @2xl:flex @2xl:flex-wrap"
       >
         {SECTIONS.map((section) => {
           const Icon = section.icon;
@@ -73,21 +79,21 @@ export function DoctorClinicalCockpit() {
               href={`#${section.id}`}
               aria-current={isActive ? "location" : undefined}
               className={cn(
-                "inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors motion-reduce:transition-none",
+                "inline-flex min-h-10 min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none @2xl:px-3",
                 isActive
-                  ? "bg-secondary text-primary"
+                  ? "bg-primary/10 text-primary"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
-              <Icon className="size-3.5" aria-hidden="true" />
+              <Icon className="size-4 shrink-0" aria-hidden="true" />
               {section.label}
             </a>
           );
         })}
       </nav>
 
-      <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-        <div className="min-w-0 space-y-8 lg:col-span-8">
+      <div className="grid gap-4 @4xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)] @4xl:items-start">
+        <div className="min-w-0 space-y-4">
           <ExaminationScreen embedded />
           <ParaclinicalScreen embedded />
           <TreatmentScreen />
@@ -95,7 +101,7 @@ export function DoctorClinicalCockpit() {
 
         <aside
           aria-label="Tổng hợp kết quả và điều kiện hoàn tất"
-          className="space-y-4 lg:sticky lg:top-16 lg:col-span-4"
+          className="min-w-0 space-y-4 @4xl:sticky @4xl:top-20"
         >
           <ParaclinicalResultsSummary
             visitId={visitId}

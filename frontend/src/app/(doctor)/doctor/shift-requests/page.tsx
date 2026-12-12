@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { ShiftUnavailabilityRequests } from "@/features/staff-shifts/components/ShiftUnavailabilityRequests";
 
-export const metadata = { title: "Báo nghỉ / báo bận | OTCMS" };
+const title = "Báo nghỉ";
+
+export const metadata: Metadata = { title: `${title} | OTCMS` };
 
 export default function DoctorShiftRequestsPage() {
-  return <ShiftUnavailabilityRequests />;
+  return <ShiftUnavailabilityRequests title={title} variant="doctor" />;
 }

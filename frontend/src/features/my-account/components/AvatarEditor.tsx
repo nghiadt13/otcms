@@ -25,6 +25,7 @@ type AvatarEditorProps = {
   large?: boolean;
   /** Cấp tiêu đề "Ảnh đại diện"; dùng `h3` khi khối nằm dưới một `h2` của màn. */
   headingLevel?: "h2" | "h3";
+  inline?: boolean;
 };
 
 /** Chọn, xem trước, lưu và gỡ ảnh đại diện (UC04). Gỡ ảnh đổi lại được nên không hỏi xác nhận. */
@@ -32,6 +33,7 @@ export function AvatarEditor({
   account,
   large = false,
   headingLevel: Heading = "h2",
+  inline = false,
 }: AvatarEditorProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -110,7 +112,11 @@ export function AvatarEditor({
 
   const shownUrl = previewUrl ?? account.avatarUrl;
   const busy = pending !== null;
-  const buttonClass = large ? "h-12 px-5 text-base" : undefined;
+  const buttonClass = large
+    ? "h-12 px-5 text-base"
+    : inline
+      ? "h-10"
+      : undefined;
 
   return (
     <section aria-labelledby="avatar-heading" className="grid gap-3">
@@ -120,7 +126,13 @@ export function AvatarEditor({
       >
         Ảnh đại diện
       </Heading>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+      <div
+        className={
+          inline
+            ? "flex min-w-0 items-center gap-3"
+            : "flex flex-col gap-4 sm:flex-row sm:items-center"
+        }
+      >
         <Avatar className={large ? "size-20" : "size-16"}>
           {shownUrl ? (
             <AvatarImage
@@ -133,7 +145,7 @@ export function AvatarEditor({
           </AvatarFallback>
         </Avatar>
         {/* Nút và dòng gợi ý xếp thành một cột cạnh ảnh: hai nút cùng kiểu, cùng cỡ, đứng sát nhau. */}
-        <div className="grid gap-2">
+        <div className={cn("grid gap-2", inline && "min-w-0")}>
           <input
             ref={inputRef}
             type="file"

@@ -3,9 +3,11 @@
 import { ArrowRight, CircleCheck, CircleDashed, CircleDot } from "lucide-react";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
+import { DetailList } from "@/components/admin/DetailList";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatDateTime } from "@/lib/format/formatDate";
 import { doctorVisitHref } from "@/lib/routes/doctorRoutes";
 import { cn } from "@/lib/utils";
 import {
@@ -22,7 +24,8 @@ import {
   type StepSummary,
 } from "../schema/visitProgress";
 import { doctorErrorMessage } from "../schema/doctorErrors";
-import { OrderStatusBadge } from "./doctorStatus";
+import type { VisitContext } from "../types/doctorExam";
+import { OrderStatusBadge, TodayStatusBadge } from "./doctorStatus";
 import { useVisitWorkspace } from "./VisitWorkspaceProvider";
 
 const STATE_ICON = {
@@ -119,7 +122,78 @@ function stepOf<T>(
 }
 
 export function VisitOverview() {
-  const { visitId } = useVisitWorkspace();
+  const { visitId, context } = useVisitWorkspace();
+  return context?.status === "COMPLETED" ? (
+    <CompletedVisitOverview visitId={visitId} context={context} />
+  ) : (
+    <VisitProgressOverview visitId={visitId} />
+  );
+}
+
+function CompletedVisitOverview({
+  visitId,
+  context,
+}: {
+  visitId: string;
+  context: VisitContext;
+}) {
+  return (
+    <>
+      <PageHeader
+        title="Tổng quan lượt khám"
+        description="Thông tin của lượt khám đã hoàn tất."
+      />
+      <section
+        aria-labelledby="completed-visit-title"
+        className="space-y-4 rounded-xl border bg-card p-4 sm:p-5"
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <h2
+            id="completed-visit-title"
+            className="flex items-center gap-2 text-lg font-semibold"
+          >
+            <CircleCheck aria-hidden className="size-5 shrink-0 text-primary" />
+            Tóm tắt lượt khám
+          </h2>
+          <TodayStatusBadge status="COMPLETED" />
+        </div>
+        <DetailList
+          items={[
+            { label: "Bệnh nhân", value: context.patientName },
+            { label: "Dịch vụ", value: context.serviceName },
+            {
+              label: "Hình thức tiếp nhận",
+              value: context.source
+                ? context.source === "BOOKED"
+                  ? "Đặt hẹn"
+                  : "Vãng lai"
+                : null,
+            },
+            {
+              label: "Thời gian lượt khám",
+              value: context.scheduledAt ? (
+                <time dateTime={context.scheduledAt} className="tabular-nums">
+                  {formatDateTime(context.scheduledAt)}
+                </time>
+              ) : null,
+            },
+          ]}
+        />
+        <div className="border-t pt-4">
+          <Link
+            href={doctorVisitHref(visitId, "examination")}
+            className={buttonVariants({ className: "h-10" })}
+          >
+            Xem phiếu kết quả
+            <ArrowRight aria-hidden />
+          </Link>
+        </div>
+      </section>
+    </>
+  );
+}
+
+function VisitProgressOverview({ visitId }: { visitId: string }) {
   const examination = useExamination(visitId);
   const orders = useOrders(visitId);
   const advice = useAdvice(visitId);

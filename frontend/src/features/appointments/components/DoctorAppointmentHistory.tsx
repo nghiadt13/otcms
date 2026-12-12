@@ -1,5 +1,13 @@
 "use client";
 
+import {
+  CalendarDays,
+  ChevronRight,
+  ClipboardList,
+  RotateCcw,
+  SlidersHorizontal,
+  Stethoscope,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { StatusBadge, type StatusTone } from "@/components/admin/StatusBadge";
@@ -14,7 +22,7 @@ import { apiRequest } from "@/lib/api/client";
 import {
   addDays,
   formatDate,
-  formatDateTime,
+  formatTime,
   todayIsoDate,
 } from "@/lib/format/formatDate";
 import { messageFromError } from "@/lib/messages/appMessages";
@@ -123,79 +131,117 @@ export function DoctorAppointmentHistory() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="@container space-y-4">
       <PageHeader
         title="Lịch sử lịch hẹn"
         description="Tra cứu lịch đã đặt, xem trạng thái và mở thông tin chi tiết từng lịch."
       />
 
       <section
-        aria-label="Bộ lọc lịch hẹn"
-        className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4"
+        aria-labelledby="doctor-appointment-filters"
+        className="space-y-4 rounded-xl border bg-card p-4"
       >
-        <label className="grid min-w-44 gap-2 text-sm font-medium">
-          <span>Từ ngày</span>
-          <Input
-            type="date"
-            value={from}
-            onChange={(event) => {
-              setFrom(event.target.value);
-              setPage(0);
-            }}
-          />
-        </label>
-        <label className="grid min-w-44 gap-2 text-sm font-medium">
-          <span>Đến ngày</span>
-          <Input
-            type="date"
-            value={to}
-            onChange={(event) => {
-              setTo(event.target.value);
-              setPage(0);
-            }}
-          />
-        </label>
-        <label className="grid min-w-48 gap-2 text-sm font-medium">
-          <span>Trạng thái lịch hẹn</span>
-          <NativeSelect
-            aria-label="Lọc theo trạng thái lịch hẹn"
-            className="w-full"
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value);
-              setPage(0);
-            }}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2
+            id="doctor-appointment-filters"
+            className="flex items-center gap-2 text-base font-semibold"
           >
-            <NativeSelectOption value="">Tất cả trạng thái</NativeSelectOption>
-            {STATUS_OPTIONS.map(([value, label]) => (
-              <NativeSelectOption key={value} value={value}>
-                {label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </label>
-        <label className="grid min-w-36 gap-2 text-sm font-medium">
-          <span>Số lịch mỗi trang</span>
-          <NativeSelect
-            aria-label="Số lịch hẹn mỗi trang"
-            className="w-full"
-            value={String(size)}
-            onChange={(event) => {
-              setSize(Number(event.target.value));
-              setPage(0);
-            }}
+            <SlidersHorizontal aria-hidden className="size-4 text-primary" />
+            Bộ lọc
+          </h2>
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-10 text-primary"
+            onClick={clearFilters}
           >
-            {[10, 20, 50].map((count) => (
-              <NativeSelectOption key={count} value={String(count)}>
-                {count} lịch
+            <RotateCcw aria-hidden />
+            Đặt lại bộ lọc
+          </Button>
+        </div>
+
+        <div className="grid gap-3 @min-[20rem]:grid-cols-2 @3xl:grid-cols-4">
+          <label className="grid min-w-0 grid-cols-1 gap-2 text-sm font-medium">
+            <span>Từ ngày</span>
+            <Input
+              className="h-10"
+              type="date"
+              value={from}
+              onChange={(event) => {
+                setFrom(event.target.value);
+                setPage(0);
+              }}
+            />
+          </label>
+          <label className="grid min-w-0 grid-cols-1 gap-2 text-sm font-medium">
+            <span>Đến ngày</span>
+            <Input
+              className="h-10"
+              type="date"
+              value={to}
+              onChange={(event) => {
+                setTo(event.target.value);
+                setPage(0);
+              }}
+            />
+          </label>
+          <label className="grid min-w-0 gap-2 text-sm font-medium @min-[20rem]:col-span-2 @md:col-span-1">
+            <span>Trạng thái lịch hẹn</span>
+            <NativeSelect
+              aria-label="Lọc theo trạng thái lịch hẹn"
+              className="w-full [&>select]:h-10"
+              value={status}
+              onChange={(event) => {
+                setStatus(event.target.value);
+                setPage(0);
+              }}
+            >
+              <NativeSelectOption value="">
+                Tất cả trạng thái
               </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </label>
-        <Button type="button" variant="outline" onClick={clearFilters}>
-          Đặt lại bộ lọc
-        </Button>
+              {STATUS_OPTIONS.map(([value, label]) => (
+                <NativeSelectOption key={value} value={value}>
+                  {label}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </label>
+          <label className="grid min-w-0 gap-2 text-sm font-medium @min-[20rem]:col-span-2 @md:col-span-1">
+            <span>Số lịch mỗi trang</span>
+            <NativeSelect
+              aria-label="Số lịch hẹn mỗi trang"
+              className="w-full [&>select]:h-10"
+              value={String(size)}
+              onChange={(event) => {
+                setSize(Number(event.target.value));
+                setPage(0);
+              }}
+            >
+              {[10, 20, 50].map((count) => (
+                <NativeSelectOption key={count} value={String(count)}>
+                  {count} lịch
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </label>
+        </div>
       </section>
+
+      {result ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+          <p aria-live="polite" className="text-muted-foreground">
+            <strong className="font-semibold text-foreground">
+              {result.totalElements ? `${firstResult}–${lastResult} / ` : ""}
+              {result.totalElements}
+            </strong>{" "}
+            lịch hẹn
+          </p>
+          <p className="flex items-center gap-2 text-muted-foreground">
+            <CalendarDays aria-hidden className="size-4 text-primary" />
+            {formatDate(from)} đến {formatDate(to)}
+          </p>
+        </div>
+      ) : null}
 
       {invalidRange ? (
         <p
@@ -221,18 +267,26 @@ export function DoctorAppointmentHistory() {
       ) : loading ? (
         <ul
           aria-label="Đang tải lịch hẹn"
-          className="divide-y rounded-lg border bg-card"
+          aria-busy="true"
+          className="space-y-3"
         >
           {[0, 1, 2].map((item) => (
             <li
               key={item}
-              className="flex flex-wrap items-center justify-between gap-4 p-4"
+              className="grid gap-3 rounded-xl border bg-card p-3 @2xl:grid-cols-[minmax(0,1fr)_auto] @2xl:items-center"
             >
-              <div className="grid flex-1 gap-2">
-                <Skeleton className="h-5 w-52" />
-                <Skeleton className="h-4 w-80 max-w-full" />
+              <div className="flex items-start gap-3">
+                <Skeleton className="h-20 w-20 shrink-0" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <Skeleton className="h-5 w-40 max-w-full" />
+                  <Skeleton className="h-4 w-52 max-w-full" />
+                  <Skeleton className="h-4 w-32 max-w-full" />
+                </div>
               </div>
-              <Skeleton className="h-10 w-24" />
+              <div className="flex items-center justify-between gap-3 border-t pt-3 @2xl:border-0 @2xl:pt-0">
+                <Skeleton className="h-5 w-24" />
+                <Skeleton className="h-10 w-28" />
+              </div>
             </li>
           ))}
         </ul>
@@ -247,57 +301,89 @@ export function DoctorAppointmentHistory() {
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <p aria-live="polite" className="text-muted-foreground">
-              {result.totalElements} lịch hẹn · Hiển thị {firstResult}–
-              {lastResult}
-            </p>
-            <p className="text-muted-foreground">
-              {from ? formatDate(`${from}T00:00:00+07:00`) : ""}
-              {from && to ? " đến " : ""}
-              {to ? formatDate(`${to}T00:00:00+07:00`) : ""}
-            </p>
-          </div>
-          <ul className="divide-y rounded-lg border bg-card">
+          <ul className="space-y-3">
             {result.items.map((appointment) => {
               const appointmentStatus = STATUS_VIEW[appointment.status] ?? {
                 label: "Chưa xác định",
                 tone: "neutral" as const,
               };
+              const date = formatDate(appointment.startTime);
+              const [day, month, year] = date.split("/");
+              const time = formatTime(appointment.startTime);
               return (
-                <li
-                  className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
-                  key={appointment.id}
-                >
-                  <div className="grid gap-2 sm:grid-cols-[12rem_minmax(0,1fr)] sm:items-start sm:gap-4">
-                    <time
-                      className="font-semibold tabular-nums"
-                      dateTime={appointment.startTime}
-                    >
-                      {formatDateTime(appointment.startTime)}
-                    </time>
-                    <div className="min-w-0 space-y-1">
-                      <p className="font-medium">
-                        {appointment.patientName ?? "Chưa có tên bệnh nhân"}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {appointment.serviceName ?? "Chưa xác định dịch vụ"}
-                        {` · ${doctorName(appointment.doctorDisplayName)}`}
-                      </p>
+                <li key={appointment.id}>
+                  <article className="grid gap-3 rounded-xl border bg-card p-3 @2xl:grid-cols-[minmax(0,1fr)_auto] @2xl:items-center @2xl:gap-4 @2xl:px-4">
+                    <div className="flex min-w-0 items-start gap-3 @2xl:gap-4">
+                      <time
+                        className="flex w-20 shrink-0 flex-col items-center rounded-lg bg-primary/5 px-1 py-2 text-center tabular-nums"
+                        dateTime={appointment.startTime}
+                      >
+                        <span className="sr-only">{`${date} ${time}`}</span>
+                        <span
+                          aria-hidden
+                          className="text-2xl leading-none font-semibold text-primary"
+                        >
+                          {day}
+                        </span>
+                        {month && year ? (
+                          <span
+                            aria-hidden
+                            className="mt-1 text-xs text-muted-foreground"
+                          >
+                            {month}/{year}
+                          </span>
+                        ) : null}
+                        <span
+                          aria-hidden
+                          className="mt-1 border-t border-primary/15 px-1 pt-1 text-sm font-semibold text-primary"
+                        >
+                          {time}
+                        </span>
+                      </time>
+                      <div className="min-w-0 space-y-1 wrap-anywhere">
+                        <h2 className="text-base font-semibold">
+                          {appointment.patientName ?? "Chưa có tên bệnh nhân"}
+                        </h2>
+                        {appointment.patientCode ? (
+                          <p className="text-xs text-muted-foreground">
+                            Mã bệnh nhân: {appointment.patientCode}
+                          </p>
+                        ) : null}
+                        <p className="flex items-start gap-2 text-sm">
+                          <ClipboardList
+                            aria-hidden
+                            className="mt-0.5 size-4 shrink-0 text-primary"
+                          />
+                          <span>
+                            {appointment.serviceName ?? "Chưa xác định dịch vụ"}
+                          </span>
+                        </p>
+                        <p className="flex items-start gap-2 text-sm text-muted-foreground">
+                          <Stethoscope
+                            aria-hidden
+                            className="mt-0.5 size-4 shrink-0 text-primary"
+                          />
+                          <span>
+                            {doctorName(appointment.doctorDisplayName)}
+                          </span>
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
-                    <StatusBadge tone={appointmentStatus.tone}>
-                      {appointmentStatus.label}
-                    </StatusBadge>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setSelectedId(appointment.id)}
-                    >
-                      Xem chi tiết
-                    </Button>
-                  </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 @2xl:justify-end @2xl:gap-3 @2xl:border-0 @2xl:pt-0">
+                      <StatusBadge tone={appointmentStatus.tone}>
+                        {appointmentStatus.label}
+                      </StatusBadge>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-10 text-primary"
+                        onClick={() => setSelectedId(appointment.id)}
+                      >
+                        Xem chi tiết
+                        <ChevronRight aria-hidden />
+                      </Button>
+                    </div>
+                  </article>
                 </li>
               );
             })}

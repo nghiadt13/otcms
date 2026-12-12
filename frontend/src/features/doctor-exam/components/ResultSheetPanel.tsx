@@ -1,11 +1,13 @@
 "use client";
 
+import { CalendarClock, FilePenLine, FileText } from "lucide-react";
 import { useState } from "react";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fetchBlob } from "@/lib/api/client";
 import { formatDateTime } from "@/lib/format/formatDate";
+import { cn } from "@/lib/utils";
 import { regenerateResultSheet } from "../api/doctorExamLiveResultSheets";
 import { useAsyncAction } from "../hooks/useAsyncAction";
 import { useResultSheets } from "../hooks/useDoctorData";
@@ -18,6 +20,7 @@ export function ResultSheetPanel({ visitId }: { visitId: string }) {
   const { pending, run } = useAsyncAction();
   const [opening, setOpening] = useState(false);
   const [amending, setAmending] = useState(false);
+  const currentSheet = sheets.data?.find((sheet) => sheet.status === "CURRENT");
 
   async function openPdf(documentId: string) {
     const viewer = window.open("about:blank", "_blank");
@@ -53,9 +56,13 @@ export function ResultSheetPanel({ visitId }: { visitId: string }) {
   return (
     <section
       aria-labelledby="sheet-title"
-      className="space-y-3 rounded-lg border bg-card p-5"
+      className="@container min-w-0 space-y-4 rounded-xl border bg-card p-4"
     >
-      <h2 id="sheet-title" className="text-lg font-semibold">
+      <h2
+        id="sheet-title"
+        className="flex items-center gap-2 text-lg font-semibold"
+      >
+        <FileText aria-hidden className="size-5 shrink-0 text-primary" />
         Phiếu kết quả khám
       </h2>
       {sheets.loading ? (
@@ -81,54 +88,74 @@ export function ResultSheetPanel({ visitId }: { visitId: string }) {
           </Button>
         </div>
       ) : (
-        <ul className="divide-y">
+        <ul className="space-y-3">
           {sheets.data.map((sheet) => (
             <li
               key={sheet.documentId ?? sheet.version}
-              className="flex flex-wrap items-center justify-between gap-3 py-2.5"
+              className={cn(
+                "grid min-w-0 gap-3 rounded-lg border p-3 @2xl:grid-cols-[minmax(0,1fr)_auto] @2xl:items-center",
+                sheet.status === "CURRENT" && "border-primary/25 bg-primary/5",
+              )}
             >
-              <div>
-                <p className="text-sm font-medium">Phiên bản {sheet.version}</p>
+              <div className="min-w-0 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-semibold tabular-nums">
+                    Phiên bản {sheet.version}
+                  </p>
+                  <StatusBadge
+                    tone={sheet.status === "CURRENT" ? "success" : "neutral"}
+                  >
+                    {sheet.status === "CURRENT" ? "Hiện hành" : "Đã thay thế"}
+                  </StatusBadge>
+                </div>
                 {sheet.issuedAt ? (
-                  <p className="text-xs text-muted-foreground">
-                    {formatDateTime(sheet.issuedAt)}
+                  <p className="flex items-start gap-2 text-sm text-muted-foreground">
+                    <CalendarClock
+                      aria-hidden
+                      className="mt-0.5 size-4 shrink-0 text-primary"
+                    />
+                    <span>
+                      Phát hành{" "}
+                      <time
+                        dateTime={sheet.issuedAt}
+                        className="font-medium text-foreground tabular-nums"
+                      >
+                        {formatDateTime(sheet.issuedAt)}
+                      </time>
+                    </span>
                   </p>
                 ) : null}
               </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <StatusBadge
-                  tone={sheet.status === "CURRENT" ? "success" : "neutral"}
-                >
-                  {sheet.status === "CURRENT" ? "Hiện hành" : "Đã thay thế"}
-                </StatusBadge>
-                {sheet.status === "CURRENT" &&
-                sheet.documentId &&
-                sheet.issuedAt ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={opening}
-                    onClick={() => void openPdf(sheet.documentId!)}
-                  >
-                    {opening ? "Đang mở..." : "Xem phiếu kết quả"}
-                  </Button>
-                ) : null}
-              </div>
+              {sheet.status === "CURRENT" ? (
+                <div className="flex flex-wrap items-center gap-2 border-t border-primary/15 pt-3 @2xl:justify-end @2xl:border-0 @2xl:pt-0">
+                  {sheet.documentId && sheet.issuedAt ? (
+                    <Button
+                      type="button"
+                      className="h-10"
+                      disabled={opening}
+                      onClick={() => void openPdf(sheet.documentId!)}
+                    >
+                      <FileText aria-hidden />
+                      {opening ? "Đang mở..." : "Xem phiếu kết quả"}
+                    </Button>
+                  ) : null}
+                  {sheet === currentSheet ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-10 text-primary"
+                      onClick={() => setAmending(true)}
+                    >
+                      <FilePenLine aria-hidden />
+                      Sửa kết quả
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
             </li>
           ))}
         </ul>
       )}
-      {sheets.data?.some((sheet) => sheet.status === "CURRENT") ? (
-        <div className="border-t pt-3">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setAmending(true)}
-          >
-            Sửa kết quả
-          </Button>
-        </div>
-      ) : null}
       <AmendResultDialog
         visitId={visitId}
         open={amending}
