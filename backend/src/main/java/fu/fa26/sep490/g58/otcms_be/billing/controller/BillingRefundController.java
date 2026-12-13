@@ -2,6 +2,7 @@ package fu.fa26.sep490.g58.otcms_be.billing.controller;
 
 import fu.fa26.sep490.g58.otcms_be.billing.model.RefundBanks;
 import fu.fa26.sep490.g58.otcms_be.billing.model.dto.request.RefundConfirmationRequest;
+import fu.fa26.sep490.g58.otcms_be.billing.model.dto.request.RefundDisputeResolutionRequest;
 import fu.fa26.sep490.g58.otcms_be.billing.model.dto.request.RefundRejectionRequest;
 import fu.fa26.sep490.g58.otcms_be.billing.service.BillingReadService.ResultPage;
 import fu.fa26.sep490.g58.otcms_be.billing.service.BillingRefundService;
@@ -74,6 +75,15 @@ public class BillingRefundController {
             @Valid @RequestBody(required = false) RefundConfirmationRequest request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(refunds.handOverCounterRefund(itemId, request == null ? null : request.note(), actor));
+    }
+
+    /** The admin answers a patient's "refund not received" report: money checked as sent, or sent again. */
+    @PostMapping("/invoice-items/{itemId}/refund-dispute-resolution")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_OWNER')")
+    public ResponseEntity<Refund> resolveDispute(@AuthenticationPrincipal AuthenticatedAccount actor,
+            @PathVariable UUID itemId, @Valid @RequestBody RefundDisputeResolutionRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(refunds.resolveRefundReceiptDispute(itemId, request.resolution(), request.note(), actor));
     }
 
     @PostMapping("/invoice-items/{itemId}/refund-confirmation")

@@ -222,6 +222,70 @@ class BillingRefundServiceImplTest {
     }
 
     @Test
+    void adminRetransfersAfterANotReceivedReportAndThePatientIsAskedToConfirmAgain() {
+        stubDisputedBankRefund();
+        var admin = staff(AccountRole.ADMIN);
+
+        service.resolveRefundReceiptDispute(itemId, "RETRANSFERRED", " GD 123 ", admin);
+
+        verify(item).resolveRefundDispute("RETRANSFERRED", NOW, admin.accountId(), "GD 123");
+        verify(audit).record(argThat(entry -> "REFUND_DISPUTE_RESOLVED".equals(entry.action())
+                && admin.accountId().equals(entry.actorAccountId())));
+        verify(notifications).publishToPatient(eq(patientId), argThat(message ->
+                "REFUND_RETRANSFERRED".equals(message.type()) && !message.content().contains("0123456789")));
+    }
+
+    @Test
+    void adminVerifiesTheMoneyWasSentAndThePatientGetsTheResult() {
+        stubDisputedBankRefund();
+
+        service.resolveRefundReceiptDispute(itemId, "VERIFIED_SENT", "Sao kê đã ghi có", staff(AccountRole.OWNER));
+
+        verify(item).resolveRefundDispute(eq("VERIFIED_SENT"), eq(NOW), any(), eq("Sao kê đã ghi có"));
+        verify(notifications).publishToPatient(eq(patientId), argThat(message ->
+                "REFUND_DISPUTE_VERIFIED".equals(message.type()) && message.content().contains("Sao kê đã ghi có")));
+    }
+
+    @Test
+    void aReportCanOnlyBeAnsweredByAnApproverWithANoteWhileItIsOpen() {
+        stubDisputedBankRefund();
+        assertEquals("ACCESS_DENIED", assertThrows(BillingException.class, () -> service.resolveRefundReceiptDispute(
+                itemId, "VERIFIED_SENT", "ok", staff(AccountRole.RECEPTIONIST))).code());
+        assertEquals("MSG-39", assertThrows(BillingException.class, () -> service.resolveRefundReceiptDispute(
+                itemId, "VERIFIED_SENT", " ", staff(AccountRole.ADMIN))).code());
+        assertEquals("MSG-54", assertThrows(BillingException.class, () -> service.resolveRefundReceiptDispute(
+                itemId, "IGNORED", "ok", staff(AccountRole.ADMIN))).code());
+        when(item.hasOpenRefundDispute()).thenReturn(false);
+        assertEquals("MSG-42", assertThrows(BillingException.class, () -> service.resolveRefundReceiptDispute(
+                itemId, "VERIFIED_SENT", "ok", staff(AccountRole.ADMIN))).code());
+        verify(item, never()).resolveRefundDispute(any(), any(), any(), any());
+        verifyNoInteractions(audit);
+    }
+
+    @Test
+    void aCounterRefundCannotBeRetransferred() {
+        stubDisputedBankRefund();
+        when(item.getRefundMethod()).thenReturn("COUNTER");
+        assertEquals("MSG-42", assertThrows(BillingException.class, () -> service.resolveRefundReceiptDispute(
+                itemId, "RETRANSFERRED", "ok", staff(AccountRole.ADMIN))).code());
+        verify(item, never()).resolveRefundDispute(any(), any(), any(), any());
+    }
+
+    private void stubDisputedBankRefund() {
+        stubLockedItem(InvoiceItemStatus.REFUNDED);
+        when(item.getRefundStatus()).thenReturn(InvoiceItemStatus.REFUNDED_VALUE);
+        when(item.getRefundMethod()).thenReturn("BANK_TRANSFER");
+        when(item.hasOpenRefundDispute()).thenReturn(true);
+        when(item.getRefundBankBin()).thenReturn("970436");
+        when(item.getRefundBankAccountNumber()).thenReturn("0123456789");
+        when(item.getUnitPriceSnapshot()).thenReturn(BigDecimal.TEN);
+        when(item.getQuantity()).thenReturn(1);
+        when(invoice.getInvoiceNumber()).thenReturn("INV-1");
+        when(invoice.getPatientProfileId()).thenReturn(patientId);
+        when(invoice.getAppointmentId()).thenReturn(UUID.randomUUID());
+    }
+
+    @Test
     void aReceiptCanOnlyBeGivenOnceTheChosenRefundIsPaid() {
         UUID appointmentId = UUID.randomUUID();
         stubLockedItem(InvoiceItemStatus.REFUND_PENDING);

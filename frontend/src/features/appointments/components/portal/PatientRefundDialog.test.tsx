@@ -144,9 +144,20 @@ describe("PatientRefundDialog", () => {
     ).toBeInTheDocument();
     expect(onSubmitted).not.toHaveBeenCalled();
 
-    // Sửa số tài khoản: mã cũ bỏ, phải bấm Xác minh lại.
-    await userEvent.type(screen.getByLabelText("Số tài khoản"), "1");
+    // Đã gửi OTP thì khóa chọn ảnh QR và 3 ô ngân hàng; bấm "Sửa thông tin tài khoản" mới mở khóa và hủy OTP cũ.
+    expect(screen.getByLabelText("Ngân hàng")).toBeDisabled();
+    expect(screen.getByLabelText("Số tài khoản")).toBeDisabled();
+    expect(screen.getByLabelText("Tên chủ tài khoản")).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Chọn ảnh QR từ thư viện" }),
+    ).toBeDisabled();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Sửa thông tin tài khoản" }),
+    );
     expect(screen.queryByLabelText("Mã xác minh")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Số tài khoản")).toBeEnabled();
+    await userEvent.type(screen.getByLabelText("Số tài khoản"), "1");
     await userEvent.click(screen.getByRole("button", { name: "Xác minh" }));
     await screen.findByLabelText("Mã xác minh");
 
@@ -184,6 +195,62 @@ describe("PatientRefundDialog", () => {
     expect(
       await screen.findByText(/yêu cầu mã quá nhiều lần/),
     ).toBeInTheDocument();
+  });
+
+  it("chuyển khoản: chọn ảnh QR hợp lệ tự điền ngân hàng và số tài khoản, vẫn giữ bước xác minh", async () => {
+    const { buildVietQrPayload } = await import("@/lib/payments/vietQrPayload");
+    const payload = buildVietQrPayload({
+      bankBin: "970436",
+      accountNumber: "0123456789",
+    });
+    vi.doMock("@zxing/browser", () => ({
+      BrowserQRCodeReader: class {
+        decodeFromImageUrl = vi
+          .fn()
+          .mockResolvedValue({ getText: () => payload });
+      },
+    }));
+    const createUrl = vi
+      .spyOn(URL, "createObjectURL")
+      .mockReturnValue("blob:qr-test");
+    const revokeUrl = vi
+      .spyOn(URL, "revokeObjectURL")
+      .mockImplementation(() => undefined);
+
+    try {
+      apiRequest.mockImplementation(async (path: string) => {
+        if (path === "/api/v1/refund-banks") return BANKS;
+        return undefined;
+      });
+      renderDialog();
+      await userEvent.click(
+        screen.getByRole("button", { name: /Nhận bằng chuyển khoản/ }),
+      );
+      await screen.findByRole("option", { name: /VCB/ });
+
+      const input = screen.getByLabelText("Chọn ảnh QR từ thư viện", {
+        selector: "input",
+      });
+      const file = new File(["qr"], "my-qr.png", { type: "image/png" });
+      await userEvent.upload(input, file);
+
+      expect(
+        await screen.findByText(/Đã điền ngân hàng và số tài khoản từ ảnh QR/),
+      ).toBeInTheDocument();
+      expect(
+        (screen.getByLabelText("Ngân hàng") as HTMLSelectElement).value,
+      ).toBe("970436");
+      expect(
+        (screen.getByLabelText("Số tài khoản") as HTMLInputElement).value,
+      ).toBe("0123456789");
+      expect(
+        screen.getByRole("button", { name: "Xác minh" }),
+      ).toBeInTheDocument();
+    } finally {
+      createUrl.mockRestore();
+      revokeUrl.mockRestore();
+      vi.doUnmock("@zxing/browser");
+    }
   });
 });
 

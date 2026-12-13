@@ -34,6 +34,9 @@ type Refund = {
   refundedAt: string | null;
   refundedByAccountId?: string | null;
   refundNote?: string | null;
+  /** Admin đã trả lời báo chưa nhận (null = chưa trả lời). */
+  disputeResolution?: "VERIFIED_SENT" | "RETRANSFERRED" | null;
+  disputeNote?: string | null;
 };
 
 type Role = "PATIENT" | "ADMIN" | "RECEPTIONIST";
@@ -116,6 +119,9 @@ class FakeBackend {
       bankAccountName: r.bankAccountName,
       receiptStatus: r.receiptStatus,
       receiptAt: r.receiptStatus ? "2099-01-06T03:00:00Z" : null,
+      disputeResolution: r.disputeResolution ?? null,
+      disputeResolvedAt: r.disputeResolution ? "2099-01-07T03:00:00Z" : null,
+      disputeNote: r.disputeNote ?? null,
     };
   }
 
@@ -289,6 +295,9 @@ async function openAs(
       if (!r || r.status !== "REFUNDED" || r.receiptStatus)
         return error(route, 409, "APPOINTMENT_NOT_CHANGEABLE");
       r.receiptStatus = received ? "RECEIVED" : "NOT_RECEIVED";
+      // Câu trả lời mới của bệnh nhân mở lại báo cáo, như BE thật.
+      r.disputeResolution = null;
+      r.disputeNote = null;
       if (!received)
         be.notifications.push({
           to: "ADMIN",
@@ -326,6 +335,43 @@ async function openAs(
         type: "REFUND_PAID_AT_COUNTER",
         text: "Đã hoàn tiền tại quầy, vui lòng xác nhận",
       });
+      return json(route, 200, be.refundItem());
+    }
+    if (path === `/api/v1/invoice-items/${ITEM_ID}/refund-dispute-resolution`) {
+      // BE thật: chỉ admin/owner, ghi chú bắt buộc, chỉ khi bệnh nhân đang báo chưa nhận và chưa ai trả lời.
+      const r = be.refund;
+      const body = request.postDataJSON() as {
+        resolution?: string;
+        note?: string;
+      };
+      if (role !== "ADMIN") return error(route, 403, "FORBIDDEN");
+      if (!body.note?.trim()) return error(route, 400, "MSG-39");
+      if (
+        !r ||
+        r.status !== "REFUNDED" ||
+        r.receiptStatus !== "NOT_RECEIVED" ||
+        r.disputeResolution
+      )
+        return error(route, 409, "MSG-42");
+      if (body.resolution === "RETRANSFERRED") {
+        if (r.method !== "BANK_TRANSFER") return error(route, 409, "MSG-42");
+        // Chuyển lại: xóa phản hồi để bệnh nhân xác nhận lại.
+        r.receiptStatus = null;
+        r.disputeResolution = "RETRANSFERRED";
+        be.notifications.push({
+          to: "PATIENT",
+          type: "REFUND_RETRANSFERRED",
+          text: "Đã chuyển lại tiền hoàn, vui lòng xác nhận",
+        });
+      } else if (body.resolution === "VERIFIED_SENT") {
+        r.disputeResolution = "VERIFIED_SENT";
+        be.notifications.push({
+          to: "PATIENT",
+          type: "REFUND_DISPUTE_VERIFIED",
+          text: "Đã kiểm tra tiền hoàn đã gửi",
+        });
+      } else return error(route, 400, "MSG-54");
+      r.disputeNote = body.note.trim();
       return json(route, 200, be.refundItem());
     }
     if (path === `/api/v1/invoice-items/${ITEM_ID}/refund-confirmation`) {
@@ -516,11 +562,52 @@ test.describe("Hoàn tiền khi bác sĩ báo nghỉ: hai cách nhận tiền", 
     await admin.getByRole("button", { name: "Đã hoàn tiền" }).click();
     await expect(refundRow(admin)).toContainText("Chưa nhận");
 
-    // 10. Lịch sử thanh toán → tab Hoàn tiền lưu khoản đã hoàn.
+    // 10. Báo chưa nhận đang chờ admin: bắt buộc ghi mã giao dịch rồi chuyển lại.
+    await expect(refundRow(admin)).toContainText("Chờ admin xử lý");
+    await refundRow(admin)
+      .getByRole("button", { name: "Đã chuyển lại" })
+      .click();
+    const retransfer = admin.getByRole("dialog");
+    const confirmRetransfer = retransfer.getByRole("button", {
+      name: "Đã chuyển lại",
+    });
+    await expect(confirmRetransfer).toBeDisabled();
+    await retransfer.getByLabel(/Mã giao dịch chuyển lại/).fill("GD998877");
+    await confirmRetransfer.click();
+    await expect(retransfer).toBeHidden();
+    expect(be.refund).toMatchObject({
+      status: "REFUNDED",
+      receiptStatus: null,
+      disputeResolution: "RETRANSFERRED",
+      disputeNote: "GD998877",
+    });
+    expect(be.notifications).toContainEqual(
+      expect.objectContaining({ to: "PATIENT", type: "REFUND_RETRANSFERRED" }),
+    );
+    await expect(refundRow(admin)).toContainText(
+      "Đã chuyển lại, chờ bệnh nhân xác nhận",
+    );
+    await expect(refundRow(admin)).toContainText("GD998877");
+    await expect(
+      refundRow(admin).getByRole("button", { name: "Đã chuyển lại" }),
+    ).toBeHidden();
+
+    // 11. Bệnh nhân được hỏi lại và lần này đã nhận được tiền.
+    await patient.reload();
+    await patient.getByRole("button", { name: "Đã nhận được tiền" }).click();
+    await expect(
+      patient.getByText(/Bạn đã xác nhận đã nhận được tiền/),
+    ).toBeVisible();
+    expect(be.refund).toMatchObject({
+      receiptStatus: "RECEIVED",
+      disputeResolution: null,
+    });
+
+    // 12. Lịch sử thanh toán → tab Hoàn tiền lưu khoản đã hoàn.
     await admin.goto("admin/payments");
     await admin.getByRole("tab", { name: "Hoàn tiền" }).click();
     await expect(refundRow(admin)).toContainText("Nhận bằng chuyển khoản");
-    await expect(refundRow(admin)).toContainText("Chưa nhận");
+    await expect(refundRow(admin)).toContainText("Đã nhận");
     await admin.getByLabel("Cách nhận tiền").selectOption("COUNTER");
     await expect(
       admin.getByText("Chưa có khoản nào được hoàn tiền."),

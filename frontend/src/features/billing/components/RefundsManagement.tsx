@@ -19,9 +19,11 @@ import {
 } from "@/components/ui/table";
 import {
   handOverCounterRefund,
+  hasOpenRefundDispute,
   refundMethodOf,
   rejectRefundRequest,
   requestRefundApproval,
+  resolveRefundDispute,
   type RefundItem,
   type RefundTab,
 } from "@/lib/api/refundsApi";
@@ -43,7 +45,13 @@ const TABS: { value: RefundTab; label: string }[] = [
   { value: "REFUNDED", label: "Đã hoàn tiền" },
 ];
 
-type Step = "confirm" | "request" | "reject" | "handover";
+type Step =
+  | "confirm"
+  | "request"
+  | "reject"
+  | "handover"
+  | "dispute-verified"
+  | "dispute-retransfer";
 
 /**
  * Màn Chờ hoàn tiền: khoản REFUND_PENDING do lịch bị hủy bởi phòng khám, chỉ định không thực hiện
@@ -246,10 +254,39 @@ export function RefundsManagement({
                             </>
                           )}
                         </div>
-                      ) : item.refundedAt ? (
-                        formatDateTime(item.refundedAt)
                       ) : (
-                        "—"
+                        <>
+                          {item.refundedAt
+                            ? formatDateTime(item.refundedAt)
+                            : "—"}
+                          {!isReception && hasOpenRefundDispute(item) ? (
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                  setTarget({ item, step: "dispute-verified" })
+                                }
+                              >
+                                Đã kiểm tra, tiền đã gửi
+                              </Button>
+                              {refundMethodOf(item) === "BANK_TRANSFER" ? (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() =>
+                                    setTarget({
+                                      item,
+                                      step: "dispute-retransfer",
+                                    })
+                                  }
+                                >
+                                  Đã chuyển lại
+                                </Button>
+                              ) : null}
+                            </div>
+                          ) : null}
+                        </>
                       )}
                     </TableCell>
                   </TableRow>
@@ -313,6 +350,47 @@ export function RefundsManagement({
           submitLabel="Đã đưa tiền"
           successText="Đã ghi nhận hoàn tiền tại quầy."
           submit={(note) => handOverCounterRefund(target.item.itemId, note)}
+          onClose={() => setTarget(null)}
+          onDone={() => {
+            setTarget(null);
+            refunds.reload();
+          }}
+        />
+      ) : null}
+      {target?.step === "dispute-verified" ||
+      target?.step === "dispute-retransfer" ? (
+        <RefundNoteDialog
+          title={
+            target.step === "dispute-retransfer"
+              ? "Xác nhận đã chuyển lại tiền?"
+              : "Xác nhận tiền hoàn đã được gửi?"
+          }
+          description={`${target.item.patientName} · ${target.item.description} · ${formatCurrencyVnd(target.item.amount)}. ${
+            target.step === "dispute-retransfer"
+              ? "Chuyển lại tới đúng tài khoản bệnh nhân đã xác minh; bệnh nhân sẽ được hỏi xác nhận đã nhận tiền lần nữa."
+              : "Bệnh nhân sẽ nhận thông báo kết quả kiểm tra và được hướng dẫn liên hệ lễ tân nếu vẫn chưa thấy tiền."
+          }`}
+          label={
+            target.step === "dispute-retransfer"
+              ? "Mã giao dịch chuyển lại (bắt buộc)"
+              : "Kết quả kiểm tra (bắt buộc), ví dụ: sao kê cho thấy đã ghi có ngày 12/12"
+          }
+          required
+          submitLabel={
+            target.step === "dispute-retransfer"
+              ? "Đã chuyển lại"
+              : "Xác nhận đã gửi"
+          }
+          successText="Đã ghi nhận kết quả xử lý."
+          submit={(note) =>
+            resolveRefundDispute(
+              target.item.itemId,
+              target.step === "dispute-retransfer"
+                ? "RETRANSFERRED"
+                : "VERIFIED_SENT",
+              note,
+            )
+          }
           onClose={() => setTarget(null)}
           onDone={() => {
             setTarget(null);

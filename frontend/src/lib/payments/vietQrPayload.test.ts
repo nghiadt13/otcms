@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildVietQrPayload,
   crc16Ccitt,
+  parseVietQrPayload,
   sanitizeTransferPurpose,
 } from "./vietQrPayload";
 
@@ -45,5 +46,29 @@ describe("vietQrPayload", () => {
     expect(() =>
       buildVietQrPayload({ bankBin: "970436", accountNumber: "12-3" }),
     ).toThrow();
+  });
+
+  it("giải mã VietQR hợp lệ lấy BIN và số tài khoản, bỏ qua tên NA", () => {
+    const payload = buildVietQrPayload({
+      bankBin: "970436",
+      accountNumber: "0123456789012",
+    });
+    expect(parseVietQrPayload(payload)).toEqual({
+      bankBin: "970436",
+      accountNumber: "0123456789012",
+    });
+  });
+
+  it("giải mã VietQR có tag 59 (tên chủ tài khoản) và từ chối CRC sai", () => {
+    const body =
+      "00020101021138530010A0000007270123000697043601090123456780208QRIBFTTA53037045802VN5912NGUYEN VAN A6304";
+    const valid = body + crc16Ccitt(body);
+    expect(parseVietQrPayload(valid)).toEqual({
+      bankBin: "970436",
+      accountNumber: "012345678",
+      accountName: "NGUYEN VAN A",
+    });
+    expect(parseVietQrPayload(valid.slice(0, -1) + "0")).toBeNull();
+    expect(parseVietQrPayload("not-a-vietqr")).toBeNull();
   });
 });

@@ -62,6 +62,14 @@ public class InvoiceItemJpaEntity {
     private String refundReceiptStatus;
     @Column(name = "refund_receipt_at")
     private Instant refundReceiptAt;
+    @Column(name = "refund_dispute_resolution", length = 16)
+    private String refundDisputeResolution;
+    @Column(name = "refund_dispute_resolved_at")
+    private Instant refundDisputeResolvedAt;
+    @Column(name = "refund_dispute_resolved_by_account_id")
+    private UUID refundDisputeResolvedByAccountId;
+    @Column(name = "refund_dispute_note", columnDefinition = "text")
+    private String refundDisputeNote;
     @Column(name = "description_snapshot", nullable = false, length = 255)
     private String descriptionSnapshot;
     @Column(nullable = false)
@@ -132,9 +140,28 @@ public class InvoiceItemJpaEntity {
         refundMethod = "BANK_TRANSFER"; refundBankBin = bankBin;
         refundBankAccountNumber = accountNumber; refundBankAccountName = accountName;
     }
-    /** The patient says whether the refund (counter payout or transfer) reached them. */
+    /** The patient says whether the refund (counter payout or transfer) reached them; a new answer reopens any dispute. */
     public void recordReceipt(boolean received, Instant now) {
         refundReceiptStatus = received ? "RECEIVED" : "NOT_RECEIVED"; refundReceiptAt = now;
+        refundDisputeResolution = null; refundDisputeResolvedAt = null;
+        refundDisputeResolvedByAccountId = null; refundDisputeNote = null;
+    }
+    public String getRefundDisputeResolution() { return refundDisputeResolution; }
+    public Instant getRefundDisputeResolvedAt() { return refundDisputeResolvedAt; }
+    public UUID getRefundDisputeResolvedByAccountId() { return refundDisputeResolvedByAccountId; }
+    public String getRefundDisputeNote() { return refundDisputeNote; }
+    /** The patient reported NOT_RECEIVED and no administrator has answered yet. */
+    public boolean hasOpenRefundDispute() {
+        return "NOT_RECEIVED".equals(refundReceiptStatus) && refundDisputeResolution == null;
+    }
+    /**
+     * The administrator checked the report: the money was sent (VERIFIED_SENT, the receipt stays NOT_RECEIVED) or was
+     * transferred again (RETRANSFERRED, the receipt is cleared so the patient confirms it anew).
+     */
+    public void resolveRefundDispute(String resolution, Instant now, UUID accountId, String note) {
+        refundDisputeResolution = resolution; refundDisputeResolvedAt = now;
+        refundDisputeResolvedByAccountId = accountId; refundDisputeNote = note;
+        if ("RETRANSFERRED".equals(resolution)) { refundReceiptStatus = null; refundReceiptAt = null; }
     }
     public int getLineNumber() { return lineNumber; }
     public UUID getServiceId() { return serviceId; }

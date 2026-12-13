@@ -7,12 +7,14 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import {
+  hasOpenRefundDispute,
   refundMethodOf,
+  type RefundDisputeResolution,
   type RefundItem,
   type RefundMethod,
   type RefundReceiptStatus,
 } from "@/lib/api/refundsApi";
-import { formatDate } from "@/lib/format/formatDate";
+import { formatDate, formatDateTime } from "@/lib/format/formatDate";
 
 // Cách nhận tiền hoàn (tại quầy / chuyển khoản) và phản hồi của bệnh nhân, dùng chung cho màn
 // Chờ hoàn tiền và tab Hoàn tiền của Lịch sử thanh toán.
@@ -74,7 +76,34 @@ export function RefundReceiptBadge({ item }: { item: RefundItem }) {
   if (!item.method) return <>—</>;
   const key = item.receiptStatus ?? "WAITING";
   return (
-    <StatusBadge tone={RECEIPT_TONE[key]}>{RECEIPT_TEXT[key]}</StatusBadge>
+    <>
+      <StatusBadge tone={RECEIPT_TONE[key]}>{RECEIPT_TEXT[key]}</StatusBadge>
+      <RefundDisputeStatus item={item} />
+    </>
+  );
+}
+
+const DISPUTE_RESOLUTION_TEXT: Record<RefundDisputeResolution, string> = {
+  VERIFIED_SENT: "Đã kiểm tra: tiền đã gửi",
+  RETRANSFERRED: "Đã chuyển lại, chờ bệnh nhân xác nhận",
+};
+
+/** Dòng phụ dưới badge phản hồi: báo chưa nhận đang chờ admin xử lý, hoặc kết quả admin đã ghi. */
+export function RefundDisputeStatus({ item }: { item: RefundItem }) {
+  if (hasOpenRefundDispute(item)) {
+    return (
+      <p className="mt-1 text-xs font-medium text-warning">Chờ admin xử lý</p>
+    );
+  }
+  if (!item.disputeResolution) return null;
+  return (
+    <p className="mt-1 text-xs text-muted-foreground">
+      {DISPUTE_RESOLUTION_TEXT[item.disputeResolution]}
+      {item.disputeResolvedAt
+        ? ` (${formatDateTime(item.disputeResolvedAt)})`
+        : ""}
+      {item.disputeNote ? `: ${item.disputeNote}` : ""}
+    </p>
   );
 }
 

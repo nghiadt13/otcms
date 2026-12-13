@@ -102,6 +102,16 @@ public final class NotificationMessages {
                                 : ". Vui lòng kiểm tra lại với nhân viên đã trả tiền tại quầy."),
                 NotificationRelatedKind.PAYMENT, invoiceId);
     }
+    public static NotificationMessage refundRetransferred(UUID appointmentId, String bank, String maskedAccount) {
+        return appointment("REFUND_RETRANSFERRED", "Đã chuyển lại tiền hoàn",
+                "Phòng khám đã kiểm tra và chuyển lại tiền hoàn tới " + account(bank, maskedAccount)
+                        + ". Vui lòng mở lịch hẹn và xác nhận bạn đã nhận được tiền hay chưa.", appointmentId);
+    }
+    public static NotificationMessage refundDisputeVerified(UUID appointmentId, String note) {
+        return appointment("REFUND_DISPUTE_VERIFIED", "Phòng khám đã kiểm tra tiền hoàn",
+                "Phòng khám đã kiểm tra và xác nhận tiền hoàn đã được gửi. Kết quả kiểm tra: " + note
+                        + " Nếu vẫn chưa thấy tiền, vui lòng liên hệ lễ tân phòng khám để được hỗ trợ.", appointmentId);
+    }
     private static String account(String bank, String maskedAccount) {
         return "tài khoản " + (maskedAccount == null ? "" : maskedAccount) + (bank == null ? "" : " (" + bank + ")");
     }

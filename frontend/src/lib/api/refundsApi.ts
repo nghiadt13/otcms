@@ -44,7 +44,19 @@ export type RefundItem = {
   bankAccountName: string | null;
   receiptStatus: RefundReceiptStatus | null;
   receiptAt: string | null;
+  /** Admin đã trả lời báo "chưa nhận được"; null = chưa trả lời (khoản NOT_RECEIVED đang chờ xử lý). */
+  disputeResolution: RefundDisputeResolution | null;
+  disputeResolvedAt: string | null;
+  disputeNote: string | null;
 };
+
+/** VERIFIED_SENT: đã kiểm tra tiền đã gửi. RETRANSFERRED: đã chuyển lại (chỉ chuyển khoản). */
+export type RefundDisputeResolution = "VERIFIED_SENT" | "RETRANSFERRED";
+
+/** Bệnh nhân báo chưa nhận được tiền và chưa có admin nào trả lời. */
+export const hasOpenRefundDispute = (
+  item: Pick<RefundItem, "receiptStatus" | "disputeResolution">,
+): boolean => item.receiptStatus === "NOT_RECEIVED" && !item.disputeResolution;
 
 /** Cách nhận của một khoản; khoản cũ không ghi cách nhận được tính là nhận tại quầy. */
 export const refundMethodOf = (
@@ -103,6 +115,24 @@ export function rejectRefundRequest(itemId: string, reason: string) {
   return apiRequest<RefundItem>(
     `/api/v1/invoice-items/${encodeURIComponent(itemId)}/refund-rejection`,
     { method: "POST", body: JSON.stringify({ reason: reason.trim() }) },
+  );
+}
+
+/**
+ * Admin trả lời báo "chưa nhận được tiền hoàn" sau khi kiểm tra (ghi chú bắt buộc: sao kê, mã giao dịch...).
+ * VERIFIED_SENT giữ nguyên phản hồi của bệnh nhân; RETRANSFERRED xóa phản hồi để bệnh nhân xác nhận lại.
+ */
+export function resolveRefundDispute(
+  itemId: string,
+  resolution: RefundDisputeResolution,
+  note: string,
+) {
+  return apiRequest<RefundItem>(
+    `/api/v1/invoice-items/${encodeURIComponent(itemId)}/refund-dispute-resolution`,
+    {
+      method: "POST",
+      body: JSON.stringify({ resolution, note: note.trim() }),
+    },
   );
 }
 

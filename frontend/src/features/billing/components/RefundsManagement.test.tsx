@@ -336,3 +336,125 @@ it("tab Đã hoàn tiền hiện phản hồi chưa nhận được của bệnh
   const row = await screen.findByRole("row", { name: /Lê Chi/ });
   expect(within(row).getByText("Chưa nhận")).toBeInTheDocument();
 });
+
+const disputed = {
+  ...bankTransfer,
+  status: "REFUNDED",
+  refundedAt: "2026-11-30T05:00:00Z",
+  receiptStatus: "NOT_RECEIVED",
+  receiptAt: "2026-11-30T08:00:00Z",
+  disputeResolution: null,
+  disputeResolvedAt: null,
+  disputeNote: null,
+};
+
+async function openRefundedTab() {
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Đã hoàn tiền", pressed: false }),
+  );
+  return screen.findByRole("row", { name: /Lê Chi/ });
+}
+
+it("báo chưa nhận chưa xử lý: admin thấy chờ xử lý và chuyển lại tiền kèm mã giao dịch", async () => {
+  serve(disputed);
+  render(<RefundsManagement />);
+  const row = await openRefundedTab();
+  expect(within(row).getByText("Chờ admin xử lý")).toBeInTheDocument();
+
+  await userEvent.click(
+    within(row).getByRole("button", { name: "Đã chuyển lại" }),
+  );
+  const dialog = screen.getByRole("dialog");
+  const submit = within(dialog).getByRole("button", { name: "Đã chuyển lại" });
+  expect(submit).toBeDisabled();
+  await userEvent.type(
+    within(dialog).getByLabelText(/Mã giao dịch chuyển lại/),
+    "GD123",
+  );
+  await userEvent.click(submit);
+  await waitFor(() =>
+    expect(request).toHaveBeenCalledWith(
+      "/api/v1/invoice-items/x3/refund-dispute-resolution",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ resolution: "RETRANSFERRED", note: "GD123" }),
+      }),
+    ),
+  );
+  expect(success).toHaveBeenCalledWith("Đã ghi nhận kết quả xử lý.");
+});
+
+it("admin ghi kết quả kiểm tra tiền đã gửi, ghi chú bắt buộc", async () => {
+  serve(disputed);
+  render(<RefundsManagement />);
+  const row = await openRefundedTab();
+  await userEvent.click(
+    within(row).getByRole("button", { name: "Đã kiểm tra, tiền đã gửi" }),
+  );
+  const dialog = screen.getByRole("dialog");
+  const submit = within(dialog).getByRole("button", {
+    name: "Xác nhận đã gửi",
+  });
+  expect(submit).toBeDisabled();
+  await userEvent.type(
+    within(dialog).getByLabelText(/Kết quả kiểm tra/),
+    "Sao kê đã ghi có",
+  );
+  await userEvent.click(submit);
+  await waitFor(() =>
+    expect(request).toHaveBeenCalledWith(
+      "/api/v1/invoice-items/x3/refund-dispute-resolution",
+      expect.objectContaining({
+        body: JSON.stringify({
+          resolution: "VERIFIED_SENT",
+          note: "Sao kê đã ghi có",
+        }),
+      }),
+    ),
+  );
+});
+
+it("báo chưa nhận đã được xử lý hiện kết quả và không còn nút xử lý; lễ tân không có nút", async () => {
+  serve({
+    ...disputed,
+    disputeResolution: "VERIFIED_SENT",
+    disputeResolvedAt: "2026-12-01T03:00:00Z",
+    disputeNote: "Sao kê đã ghi có",
+  });
+  const { unmount } = render(<RefundsManagement />);
+  const row = await openRefundedTab();
+  expect(
+    within(row).getByText(/Đã kiểm tra: tiền đã gửi.*Sao kê đã ghi có/),
+  ).toBeInTheDocument();
+  expect(
+    within(row).queryByRole("button", { name: "Đã chuyển lại" }),
+  ).toBeNull();
+  unmount();
+
+  serve(disputed);
+  render(<RefundsManagement role="reception" />);
+  const receptionRow = await openRefundedTab();
+  expect(
+    within(receptionRow).queryByRole("button", { name: "Đã chuyển lại" }),
+  ).toBeNull();
+});
+
+it("khoản nhận tại quầy bị báo chưa nhận chỉ có nút đã kiểm tra, không có chuyển lại", async () => {
+  serve({
+    ...disputed,
+    method: "COUNTER",
+    pickupDate: "2026-12-16",
+    bankBin: null,
+    bankShortName: null,
+    bankAccountNumber: null,
+    bankAccountName: null,
+  });
+  render(<RefundsManagement />);
+  const row = await openRefundedTab();
+  expect(
+    within(row).getByRole("button", { name: "Đã kiểm tra, tiền đã gửi" }),
+  ).toBeInTheDocument();
+  expect(
+    within(row).queryByRole("button", { name: "Đã chuyển lại" }),
+  ).toBeNull();
+});
