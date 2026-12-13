@@ -11,8 +11,10 @@ import {
   Search,
 } from "lucide-react";
 import { StatusBadge } from "@/components/admin/StatusBadge";
+import { TableFrame } from "@/components/admin/TableFrame";
 import { apiRequest } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   ServiceRoomQueue,
   type ServiceRoomQueueEntry,
@@ -25,6 +27,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { LaboratoryResultDraft } from "./LaboratoryResultDraft";
 
 type Order = {
@@ -172,11 +183,11 @@ function CollectionActions({
             </p>
           )}
           <label className="flex items-start gap-2">
-            <input
-              type="checkbox"
+            <Checkbox
+              className="mt-0.5"
               checked={verified}
               disabled={blockedByQueue}
-              onChange={(event) => setVerified(event.target.checked)}
+              onCheckedChange={(value) => setVerified(value === true)}
             />
             <span>Tôi đã đối chiếu họ tên và ngày sinh với bệnh nhân.</span>
           </label>
@@ -250,7 +261,17 @@ function LaboratoryResultHistory({ orderId }: { orderId: string }) {
     return () => controller.abort();
   }, [orderId, revision]);
 
-  if (loading) return <p role="status">Đang tải kết quả xét nghiệm...</p>;
+  if (loading)
+    return (
+      <div
+        role="status"
+        aria-label="Đang tải kết quả xét nghiệm"
+        className="space-y-3"
+      >
+        <Skeleton className="h-5 w-48" />
+        <Skeleton className="h-32 w-full rounded-xl" />
+      </div>
+    );
   if (error)
     return (
       <div role="alert">
@@ -276,38 +297,42 @@ function LaboratoryResultHistory({ orderId }: { orderId: string }) {
   return (
     <div className="space-y-3">
       <h3 className="font-semibold">Kết quả đã gửi bác sĩ</h3>
-      <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-muted/50">
-            <tr>
-              <th className="p-3">Chỉ số</th>
-              <th className="p-3">Kết quả</th>
-              <th className="p-3">Khoảng tham chiếu</th>
-              <th className="p-3">Trạng thái</th>
-              <th className="p-3">Ghi chú</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
+      <TableFrame>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Chỉ số</TableHead>
+              <TableHead>Kết quả</TableHead>
+              <TableHead>Khoảng tham chiếu</TableHead>
+              <TableHead>Trạng thái</TableHead>
+              <TableHead>Ghi chú</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {values.map((value, index) => (
-              <tr key={`${value.indicator}-${index}`}>
-                <td className="p-3 font-medium">{value.indicator}</td>
-                <td className="p-3">
+              <TableRow key={`${value.indicator}-${index}`}>
+                <TableCell className="font-medium whitespace-normal">
+                  {value.indicator}
+                </TableCell>
+                <TableCell>
                   {value.value} {value.unit}
-                </td>
-                <td className="p-3">{value.referenceRange || "—"}</td>
-                <td className="p-3">
+                </TableCell>
+                <TableCell>{value.referenceRange || "—"}</TableCell>
+                <TableCell>
                   {value.abnormal === null
                     ? "Chưa xác định"
                     : value.abnormal
                       ? "Bất thường"
                       : "Bình thường"}
-                </td>
-                <td className="p-3">{value.comment || "—"}</td>
-              </tr>
+                </TableCell>
+                <TableCell className="whitespace-normal">
+                  {value.comment || "—"}
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </TableBody>
+        </Table>
+      </TableFrame>
     </div>
   );
 }
@@ -482,7 +507,20 @@ export function LaboratoryOrders({
       (screen === "Trạng thái chỉ định" && historyLoading) ||
       (!selected && !selectedHistory && !error && !historyError))
   )
-    return <p role="status">Đang tải chi tiết xét nghiệm...</p>;
+    return (
+      <div
+        role="status"
+        aria-label="Đang tải chi tiết xét nghiệm"
+        className="space-y-4 rounded-xl border bg-card p-5 shadow-sm"
+      >
+        <Skeleton className="h-9 w-36" />
+        <Skeleton className="h-8 w-64" />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Skeleton className="h-24 w-full rounded-lg" />
+          <Skeleton className="h-24 w-full rounded-lg" />
+        </div>
+      </div>
+    );
   if (orderId && !selected && !selectedHistory)
     return (
       <section className="space-y-4 rounded-xl border bg-card p-5 shadow-sm">
@@ -763,9 +801,15 @@ export function LaboratoryOrders({
             </div>
           </div>
           {loading ? (
-            <p className="p-5" role="status">
-              Đang tải chỉ định...
-            </p>
+            <div
+              role="status"
+              aria-label="Đang tải chỉ định"
+              className="space-y-3 p-5"
+            >
+              <Skeleton className="h-14 w-full rounded-lg" />
+              <Skeleton className="h-14 w-full rounded-lg" />
+              <Skeleton className="h-14 w-full rounded-lg" />
+            </div>
           ) : error ? (
             <div className="p-5" role="alert">
               Không thể tải chỉ định.{" "}
@@ -950,9 +994,14 @@ export function LaboratoryOrders({
             </div>
           </div>
           {historyLoading ? (
-            <p className="p-5" role="status">
-              Đang tải lịch sử xét nghiệm...
-            </p>
+            <div
+              role="status"
+              aria-label="Đang tải lịch sử xét nghiệm"
+              className="space-y-3 p-5"
+            >
+              <Skeleton className="h-16 w-full rounded-lg" />
+              <Skeleton className="h-16 w-full rounded-lg" />
+            </div>
           ) : historyError ? (
             <div className="p-5" role="alert">
               Không thể tải lịch sử xét nghiệm.{" "}

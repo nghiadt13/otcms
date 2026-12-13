@@ -44,7 +44,7 @@ export function isMissingRecordError(error: unknown): boolean {
 
 /** Khung danh sách: vạch chia trong một khung, cả dòng là link (ui-guidelines mục 9). */
 export const LIST_FRAME_CLASS =
-  "divide-y overflow-hidden rounded-lg border bg-card";
+  "divide-y overflow-hidden rounded-xl border border-border bg-card shadow-xs";
 
 /**
  * Một dòng của khung danh sách: vùng chạm cao hơn 44px, focus vẽ bên trong dòng để khung cắt

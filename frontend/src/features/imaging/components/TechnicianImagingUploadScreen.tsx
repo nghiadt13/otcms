@@ -3,7 +3,17 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
+import { StatusBadge } from "@/components/admin/StatusBadge";
+import { TableFrame } from "@/components/admin/TableFrame";
 import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { isApiError } from "@/lib/api/apiError";
 import { APP_MESSAGES, messageFromError } from "@/lib/messages/appMessages";
 import { notifyWarning } from "@/lib/messages/notify";
@@ -19,6 +29,7 @@ import {
   type ImagingUploadSubmission,
 } from "../api/imagingIngestApi";
 import { hasDicomPreamble } from "../api/dicomFileReader";
+import { formatImagingStatusLabel, imagingStatusTone } from "./imagingLabels";
 import { PageHeading } from "./PageHeading";
 import { Panel } from "./Panel";
 import { ImagingViewerLauncher } from "./ImagingViewerLauncher";
@@ -452,10 +463,7 @@ export function TechnicianImagingUploadScreen({
         <ArrowLeft aria-hidden className="size-4" />
         Danh sách chỉ định
       </Link>
-      <PageHeading
-        title="Tải study lên archive"
-        description="Nạp thư mục DICOM hoặc file ZIP cho chỉ định đang được phân công."
-      />
+      <PageHeading title="Tải study lên archive" />
       {work ? (
         <div className="flex justify-end">
           <Button
@@ -732,134 +740,130 @@ export function TechnicianImagingUploadScreen({
                   </span>
                 </p>
               </div>
-              <div className="overflow-x-auto">
-                <p className="px-3 py-2 text-xs text-muted-foreground">
+              <div className="space-y-3 p-4">
+                <p className="text-xs text-muted-foreground">
                   Danh sách này theo dõi chỉ định và trạng thái nạp qua OTCMS.
                   Metadata DICOM chi tiết sẽ hiển thị khi archive trả dữ liệu
                   study.
                 </p>
-                <table className="w-full min-w-[900px] border-collapse text-sm">
-                  <thead className="bg-muted/60 text-left">
-                    <tr>
-                      {[
-                        "Bệnh nhân / mã hồ sơ",
-                        "Dịch vụ / vùng chụp",
-                        "Loại ảnh",
-                        "Ngày tạo operation",
-                        "Trạng thái archive",
-                        "Số ảnh DICOM",
-                        "Mã chỉ định",
-                        "Operation",
-                      ].map((heading) => (
-                        <th
-                          key={heading}
-                          className="border-b px-3 py-3 font-semibold"
-                        >
-                          {heading}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {operation ? (
-                      <tr className="align-top">
-                        <td className="border-b px-3 py-4">
-                          <p className="font-semibold">
-                            {work.patient.fullName}
-                          </p>
-                          <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
-                            <span title={work.patient.patientProfileId}>
-                              {work.patient.patientCode?.trim() || "—"}
-                            </span>
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {patientBirthDateLabel(work.patient.dateOfBirth) ||
-                              "Chưa có ngày sinh"}
-                          </p>
-                        </td>
-                        <td className="border-b px-3 py-4">
-                          <p>{work.serviceName ?? work.imagingType}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {work.bodyArea} · {work.clinicalReason}
-                          </p>
-                        </td>
-                        <td className="border-b px-3 py-4">
-                          {work.imagingType}
-                        </td>
-                        <td className="border-b px-3 py-4">
-                          {new Date(operation.createdAt).toLocaleDateString(
-                            "vi-VN",
-                          )}
-                        </td>
-                        <td className="border-b px-3 py-4">
-                          {operationLabel(operation)}
-                        </td>
-                        <td className="border-b px-3 py-4 tabular-nums">
-                          {operation.instanceCount ?? "—"}
-                        </td>
-                        <td className="max-w-40 break-all border-b px-3 py-4 font-mono text-xs">
-                          <span title={work.requestId}>
-                            {formatImagingDisplayCode("CD", work.requestId)}
-                          </span>
-                        </td>
-                        <td className="max-w-40 break-all border-b px-3 py-4 font-mono text-xs">
-                          <span title={operation.operationId}>
-                            {formatImagingDisplayCode(
-                              "OP",
-                              operation.operationId,
+                <TableFrame>
+                  <Table className="min-w-[900px]">
+                    <TableHeader>
+                      <TableRow>
+                        {[
+                          "Bệnh nhân / mã hồ sơ",
+                          "Dịch vụ / vùng chụp",
+                          "Loại ảnh",
+                          "Ngày tạo operation",
+                          "Trạng thái archive",
+                          "Số ảnh DICOM",
+                          "Mã chỉ định",
+                          "Operation",
+                        ].map((heading) => (
+                          <TableHead key={heading}>{heading}</TableHead>
+                        ))}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {operation ? (
+                        <TableRow className="align-top">
+                          <TableCell className="whitespace-normal">
+                            <p className="font-semibold">
+                              {work.patient.fullName}
+                            </p>
+                            <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
+                              <span title={work.patient.patientProfileId}>
+                                {work.patient.patientCode?.trim() || "—"}
+                              </span>
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {patientBirthDateLabel(
+                                work.patient.dateOfBirth,
+                              ) || "Chưa có ngày sinh"}
+                            </p>
+                          </TableCell>
+                          <TableCell className="whitespace-normal">
+                            <p>{work.serviceName ?? work.imagingType}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {work.bodyArea} · {work.clinicalReason}
+                            </p>
+                          </TableCell>
+                          <TableCell>{work.imagingType}</TableCell>
+                          <TableCell>
+                            {new Date(operation.createdAt).toLocaleDateString(
+                              "vi-VN",
                             )}
-                          </span>
-                        </td>
-                      </tr>
-                    ) : hasPersistedStudy ? (
-                      <tr className="align-top">
-                        <td className="border-b px-3 py-4">
-                          <p className="font-semibold">
-                            {work.patient.fullName}
-                          </p>
-                          <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
-                            <span title={work.patient.patientProfileId}>
-                              {work.patient.patientCode?.trim() || "—"}
+                          </TableCell>
+                          <TableCell className="whitespace-normal">
+                            {operationLabel(operation)}
+                          </TableCell>
+                          <TableCell className="tabular-nums">
+                            {operation.instanceCount ?? "—"}
+                          </TableCell>
+                          <TableCell className="max-w-40 break-all whitespace-normal font-mono text-xs">
+                            <span title={work.requestId}>
+                              {formatImagingDisplayCode("CD", work.requestId)}
                             </span>
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {patientBirthDateLabel(work.patient.dateOfBirth) ||
-                              "Chưa có ngày sinh"}
-                          </p>
-                        </td>
-                        <td className="border-b px-3 py-4">
-                          <p>{work.serviceName ?? work.imagingType}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {work.bodyArea} · {work.clinicalReason}
-                          </p>
-                        </td>
-                        <td className="border-b px-3 py-4">
-                          {work.imagingType}
-                        </td>
-                        <td className="border-b px-3 py-4">—</td>
-                        <td className="border-b px-3 py-4">Đã liên kết</td>
-                        <td className="border-b px-3 py-4">—</td>
-                        <td className="max-w-40 break-all border-b px-3 py-4 font-mono text-xs">
-                          <span title={work.requestId}>
-                            {formatImagingDisplayCode("CD", work.requestId)}
-                          </span>
-                        </td>
-                        <td className="max-w-40 break-all border-b px-3 py-4 font-mono text-xs">
-                          {work.currentStudyRef}
-                        </td>
-                      </tr>
-                    ) : (
-                      <tr>
-                        <td
-                          colSpan={8}
-                          className="px-4 py-8 text-center text-muted-foreground"
-                        >
-                          Chọn thư mục hoặc file để nạp study cho chỉ định này.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
+                          </TableCell>
+                          <TableCell className="max-w-40 break-all whitespace-normal font-mono text-xs">
+                            <span title={operation.operationId}>
+                              {formatImagingDisplayCode(
+                                "OP",
+                                operation.operationId,
+                              )}
+                            </span>
+                          </TableCell>
+                        </TableRow>
+                      ) : hasPersistedStudy ? (
+                        <TableRow className="align-top">
+                          <TableCell className="whitespace-normal">
+                            <p className="font-semibold">
+                              {work.patient.fullName}
+                            </p>
+                            <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
+                              <span title={work.patient.patientProfileId}>
+                                {work.patient.patientCode?.trim() || "—"}
+                              </span>
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {patientBirthDateLabel(
+                                work.patient.dateOfBirth,
+                              ) || "Chưa có ngày sinh"}
+                            </p>
+                          </TableCell>
+                          <TableCell className="whitespace-normal">
+                            <p>{work.serviceName ?? work.imagingType}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {work.bodyArea} · {work.clinicalReason}
+                            </p>
+                          </TableCell>
+                          <TableCell>{work.imagingType}</TableCell>
+                          <TableCell>—</TableCell>
+                          <TableCell>Đã liên kết</TableCell>
+                          <TableCell>—</TableCell>
+                          <TableCell className="max-w-40 break-all whitespace-normal font-mono text-xs">
+                            <span title={work.requestId}>
+                              {formatImagingDisplayCode("CD", work.requestId)}
+                            </span>
+                          </TableCell>
+                          <TableCell className="max-w-40 break-all whitespace-normal font-mono text-xs">
+                            {work.currentStudyRef}
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        <TableRow>
+                          <TableCell
+                            colSpan={8}
+                            className="py-8 text-center whitespace-normal text-muted-foreground"
+                          >
+                            Chọn thư mục hoặc file để nạp study cho chỉ định
+                            này.
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </TableFrame>
               </div>
               <div className="space-y-4 p-4">
                 <section className="rounded-md border p-4">
@@ -883,7 +887,11 @@ export function TechnicianImagingUploadScreen({
                     </div>
                     <div>
                       <dt className="text-muted-foreground">Trạng thái</dt>
-                      <dd>{work.status}</dd>
+                      <dd className="mt-0.5">
+                        <StatusBadge tone={imagingStatusTone(work.status)}>
+                          {formatImagingStatusLabel(work.status)}
+                        </StatusBadge>
+                      </dd>
                     </div>
                     <div>
                       <dt className="text-muted-foreground">

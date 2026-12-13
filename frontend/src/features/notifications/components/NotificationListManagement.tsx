@@ -152,7 +152,6 @@ export function NotificationListManagement({
     <div className={doctorView ? "@container min-w-0" : undefined}>
       <PageHeader
         title="Hộp thư thông báo"
-        description="Thông báo do hệ thống gửi cho bạn."
         actions={doctorView ? undefined : markAllButton}
       />
       {doctorView ? (

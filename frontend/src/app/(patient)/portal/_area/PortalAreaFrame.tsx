@@ -55,6 +55,14 @@ export function PortalAreaFrame({ children }: { children: ReactNode }) {
   const isAppointmentDetail =
     pathname.startsWith(`${PATIENT_ROUTES.appointments}/`) &&
     pathname !== PATIENT_ROUTES.newAppointment;
+  const needsOuterBox =
+    pathname === PATIENT_ROUTES.accountPassword ||
+    isVisitDetail ||
+    pathname === PATIENT_ROUTES.images ||
+    isImageDetail ||
+    pathname === PATIENT_ROUTES.paymentResult ||
+    pathname.startsWith(`${PATIENT_ROUTES.paymentHistory}/`);
+
   return AREA_PATHS.has(pathname) ||
     isResultDemo ||
     isVisitDetail ||
@@ -65,27 +73,21 @@ export function PortalAreaFrame({ children }: { children: ReactNode }) {
     isPaymentDetail ||
     isProfileHistory ||
     isAppointmentDetail ? (
-    <AreaShellWithPerson
-      boxed={!isResultDemo && pathname !== PATIENT_ROUTES.account}
-      compactOnMobile={pathname === PATIENT_ROUTES.reviews}
-    >
-      {children}
-    </AreaShellWithPerson>
+    <AreaShellWithPerson boxed={needsOuterBox}>{children}</AreaShellWithPerson>
   ) : (
     children
   );
 }
 
-// `boxed`: màn danh sách tự không có thẻ nên được bọc một thẻ trắng ở cột phải; Thông tin cá nhân
-// đã tự chia thẻ (nhiều thẻ xếp dọc) nên không bọc thêm.
+// `boxed`: chỉ bọc thẻ trắng ở cột phải cho những màn chưa tự có khung thẻ (đổi mật khẩu,
+// tiến độ lượt khám, phiếu thu, hình ảnh). Các màn đã tự chia thẻ không bọc thêm để tránh
+// khung lồng khung.
 function AreaShellWithPerson({
   boxed,
   children,
-  compactOnMobile,
 }: {
   boxed: boolean;
   children: ReactNode;
-  compactOnMobile: boolean;
 }) {
   const { account } = useMyAccount();
   const own = useOwnPatientProfile();
@@ -107,9 +109,7 @@ function AreaShellWithPerson({
   return (
     <PersonalAreaShell person={person}>
       {boxed ? (
-        <div
-          className={`rounded-xl border bg-card p-5 sm:p-8${compactOnMobile ? " max-sm:p-3" : ""}`}
-        >
+        <div className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-8">
           {children}
         </div>
       ) : (

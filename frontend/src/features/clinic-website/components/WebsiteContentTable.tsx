@@ -99,7 +99,7 @@ export function WebsiteContentTable({
               <TableHead>Ngày đăng</TableHead>
               <TableHead>Cập nhật lần cuối</TableHead>
               <TableHead>Người đăng</TableHead>
-              <TableHead className="w-10">
+              <TableHead className="w-10 text-right">
                 <span className="sr-only">Thao tác</span>
               </TableHead>
             </TableRow>
@@ -138,11 +138,13 @@ export function WebsiteContentTable({
                       {formatDateTime(item.updatedAt)}
                     </TableCell>
                     <TableCell>{item.publishedBy}</TableCell>
-                    <TableCell>
-                      <RowActionsMenu
-                        label={item.title}
-                        actions={rowActions(item, onEdit, onDelete)}
-                      />
+                    <TableCell className="text-right">
+                      <div className="flex justify-end">
+                        <RowActionsMenu
+                          label={item.title}
+                          actions={rowActions(item, onEdit, onDelete)}
+                        />
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))

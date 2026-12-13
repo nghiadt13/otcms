@@ -1,6 +1,7 @@
 "use client";
 
 import { Ban, ScanSearch } from "lucide-react";
+import { TableFrame } from "@/components/admin/TableFrame";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -37,7 +38,7 @@ export function OrderTable({
   onCancel: (order: ParaclinicalOrder) => void;
 }) {
   return (
-    <div className="overflow-x-auto rounded-lg border bg-card">
+    <TableFrame>
       <Table>
         <TableHeader>
           <TableRow>
@@ -121,6 +122,6 @@ export function OrderTable({
           ))}
         </TableBody>
       </Table>
-    </div>
+    </TableFrame>
   );
 }

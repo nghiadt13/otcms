@@ -64,7 +64,7 @@ export function TodayPatientsScreen() {
     <>
       <PageHeader
         title="Bệnh nhân hôm nay"
-        description={`${formatDate(todayIsoDate())} · Bệnh nhân đặt hẹn và vãng lai được giao cho bạn, cùng các lượt khám đang chờ kết luận.`}
+        description={formatDate(todayIsoDate())}
         actions={
           <Button variant="outline" onClick={refreshAll} disabled={loading}>
             <RefreshCw

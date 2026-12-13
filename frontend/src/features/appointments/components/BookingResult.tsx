@@ -90,9 +90,8 @@ export function BookingResult({
             </div>
             {examFee.status === "PENDING_PAYMENT" ? (
               <p className="text-sm text-muted-foreground">
-                {variant === "patient"
-                  ? "Phí khám cần được thanh toán trực tuyến trong 15 phút kể từ khi đặt để giữ lịch."
-                  : "Phí khám cần được thanh toán trước khi check-in. Bạn có thể thanh toán online hoặc trả tại quầy."}
+                Phí khám cần được thanh toán trước khi check-in. Bạn có thể
+                thanh toán trực tuyến ngay hoặc trả sau tại quầy lễ tân.
               </p>
             ) : null}
           </div>

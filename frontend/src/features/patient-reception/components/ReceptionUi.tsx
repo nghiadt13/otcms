@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -312,9 +313,7 @@ export function DataTable({
               rows.slice(current * 8, (current + 1) * 8).map((row) => (
                 <TableRow key={row.id}>
                   {row.cells.map((cell, i) => (
-                    <TableCell key={i} className="py-4 align-middle">
-                      {cell}
-                    </TableCell>
+                    <TableCell key={i}>{cell}</TableCell>
                   ))}
                 </TableRow>
               ))
@@ -331,34 +330,38 @@ export function DataTable({
           </TableBody>
         </Table>
       </TableFrame>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
-        <span>
+      <nav
+        aria-label="Phân trang"
+        className="mt-3 flex flex-wrap items-center justify-between gap-3 px-1 text-sm"
+      >
+        <p className="text-muted-foreground tabular-nums">
           {rows.length
-            ? `${current * 8 + 1}–${Math.min((current + 1) * 8, rows.length)} / ${rows.length}`
+            ? `${current * 8 + 1}–${Math.min((current + 1) * 8, rows.length)} / ${rows.length} · Trang ${current + 1}/${pages}`
             : "0 mục"}
-        </span>
+        </p>
         {pages > 1 && (
-          <div className="flex items-center gap-2">
+          <div className="flex gap-2">
             <Button
               variant="outline"
+              size="sm"
               disabled={current === 0}
               onClick={() => setPage(current - 1)}
             >
+              <ChevronLeft data-icon="inline-start" />
               Trước
             </Button>
-            <span>
-              Trang {current + 1}/{pages}
-            </span>
             <Button
               variant="outline"
+              size="sm"
               disabled={current === pages - 1}
               onClick={() => setPage(current + 1)}
             >
               Sau
+              <ChevronRight data-icon="inline-end" />
             </Button>
           </div>
         )}
-      </div>
+      </nav>
     </div>
   );
 }
@@ -391,15 +394,7 @@ export function RouteLink({
   size?: "default" | "sm";
 }) {
   return (
-    <Link
-      href={href}
-      className={buttonVariants({ variant: "outline", size })}
-      style={{
-        borderColor: "var(--border)",
-        borderStyle: "solid",
-        borderWidth: "1px",
-      }}
-    >
+    <Link href={href} className={buttonVariants({ variant: "outline", size })}>
       {children}
     </Link>
   );

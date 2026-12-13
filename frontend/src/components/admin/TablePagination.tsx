@@ -21,7 +21,7 @@ export function TablePagination({
   return (
     <nav
       aria-label="Phân trang"
-      className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm"
+      className="mt-3 flex flex-wrap items-center justify-between gap-3 px-1 text-sm"
     >
       <p className="text-muted-foreground tabular-nums">
         {formatInteger(totalItems)} bản ghi · Trang {page + 1}/{totalPages}

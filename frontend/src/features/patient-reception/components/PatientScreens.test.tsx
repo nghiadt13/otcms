@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { apiRequest } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/apiError";
+import { todayIsoDate } from "@/lib/format/formatDate";
 import { ReceptionProvider } from "./ReceptionProvider";
 import { PatientSearchScreen } from "./PatientScreens";
 
@@ -25,7 +26,64 @@ const detail = {
   identityDocumentType: null,
   version: 3,
 };
-beforeEach(() => vi.resetAllMocks());
+
+type Step =
+  { type: "resolve"; value: unknown } | { type: "reject"; error: unknown };
+
+let profileSteps: Step[] = [];
+
+function setupApiMock({
+  appointments = [],
+  visits = [],
+  steps = [],
+}: {
+  appointments?: unknown[];
+  visits?: unknown[];
+  steps?: Step[];
+} = {}) {
+  profileSteps = [...steps];
+  vi.mocked(apiRequest).mockImplementation((path) => {
+    if (path.startsWith("/api/v1/appointments")) {
+      return Promise.resolve({
+        items: appointments,
+        page: 0,
+        size: 100,
+        totalElements: appointments.length,
+        totalPages: 1,
+      });
+    }
+    if (path.startsWith("/api/v1/visits")) {
+      return Promise.resolve({
+        page: 0,
+        hasMore: false,
+        items: visits,
+      });
+    }
+    const next = profileSteps.shift();
+    if (!next) {
+      return Promise.reject(new Error(`Unexpected apiRequest: ${path}`));
+    }
+    return next.type === "resolve"
+      ? Promise.resolve(next.value)
+      : Promise.reject(next.error);
+  });
+}
+
+function profileCalls() {
+  return vi
+    .mocked(apiRequest)
+    .mock.calls.filter(
+      ([path]) =>
+        !path.startsWith("/api/v1/appointments") &&
+        !path.startsWith("/api/v1/visits"),
+    );
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  setupApiMock();
+});
+
 function fill() {
   for (const [label, value] of [
     ["Họ và tên *", "Nguyễn An"],
@@ -36,11 +94,95 @@ function fill() {
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
 describe("hồ sơ bệnh nhân live", () => {
+  it("tự động tổng hợp và hiển thị Bệnh nhân hôm nay (khử trùng theo patientProfileId)", async () => {
+    const today = todayIsoDate();
+    setupApiMock({
+      visits: [
+        {
+          visitId: "v-1",
+          patientId: "p1",
+          patientName: "Nguyễn An",
+          patientCode: "BN-000001",
+          status: "WAITING",
+          arrivedAt: `${today}T08:15:00+07:00`,
+        },
+        {
+          visitId: "v-old",
+          patientId: "p-old",
+          patientName: "Bệnh nhân hôm qua",
+          patientCode: "BN-000099",
+          status: "CLOSED",
+          arrivedAt: "2020-01-01T08:00:00+07:00",
+        },
+      ],
+      appointments: [
+        {
+          id: "a-1",
+          patientProfileId: "p1",
+          patientCode: "BN-000001",
+          patientName: "Nguyễn An",
+          serviceId: "s-1",
+          serviceName: "Khám tổng quát",
+          servicePrice: 200000,
+          doctorId: "d-1",
+          doctorDisplayName: "BS Minh",
+          status: "BOOKED",
+          startTime: `${today}T09:00:00+07:00`,
+          visitId: null,
+          examFeePaid: true,
+        },
+        {
+          id: "a-2",
+          patientProfileId: "p2",
+          patientCode: "BN-000002",
+          patientName: "Trần Bình",
+          serviceId: "s-1",
+          serviceName: "Khám mắt",
+          servicePrice: 200000,
+          doctorId: "d-1",
+          doctorDisplayName: "BS Minh",
+          status: "BOOKED",
+          startTime: `${today}T10:30:00+07:00`,
+          visitId: null,
+          examFeePaid: false,
+        },
+      ],
+      steps: [{ type: "resolve", value: detail }],
+    });
+
+    render(
+      <ReceptionProvider>
+        <PatientSearchScreen />
+      </ReceptionProvider>,
+    );
+
+    expect(screen.getByText("Bệnh nhân hôm nay")).toBeInTheDocument();
+    expect(await screen.findByText("Nguyễn An")).toBeInTheDocument();
+    expect(screen.getByText("Trần Bình")).toBeInTheDocument();
+    expect(screen.queryByText("Bệnh nhân hôm qua")).not.toBeInTheDocument();
+    // Khử trùng p1: chỉ còn 2 bệnh nhân hôm nay (1 nút Mở hồ sơ cho Nguyễn An, 1 cho Trần Bình).
+    expect(screen.getAllByRole("button", { name: "Mở hồ sơ" })).toHaveLength(2);
+    expect(apiRequest).toHaveBeenCalledWith(
+      expect.stringContaining(`/api/v1/appointments?from=${today}&to=${today}`),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(apiRequest).toHaveBeenCalledWith(
+      "/api/v1/visits?page=0&size=50",
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Mở hồ sơ" })[0]);
+    await screen.findByRole("dialog", { name: "Nguyễn An" });
+  });
+
   it("kiểm tra trùng, tạo rồi đọc hồ sơ vừa lưu", async () => {
-    vi.mocked(apiRequest)
-      .mockResolvedValueOnce({ items: [] })
-      .mockResolvedValueOnce(detail)
-      .mockResolvedValueOnce(detail);
+    setupApiMock({
+      steps: [
+        { type: "resolve", value: { items: [] } },
+        { type: "resolve", value: detail },
+        { type: "resolve", value: detail },
+      ],
+    });
     render(
       <ReceptionProvider>
         <PatientSearchScreen />
@@ -54,9 +196,7 @@ describe("hồ sơ bệnh nhân live", () => {
       }),
     );
     await screen.findByRole("dialog", { name: "Nguyễn An" });
-    expect(vi.mocked(apiRequest).mock.calls[0][0]).toContain(
-      "/api/v1/patient-profiles/matches?",
-    );
+    expect(profileCalls()[0][0]).toContain("/api/v1/patient-profiles/matches?");
     expect(apiRequest).toHaveBeenCalledWith(
       "/api/v1/patient-profiles",
       expect.objectContaining({
@@ -68,7 +208,9 @@ describe("hồ sơ bệnh nhân live", () => {
     expect(screen.queryByText(/dị ứng|tiền sử/i)).not.toBeInTheDocument();
   });
   it("không tạo khi tìm thấy hồ sơ trùng", async () => {
-    vi.mocked(apiRequest).mockResolvedValueOnce({ items: [detail] });
+    setupApiMock({
+      steps: [{ type: "resolve", value: { items: [detail] } }],
+    });
     render(
       <ReceptionProvider>
         <PatientSearchScreen />
@@ -84,7 +226,7 @@ describe("hồ sơ bệnh nhân live", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Chưa xác định được đúng hồ sơ",
     );
-    expect(apiRequest).toHaveBeenCalledTimes(1);
+    expect(profileCalls()).toHaveLength(1);
     expect(
       screen.getByRole("button", { name: /Dùng hồ sơ Nguyễn An/ }),
     ).toBeInTheDocument();
@@ -108,9 +250,12 @@ describe("hồ sơ bệnh nhân live", () => {
   ])(
     "hiển thị hướng xử lý khi POST trả về %s",
     async (error, message, action) => {
-      vi.mocked(apiRequest)
-        .mockResolvedValueOnce({ items: [] })
-        .mockRejectedValueOnce(error);
+      setupApiMock({
+        steps: [
+          { type: "resolve", value: { items: [] } },
+          { type: "reject", error },
+        ],
+      });
       render(
         <ReceptionProvider>
           <PatientSearchScreen />
@@ -127,17 +272,19 @@ describe("hồ sơ bệnh nhân live", () => {
       expect(alert).toHaveTextContent(action);
       expect(dialog.getByLabelText("Họ và tên *")).toHaveValue("Nguyễn An");
       expect(submit).toBeEnabled();
-      expect(apiRequest).toHaveBeenCalledTimes(2);
-      expect(apiRequest).toHaveBeenLastCalledWith(
-        "/api/v1/patient-profiles",
+      expect(profileCalls()).toHaveLength(2);
+      expect(profileCalls()[1][0]).toBe("/api/v1/patient-profiles");
+      expect(profileCalls()[1][1]).toEqual(
         expect.objectContaining({ method: "POST" }),
       );
     },
   );
   it("giữ hướng dẫn xác minh khi yêu cầu tìm hồ sơ trả về MSG-18", async () => {
-    vi.mocked(apiRequest).mockRejectedValueOnce(
-      new ApiError(409, { errorCode: "MSG-18" }),
-    );
+    setupApiMock({
+      steps: [
+        { type: "reject", error: new ApiError(409, { errorCode: "MSG-18" }) },
+      ],
+    });
     render(
       <ReceptionProvider>
         <PatientSearchScreen />
@@ -151,14 +298,17 @@ describe("hồ sơ bệnh nhân live", () => {
     expect(await dialog.findByRole("alert")).toHaveTextContent(
       "Chưa xác định được đúng hồ sơ",
     );
-    expect(apiRequest).toHaveBeenCalledTimes(1);
+    expect(profileCalls()).toHaveLength(1);
   });
   it("đọc chi tiết và cập nhật cùng phiên bản", async () => {
-    vi.mocked(apiRequest)
-      .mockResolvedValueOnce({ content: [detail] })
-      .mockResolvedValueOnce(detail)
-      .mockResolvedValueOnce({ ...detail, version: 4 })
-      .mockResolvedValueOnce({ ...detail, version: 4 });
+    setupApiMock({
+      steps: [
+        { type: "resolve", value: { content: [detail] } },
+        { type: "resolve", value: detail },
+        { type: "resolve", value: { ...detail, version: 4 } },
+        { type: "resolve", value: { ...detail, version: 4 } },
+      ],
+    });
     render(
       <ReceptionProvider>
         <PatientSearchScreen />
@@ -184,7 +334,9 @@ describe("hồ sơ bệnh nhân live", () => {
     );
   });
   it("hiển thị MSG-17 khi backend từ chối dữ liệu", async () => {
-    vi.mocked(apiRequest).mockRejectedValueOnce(new ApiError(422));
+    setupApiMock({
+      steps: [{ type: "reject", error: new ApiError(422) }],
+    });
     render(
       <ReceptionProvider>
         <PatientSearchScreen />
@@ -230,7 +382,7 @@ describe("hồ sơ bệnh nhân live", () => {
       expect(input).toHaveAttribute("aria-invalid", "true");
       expect(input).toHaveAccessibleDescription(/.+/);
     }
-    expect(apiRequest).not.toHaveBeenCalled();
+    expect(profileCalls()).toHaveLength(0);
 
     const email = dialog.getByLabelText("Email");
     fireEvent.change(email, { target: { value: "" } });
@@ -252,10 +404,13 @@ describe("hồ sơ bệnh nhân live", () => {
       emailOwnerType: "PATIENT" as const,
       hasAccount: false,
     };
-    vi.mocked(apiRequest)
-      .mockResolvedValueOnce({ items: [] })
-      .mockResolvedValueOnce(withEmail)
-      .mockResolvedValueOnce(withEmail);
+    setupApiMock({
+      steps: [
+        { type: "resolve", value: { items: [] } },
+        { type: "resolve", value: withEmail },
+        { type: "resolve", value: withEmail },
+      ],
+    });
     render(
       <ReceptionProvider>
         <PatientSearchScreen />
@@ -299,9 +454,12 @@ describe("hồ sơ bệnh nhân live", () => {
       emailOwnerType: "PATIENT" as const,
       hasAccount: true,
     };
-    vi.mocked(apiRequest)
-      .mockResolvedValueOnce({ content: [linked] })
-      .mockResolvedValueOnce(linked);
+    setupApiMock({
+      steps: [
+        { type: "resolve", value: { content: [linked] } },
+        { type: "resolve", value: linked },
+      ],
+    });
     render(
       <ReceptionProvider>
         <PatientSearchScreen />

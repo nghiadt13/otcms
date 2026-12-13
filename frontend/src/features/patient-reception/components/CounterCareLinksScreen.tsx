@@ -1,6 +1,12 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { RefreshButton } from "@/components/RefreshButton";
 import { Button } from "@/components/ui/button";
@@ -49,35 +55,66 @@ const requestDate = new Intl.DateTimeFormat("vi-VN", {
 
 export function CounterCareLinksScreen() {
   const [query, setQuery] = useState("");
+  const [activeQuery, setActiveQuery] = useState("");
   const [results, setResults] = useState<CounterRequest[] | null>(null);
-  const [searching, setSearching] = useState(false);
+  const [searching, setSearching] = useState(true);
   const [searchError, setSearchError] = useState("");
   const [selected, setSelected] = useState<CounterRequest | null>(null);
   const [checked, setChecked] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const requestIdRef = useRef(0);
 
-  async function runSearch() {
-    if (searching || !query.trim()) return;
-    const params = new URLSearchParams({ query: query.trim() });
+  const loadPending = useCallback(async (rawQuery: string) => {
+    const requestId = ++requestIdRef.current;
+    const trimmed = rawQuery.trim();
+    const path: `/api/v1/${string}` = trimmed
+      ? `/api/v1/care-links/pending?${new URLSearchParams({ query: trimmed })}`
+      : "/api/v1/care-links/pending";
+    setActiveQuery(trimmed);
     setSearching(true);
     setSearchError("");
-    setResults(null);
     try {
-      const page = await apiRequest<{ items: CounterRequest[] }>(
-        `/api/v1/care-links/pending?${params}`,
-      );
+      const page = await apiRequest<{ items: CounterRequest[] }>(path);
+      if (requestIdRef.current !== requestId) return;
       setResults(page.items);
     } catch (error) {
+      if (requestIdRef.current !== requestId) return;
       setSearchError(messageFromError(error));
     } finally {
-      setSearching(false);
+      if (requestIdRef.current === requestId) setSearching(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    const requestId = ++requestIdRef.current;
+    apiRequest<{ items: CounterRequest[] }>("/api/v1/care-links/pending")
+      .then((page) => {
+        if (requestIdRef.current !== requestId) return;
+        setResults(page.items);
+        setSearchError("");
+      })
+      .catch((error) => {
+        if (requestIdRef.current !== requestId) return;
+        setSearchError(messageFromError(error));
+      })
+      .finally(() => {
+        if (requestIdRef.current === requestId) setSearching(false);
+      });
+    return () => {
+      requestIdRef.current += 1;
+    };
+  }, []);
 
   async function search(event: FormEvent) {
     event.preventDefault();
-    await runSearch();
+    if (!query.trim()) return;
+    await loadPending(query);
+  }
+
+  async function clearFilter() {
+    setQuery("");
+    await loadPending("");
   }
 
   async function confirm(event: FormEvent) {
@@ -111,19 +148,16 @@ export function CounterCareLinksScreen() {
     <div className="space-y-4">
       <PageHeader
         title="Xác minh người thân"
-        description="Tìm yêu cầu đang chờ và đối chiếu giấy tờ trước khi liên kết hồ sơ."
         actions={
-          results !== null ? (
-            <RefreshButton
-              loading={searching}
-              onClick={() => void runSearch()}
-            />
-          ) : null
+          <RefreshButton
+            loading={searching}
+            onClick={() => void loadPending(activeQuery)}
+          />
         }
       />
       <form
         onSubmit={search}
-        className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4"
+        className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4 shadow-xs"
       >
         <div className="min-w-56 flex-1">
           <TextField
@@ -131,10 +165,19 @@ export function CounterCareLinksScreen() {
             value={query}
             maxLength={SEARCH_MAX_LENGTH}
             onChange={setQuery}
-            disabled={searching}
           />
         </div>
-        <Button type="submit" disabled={searching || !query.trim()}>
+        {(query.trim().length > 0 || activeQuery.length > 0) && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={searching}
+            onClick={() => void clearFilter()}
+          >
+            Xóa bộ lọc
+          </Button>
+        )}
+        <Button type="submit" disabled={!query.trim()}>
           Tìm yêu cầu
         </Button>
       </form>
@@ -144,9 +187,9 @@ export function CounterCareLinksScreen() {
           {searchError}
         </p>
       )}
-      {results && (
+      {!searching && results && (
         <DataTable
-          key={query.trim()}
+          key={activeQuery}
           label="Yêu cầu đang chờ xác minh tại quầy"
           headers={[
             "Người được thêm",

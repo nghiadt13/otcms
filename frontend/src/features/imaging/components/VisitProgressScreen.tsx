@@ -51,11 +51,7 @@ export function VisitProgressScreen({ id = "LK-001" }: { id?: string }) {
   deadline.setUTCDate(deadline.getUTCDate() + 6);
   return (
     <>
-      <PageHeading
-        eyebrow="THEO DÕI QUA CÁC PHÒNG"
-        title="Tiến trình lượt khám"
-        description="Theo dõi giai đoạn, hàng đợi và trạng thái chỉ định trong phạm vi công việc."
-      />
+      <PageHeading title="Tiến trình lượt khám" />
       <Panel>
         <div className="im-toolbar">
           <label className="im-field im-inline-field">

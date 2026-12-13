@@ -46,11 +46,7 @@ export function ScheduleScreen() {
     dayLabel(d) <= "2026-10-31";
   return (
     <>
-      <PageHeading
-        eyebrow="LỊCH CÁ NHÂN"
-        title="Lịch làm việc"
-        description="Xem ca làm việc và phòng được phân công của bạn."
-      />
+      <PageHeading title="Lịch làm việc" />
       <div className="im-room-banner">
         <span className="im-room-icon">
           <Icon name="calendar" />

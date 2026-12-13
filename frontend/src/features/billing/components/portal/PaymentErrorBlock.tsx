@@ -1,4 +1,4 @@
-import { publicButtonClass } from "@/components/brand/publicButtonStyles";
+import { Button } from "@/components/ui/button";
 
 /**
  * Lỗi tải của một khối: câu nói rõ chuyện gì và nút "Thử lại". `role="alert"` để trình đọc
@@ -12,17 +12,18 @@ export function PaymentErrorBlock({
   onRetry: () => void;
 }) {
   return (
-    <div className="space-y-4 rounded-lg border bg-card px-4 py-4">
+    <div className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-xs">
       <p className="text-base text-destructive" role="alert">
         {message}
       </p>
-      <button
-        className={publicButtonClass("secondary")}
+      <Button
+        className="h-11 px-5 text-base"
         onClick={onRetry}
         type="button"
+        variant="outline"
       >
         Thử lại
-      </button>
+      </Button>
     </div>
   );
 }

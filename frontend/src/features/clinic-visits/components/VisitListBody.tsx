@@ -20,7 +20,7 @@ export function VisitListSkeleton() {
   return (
     <div
       aria-busy="true"
-      className="divide-y rounded-lg border bg-card"
+      className="divide-y overflow-hidden rounded-xl border border-border bg-card shadow-xs"
       role="status"
     >
       <span className="sr-only">Đang tải lượt khám</span>
@@ -57,7 +57,7 @@ export function VisitListBody({
 
   return (
     <div className="space-y-4">
-      <ul className="divide-y rounded-lg border bg-card">
+      <ul className="divide-y overflow-hidden rounded-xl border border-border bg-card shadow-xs">
         {list.items.map((visit) => (
           <VisitRow key={visit.id} visit={visit} />
         ))}

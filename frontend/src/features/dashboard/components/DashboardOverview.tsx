@@ -39,10 +39,7 @@ export function DashboardOverview() {
 
   return (
     <>
-      <PageHeader
-        title="Bảng điều khiển"
-        description="Tóm tắt vận hành theo kỳ"
-      />
+      <PageHeader title="Bảng điều khiển" />
       <DashboardPeriodToolbar
         preset={filter.preset}
         draft={filter.draft}

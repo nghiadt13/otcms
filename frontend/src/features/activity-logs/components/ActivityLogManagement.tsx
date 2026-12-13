@@ -14,10 +14,7 @@ export function ActivityLogManagement() {
 
   return (
     <>
-      <PageHeader
-        title="Nhật ký hoạt động"
-        description="Theo dõi ai đã làm gì, lúc nào, trên bản ghi nào. Chỉ đọc — bấm vào một dòng để xem chi tiết."
-      />
+      <PageHeader title="Nhật ký hoạt động" />
       <ActivityLogFilterBar
         draft={list.draft}
         onChange={list.updateDraft}
@@ -30,12 +27,14 @@ export function ActivityLogManagement() {
         onRetry={list.reload}
         onView={setSelectedId}
       />
-      <TablePagination
-        page={list.page}
-        totalPages={list.data?.totalPages ?? 0}
-        totalItems={list.data?.totalItems ?? 0}
-        onPageChange={list.setPage}
-      />
+      {!list.loading && !list.error ? (
+        <TablePagination
+          page={list.page}
+          totalPages={list.data?.totalPages ?? 0}
+          totalItems={list.data?.totalItems ?? 0}
+          onPageChange={list.setPage}
+        />
+      ) : null}
       <ActivityLogDetailSheet
         selectedId={selectedId}
         onClose={() => setSelectedId(null)}

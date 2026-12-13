@@ -41,7 +41,7 @@ export function PatientAppointmentSummary({
 }) {
   if (!summary) return null;
   return (
-    <dl className="grid grid-cols-3 gap-3 sm:gap-4">
+    <dl className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-3 sm:gap-4">
       {ITEMS.map(({ key, label, icon: Icon, tone }) => (
         <div
           className="flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:p-5"

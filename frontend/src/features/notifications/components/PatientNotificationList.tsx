@@ -39,7 +39,7 @@ export function PatientNotificationList({
 
   return (
     <div className="space-y-4">
-      <ul className="divide-y overflow-hidden rounded-lg border bg-card">
+      <ul className="divide-y overflow-hidden rounded-xl border border-border bg-card shadow-xs">
         {items.map((item) => (
           <li key={item.id}>
             <button
@@ -108,7 +108,7 @@ export function NotificationListSkeleton() {
   return (
     <div
       aria-busy="true"
-      className="divide-y overflow-hidden rounded-lg border bg-card"
+      className="divide-y overflow-hidden rounded-xl border border-border bg-card shadow-xs"
       role="status"
     >
       <span className="sr-only">Đang tải thông báo</span>

@@ -8,8 +8,11 @@ import { useAdminRemoteData } from "@/hooks/useAdminRemoteData";
 import { apiRequest } from "@/lib/api/client";
 import { formatVisitDisplayId } from "@/lib/format/visitDisplayId";
 import { messageFromError } from "@/lib/messages/appMessages";
+import { formatReceptionDisplayCode } from "../format/receptionDisplayCode";
 import {
+  DataLoading,
   DataTable,
+  dateText,
   FormModal,
   InfoRow,
   PatientName,
@@ -165,7 +168,6 @@ export function VisitScreen() {
     <>
       <PageHeader
         title="Tiến trình lượt khám"
-        description="Theo dõi trạng thái và tiến trình của lượt khám."
         actions={
           <RefreshButton loading={result.loading} onClick={result.refresh} />
         }
@@ -183,7 +185,7 @@ export function VisitScreen() {
           }
           setSearching(true);
           try {
-            setMatches(await searchReceptionPatients(keyword));
+            setMatches((await searchReceptionPatients(keyword)) ?? []);
           } catch (error) {
             setSearchError(messageFromError(error));
             setMatches([]);
@@ -216,35 +218,66 @@ export function VisitScreen() {
           Tìm bệnh nhân
         </Button>
       </form>
-      {searchError && <p role="alert">{searchError}</p>}
-      {matches.map((patient) => (
-        <Button
-          className="mr-2 mb-2"
-          key={patient.patientProfileId}
-          variant="outline"
-          onClick={() => {
-            setPage(0);
-            setFilter(patient.patientProfileId);
-            setMatches([]);
-            setKeyword(patient.fullName);
-          }}
-        >
-          {patient.fullName} · {patient.patientProfileId}
-        </Button>
-      ))}
-      {filter && (
-        <Button
-          variant="outline"
-          onClick={() => {
-            setPage(0);
-            setFilter("");
-            setKeyword("");
-          }}
-        >
-          Xem tất cả bệnh nhân
-        </Button>
+      {searchError && (
+        <p role="alert" className="mb-3 text-sm text-destructive">
+          {searchError}
+        </p>
       )}
-      {result.loading && <p>Đang tải lượt khám…</p>}
+      {matches.length > 0 && (
+        <ul
+          aria-label="Kết quả tìm bệnh nhân"
+          className="mb-4 max-h-56 max-w-md divide-y overflow-y-auto rounded-xl border border-border bg-card shadow-xs"
+        >
+          {matches.map((patient) => {
+            const meta = [
+              patient.patientCode,
+              patient.phoneCanonical,
+              patient.dateOfBirth ? dateText(patient.dateOfBirth) : null,
+            ]
+              .filter(Boolean)
+              .join(" · ");
+            return (
+              <li key={patient.patientProfileId}>
+                <button
+                  type="button"
+                  className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm transition-colors hover:bg-muted/50"
+                  onClick={() => {
+                    setPage(0);
+                    setFilter(patient.patientProfileId);
+                    setMatches([]);
+                    setKeyword(patient.fullName);
+                  }}
+                >
+                  <span className="font-medium">{patient.fullName}</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {meta ||
+                      formatReceptionDisplayCode(
+                        "BN",
+                        patient.patientProfileId,
+                      )}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {filter && (
+        <div className="mb-4">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setPage(0);
+              setFilter("");
+              setKeyword("");
+            }}
+          >
+            Xem tất cả bệnh nhân
+          </Button>
+        </div>
+      )}
+      {result.loading && <DataLoading />}
       {result.error != null && (
         <div role="alert">
           {messageFromError(result.error)}{" "}

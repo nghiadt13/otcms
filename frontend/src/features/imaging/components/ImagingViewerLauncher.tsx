@@ -58,7 +58,9 @@ export function ImagingViewerLauncher({
         onClick={() => void openViewer()}
       >
         {issuing
-          ? "Đang xác thực và mở viewer…"
+          ? purpose === "PATIENT_VIEW"
+            ? "Đang mở ảnh…"
+            : "Đang xác thực và mở viewer…"
           : purpose === "DOCTOR_REVIEW"
             ? "Mở ảnh chụp chiếu"
             : purpose === "TECHNICIAN_ASSIGNED"

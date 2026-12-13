@@ -74,7 +74,6 @@ export function RoomManagement() {
     <>
       <PageHeader
         title="Phòng và quầy"
-        description="Quản lý phòng dịch vụ và quầy lễ tân dùng để phân ca."
         actions={
           <Button className="w-full sm:w-auto" onClick={openCreate}>
             <Plus /> Thêm phòng hoặc quầy

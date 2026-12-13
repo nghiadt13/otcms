@@ -40,7 +40,7 @@ const NAV_ITEMS = [
   { href: OWNER_ROUTES.accounts, label: "Tài khoản Admin", icon: ShieldCheck },
   {
     href: OWNER_ROUTES.shiftUnavailabilityRequests,
-    label: "Yêu cầu báo bận",
+    label: "Yêu cầu báo nghỉ",
     icon: CalendarClock,
   },
   { href: OWNER_ROUTES.refunds, label: "Chờ hoàn tiền", icon: HandCoins },
@@ -136,7 +136,7 @@ export function OwnerShell({
           </div>
           {notificationSlot}
         </header>
-        <main className="min-w-0 flex-1 p-4 md:p-6">{children}</main>
+        <div className="min-w-0 flex-1 p-4 md:p-6">{children}</div>
       </SidebarInset>
       <Toaster position="bottom-right" />
     </SidebarProvider>

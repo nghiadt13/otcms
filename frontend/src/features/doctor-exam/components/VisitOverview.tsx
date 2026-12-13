@@ -213,10 +213,7 @@ function VisitProgressOverview({ visitId }: { visitId: string }) {
 
   return (
     <>
-      <PageHeader
-        title="Tổng quan lượt khám"
-        description="Tiến trình khám của bệnh nhân này và lối vào từng bước."
-      />
+      <PageHeader title="Tổng quan lượt khám" />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section
           aria-labelledby="progress-title"

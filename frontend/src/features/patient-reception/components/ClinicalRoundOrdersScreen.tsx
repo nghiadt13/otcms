@@ -557,7 +557,6 @@ export function ClinicalRoundOrdersScreen() {
     <>
       <PageHeader
         title="Chỉ định cận lâm sàng"
-        description="Thu tiền theo lượt khám. Sau khi thanh toán, hệ thống tự xếp bệnh nhân vào phòng dịch vụ phù hợp khi có kỹ thuật viên trực."
         actions={
           <RefreshButton
             loading={pending}
@@ -700,7 +699,7 @@ export function ClinicalRoundOrdersScreen() {
         <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <section
             aria-label="Danh sách lượt khám"
-            className="min-w-0 overflow-hidden rounded-lg border bg-card"
+            className="min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-xs"
           >
             <div className="border-b px-4 py-3">
               <h2 className="font-semibold">Lượt khám</h2>
@@ -709,7 +708,7 @@ export function ClinicalRoundOrdersScreen() {
               </p>
             </div>
             <Table className="min-w-[42rem]">
-              <TableHeader className="bg-muted/50">
+              <TableHeader>
                 <TableRow>
                   <TableHead>Bệnh nhân</TableHead>
                   <TableHead>Chỉ định</TableHead>
@@ -791,7 +790,7 @@ export function ClinicalRoundOrdersScreen() {
 
           <section
             aria-labelledby="clinical-visit-detail-title"
-            className="min-w-0 rounded-lg border bg-card"
+            className="min-w-0 rounded-xl border border-border bg-card shadow-xs"
           >
             {selectedVisit ? (
               <>

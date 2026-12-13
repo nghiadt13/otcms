@@ -3,6 +3,8 @@
 import type { ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { FieldError } from "@/components/admin/FieldError";
+import { TableFrame } from "@/components/admin/TableFrame";
+import { TableStateRows } from "@/components/admin/TableStateRows";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -91,7 +93,7 @@ export function IndicatorTable({
 
   return (
     <div className="space-y-2">
-      <div className="overflow-x-auto rounded-lg border">
+      <TableFrame className="overflow-x-auto">
         <Table className="min-w-[680px]">
           <TableHeader>
             <TableRow>
@@ -105,6 +107,13 @@ export function IndicatorTable({
             </TableRow>
           </TableHeader>
           <TableBody>
+            <TableStateRows
+              colSpan={editable ? 7 : 6}
+              loading={false}
+              error={null}
+              empty={rows.length === 0}
+              emptyText="Chưa có chỉ số xét nghiệm nào."
+            />
             {rows.map((row, index) => {
               const rowErrors = rowErrorKeys(errors, index);
               const prefix = `indicators[${index}]`;
@@ -175,7 +184,7 @@ export function IndicatorTable({
             })}
           </TableBody>
         </Table>
-      </div>
+      </TableFrame>
       <FieldError
         message={errors.indicators ? APP_MESSAGES[errors.indicators] : null}
       />

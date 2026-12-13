@@ -58,11 +58,6 @@ export function MyAccountProfile({
     <div className={cn("max-w-5xl", doctorView && "@container min-w-0")}>
       <PageHeader
         title={title}
-        description={
-          isReceptionist
-            ? "Thông tin công việc, tài khoản và ảnh đại diện của bạn."
-            : "Tên hiển thị, vai trò và ảnh đại diện của bạn."
-        }
         actions={
           doctorView && account?.kind === "STAFF" ? undefined : passwordAction
         }

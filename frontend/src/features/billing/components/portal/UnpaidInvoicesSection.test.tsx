@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { UnpaidInvoicesSection } from "./UnpaidInvoicesSection";
 
@@ -55,4 +56,21 @@ it("không hiện gì khi không có hóa đơn nào còn phải trả", async (
   const { container } = render(<UnpaidInvoicesSection />);
   await vi.waitFor(() => expect(request).toHaveBeenCalled());
   await vi.waitFor(() => expect(container).toBeEmptyDOMElement());
+});
+
+it("hiện thông báo lỗi và nút Thử lại khi tải thất bại", async () => {
+  const user = userEvent.setup();
+  request.mockRejectedValueOnce(new Error("network"));
+  request.mockResolvedValueOnce({
+    page: 0,
+    size: 20,
+    hasMore: false,
+    items: [invoice({})],
+  });
+  render(<UnpaidInvoicesSection />);
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Thử lại" }));
+  expect(
+    await screen.findByRole("link", { name: "Thanh toán" }),
+  ).toBeInTheDocument();
 });

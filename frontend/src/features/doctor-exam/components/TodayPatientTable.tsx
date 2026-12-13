@@ -61,7 +61,7 @@ function PatientRow({
       className={cn(
         "motion-reduce:transition-none @max-[54rem]:grid @max-[54rem]:grid-cols-[4.5rem_minmax(0,1fr)] @max-[54rem]:items-start @max-[54rem]:gap-x-3 @max-[54rem]:gap-y-1 @max-[54rem]:rounded-xl @max-[54rem]:border @max-[54rem]:p-3",
         highlightRow
-          ? "bg-primary/5 hover:bg-primary/10 @max-[54rem]:border-primary/25"
+          ? "bg-primary/5! hover:bg-primary/10! @max-[54rem]:border-primary/25"
           : "@max-[54rem]:bg-card",
       )}
     >
@@ -172,7 +172,7 @@ function GroupRow({ group, count }: { group: TodayGroup; count: number }) {
   return (
     <TableRow
       role="row"
-      className="bg-muted/40 hover:bg-muted/40 @max-[54rem]:block @max-[54rem]:rounded-lg @max-[54rem]:border-0 @max-[54rem]:bg-primary/5"
+      className="bg-muted/40! hover:bg-muted/40! @max-[54rem]:block @max-[54rem]:rounded-lg @max-[54rem]:border-0 @max-[54rem]:bg-primary/5!"
     >
       <TableCell
         role="cell"
@@ -207,7 +207,7 @@ export function TodayPatientTable({
       <Table
         role="table"
         aria-label="Danh sách bệnh nhân hôm nay"
-        className="table-fixed @max-[54rem]:block @min-[54rem]:rounded-xl @min-[54rem]:border @min-[54rem]:bg-card"
+        className="table-fixed @max-[54rem]:block @min-[54rem]:overflow-hidden @min-[54rem]:rounded-xl @min-[54rem]:border @min-[54rem]:bg-card @min-[54rem]:shadow-xs"
       >
         <colgroup className="@max-[54rem]:hidden">
           <col className="w-[5%]" />
@@ -233,7 +233,7 @@ export function TodayPatientTable({
         </TableHeader>
         <TableBody
           role="rowgroup"
-          className="@max-[54rem]:grid @max-[54rem]:min-w-0 @max-[54rem]:gap-2 @max-[54rem]:[&_tr:last-child]:border-b"
+          className="[&_tr:nth-child(even)]:bg-transparent @max-[54rem]:grid @max-[54rem]:min-w-0 @max-[54rem]:gap-2 @max-[54rem]:[&_tr:last-child]:border-b"
         >
           {TODAY_GROUP_ORDER.map((group) =>
             groups[group].length ? (

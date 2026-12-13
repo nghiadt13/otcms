@@ -26,7 +26,7 @@ export function OwnerFinance() {
   return (
     <OwnerPeriodPage
       title="Tài chính"
-      description="Tiền đã thu và hoàn lại khách, kèm người xác nhận từng khoản hoàn"
+      description="Tiền đã thu và hoàn lại khách."
       filter={filter}
       loading={loading}
       error={error}

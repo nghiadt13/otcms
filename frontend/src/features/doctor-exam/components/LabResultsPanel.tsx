@@ -1,6 +1,7 @@
 "use client";
 
 import { StatusBadge } from "@/components/admin/StatusBadge";
+import { TableFrame } from "@/components/admin/TableFrame";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -88,10 +89,7 @@ export function LabResultsPanel({
         </p>
       ) : (
         data.map((lab) => (
-          <div
-            key={lab.orderId}
-            className="overflow-x-auto rounded-lg border bg-card"
-          >
+          <TableFrame key={lab.orderId}>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
               <p className="text-sm font-medium">{lab.serviceName}</p>
               <div className="flex flex-wrap gap-2">
@@ -213,7 +211,7 @@ export function LabResultsPanel({
                 </div>
               </div>
             ) : null}
-          </div>
+          </TableFrame>
         ))
       )}
     </section>

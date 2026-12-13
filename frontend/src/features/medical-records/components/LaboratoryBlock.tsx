@@ -31,18 +31,18 @@ function LabRow({ line }: { line: LabLine }) {
   return (
     <tr
       role="row"
-      className="grid grid-cols-2 gap-x-3 gap-y-2 px-3 py-2.5 sm:table-row"
+      className="grid grid-cols-2 gap-x-3 gap-y-2 px-4 py-3 transition-colors hover:bg-muted/40 sm:table-row"
     >
       <th
         role="rowheader"
         scope="row"
-        className="col-span-2 wrap-break-word text-left text-base font-medium sm:px-3 sm:py-2.5"
+        className="col-span-2 wrap-break-word text-left text-base font-medium sm:px-4 sm:py-3"
       >
         {line.indicator}
       </th>
       <td
         role="cell"
-        className="wrap-break-word text-base tabular-nums sm:px-3 sm:py-2.5"
+        className="wrap-break-word text-base tabular-nums sm:px-4 sm:py-3"
       >
         <span
           aria-hidden
@@ -55,7 +55,7 @@ function LabRow({ line }: { line: LabLine }) {
       </td>
       <td
         role="cell"
-        className="wrap-break-word text-base text-muted-foreground tabular-nums sm:px-3 sm:py-2.5"
+        className="wrap-break-word text-base text-muted-foreground tabular-nums sm:px-4 sm:py-3"
       >
         <span aria-hidden className="block text-sm sm:hidden">
           Khoảng tham chiếu
@@ -64,7 +64,7 @@ function LabRow({ line }: { line: LabLine }) {
       </td>
       <td
         role="cell"
-        className="col-span-2 max-sm:empty:hidden sm:px-3 sm:py-2.5"
+        className="col-span-2 max-sm:empty:hidden sm:px-4 sm:py-3"
       >
         {classification ? (
           <StatusBadge
@@ -100,9 +100,9 @@ export function LaboratoryBlock({ groups }: { groups: LabGroup[] }) {
       {groups.map((group) => (
         <div
           key={group.orderId ?? group.serviceName}
-          className="overflow-hidden rounded-lg border"
+          className="overflow-hidden rounded-xl border border-border bg-card shadow-xs"
         >
-          <h3 className="border-b bg-muted/50 px-3 py-2 text-base font-semibold">
+          <h3 className="border-b bg-muted/25 px-4 py-3 text-base font-semibold">
             {group.serviceName}
           </h3>
           <table
@@ -112,11 +112,11 @@ export function LaboratoryBlock({ groups }: { groups: LabGroup[] }) {
           >
             <thead
               role="rowgroup"
-              className="sr-only border-b bg-muted/50 text-sm text-muted-foreground sm:not-sr-only sm:table-header-group"
+              className="sr-only border-b bg-muted/45 text-sm text-muted-foreground sm:not-sr-only sm:table-header-group"
             >
               <tr
                 role="row"
-                className="[&>th]:px-3 [&>th]:py-2 [&>th]:font-medium"
+                className="[&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold"
               >
                 <th role="columnheader" className="w-[27%]" scope="col">
                   Chỉ số
@@ -134,7 +134,7 @@ export function LaboratoryBlock({ groups }: { groups: LabGroup[] }) {
             </thead>
             <tbody
               role="rowgroup"
-              className="block divide-y sm:table-row-group"
+              className="block divide-y sm:table-row-group [&>tr:nth-child(even)]:bg-muted/20"
             >
               {group.lines.map((line) => (
                 <LabRow key={line.indicator} line={line} />

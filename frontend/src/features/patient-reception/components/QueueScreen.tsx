@@ -151,7 +151,7 @@ export function QueueScreen({
     <>
       <PageHeader
         title="Hàng chờ khám"
-        description="Chọn phòng để gọi bệnh nhân kế tiếp, đánh dấu vắng hoặc đưa người vắng quay lại hàng. Danh sách tự làm mới mỗi 15 giây."
+        description="Tự làm mới mỗi 15 giây."
         actions={
           areaTab === "EXAM" ? (
             <RefreshButton loading={loading} onClick={() => void load()} />

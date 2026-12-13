@@ -1,7 +1,7 @@
 import { AdminShiftUnavailabilityReview } from "@/features/staff-shifts/components/AdminShiftUnavailabilityReview";
 
-export const metadata = { title: "Yêu cầu báo bận nhân viên" };
+export const metadata = { title: "Yêu cầu báo nghỉ | OTCMS" };
 
 export default function OwnerShiftUnavailabilityRequestsPage() {
-  return <AdminShiftUnavailabilityReview />;
+  return <AdminShiftUnavailabilityReview appointmentsHref={null} />;
 }

@@ -142,7 +142,6 @@ function AppointmentDetails({
     <>
       <PageHeader
         title="Chi tiết lịch hẹn"
-        description="Thông tin lịch hẹn lấy trực tiếp từ hệ thống."
         actions={
           <Button variant="outline" onClick={onBack}>
             <ArrowLeft aria-hidden />
@@ -290,7 +289,6 @@ export function AppointmentScreen({
     <>
       <PageHeader
         title="Lịch hẹn"
-        description="Xem lịch hẹn của phòng khám theo ngày và trạng thái; tiếp nhận bệnh nhân đã đến."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <RefreshButton onClick={() => setReloadKey((k) => k + 1)} />

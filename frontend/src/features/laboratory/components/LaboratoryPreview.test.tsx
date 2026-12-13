@@ -5,9 +5,13 @@ import { LaboratoryPreview } from "./LaboratoryPreview";
 
 const replace = vi.hoisted(() => vi.fn());
 const push = vi.hoisted(() => vi.fn());
+const searchParams = vi.hoisted(() => new URLSearchParams());
 const logout = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 const apiRequest = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, push }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace, push }),
+  useSearchParams: () => searchParams,
+}));
 vi.mock("@/lib/auth/authSession", () => ({ signOut: logout }));
 vi.mock("@/lib/auth/currentAccountApi", () => ({
   fetchCurrentAccount: () => Promise.resolve({ username: "lab" }),
@@ -56,5 +60,13 @@ describe("LaboratoryPreview", () => {
     expect(push).toHaveBeenCalledWith(
       "/laboratory/orders/order-1?from=overview",
     );
+  });
+  it("syncs active screen with URL ?view=... via router.replace", async () => {
+    const user = userEvent.setup();
+    render(<LaboratoryPreview />);
+    await user.click(
+      await screen.findByRole("button", { name: "Danh sách chờ" }),
+    );
+    expect(replace).toHaveBeenCalledWith("/laboratory?view=queue");
   });
 });

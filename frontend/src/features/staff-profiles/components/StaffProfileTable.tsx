@@ -23,13 +23,12 @@ type StaffProfileTableProps = {
   onRetry: () => void;
   /** Có bộ lọc đang bật: đổi câu trống từ "chưa có" sang "không khớp". */
   filtered: boolean;
+  showPublicColumn?: boolean;
   accountStatuses?: Record<string, StaffAccountStatus>;
   onView: (id: string) => void;
   onEdit: (id: string) => void;
   onToggleAccount?: (item: StaffProfileListItem, deactivate: boolean) => void;
 };
-
-const COLUMN_COUNT = 7;
 
 export function StaffProfileTable({
   items,
@@ -37,11 +36,13 @@ export function StaffProfileTable({
   error,
   onRetry,
   filtered,
+  showPublicColumn = true,
   accountStatuses = {},
   onView,
   onEdit,
   onToggleAccount,
 }: StaffProfileTableProps) {
+  const columnCount = showPublicColumn ? 7 : 6;
   const emptyText = filtered
     ? "Không có hồ sơ khớp bộ lọc. Bỏ bớt bộ lọc để xem thêm."
     : "Chưa có hồ sơ nhân viên nào. Bấm Tạo hồ sơ và chọn một tài khoản nhân viên đã có.";
@@ -55,14 +56,14 @@ export function StaffProfileTable({
             <TableHead>Vai trò</TableHead>
             <TableHead>Tên đăng nhập</TableHead>
             <TableHead>Liên hệ công việc</TableHead>
-            <TableHead>Công khai</TableHead>
+            {showPublicColumn ? <TableHead>Công khai</TableHead> : null}
             <TableHead>Trạng thái</TableHead>
-            <TableHead>Thao tác</TableHead>
+            <TableHead className="text-right">Thao tác</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           <TableStateRows
-            colSpan={COLUMN_COUNT}
+            colSpan={columnCount}
             loading={loading}
             error={error}
             empty={!loading && !error && items.length === 0}
@@ -92,15 +93,19 @@ export function StaffProfileTable({
                     {item.username}
                   </TableCell>
                   <TableCell>{item.workContact}</TableCell>
-                  <TableCell>
-                    {item.isPublic === null ? (
-                      <StatusBadge tone="neutral">Nội bộ</StatusBadge>
-                    ) : (
-                      <StatusBadge tone={item.isPublic ? "success" : "neutral"}>
-                        {item.isPublic ? "Có" : "Không"}
-                      </StatusBadge>
-                    )}
-                  </TableCell>
+                  {showPublicColumn ? (
+                    <TableCell>
+                      {item.isPublic === null ? (
+                        <StatusBadge tone="neutral">Nội bộ</StatusBadge>
+                      ) : (
+                        <StatusBadge
+                          tone={item.isPublic ? "success" : "neutral"}
+                        >
+                          {item.isPublic ? "Có" : "Không"}
+                        </StatusBadge>
+                      )}
+                    </TableCell>
+                  ) : null}
                   <TableCell>
                     {item.status !== "ACTIVE" ? (
                       <StatusBadge tone="neutral">Đã gỡ</StatusBadge>
@@ -110,8 +115,8 @@ export function StaffProfileTable({
                       <StatusBadge tone="success">Đang hoạt động</StatusBadge>
                     )}
                   </TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap items-center gap-2">
+                  <TableCell className="text-right">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
                       <Button
                         type="button"
                         variant="outline"

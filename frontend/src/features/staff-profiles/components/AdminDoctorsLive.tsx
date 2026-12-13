@@ -9,7 +9,9 @@ import { ConfirmActionDialog } from "@/components/admin/ConfirmActionDialog";
 import { DetailList } from "@/components/admin/DetailList";
 import { RemoteDataState } from "@/components/admin/RemoteDataState";
 import { StatusBadge } from "@/components/admin/StatusBadge";
+import { TableFrame } from "@/components/admin/TableFrame";
 import { TablePagination } from "@/components/admin/TablePagination";
+import { TableStateRows } from "@/components/admin/TableStateRows";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -81,7 +83,11 @@ const empty: DoctorProfileInput = {
   consultationInformation: "",
 };
 
-export function AdminDoctorsLive() {
+export function AdminDoctorsLive({
+  embedded = false,
+}: {
+  embedded?: boolean;
+} = {}) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [page, setPage] = useState(0);
@@ -138,18 +144,22 @@ export function AdminDoctorsLive() {
       });
     return () => controller.abort();
   }, [page, requestKey, search, status]);
+  const createAction = (
+    <Button onClick={() => setEditing("new")}>
+      <Plus />
+      Tạo hồ sơ bác sĩ
+    </Button>
+  );
+
   return (
     <>
-      <PageHeader
-        title="Hồ sơ bác sĩ"
-        description="Thông tin chuyên môn, hiển thị công khai và trạng thái nhận lịch của bác sĩ."
-        actions={
-          <Button onClick={() => setEditing("new")}>
-            <Plus />
-            Tạo hồ sơ bác sĩ
-          </Button>
-        }
-      />
+      {embedded ? (
+        <div className="mb-4 flex flex-wrap justify-end gap-2">
+          {createAction}
+        </div>
+      ) : (
+        <PageHeader title="Hồ sơ bác sĩ" actions={createAction} />
+      )}
       <div className="mb-4 grid gap-4 sm:grid-cols-[1fr_14rem]">
         <Field id="doctor-search" label="Tìm bác sĩ">
           <Input
@@ -179,27 +189,29 @@ export function AdminDoctorsLive() {
           </NativeSelect>
         </Field>
       </div>
-      <RemoteDataState
-        loading={loading}
-        error={currentError}
-        retry={() => setReload((value) => value + 1)}
-      />
-      {currentResult && (
-        <>
-          <div className="rounded-lg border bg-card">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Bác sĩ / chuyên khoa</TableHead>
-                  <TableHead>Liên hệ công việc</TableHead>
-                  <TableHead>Công khai</TableHead>
-                  <TableHead>Nhận lịch mới</TableHead>
-                  <TableHead>Tài khoản</TableHead>
-                  <TableHead>Thao tác</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((d) => {
+      <TableFrame>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Bác sĩ / chuyên khoa</TableHead>
+              <TableHead>Liên hệ công việc</TableHead>
+              <TableHead>Công khai</TableHead>
+              <TableHead>Nhận lịch mới</TableHead>
+              <TableHead>Tài khoản</TableHead>
+              <TableHead className="text-right">Thao tác</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableStateRows
+              colSpan={6}
+              loading={loading}
+              error={currentError}
+              empty={!loading && !currentError && items.length === 0}
+              onRetry={() => setReload((value) => value + 1)}
+              emptyText="Không tìm thấy hồ sơ bác sĩ. Hãy đổi bộ lọc hoặc tạo hồ sơ."
+            />
+            {!loading && !currentError
+              ? items.map((d) => {
                   const accountInactive =
                     accountStatuses[d.accountId] === "INACTIVE";
                   const isDeactivated = accountInactive || !d.inActiveDirectory;
@@ -242,8 +254,8 @@ export function AdminDoctorsLive() {
                           {accountInactive ? "Vô hiệu hóa" : "Đang hoạt động"}
                         </StatusBadge>
                       </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap items-center gap-2">
+                      <TableCell className="text-right">
+                        <div className="flex flex-wrap items-center justify-end gap-2">
                           <Button
                             type="button"
                             variant="outline"
@@ -289,29 +301,19 @@ export function AdminDoctorsLive() {
                       </TableCell>
                     </TableRow>
                   );
-                })}
-                {!items.length && (
-                  <TableRow>
-                    <TableCell
-                      colSpan={6}
-                      className="h-24 text-center text-muted-foreground"
-                    >
-                      Không tìm thấy hồ sơ bác sĩ. Hãy đổi bộ lọc hoặc tạo hồ
-                      sơ.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-          <TablePagination
-            page={currentPage}
-            totalPages={totalPages}
-            totalItems={currentResult.totalItems}
-            onPageChange={setPage}
-          />
-        </>
-      )}
+                })
+              : null}
+          </TableBody>
+        </Table>
+      </TableFrame>
+      {!loading && !currentError && currentResult ? (
+        <TablePagination
+          page={currentPage}
+          totalPages={totalPages}
+          totalItems={currentResult.totalItems}
+          onPageChange={setPage}
+        />
+      ) : null}
       {viewing && (
         <DoctorDetailDialog
           doctor={viewing}
