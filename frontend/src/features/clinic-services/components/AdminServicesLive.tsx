@@ -6,9 +6,10 @@ import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { AdminFormField as Field } from "@/components/admin/AdminFormField";
 import { ConfirmActionDialog } from "@/components/admin/ConfirmActionDialog";
-import { RemoteDataState } from "@/components/admin/RemoteDataState";
 import { StatusBadge } from "@/components/admin/StatusBadge";
+import { TableFrame } from "@/components/admin/TableFrame";
 import { TablePagination } from "@/components/admin/TablePagination";
+import { TableStateRows } from "@/components/admin/TableStateRows";
 import { SEARCH_MAX_LENGTH } from "@/components/admin/SearchField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -126,7 +127,6 @@ export function AdminServicesLive() {
     <>
       <PageHeader
         title="Dịch vụ và giá"
-        description="Quản lý giá, thời lượng và khả năng đặt lịch online của dịch vụ."
         actions={
           <Button onClick={() => setEditing("new")}>
             <Plus />
@@ -179,23 +179,29 @@ export function AdminServicesLive() {
           </NativeSelect>
         </Field>
       </div>
-      <RemoteDataState loading={loading} error={error} retry={refresh} />
-      {result && !loading && !error && (
-        <>
-          <div className="rounded-lg border bg-card">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Dịch vụ</TableHead>
-                  <TableHead className="text-right">Giá</TableHead>
-                  <TableHead>Thời lượng / đệm</TableHead>
-                  <TableHead>Đặt online</TableHead>
-                  <TableHead>Trạng thái</TableHead>
-                  <TableHead className="text-right">Thao tác</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((service) => (
+      <TableFrame>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Dịch vụ</TableHead>
+              <TableHead className="text-right">Giá</TableHead>
+              <TableHead>Thời lượng / đệm</TableHead>
+              <TableHead>Đặt online</TableHead>
+              <TableHead>Trạng thái</TableHead>
+              <TableHead className="text-right">Thao tác</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableStateRows
+              colSpan={6}
+              loading={loading}
+              error={error}
+              empty={!loading && !error && items.length === 0}
+              onRetry={refresh}
+              emptyText="Không có dịch vụ phù hợp. Hãy đổi bộ lọc hoặc thêm dịch vụ."
+            />
+            {!loading && !error
+              ? items.map((service) => (
                   <TableRow key={service.id}>
                     <TableCell className="min-w-48 font-medium">
                       {service.name}
@@ -216,7 +222,7 @@ export function AdminServicesLive() {
                         {service.active ? "Đang cung cấp" : "Đã ngừng"}
                       </StatusBadge>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
                         <Button
                           variant="ghost"
@@ -247,29 +253,19 @@ export function AdminServicesLive() {
                       </div>
                     </TableCell>
                   </TableRow>
-                ))}
-                {!items.length && (
-                  <TableRow>
-                    <TableCell
-                      colSpan={6}
-                      className="h-24 text-center text-muted-foreground"
-                    >
-                      Không có dịch vụ phù hợp. Hãy đổi bộ lọc hoặc thêm dịch
-                      vụ.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-          <TablePagination
-            page={currentPage}
-            totalPages={totalPages}
-            totalItems={result.totalItems}
-            onPageChange={setPage}
-          />
-        </>
-      )}
+                ))
+              : null}
+          </TableBody>
+        </Table>
+      </TableFrame>
+      {!loading && !error && result ? (
+        <TablePagination
+          page={currentPage}
+          totalPages={totalPages}
+          totalItems={result.totalItems}
+          onPageChange={setPage}
+        />
+      ) : null}
       {editing && (
         <ServiceEditor
           service={editing === "new" ? undefined : editing}

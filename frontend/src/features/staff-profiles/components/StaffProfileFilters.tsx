@@ -59,19 +59,23 @@ export function StaffProfileFilters({
         <NativeSelectOption value="ACTIVE">Đang hoạt động</NativeSelectOption>
         <NativeSelectOption value="REMOVED">Đã gỡ</NativeSelectOption>
       </NativeSelect>
-      <NativeSelect
-        aria-label="Công khai"
-        disabled={!!fixedRole && fixedRole !== "ORTHOPEDIC_DOCTOR"}
-        className="w-full sm:w-auto"
-        value={filters.isPublic}
-        onChange={(event) =>
-          onFilterChange("isPublic", event.target.value as Filters["isPublic"])
-        }
-      >
-        <NativeSelectOption value="">Công khai: Tất cả</NativeSelectOption>
-        <NativeSelectOption value="true">Có</NativeSelectOption>
-        <NativeSelectOption value="false">Không</NativeSelectOption>
-      </NativeSelect>
+      {!fixedRole || fixedRole === "ORTHOPEDIC_DOCTOR" ? (
+        <NativeSelect
+          aria-label="Công khai"
+          className="w-full sm:w-auto"
+          value={filters.isPublic}
+          onChange={(event) =>
+            onFilterChange(
+              "isPublic",
+              event.target.value as Filters["isPublic"],
+            )
+          }
+        >
+          <NativeSelectOption value="">Công khai: Tất cả</NativeSelectOption>
+          <NativeSelectOption value="true">Có</NativeSelectOption>
+          <NativeSelectOption value="false">Không</NativeSelectOption>
+        </NativeSelect>
+      ) : null}
     </FilterBar>
   );
 }

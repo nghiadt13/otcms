@@ -12,6 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { StatusBadge } from "@/components/admin/StatusBadge";
+import { TableFrame } from "@/components/admin/TableFrame";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -238,10 +239,7 @@ function PastVisits({ visitId }: { visitId: string }) {
                           </h3>
                           <div className="space-y-3">
                             {visit.laboratoryResults.map((group) => (
-                              <div
-                                key={group.serviceName}
-                                className="overflow-hidden rounded-lg border bg-card"
-                              >
+                              <TableFrame key={group.serviceName}>
                                 <div className="flex items-center justify-between gap-2 border-b bg-muted/30 px-3.5 py-2">
                                   <h4 className="text-sm font-semibold text-foreground">
                                     {group.serviceName}
@@ -306,7 +304,7 @@ function PastVisits({ visitId }: { visitId: string }) {
                                     ))}
                                   </TableBody>
                                 </Table>
-                              </div>
+                              </TableFrame>
                             ))}
                           </div>
                         </section>
@@ -578,10 +576,7 @@ export function RecordsScreen() {
 
   return (
     <>
-      <PageHeader
-        title="Hồ sơ bệnh nhân"
-        description="Tiền sử, hồ sơ các lượt khám trước và lịch hẹn để tham khảo khi khám."
-      />
+      <PageHeader title="Hồ sơ bệnh nhân" />
       {loading ? (
         <Skeleton className="h-40 w-full" />
       ) : !patientProfileId ? (

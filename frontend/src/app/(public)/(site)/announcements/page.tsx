@@ -24,7 +24,7 @@ export default async function AnnouncementsPage({
   return (
     <div className={`${publicContainerClass} py-16 lg:py-24`}>
       <PublicPageHeader
-        description="Thông báo của phòng khám như lịch nghỉ, thay đổi giờ khám và chương trình mới."
+        description="Lịch nghỉ, thay đổi giờ khám và thông tin mới từ phòng khám."
         title="Thông báo"
       />
       <PublicAnnouncementList

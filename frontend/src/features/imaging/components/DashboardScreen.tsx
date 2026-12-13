@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { formatAppMessage, messageFromError } from "@/lib/messages/appMessages";
@@ -28,6 +29,7 @@ export function DashboardScreen() {
   const [entries, setEntries] = useState<ServiceWorklistEntry[]>([]);
   const [work, setWork] = useState<AssignedImagingUploadWork[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -47,8 +49,9 @@ export function DashboardScreen() {
       setRoom(first);
       setEntries(worklist.entries);
       setWork(assigned.items);
+      setHasLoaded(true);
       setError(null);
-    } catch (cause) {
+    } catch (cause: unknown) {
       if (!signal?.aborted) setError(messageFromError(cause));
     } finally {
       if (!signal?.aborted) setLoading(false);
@@ -118,26 +121,56 @@ export function DashboardScreen() {
     },
   ];
 
+  const showEmptyErrorState = Boolean(error) && !hasLoaded;
+
   return (
     <>
-      <PageHeading
-        title="Tổng quan công việc"
-        description="Theo dõi công việc và tiếp nhận bệnh nhân tại phòng của bạn."
-      >
+      <PageHeading title="Tổng quan công việc">
         <ActionLink href="/imaging/worklist">
           <Icon name="queue" />
           Mở danh sách chờ
         </ActionLink>
       </PageHeading>
       {error && (
-        <p role="alert" className="im-form-error">
-          {error}
-        </p>
+        <div
+          role="alert"
+          className="im-form-error flex flex-wrap items-center justify-between gap-3"
+        >
+          <span>{error}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setError(null);
+              setLoading(true);
+              void load();
+            }}
+          >
+            Thử lại
+          </Button>
+        </div>
       )}
       {notice && <p role="status">{notice}</p>}
       {loading ? (
-        <p role="status">Đang tải tổng quan…</p>
-      ) : (
+        <div
+          role="status"
+          aria-label="Đang tải tổng quan"
+          className="space-y-4"
+        >
+          <Skeleton className="h-20 w-full rounded-xl" />
+          <div className="im-stats">
+            <Skeleton className="h-24 w-full rounded-xl" />
+            <Skeleton className="h-24 w-full rounded-xl" />
+            <Skeleton className="h-24 w-full rounded-xl" />
+            <Skeleton className="h-24 w-full rounded-xl" />
+          </div>
+          <div className="im-two-column">
+            <Skeleton className="h-64 w-full rounded-xl" />
+            <Skeleton className="h-64 w-full rounded-xl" />
+          </div>
+        </div>
+      ) : showEmptyErrorState ? null : (
         <>
           <div className="im-hero">
             <div className="im-hero-summary">

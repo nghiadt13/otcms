@@ -352,10 +352,7 @@ export function AppointmentPayOsPayment({
           Quét mã QR để thanh toán phí khám trước khi check-in.
         </p>
       ) : (
-        <PortalPageHeader
-          description="Hóa đơn được lấy từ backend. Trạng thái thanh toán chỉ được xác nhận sau khi backend nhận và xác minh thông báo từ PayOS."
-          title="Thanh toán hóa đơn"
-        />
+        <PortalPageHeader title="Thanh toán hóa đơn" />
       )}
 
       {error ? (
@@ -395,7 +392,7 @@ export function AppointmentPayOsPayment({
                     : returnHref
                 }
               >
-                {!invoiceId && invoice ? "Xem hóa đơn" : "Về danh sách hóa đơn"}
+                {!invoiceId && invoice ? "Xem hóa đơn" : "Về mục Thanh toán"}
               </Link>
             )
           }
@@ -475,7 +472,7 @@ export function AppointmentPayOsPayment({
                 className={publicButtonClass("secondary")}
                 href={returnHref}
               >
-                Về hóa đơn
+                {appointmentId ? "Quay lại lịch hẹn" : "Về mục Thanh toán"}
               </Link>
             </div>
           </div>
@@ -507,7 +504,7 @@ export function AppointmentPayOsPayment({
                 className={publicButtonClass("secondary")}
                 href={returnHref}
               >
-                {appointmentId ? "Quay lại lịch hẹn" : "Về hóa đơn"}
+                {appointmentId ? "Quay lại lịch hẹn" : "Về mục Thanh toán"}
               </Link>
             )}
           </div>
@@ -524,7 +521,7 @@ export function AppointmentPayOsPayment({
               Mã thanh toán đã hết hiệu lực
             </h3>
             <p className="text-sm text-muted-foreground">
-              Backend đã đối soát trạng thái với PayOS. Hóa đơn vẫn còn dư nợ;
+              Hệ thống đã kiểm tra trạng thái với PayOS. Hóa đơn vẫn còn dư nợ;
               bạn có thể tạo mã mới để thanh toán.
             </p>
           </div>
@@ -554,8 +551,8 @@ export function AppointmentPayOsPayment({
         >
           <h3 className="text-lg font-semibold">Cần kiểm tra giao dịch</h3>
           <p className="text-sm text-muted-foreground">
-            Backend chưa thể xác nhận trạng thái an toàn. Không tạo mã mới; vui
-            lòng liên hệ lễ tân để đối soát giao dịch.
+            Hệ thống chưa thể xác nhận trạng thái giao dịch. Vui lòng không tạo
+            mã mới và liên hệ lễ tân để được hỗ trợ kiểm tra.
           </p>
         </section>
       ) : null}

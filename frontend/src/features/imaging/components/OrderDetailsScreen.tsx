@@ -86,11 +86,7 @@ export function OrderDetailsScreen({ id }: { id: string }) {
         <Icon name="back" size={16} />
         Danh sách chỉ định
       </Link>
-      <PageHeading
-        eyebrow={`CHỈ ĐỊNH ${order.id}`}
-        title="Chi tiết chỉ định hình ảnh"
-        description="Đối chiếu thông tin bệnh nhân và yêu cầu của bác sĩ trước khi thực hiện."
-      >
+      <PageHeading title="Chi tiết chỉ định hình ảnh">
         {canPerform && (
           <ActionLink href={`/imaging/orders/${id}/upload`}>
             <Icon name="upload" />

@@ -11,6 +11,7 @@ import {
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { StatusBadge, type StatusTone } from "@/components/admin/StatusBadge";
+import { TableFrame } from "@/components/admin/TableFrame";
 import {
   Sheet,
   SheetContent,
@@ -284,10 +285,7 @@ export function DoctorSchedule() {
 
   return (
     <div className="@container min-w-0 space-y-4">
-      <PageHeader
-        title="Lịch làm việc"
-        description="Xem các ca làm việc của bạn theo tuần hoặc ngày."
-      />
+      <PageHeader title="Lịch làm việc" />
 
       <section
         aria-label="Điều khiển lịch"
@@ -407,7 +405,7 @@ export function DoctorSchedule() {
           </Button>
         </div>
       ) : view === "grid" ? (
-        <div className="min-w-0 overflow-hidden rounded-xl border bg-card">
+        <TableFrame className="min-w-0">
           <Table
             className={cn("table-fixed", period === "week" && "min-w-[60rem]")}
             aria-label={
@@ -455,9 +453,6 @@ export function DoctorSchedule() {
                     <span className="block font-medium text-foreground">
                       Lịch của tôi
                     </span>
-                    <span className="block text-xs text-muted-foreground">
-                      Bác sĩ chỉnh hình
-                    </span>
                   </TableHead>
                   {days.map((day) => (
                     <TableCell
@@ -486,7 +481,7 @@ export function DoctorSchedule() {
             ) : null}
           </Table>
           {!hasShifts ? scheduleNotice : null}
-        </div>
+        </TableFrame>
       ) : hasShifts ? (
         <ul aria-label="Ca làm việc theo ngày" className="space-y-3">
           {Array.from(shiftsByDay, ([day, dayShifts]) => (

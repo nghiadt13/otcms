@@ -138,9 +138,7 @@ export function UploadScreen({ id }: { id: string }) {
         Chi tiết {id}
       </Link>
       <PageHeading
-        eyebrow="UPLOAD & ĐỐI CHIẾU STUDY"
         title={replacement ? "Thay thế study đã gửi" : "Tải và gửi ảnh DICOM"}
-        description="Chọn các series thuộc cùng study và đối chiếu với chỉ định đang mở."
       />
       <div className="im-upload-steps">
         <span className="im-upload-current">

@@ -30,11 +30,7 @@ export function NotificationsScreen({ id }: { id?: string }) {
           <Icon name="back" size={16} />
           Danh sách thông báo
         </Link>
-        <PageHeading
-          eyebrow="THÔNG BÁO CỦA TÔI"
-          title="Chi tiết thông báo"
-          description="Nội dung gửi riêng đến tài khoản của bạn."
-        />
+        <PageHeading title="Chi tiết thông báo" />
         <Panel>
           <article className="im-notification-detail">
             <div className="im-inline-between">
@@ -69,11 +65,7 @@ export function NotificationsScreen({ id }: { id?: string }) {
   );
   return (
     <>
-      <PageHeading
-        eyebrow="THÔNG BÁO CỦA TÔI"
-        title="Thông báo"
-        description="Lịch làm việc, thông tin phòng và các cập nhật liên quan đến bạn."
-      />
+      <PageHeading title="Thông báo" />
       <Panel>
         <div className="im-tabs" role="tablist" aria-label="Lọc thông báo">
           {[

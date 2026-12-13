@@ -12,6 +12,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table,
   TableBody,
@@ -95,7 +98,7 @@ export function WorklistScreen() {
     }
   }, []);
 
-  useEffect(() => {
+  const loadRooms = useCallback(() => {
     let active = true;
     listImagingRooms()
       .then((items) => {
@@ -105,6 +108,7 @@ export function WorklistScreen() {
         );
         setRooms(usable);
         setRoomId(usable[0]?.id ?? null);
+        setError(null);
         if (usable.length === 0) setLoading(false);
       })
       .catch((cause: unknown) => {
@@ -116,6 +120,10 @@ export function WorklistScreen() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    return loadRooms();
+  }, [loadRooms]);
 
   useEffect(() => {
     if (!roomId) return;
@@ -177,12 +185,19 @@ export function WorklistScreen() {
   const shown = tab === "active" ? active : absent;
   const room = rooms.find((item) => item.id === roomId);
 
+  const retryLoad = () => {
+    setError(null);
+    setLoading(true);
+    if (roomId) {
+      void refresh(roomId);
+    } else {
+      loadRooms();
+    }
+  };
+
   return (
     <>
-      <PageHeading
-        title="Danh sách chờ chẩn đoán hình ảnh"
-        description="Bệnh nhân đã thanh toán chỉ định, xếp theo giờ vào hàng của phòng bạn."
-      >
+      <PageHeading title="Danh sách chờ chẩn đoán hình ảnh">
         <Button
           className="im-button"
           disabled={!roomId || busy}
@@ -196,9 +211,9 @@ export function WorklistScreen() {
         </Button>
       </PageHeading>
       {rooms.length > 1 && (
-        <label className="im-small">
-          Phòng{" "}
-          <select
+        <label className="im-small flex items-center gap-2">
+          <span>Phòng</span>
+          <NativeSelect
             aria-label="Chọn phòng"
             value={roomId ?? ""}
             onChange={(event) => {
@@ -211,7 +226,7 @@ export function WorklistScreen() {
                 {item.name} ({item.code})
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
       )}
       {room && (
@@ -228,283 +243,304 @@ export function WorklistScreen() {
         </div>
       )}
       {error && (
-        <p role="alert" className="im-form-error">
-          {error}
-        </p>
+        <div
+          role="alert"
+          className="im-form-error flex flex-wrap items-center justify-between gap-3"
+        >
+          <span>{error}</span>
+          <Button type="button" variant="outline" size="sm" onClick={retryLoad}>
+            Thử lại
+          </Button>
+        </div>
       )}
       {notice && <p role="status">{notice}</p>}
-      <Panel>
-        <div className="im-tabs" role="tablist" aria-label="Nhóm hàng đợi">
-          {(
-            [
-              ["active", "Đang chờ & phục vụ", active.length],
-              ["absent", "Vắng mặt", absent.length],
-            ] as const
-          ).map(([id, label, count]) => (
-            <Button
-              variant="ghost"
-              key={id}
-              role="tab"
-              aria-selected={tab === id}
-              className={tab === id ? "im-tab-active" : ""}
-              onClick={() => setTab(id)}
+      {!(error && entries.length === 0 && !loading) && (
+        <Panel>
+          <div className="border-b px-4 py-3">
+            <Tabs
+              value={tab}
+              onValueChange={(next) => setTab(next as "active" | "absent")}
             >
-              {label}
-              <span>{count}</span>
-            </Button>
-          ))}
-        </div>
-        {loading ? (
-          <p role="status" className="p-5">
-            Đang tải hàng đợi…
-          </p>
-        ) : shown.length === 0 ? (
-          <Empty
-            title={
-              tab === "absent"
-                ? "Không có bệnh nhân vắng mặt"
-                : "Chưa có bệnh nhân đang chờ"
-            }
-            description="Bệnh nhân vào hàng ngay khi chỉ định được thanh toán."
-          />
-        ) : (
-          <div className="im-table-scroll">
-            <Table className="im-table im-worklist-table">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Số thứ tự</TableHead>
-                  <TableHead>Bệnh nhân</TableHead>
-                  <TableHead>Chỉ định tại phòng</TableHead>
-                  <TableHead>Trạng thái</TableHead>
-                  <TableHead>Thao tác</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {shown.map((entry) => (
-                  <TableRow
-                    key={entry.entryId}
-                    className={
-                      entry.status === "IN_EXAMINATION" ? "im-row-serving" : ""
-                    }
-                  >
-                    <TableCell data-label="Số thứ tự">
-                      <strong className="im-number-text">
-                        {entry.queueNumber ?? "—"}
-                      </strong>
-                    </TableCell>
-                    <TableCell data-label="Bệnh nhân">
-                      <div className="im-patient-cell">
-                        <PatientAvatar name={entry.patient.fullName ?? "?"} />
-                        <div>
-                          <strong>
-                            {entry.patient.fullName ?? "Không rõ tên"}
-                          </strong>
-                          <small>
-                            {entry.patient.age != null
-                              ? `${entry.patient.age} tuổi`
-                              : "—"}
-                            {entry.patient.gender
-                              ? ` · ${entry.patient.gender}`
-                              : ""}
-                          </small>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell data-label="Chỉ định tại phòng">
-                      {entry.orders.map((order) => (
-                        <div key={order.orderId}>
-                          {order.paid ? (
-                            <Link
-                              className="im-order-line"
-                              href={`/imaging/orders/${order.orderId}`}
-                            >
-                              {order.serviceName}
-                            </Link>
-                          ) : (
-                            <span
-                              className="im-order-line"
-                              title={formatAppMessage("MSG-95")}
-                            >
-                              {order.serviceName}{" "}
-                              <Badge tone="red">Chưa thanh toán</Badge>
-                            </span>
-                          )}
-                          <small>
-                            {order.orderCode}
-                            {order.bodyArea ? ` · ${order.bodyArea}` : ""}
-                            {order.instructions
-                              ? ` · ${order.instructions}`
-                              : ""}
-                          </small>
-                          {!order.paid && (
-                            <small role="alert">
-                              {formatAppMessage("MSG-95")}
+              <TabsList aria-label="Nhóm hàng đợi">
+                <TabsTrigger value="active">
+                  Đang chờ & phục vụ{" "}
+                  <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs tabular-nums">
+                    {active.length}
+                  </span>
+                </TabsTrigger>
+                <TabsTrigger value="absent">
+                  Vắng mặt{" "}
+                  <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs tabular-nums">
+                    {absent.length}
+                  </span>
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
+          {loading ? (
+            <div
+              className="space-y-3 p-5"
+              role="status"
+              aria-label="Đang tải hàng đợi"
+            >
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ) : !error && shown.length === 0 ? (
+            <Empty
+              title={
+                tab === "absent"
+                  ? "Không có bệnh nhân vắng mặt"
+                  : "Chưa có bệnh nhân đang chờ"
+              }
+              description="Bệnh nhân vào hàng ngay khi chỉ định được thanh toán."
+            />
+          ) : shown.length > 0 ? (
+            <div className="im-table-scroll">
+              <Table className="im-table im-worklist-table">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Số thứ tự</TableHead>
+                    <TableHead>Bệnh nhân</TableHead>
+                    <TableHead>Chỉ định tại phòng</TableHead>
+                    <TableHead>Trạng thái</TableHead>
+                    <TableHead>Thao tác</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {shown.map((entry) => (
+                    <TableRow
+                      key={entry.entryId}
+                      className={
+                        entry.status === "IN_EXAMINATION"
+                          ? "im-row-serving"
+                          : ""
+                      }
+                    >
+                      <TableCell data-label="Số thứ tự">
+                        <strong className="im-number-text">
+                          {entry.queueNumber ?? "—"}
+                        </strong>
+                      </TableCell>
+                      <TableCell data-label="Bệnh nhân">
+                        <div className="im-patient-cell">
+                          <PatientAvatar name={entry.patient.fullName ?? "?"} />
+                          <div>
+                            <strong>
+                              {entry.patient.fullName ?? "Không rõ tên"}
+                            </strong>
+                            <small>
+                              {entry.patient.age != null
+                                ? `${entry.patient.age} tuổi`
+                                : "—"}
+                              {entry.patient.gender
+                                ? ` · ${entry.patient.gender}`
+                                : ""}
                             </small>
-                          )}
+                          </div>
                         </div>
-                      ))}
-                    </TableCell>
-                    <TableCell data-label="Trạng thái">
-                      <Badge tone={statusTones[entry.status]}>
-                        {statusLabels[entry.status]}
-                      </Badge>
-                    </TableCell>
-                    <TableCell data-label="Thao tác">
-                      <div className="flex items-center gap-2">
-                        {(entry.status === "CALLED" ||
-                          entry.status === "IN_EXAMINATION") &&
-                          (() => {
-                            const paidOrders = entry.orders.filter(
-                              (order) =>
-                                order.paid && order.status !== "CANCELLED",
-                            );
-                            return paidOrders.map((order) =>
-                              order.executionStatus === "IN_PROGRESS" ? (
-                                <Link
-                                  key={order.orderId}
-                                  className={buttonVariants({ size: "sm" })}
-                                  href={`/imaging/orders/${encodeURIComponent(order.orderId)}/upload`}
-                                >
-                                  {paidOrders.length > 1
-                                    ? `Tải study: ${order.serviceName}`
-                                    : "Tải study"}
-                                </Link>
-                              ) : order.executionStatus === "PENDING" ||
-                                !order.executionStatus ? (
-                                <Button
-                                  key={order.orderId}
-                                  size="sm"
+                      </TableCell>
+                      <TableCell data-label="Chỉ định tại phòng">
+                        {entry.orders.map((order) => (
+                          <div key={order.orderId}>
+                            {order.paid ? (
+                              <Link
+                                className="im-order-line"
+                                href={`/imaging/orders/${order.orderId}`}
+                              >
+                                {order.serviceName}
+                              </Link>
+                            ) : (
+                              <span
+                                className="im-order-line"
+                                title={formatAppMessage("MSG-95")}
+                              >
+                                {order.serviceName}{" "}
+                                <Badge tone="red">Chưa thanh toán</Badge>
+                              </span>
+                            )}
+                            <small>
+                              {order.orderCode}
+                              {order.bodyArea ? ` · ${order.bodyArea}` : ""}
+                              {order.instructions
+                                ? ` · ${order.instructions}`
+                                : ""}
+                            </small>
+                            {!order.paid && (
+                              <small role="alert">
+                                {formatAppMessage("MSG-95")}
+                              </small>
+                            )}
+                          </div>
+                        ))}
+                      </TableCell>
+                      <TableCell data-label="Trạng thái">
+                        <Badge tone={statusTones[entry.status]}>
+                          {statusLabels[entry.status]}
+                        </Badge>
+                      </TableCell>
+                      <TableCell data-label="Thao tác">
+                        <div className="flex items-center gap-2">
+                          {(entry.status === "CALLED" ||
+                            entry.status === "IN_EXAMINATION") &&
+                            (() => {
+                              const paidOrders = entry.orders.filter(
+                                (order) =>
+                                  order.paid && order.status !== "CANCELLED",
+                              );
+                              return paidOrders.map((order) =>
+                                order.executionStatus === "IN_PROGRESS" ? (
+                                  <Link
+                                    key={order.orderId}
+                                    className={buttonVariants({ size: "sm" })}
+                                    href={`/imaging/orders/${encodeURIComponent(order.orderId)}/upload`}
+                                  >
+                                    {paidOrders.length > 1
+                                      ? `Tải study: ${order.serviceName}`
+                                      : "Tải study"}
+                                  </Link>
+                                ) : order.executionStatus === "PENDING" ||
+                                  !order.executionStatus ? (
+                                  <Button
+                                    key={order.orderId}
+                                    size="sm"
+                                    disabled={busy || startingOrderId !== null}
+                                    onClick={() =>
+                                      void handleStartAcquisition(order.orderId)
+                                    }
+                                  >
+                                    {startingOrderId === order.orderId
+                                      ? "Đang bắt đầu…"
+                                      : paidOrders.length > 1
+                                        ? `Bắt đầu chụp: ${order.serviceName}`
+                                        : "Bắt đầu chụp"}
+                                  </Button>
+                                ) : null,
+                              );
+                            })()}
+                          {entry.status === "CALLED" && (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger
+                                render={
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon-sm"
+                                    aria-label="Thao tác khác"
+                                    disabled={busy || startingOrderId !== null}
+                                  />
+                                }
+                              >
+                                <MoreHorizontal
+                                  aria-hidden
+                                  className="size-4"
+                                />
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent
+                                align="end"
+                                className="w-auto min-w-44"
+                              >
+                                <DropdownMenuItem
+                                  variant="destructive"
                                   disabled={busy || startingOrderId !== null}
                                   onClick={() =>
-                                    void handleStartAcquisition(order.orderId)
+                                    void run(
+                                      () =>
+                                        markServiceEntryAbsent(entry.entryId),
+                                      formatAppMessage("MSG-43"),
+                                    )
                                   }
                                 >
-                                  {startingOrderId === order.orderId
-                                    ? "Đang bắt đầu…"
-                                    : paidOrders.length > 1
-                                      ? `Bắt đầu chụp: ${order.serviceName}`
-                                      : "Bắt đầu chụp"}
-                                </Button>
-                              ) : null,
-                            );
-                          })()}
-                        {entry.status === "CALLED" && (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger
-                              render={
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="icon-sm"
-                                  aria-label="Thao tác khác"
-                                  disabled={busy || startingOrderId !== null}
-                                />
-                              }
-                            >
-                              <MoreHorizontal aria-hidden className="size-4" />
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent
-                              align="end"
-                              className="w-auto min-w-44"
-                            >
-                              <DropdownMenuItem
-                                variant="destructive"
-                                disabled={busy || startingOrderId !== null}
-                                onClick={() =>
-                                  void run(
-                                    () => markServiceEntryAbsent(entry.entryId),
-                                    formatAppMessage("MSG-43"),
-                                  )
-                                }
-                              >
-                                Đánh dấu vắng
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                disabled={
-                                  busy ||
-                                  startingOrderId !== null ||
-                                  entry.orders.length === 0
-                                }
-                                onClick={() =>
-                                  setReturning({
-                                    mode: "unable",
-                                    id: entry.orders[0]?.orderId ?? "",
-                                    reason: "",
-                                  })
-                                }
-                              >
-                                Không thực hiện được
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        )}
-                        {entry.status === "ABSENT" && (
-                          <span className="text-xs text-muted-foreground">
-                            Liên hệ lễ tân để đưa lại hàng
-                          </span>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
-        {returning && (
-          <form
-            className="im-toolbar im-return-toolbar"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const target = returning;
-              void run(
-                () => reportCannotPerform(target.id, target.reason),
-                formatAppMessage("MSG-43"),
-              ).then((succeeded) => {
-                if (!succeeded) return;
-                setReturning(null);
-              });
-            }}
-          >
-            <label className="flex min-w-64 flex-1 flex-col gap-2 text-sm font-medium">
-              {returning.mode === "unable"
-                ? "Lý do không thực hiện được"
-                : "Lý do đưa trở lại hàng"}
-              <Input
-                aria-label={
-                  returning.mode === "unable"
-                    ? "Lý do không thực hiện được"
-                    : "Lý do đưa trở lại hàng"
-                }
-                // Không thực hiện được khớp BE (@Size 2000); đưa trở lại hàng: 500 (BE chưa giới hạn).
-                maxLength={returning.mode === "unable" ? 2000 : 500}
-                placeholder="Nhập lý do"
-                value={returning.reason}
-                onChange={(event) =>
-                  setReturning({ ...returning, reason: event.target.value })
-                }
-              />
-            </label>
-            <div className="im-return-actions">
-              <Button
-                type="submit"
-                size="lg"
-                disabled={busy || !returning.reason.trim()}
-              >
-                Xác nhận
-              </Button>
-              <Button
-                type="button"
-                size="lg"
-                variant="ghost"
-                onClick={() => setReturning(null)}
-              >
-                Hủy
-              </Button>
+                                  Đánh dấu vắng
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  disabled={
+                                    busy ||
+                                    startingOrderId !== null ||
+                                    entry.orders.length === 0
+                                  }
+                                  onClick={() =>
+                                    setReturning({
+                                      mode: "unable",
+                                      id: entry.orders[0]?.orderId ?? "",
+                                      reason: "",
+                                    })
+                                  }
+                                >
+                                  Không thực hiện được
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          )}
+                          {entry.status === "ABSENT" && (
+                            <span className="text-xs text-muted-foreground">
+                              Liên hệ lễ tân để đưa lại hàng
+                            </span>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </div>
-          </form>
-        )}
-      </Panel>
+          ) : null}
+          {returning && (
+            <form
+              className="im-toolbar im-return-toolbar"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const target = returning;
+                void run(
+                  () => reportCannotPerform(target.id, target.reason),
+                  formatAppMessage("MSG-43"),
+                ).then((succeeded) => {
+                  if (!succeeded) return;
+                  setReturning(null);
+                });
+              }}
+            >
+              <label className="flex min-w-64 flex-1 flex-col gap-2 text-sm font-medium">
+                {returning.mode === "unable"
+                  ? "Lý do không thực hiện được"
+                  : "Lý do đưa trở lại hàng"}
+                <Input
+                  aria-label={
+                    returning.mode === "unable"
+                      ? "Lý do không thực hiện được"
+                      : "Lý do đưa trở lại hàng"
+                  }
+                  // Không thực hiện được khớp BE (@Size 2000); đưa trở lại hàng: 500 (BE chưa giới hạn).
+                  maxLength={returning.mode === "unable" ? 2000 : 500}
+                  placeholder="Nhập lý do"
+                  value={returning.reason}
+                  onChange={(event) =>
+                    setReturning({ ...returning, reason: event.target.value })
+                  }
+                />
+              </label>
+              <div className="im-return-actions">
+                <Button
+                  type="submit"
+                  size="lg"
+                  disabled={busy || !returning.reason.trim()}
+                >
+                  Xác nhận
+                </Button>
+                <Button
+                  type="button"
+                  size="lg"
+                  variant="ghost"
+                  onClick={() => setReturning(null)}
+                >
+                  Hủy
+                </Button>
+              </div>
+            </form>
+          )}
+        </Panel>
+      )}
       <p className="im-footnote">
         <Icon name="shield" size={16} />
         Thứ tự theo giờ vào hàng đợi. Chỉ định chưa thanh toán không được tiếp

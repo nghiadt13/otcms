@@ -2,48 +2,91 @@
 
 import {
   ArrowLeft,
-  CalendarClock,
+  ChevronLeft,
   ChevronRight,
-  FileText,
   RotateCcw,
   Search,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
+import { TableFrame } from "@/components/admin/TableFrame";
+import { TableStateRows } from "@/components/admin/TableStateRows";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   listDoctorVisitHistory,
   type DoctorExamQueueItem,
 } from "@/lib/api/examQueueApi";
-import {
-  formatDate,
-  formatDateTime,
-  formatTime,
-} from "@/lib/format/formatDate";
+import { toQueryString } from "@/lib/api/pagination";
+import { formatDateTime } from "@/lib/format/formatDate";
 import { doctorVisitHref } from "@/lib/routes/doctorRoutes";
-import { DoctorLoadState } from "./DoctorLoadState";
+import { doctorErrorMessage } from "../schema/doctorErrors";
 
 type HistoryPage = Awaited<ReturnType<typeof listDoctorVisitHistory>>;
 type HistoryState =
   { request: string; data: HistoryPage } | { request: string; error: unknown };
 
-export function DoctorVisitHistoryScreen() {
-  const [input, setInput] = useState("");
-  const [search, setSearch] = useState("");
-  const [listPage, setListPage] = useState(0);
-  const [visitPage, setVisitPage] = useState(0);
-  const [patient, setPatient] = useState<DoctorExamQueueItem>();
-  const patientProfileId = patient?.patientProfileId;
-  const page = patient ? visitPage : listPage;
-  const setPage = patient ? setVisitPage : setListPage;
-  const term = patient ? "" : search;
+function parsePage(value: string | null): number {
+  if (!value) return 0;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : 0;
+}
+
+function DoctorVisitHistoryContent() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const search = searchParams.get("search") ?? "";
+  const patientProfileId = searchParams.get("patientId") || undefined;
+  const page = parsePage(searchParams.get("page"));
+
+  const [input, setInput] = useState(search);
+  const [prevUrlSearch, setPrevUrlSearch] = useState(search);
+  if (prevUrlSearch !== search) {
+    setPrevUrlSearch(search);
+    setInput(search);
+  }
+
+  const [cachedPatient, setCachedPatient] = useState<DoctorExamQueueItem>();
+  const term = patientProfileId ? "" : search;
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<HistoryState>();
   const request = JSON.stringify([term, page, revision, patientProfileId]);
   const current = result?.request === request ? result : undefined;
   const data = current && "data" in current ? current.data : undefined;
+  const errorMessage =
+    current && "error" in current ? doctorErrorMessage(current.error) : null;
+
+  const patientInfo = patientProfileId
+    ? cachedPatient?.patientProfileId === patientProfileId
+      ? cachedPatient
+      : data?.items[0]
+    : undefined;
+
+  function navigate(next: {
+    search?: string;
+    page?: number;
+    patientId?: string;
+  }) {
+    const query = toQueryString({
+      search: next.patientId ? undefined : next.search || undefined,
+      page: next.page && next.page > 0 ? next.page : undefined,
+      patientId: next.patientId || undefined,
+    });
+    router.push(`${pathname}${query}`);
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -65,22 +108,23 @@ export function DoctorVisitHistoryScreen() {
 
   return (
     <div className="@container min-w-0 space-y-4">
-      <PageHeader
-        title="Lịch sử khám bệnh"
-        description="Tra cứu các lượt khám đã hoàn tất và có kết quả."
-      />
-      {patient ? (
+      <PageHeader title="Lịch sử khám bệnh" />
+      {patientProfileId ? (
         <section className="grid items-center gap-3 rounded-xl border border-primary/20 bg-card p-4 @xl:grid-cols-[minmax(0,1fr)_auto]">
-          <h2 className="min-w-0 text-lg font-semibold wrap-anywhere">
-            {patient.patientName}
-            <span className="mt-1 block text-sm font-normal text-muted-foreground">
-              Mã bệnh nhân: {patient.patientCode ?? "—"}
-            </span>
-          </h2>
+          {patientInfo ? (
+            <h2 className="min-w-0 text-lg font-semibold wrap-anywhere">
+              {patientInfo.patientName}
+              <span className="mt-1 block text-sm font-normal text-muted-foreground">
+                Mã bệnh nhân: {patientInfo.patientCode ?? "—"}
+              </span>
+            </h2>
+          ) : (
+            <div className="min-w-0" />
+          )}
           <Button
             variant="outline"
             className="h-10 justify-self-start text-primary"
-            onClick={() => setPatient(undefined)}
+            onClick={() => navigate({})}
           >
             <ArrowLeft aria-hidden />
             Về danh sách hồ sơ
@@ -92,8 +136,7 @@ export function DoctorVisitHistoryScreen() {
           className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4"
           onSubmit={(event) => {
             event.preventDefault();
-            setSearch(input.trim());
-            setPage(0);
+            navigate({ search: input.trim(), page: 0 });
             setRevision((value) => value + 1);
           }}
         >
@@ -118,8 +161,7 @@ export function DoctorVisitHistoryScreen() {
             className="h-10"
             onClick={() => {
               setInput("");
-              setSearch("");
-              setPage(0);
+              navigate({});
               setRevision((value) => value + 1);
             }}
           >
@@ -128,159 +170,129 @@ export function DoctorVisitHistoryScreen() {
           </Button>
         </form>
       )}
-      {data ? (
-        <>
-          {data.items.length ? (
-            <ul
-              aria-label={patient ? "Lượt khám đã hoàn tất" : "Danh sách hồ sơ"}
-              className="space-y-3"
-            >
-              {data.items.map((visit) => (
-                <li key={patient ? visit.visitId : visit.patientProfileId}>
-                  <article className="grid min-w-0 gap-3 rounded-xl border bg-card p-4 @xl:grid-cols-[minmax(0,1fr)_auto] @xl:items-center">
-                    {patient ? (
-                      <div className="flex items-center gap-3">
-                        <VisitDateTile finishedAt={visit.finishedAt} />
-                        <p className="text-base font-semibold">
-                          Thời gian hoàn tất
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="min-w-0 space-y-1 wrap-anywhere">
-                        <h2 className="text-base font-semibold">
-                          {visit.patientName}
-                        </h2>
-                        <p className="text-sm text-muted-foreground">
-                          Mã bệnh nhân: {visit.patientCode ?? "—"}
-                        </p>
-                        <p className="flex items-start gap-2 text-sm text-muted-foreground">
-                          <CalendarClock
-                            aria-hidden
-                            className="mt-0.5 size-4 shrink-0 text-primary"
-                          />
-                          <span className="flex flex-wrap items-baseline gap-x-2">
-                            Lượt khám gần nhất
-                            {visit.finishedAt ? (
-                              <time
-                                dateTime={visit.finishedAt}
-                                className="font-semibold text-foreground tabular-nums"
-                              >
-                                {formatDateTime(visit.finishedAt)}
-                              </time>
-                            ) : (
-                              "—"
-                            )}
-                          </span>
-                        </p>
-                      </div>
-                    )}
-                    <div className="flex justify-end border-t pt-3 @xl:border-0 @xl:pt-0">
-                      {patient ? (
-                        <Link
-                          className={buttonVariants({
-                            variant: "outline",
-                            className: "h-10 text-primary",
-                          })}
-                          href={doctorVisitHref(visit.visitId, "closing")}
-                        >
-                          <FileText aria-hidden />
-                          Xem kết quả
-                        </Link>
-                      ) : (
-                        <Button
-                          variant="outline"
-                          className="h-10 text-primary"
-                          onClick={() => {
-                            setVisitPage(0);
-                            setPatient(visit);
-                          }}
-                        >
-                          Xem hồ sơ
-                          <ChevronRight aria-hidden />
-                        </Button>
-                      )}
-                    </div>
-                  </article>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="rounded-lg border bg-card p-8 text-center">
-              {term
-                ? "Không tìm thấy hồ sơ phù hợp."
-                : "Chưa có lượt khám nào có kết quả."}
-            </p>
-          )}
-          {(page > 0 || data.hasMore) && (
-            <nav
-              aria-label="Phân trang lịch sử khám bệnh"
-              className="flex flex-wrap items-center justify-end gap-3 rounded-xl border bg-card px-4 py-3"
-            >
-              <Button
-                variant="outline"
-                disabled={page === 0}
-                onClick={() => setPage(page - 1)}
+      <TableFrame>
+        <Table className="min-w-[36rem]">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Mã bệnh nhân</TableHead>
+              <TableHead>Tên bệnh nhân</TableHead>
+              <TableHead>
+                {patientProfileId ? "Thời gian hoàn tất" : "Lượt khám gần nhất"}
+              </TableHead>
+              <TableHead className="text-right">Tác vụ</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableStateRows
+              colSpan={4}
+              loading={!current}
+              error={errorMessage}
+              empty={Boolean(data && data.items.length === 0)}
+              onRetry={() => setRevision((value) => value + 1)}
+              emptyText={
+                term
+                  ? "Không tìm thấy hồ sơ phù hợp."
+                  : "Chưa có lượt khám nào có kết quả."
+              }
+            />
+            {data?.items.map((visit) => (
+              <TableRow
+                key={patientProfileId ? visit.visitId : visit.patientProfileId}
               >
-                Trước
-              </Button>
-              <span className="text-sm text-muted-foreground">
-                Trang {page + 1}
-              </span>
-              <Button
-                variant="outline"
-                disabled={!data.hasMore}
-                onClick={() => setPage(page + 1)}
-              >
-                Sau
-              </Button>
-            </nav>
-          )}
-        </>
-      ) : (
-        <DoctorLoadState
-          loading={!current}
-          error={current && "error" in current ? current.error : undefined}
-          retry={() => setRevision((value) => value + 1)}
-        />
+                <TableCell>{visit.patientCode ?? "—"}</TableCell>
+                <TableCell className="font-medium">
+                  {visit.patientName}
+                </TableCell>
+                <TableCell className="tabular-nums">
+                  {visit.finishedAt ? formatDateTime(visit.finishedAt) : "—"}
+                </TableCell>
+                <TableCell className="text-right">
+                  {patientProfileId ? (
+                    <Link
+                      className={buttonVariants({
+                        size: "sm",
+                        variant: "outline",
+                      })}
+                      href={doctorVisitHref(visit.visitId, "closing")}
+                    >
+                      Xem kết quả
+                    </Link>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setCachedPatient(visit);
+                        navigate({
+                          patientId: visit.patientProfileId,
+                          page: 0,
+                        });
+                      }}
+                    >
+                      Xem hồ sơ
+                    </Button>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableFrame>
+      {data && (page > 0 || data.hasMore) && (
+        <nav
+          aria-label="Phân trang"
+          className="mt-3 flex flex-wrap items-center justify-between gap-3 px-1 text-sm"
+        >
+          <p className="text-muted-foreground tabular-nums">Trang {page + 1}</p>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 0}
+              onClick={() =>
+                navigate({
+                  search,
+                  patientId: patientProfileId,
+                  page: page - 1,
+                })
+              }
+            >
+              <ChevronLeft data-icon="inline-start" />
+              Trước
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!data.hasMore}
+              onClick={() =>
+                navigate({
+                  search,
+                  patientId: patientProfileId,
+                  page: page + 1,
+                })
+              }
+            >
+              Sau
+              <ChevronRight data-icon="inline-end" />
+            </Button>
+          </div>
+        </nav>
       )}
     </div>
   );
 }
 
-function VisitDateTile({ finishedAt }: { finishedAt: string | null }) {
-  const date = finishedAt ? formatDate(finishedAt) : "—";
-  const [day, month, year] = date.split("/");
-
-  if (!finishedAt || !month || !year) {
-    return (
-      <span className="grid min-h-20 w-20 shrink-0 place-items-center rounded-lg bg-primary/5 text-primary">
-        —
-      </span>
-    );
-  }
-
-  const time = formatTime(finishedAt);
+export function DoctorVisitHistoryScreen() {
   return (
-    <time
-      dateTime={finishedAt}
-      className="flex w-20 shrink-0 flex-col items-center gap-1 rounded-lg bg-primary/5 px-1 py-2 text-center tabular-nums"
+    <Suspense
+      fallback={
+        <>
+          <PageHeader title="Lịch sử khám bệnh" />
+          <Skeleton className="h-64 w-full rounded-xl" />
+        </>
+      }
     >
-      <span className="sr-only">{`${date} ${time}`}</span>
-      <span
-        aria-hidden
-        className="text-2xl leading-none font-semibold text-primary"
-      >
-        {day}
-      </span>
-      <span aria-hidden className="text-xs text-muted-foreground">
-        {month}/{year}
-      </span>
-      <span
-        aria-hidden
-        className="border-t border-primary/15 px-1 pt-1 text-sm font-semibold text-primary"
-      >
-        {time}
-      </span>
-    </time>
+      <DoctorVisitHistoryContent />
+    </Suspense>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import type { StaffRole } from "@/lib/domain/clinicRoles";
 import { AdminDoctorsLive } from "./AdminDoctorsLive";
@@ -14,6 +15,7 @@ export function UnifiedStaffProfiles() {
   const [role, setRole] = useState<StaffRole>("ORTHOPEDIC_DOCTOR");
   return (
     <>
+      <PageHeader title="Hồ sơ nhân sự" />
       <div
         role="tablist"
         aria-label="Vai trò nhân viên"
@@ -39,9 +41,9 @@ export function UnifiedStaffProfiles() {
         aria-labelledby={"profile-tab-" + role}
       >
         {role === "ORTHOPEDIC_DOCTOR" ? (
-          <AdminDoctorsLive />
+          <AdminDoctorsLive embedded />
         ) : (
-          <StaffProfileManagement key={role} role={role} />
+          <StaffProfileManagement key={role} role={role} embedded />
         )}
       </div>
     </>

@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { StatusBadge, type StatusTone } from "@/components/admin/StatusBadge";
 import { Button } from "@/components/ui/button";
-import type { BillingInvoice } from "@/lib/api/billingApi";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { BillingInvoice, InvoiceItemStatus } from "@/lib/api/billingApi";
 import {
   getReceptionPatientBilling,
   type ReceptionPatientBilling,
@@ -10,6 +12,15 @@ import {
 import { formatCurrencyVnd } from "@/lib/format/formatCurrencyVnd";
 import { INVOICE_ITEM_STATUS_LABELS } from "@/lib/domain/billingLabels";
 import { messageFromError } from "@/lib/messages/appMessages";
+
+const itemStatusTones: Record<InvoiceItemStatus, StatusTone> = {
+  PENDING: "warning",
+  PAYMENT_PENDING: "info",
+  PAID: "success",
+  VOID: "neutral",
+  REFUND_PENDING: "warning",
+  REFUNDED: "neutral",
+};
 
 /**
  * Hóa đơn của một bệnh nhân, khoản chưa trả đứng trước (GET /reception/patients/{id}/billing).
@@ -51,9 +62,10 @@ export function PatientBillingPanel({
     );
   if (billing === null)
     return (
-      <p role="status" className="text-sm">
-        Đang tải hóa đơn…
-      </p>
+      <div role="status" aria-label="Đang tải hóa đơn…" className="space-y-3">
+        <Skeleton className="h-24 w-full rounded-xl" />
+        <Skeleton className="h-24 w-full rounded-xl" />
+      </div>
     );
   if (billing.invoices.items.length === 0)
     return (
@@ -68,7 +80,7 @@ export function PatientBillingPanel({
         const payable = invoice.items.some((item) => item.status === "PENDING");
         return (
           <article
-            className="space-y-3 rounded-lg border bg-card p-4"
+            className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-xs"
             key={invoice.id}
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -85,17 +97,17 @@ export function PatientBillingPanel({
             <ul className="divide-y">
               {invoice.items.map((item) => (
                 <li
-                  className="flex flex-wrap justify-between gap-2 py-2"
+                  className="flex flex-wrap items-center justify-between gap-2 py-2.5"
                   key={item.id}
                 >
                   <span className="min-w-0 break-words">
                     {item.description}
                   </span>
-                  <span className="flex shrink-0 gap-3 text-sm tabular-nums">
+                  <span className="flex shrink-0 items-center gap-3 text-sm tabular-nums">
                     {formatCurrencyVnd(item.lineTotal)}
-                    <span className="text-muted-foreground">
+                    <StatusBadge tone={itemStatusTones[item.status]}>
                       {INVOICE_ITEM_STATUS_LABELS[item.status]}
-                    </span>
+                    </StatusBadge>
                   </span>
                 </li>
               ))}

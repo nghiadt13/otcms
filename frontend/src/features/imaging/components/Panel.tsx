@@ -19,7 +19,7 @@ export function Panel({
   return (
     <section
       className={cn(
-        "im-panel rounded-lg border bg-card text-card-foreground",
+        "im-panel rounded-xl border bg-card text-card-foreground shadow-xs",
         className,
       )}
     >

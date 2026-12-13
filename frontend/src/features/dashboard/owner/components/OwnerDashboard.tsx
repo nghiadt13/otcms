@@ -32,7 +32,7 @@ export function OwnerDashboard() {
   return (
     <OwnerPeriodPage
       title="Tổng quan kinh doanh"
-      description="Doanh thu và vận hành theo kỳ, so với kỳ liền trước cùng độ dài"
+      description="Doanh thu và vận hành theo kỳ."
       filter={filter}
       loading={loading}
       error={error}

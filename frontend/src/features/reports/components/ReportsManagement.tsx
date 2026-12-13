@@ -76,7 +76,7 @@ export function ReportsManagement({
     <div>
       <PageHeader
         title="Báo cáo"
-        description="Xem báo cáo từ các nguồn dữ liệu đã hỗ trợ. Xuất file và các chủ đề chưa có nguồn chưa được bật."
+        description="Xem báo cáo theo chủ đề và xuất tệp CSV."
       />
       <ReportForm
         values={values}

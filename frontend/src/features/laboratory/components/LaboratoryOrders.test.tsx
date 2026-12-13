@@ -134,5 +134,5 @@ it("khóa nút Xác nhận lấy mẫu trên trang chi tiết khi bệnh nhân c
   expect(
     screen.getByRole("button", { name: "Xác nhận lấy mẫu" }),
   ).toBeDisabled();
-  expect(screen.getByRole("checkbox")).toBeDisabled();
+  expect(screen.getByRole("checkbox")).toHaveAttribute("aria-disabled", "true");
 });

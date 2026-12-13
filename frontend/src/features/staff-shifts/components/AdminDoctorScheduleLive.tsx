@@ -9,7 +9,9 @@ import { AdminFormField as Field } from "@/components/admin/AdminFormField";
 import { ConfirmActionDialog } from "@/components/admin/ConfirmActionDialog";
 import { RemoteDataState } from "@/components/admin/RemoteDataState";
 import { StatusBadge } from "@/components/admin/StatusBadge";
+import { TableFrame } from "@/components/admin/TableFrame";
 import { TablePagination } from "@/components/admin/TablePagination";
+import { TableStateRows } from "@/components/admin/TableStateRows";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -182,25 +184,29 @@ export function AdminDoctorScheduleLive() {
             </p>
           ) : (
             <>
-              <RemoteDataState
-                loading={remote.loading}
-                error={remote.error}
-                retry={remote.refresh}
-              />
-              {remote.data && (
-                <>
-                  <div className="rounded-lg border bg-card">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Bắt đầu</TableHead>
-                          <TableHead>Kết thúc</TableHead>
-                          <TableHead>Trạng thái</TableHead>
-                          <TableHead className="text-right">Thao tác</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {rows
+              <TableFrame>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Bắt đầu</TableHead>
+                      <TableHead>Kết thúc</TableHead>
+                      <TableHead>Trạng thái</TableHead>
+                      <TableHead className="text-right">Thao tác</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    <TableStateRows
+                      colSpan={4}
+                      loading={remote.loading}
+                      error={
+                        remote.error ? adminApiMessage(remote.error) : null
+                      }
+                      empty={!remote.loading && !remote.error && !rows.length}
+                      onRetry={remote.refresh}
+                      emptyText={`Chưa có ${noun} trong khoảng ngày đã chọn.`}
+                    />
+                    {!remote.loading && !remote.error
+                      ? rows
                           .slice(currentPage * 10, currentPage * 10 + 10)
                           .map((r) => {
                             const future = new Date(r.startsAt).getTime() > now;
@@ -224,7 +230,7 @@ export function AdminDoctorScheduleLive() {
                                         : "Đang diễn ra"}
                                   </StatusBadge>
                                 </TableCell>
-                                <TableCell>
+                                <TableCell className="text-right">
                                   <div className="flex justify-end gap-2">
                                     {future && doctor?.inActiveDirectory ? (
                                       <>
@@ -255,28 +261,19 @@ export function AdminDoctorScheduleLive() {
                                 </TableCell>
                               </TableRow>
                             );
-                          })}
-                        {!rows.length && (
-                          <TableRow>
-                            <TableCell
-                              colSpan={4}
-                              className="h-24 text-center text-muted-foreground"
-                            >
-                              Chưa có {noun} trong khoảng ngày đã chọn.
-                            </TableCell>
-                          </TableRow>
-                        )}
-                      </TableBody>
-                    </Table>
-                  </div>
-                  <TablePagination
-                    page={currentPage}
-                    totalPages={totalPages}
-                    totalItems={rows.length}
-                    onPageChange={setPage}
-                  />
-                </>
-              )}
+                          })
+                      : null}
+                  </TableBody>
+                </Table>
+              </TableFrame>
+              {!remote.loading && !remote.error && remote.data ? (
+                <TablePagination
+                  page={currentPage}
+                  totalPages={totalPages}
+                  totalItems={rows.length}
+                  onPageChange={setPage}
+                />
+              ) : null}
             </>
           )}
         </>

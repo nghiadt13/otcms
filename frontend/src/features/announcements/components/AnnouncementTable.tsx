@@ -131,7 +131,7 @@ export function AnnouncementTable({
           </TableBody>
         </Table>
       </TableFrame>
-      {data ? (
+      {!loading && !error && data ? (
         <TablePagination
           page={page}
           totalPages={data.totalPages}

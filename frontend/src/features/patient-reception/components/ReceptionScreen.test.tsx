@@ -7,6 +7,12 @@ import { resetReceptionMock } from "../api/receptionApi";
 import { createReceptionSeed } from "../api/receptionSeed";
 
 const navigation = vi.hoisted(() => ({ query: "" }));
+const mockData = vi.hoisted(() => ({
+  unpaidItems: [] as unknown[],
+  paymentRecords: [] as unknown[],
+  lastPaymentsPath: "",
+  emptyPatientSearch: false,
+}));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(navigation.query),
   useRouter: () => ({ push: vi.fn() }),
@@ -82,6 +88,24 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
   return {
     ...actual,
     apiRequest: (path: `/api/v1/${string}`, init?: RequestInit) => {
+      if (path.startsWith("/api/v1/invoice-items/unpaid"))
+        return Promise.resolve({
+          items: mockData.unpaidItems,
+          page: 0,
+          size: 100,
+          totalItems: mockData.unpaidItems.length,
+          totalPages: 1,
+        });
+      if (path.startsWith("/api/v1/payments?")) {
+        mockData.lastPaymentsPath = path;
+        return Promise.resolve({
+          items: mockData.paymentRecords,
+          page: 0,
+          size: 20,
+          totalItems: mockData.paymentRecords.length,
+          totalPages: 1,
+        });
+      }
       if (path.startsWith("/api/v1/reception/patients/BN0001/billing?"))
         return Promise.resolve({
           patientProfileId: "BN0001",
@@ -106,7 +130,9 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
       if (!path.startsWith("/api/v1/patient-profiles"))
         return actual.apiRequest(path, init);
       if (path.startsWith("/api/v1/patient-profiles?"))
-        return Promise.resolve({ content: [minhAnh] });
+        return Promise.resolve({
+          content: mockData.emptyPatientSearch ? [] : [minhAnh],
+        });
       if (path === "/api/v1/patient-profiles/BN0001")
         return Promise.resolve(minhAnh);
       return Promise.reject(new Error(`Unexpected request: ${path}`));
@@ -115,6 +141,10 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
 });
 beforeEach(() => {
   navigation.query = "";
+  mockData.unpaidItems = [];
+  mockData.paymentRecords = [];
+  mockData.lastPaymentsPath = "";
+  mockData.emptyPatientSearch = false;
   resetReceptionMock(createReceptionSeed("2026-10-24"));
 });
 function mount(
@@ -205,5 +235,97 @@ describe("receptionist screens with real mock adapter", () => {
   it("leaves notifications empty when route composition omits the screen", () => {
     const { container } = mount("notifications");
     expect(container).toBeEmptyDOMElement();
+  });
+  it("loads unpaid items grouped by invoice by default and returns from patient billing", async () => {
+    const user = userEvent.setup();
+    mockData.unpaidItems = [
+      {
+        itemId: "item-1",
+        invoiceId: "inv-1",
+        invoiceNumber: "INV-1",
+        patientProfileId: "BN0001",
+        patientName: "Nguyễn Minh Anh",
+        sourceType: "CLINICAL_ROUND",
+        visitId: "v-1",
+        appointmentId: null,
+        serviceId: null,
+        description: "Phí khám",
+        quantity: 1,
+        unitPrice: 200000,
+        lineTotal: 200000,
+        status: "PENDING",
+        orderedAt: "2026-11-17T08:00:00Z",
+      },
+      {
+        itemId: "item-2",
+        invoiceId: "inv-1",
+        invoiceNumber: "INV-1",
+        patientProfileId: "BN0001",
+        patientName: "Nguyễn Minh Anh",
+        sourceType: "CLINICAL_ROUND",
+        visitId: "v-1",
+        appointmentId: null,
+        serviceId: null,
+        description: "Xét nghiệm máu",
+        quantity: 1,
+        unitPrice: 150000,
+        lineTotal: 150000,
+        status: "PENDING",
+        orderedAt: "2026-11-17T08:05:00Z",
+      },
+    ];
+    mount("payments");
+    expect(await screen.findByText("INV-1")).toBeInTheDocument();
+    expect(screen.getByText("1 hóa đơn chờ thu")).toBeInTheDocument();
+    expect(screen.getByText("Xét nghiệm máu")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Xem hóa đơn" }));
+    expect(
+      await screen.findByRole("button", { name: "Quay lại danh sách chờ thu" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Xóa" })).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Quay lại danh sách chờ thu" }),
+    );
+    expect(await screen.findByText("INV-1")).toBeInTheDocument();
+  });
+  it("shows empty state in patient picker and filters payment history by sourceType", async () => {
+    const user = userEvent.setup();
+    mockData.emptyPatientSearch = true;
+    mockData.paymentRecords = [
+      {
+        id: "pay-1",
+        invoiceId: "inv-1",
+        patientId: "BN0001",
+        patientCode: "BN-000001",
+        invoiceNumber: "INV-100",
+        sourceType: "APPOINTMENT",
+        amount: 200000,
+        currency: "VND",
+        channel: "COUNTER",
+        confirmedAt: "2026-11-17T08:00:00Z",
+      },
+    ];
+    mount("payment-history");
+    expect(await screen.findByText("INV-100")).toBeInTheDocument();
+    expect(screen.getByText("BN-000001")).toBeInTheDocument();
+    expect(
+      screen.getByRole("columnheader", { name: "Loại hóa đơn" }),
+    ).toBeInTheDocument();
+
+    await user.selectOptions(
+      screen.getByLabelText("Loại hóa đơn"),
+      "CLINICAL_ROUND",
+    );
+    expect(mockData.lastPaymentsPath).toContain("sourceType=CLINICAL_ROUND");
+
+    await user.type(
+      screen.getByLabelText("Tên hoặc số điện thoại"),
+      "Không tồn tại",
+    );
+    expect(
+      await screen.findByText("Không tìm thấy bệnh nhân phù hợp"),
+    ).toBeInTheDocument();
   });
 });

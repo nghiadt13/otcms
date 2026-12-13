@@ -5,6 +5,7 @@ import { AvailabilityGrid } from "./AvailabilityGrid";
 
 type AvailabilityResultProps = {
   hasDoctor: boolean;
+  hasService: boolean;
   loading: boolean;
   /** Lỗi hiển thị trong lưới (5xx); lỗi theo ô được màn xử lý riêng. */
   error: string | null;
@@ -18,6 +19,7 @@ const EMPTY_BOX = "rounded-lg border bg-card px-4 py-10 text-center text-sm";
 /** Vùng kết quả tab giờ trống: chưa chọn, đang tải, lỗi, không có giờ trống, hoặc lưới. */
 export function AvailabilityResult({
   hasDoctor,
+  hasService,
   loading,
   error,
   data,
@@ -47,6 +49,12 @@ export function AvailabilityResult({
     return (
       <p className={`${EMPTY_BOX} text-muted-foreground`}>
         Chọn bác sĩ để xem giờ trống.
+      </p>
+    );
+  if (!hasService)
+    return (
+      <p className={`${EMPTY_BOX} text-muted-foreground`}>
+        Chọn dịch vụ để xem giờ trống.
       </p>
     );
   if (!data) return null;

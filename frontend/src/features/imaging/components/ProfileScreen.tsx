@@ -176,7 +176,6 @@ export function ProfileScreen({ edit = false }: { edit?: boolean }) {
     <div className="max-w-5xl">
       <PageHeader
         title={edit ? "Cập nhật ảnh đại diện" : "Tài khoản của tôi"}
-        description="Thông tin công việc, tài khoản và ảnh đại diện của bạn."
         actions={
           !edit ? (
             <Button

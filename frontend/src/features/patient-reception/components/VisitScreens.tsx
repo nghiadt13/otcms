@@ -37,10 +37,7 @@ export function OrderScreen() {
   });
   return (
     <>
-      <PageHeader
-        title="Trạng thái chỉ định"
-        description="Xem tiến độ hình ảnh và xét nghiệm để hướng dẫn bệnh nhân đến đúng phòng."
-      />
+      <PageHeader title="Trạng thái chỉ định" />
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         <TextField
           label="Bệnh nhân / mã chỉ định / lượt khám"

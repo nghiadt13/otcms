@@ -125,7 +125,7 @@ export function StaffShiftsManagement() {
     <>
       <PageHeader
         title="Ca làm việc"
-        description="Xếp ca cho lễ tân, bác sĩ và kỹ thuật viên. Giờ nhận lịch khám của bác sĩ lấy từ ca của bác sĩ."
+        description="Giờ nhận lịch khám được tính theo ca trực của bác sĩ."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => setTemplatesOpen(true)}>

@@ -186,3 +186,13 @@ it("starts imaging acquisition directly from a called worklist row", async () =>
     expect(push).toHaveBeenCalledWith("/imaging/orders/o1/upload"),
   );
 });
+
+it("shows error with retry button and does not render empty waiting state on load error", async () => {
+  queue.getServiceWorklist.mockRejectedValue(new Error("boom"));
+  render(<WorklistScreen />);
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Thử lại" })).toBeInTheDocument();
+  expect(
+    screen.queryByText("Chưa có bệnh nhân đang chờ"),
+  ).not.toBeInTheDocument();
+});

@@ -29,7 +29,7 @@ export default async function ServicesPage({
   return (
     <div className={`${publicContainerClass} py-8 sm:py-10 lg:py-12`}>
       <PublicPageHeader
-        description="Giá công khai của các dịch vụ đang cung cấp tại phòng khám."
+        description="Danh mục dịch vụ và bảng giá niêm yết tại phòng khám."
         title={category?.label ?? "Dịch vụ và bảng giá"}
       />
       <PublicServiceSearchForm

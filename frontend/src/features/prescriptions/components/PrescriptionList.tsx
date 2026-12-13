@@ -10,7 +10,7 @@ import type { PrescriptionListItem } from "../types/prescription";
  */
 export function PrescriptionList({ items }: { items: PrescriptionListItem[] }) {
   return (
-    <ul className="divide-y rounded-lg border bg-card">
+    <ul className="divide-y overflow-hidden rounded-xl border border-border bg-card shadow-xs">
       {items.map((item) => (
         <li key={item.id}>
           <Link

@@ -5,15 +5,16 @@ import { useEffect, useState } from "react";
 import { publicButtonClass } from "@/components/brand/publicButtonStyles";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCurrencyVnd } from "@/lib/format/formatCurrencyVnd";
+import { messageFromError } from "@/lib/messages/appMessages";
 import { PATIENT_ROUTES } from "@/lib/routes/patientRoutes";
 import {
   listMyBillingInvoices,
   type BillingInvoice,
 } from "../../api/payOsPaymentApi";
+import { PaymentErrorBlock } from "./PaymentErrorBlock";
 
 // Hóa đơn còn phải trả (gồm cả chỉ định bác sĩ vừa thêm), đặt đầu trang Lịch sử thanh toán để bệnh nhân
-// vào mục Thanh toán là thấy ngay khoản cần trả. Không có khoản nào thì không hiện gì; lỗi tải thì im lặng
-// để không che danh sách lịch sử bên dưới (hóa đơn vẫn trả được từ trang lịch hẹn).
+// vào mục Thanh toán là thấy ngay khoản cần trả. Không có khoản nào thì không hiện gì; lỗi tải thì báo lỗi + nút Thử lại.
 const PAGE_SIZE = 20;
 
 function issuedDate(value: string): string {
@@ -29,17 +30,23 @@ function isUnpaid(invoice: BillingInvoice): boolean {
 
 export function UnpaidInvoicesSection() {
   const [invoices, setInvoices] = useState<BillingInvoice[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [retryVersion, setRetryVersion] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     const load = () => {
       listMyBillingInvoices(0, PAGE_SIZE, controller.signal)
         .then((response) => {
-          if (!controller.signal.aborted)
+          if (!controller.signal.aborted) {
+            setError(null);
             setInvoices(response.items.filter(isUnpaid));
+          }
         })
-        .catch(() => {
-          if (!controller.signal.aborted) setInvoices([]);
+        .catch((cause) => {
+          if (!controller.signal.aborted) {
+            setError(messageFromError(cause));
+          }
         });
     };
     const refreshOnVisible = () => {
@@ -51,10 +58,27 @@ export function UnpaidInvoicesSection() {
       controller.abort();
       document.removeEventListener("visibilitychange", refreshOnVisible);
     };
-  }, []);
+  }, [retryVersion]);
 
+  if (error) {
+    return (
+      <section aria-labelledby="unpaid-invoices-heading" className="space-y-3">
+        <h2 className="text-lg font-semibold" id="unpaid-invoices-heading">
+          Cần thanh toán
+        </h2>
+        <PaymentErrorBlock
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setInvoices(null);
+            setRetryVersion((version) => version + 1);
+          }}
+        />
+      </section>
+    );
+  }
   if (invoices === null)
-    return <Skeleton aria-busy="true" className="h-24 w-full" />;
+    return <Skeleton aria-busy="true" className="h-24 w-full rounded-xl" />;
   if (invoices.length === 0) return null;
 
   return (
@@ -62,10 +86,10 @@ export function UnpaidInvoicesSection() {
       <h2 className="text-lg font-semibold" id="unpaid-invoices-heading">
         Cần thanh toán
       </h2>
-      <ul className="space-y-3">
+      <ul className="divide-y overflow-hidden rounded-xl border border-border bg-card shadow-xs">
         {invoices.map((invoice) => (
           <li
-            className="flex flex-col gap-4 rounded-lg border bg-card p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+            className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
             key={invoice.id}
           >
             <div className="space-y-1">

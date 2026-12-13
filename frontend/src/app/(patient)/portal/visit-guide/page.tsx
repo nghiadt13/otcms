@@ -20,7 +20,7 @@ const PREPAID_STEPS: GuideStep[] = [
     title: "Đến phòng khám đúng hẹn",
     description:
       "Có mặt trước giờ hẹn 15 phút. Mang theo CCCD/hộ chiếu và thẻ BHYT (nếu có).",
-    accentClass: "border-l-4 border-l-primary",
+    accentClass: "border-r-4 border-r-primary",
     badgeClass: "border-primary/40 bg-primary/10 text-primary",
   },
   {
@@ -28,7 +28,7 @@ const PREPAID_STEPS: GuideStep[] = [
     title: "Quét mã QR để check-in nhanh",
     description:
       "Vì bạn đã thanh toán phí khám trước, hãy mở chi tiết lịch hẹn và quét mã QR tại phòng khám để nhận STT vào thẳng phòng bác sĩ (không cần xếp hàng quầy lễ tân).",
-    accentClass: "border-l-4 border-l-emerald-500",
+    accentClass: "border-r-4 border-r-emerald-500",
     badgeClass: "border-emerald-500/40 bg-emerald-50 text-emerald-700",
   },
   {
@@ -36,7 +36,7 @@ const PREPAID_STEPS: GuideStep[] = [
     title: "Khám bệnh với bác sĩ",
     description:
       "Theo dõi số thứ tự trên ứng dụng hoặc màn hình phòng khám và vào phòng bác sĩ khi đến lượt.",
-    accentClass: "border-l-4 border-l-amber-500",
+    accentClass: "border-r-4 border-r-amber-500",
     badgeClass: "border-amber-500/40 bg-amber-50 text-amber-700",
   },
   {
@@ -44,7 +44,7 @@ const PREPAID_STEPS: GuideStep[] = [
     title: "Thực hiện cận lâm sàng (nếu có)",
     description:
       "Nếu bác sĩ chỉ định xét nghiệm hoặc chẩn đoán hình ảnh, thanh toán trực tuyến hoặc tại quầy thu ngân rồi di chuyển đến phòng chỉ định.",
-    accentClass: "border-l-4 border-l-sky-500",
+    accentClass: "border-r-4 border-r-sky-500",
     badgeClass: "border-sky-500/40 bg-sky-50 text-sky-700",
   },
   {
@@ -52,7 +52,7 @@ const PREPAID_STEPS: GuideStep[] = [
     title: "Đọc kết quả & nhận đơn thuốc",
     description:
       "Quay lại phòng khám ban đầu để bác sĩ đọc kết quả, tư vấn và kê đơn thuốc (xem lại kết quả và đơn thuốc ngay trên cổng bệnh nhân).",
-    accentClass: "border-l-4 border-l-coral",
+    accentClass: "border-r-4 border-r-coral",
     badgeClass: "border-coral/40 bg-coral-soft text-coral-strong",
   },
 ];
@@ -63,7 +63,7 @@ const POSTPAID_STEPS: GuideStep[] = [
     title: "Đến phòng khám đúng hẹn",
     description:
       "Có mặt trước giờ hẹn 15 phút. Mang theo CCCD/hộ chiếu và thẻ BHYT (nếu có).",
-    accentClass: "border-l-4 border-l-primary",
+    accentClass: "border-r-4 border-r-primary",
     badgeClass: "border-primary/40 bg-primary/10 text-primary",
   },
   {
@@ -71,7 +71,7 @@ const POSTPAID_STEPS: GuideStep[] = [
     title: "Theo dõi STT & đến quầy lễ tân",
     description:
       "Theo dõi số thứ tự tiếp nhận trên ứng dụng. Khi được gọi tới quầy, đến quầy lễ tân để xác nhận hồ sơ, thanh toán phí khám và làm thủ tục check-in.",
-    accentClass: "border-l-4 border-l-amber-500",
+    accentClass: "border-r-4 border-r-amber-500",
     badgeClass: "border-amber-500/40 bg-amber-50 text-amber-700",
   },
   {
@@ -79,7 +79,7 @@ const POSTPAID_STEPS: GuideStep[] = [
     title: "Nhận STT vào phòng bác sĩ",
     description:
       "Sau khi lễ tân hoàn tất tiếp nhận, bạn nhận số thứ tự phòng khám và chờ đến lượt vào khám với bác sĩ.",
-    accentClass: "border-l-4 border-l-emerald-500",
+    accentClass: "border-r-4 border-r-emerald-500",
     badgeClass: "border-emerald-500/40 bg-emerald-50 text-emerald-700",
   },
   {
@@ -87,7 +87,7 @@ const POSTPAID_STEPS: GuideStep[] = [
     title: "Thực hiện cận lâm sàng (nếu có)",
     description:
       "Nếu bác sĩ chỉ định xét nghiệm hoặc chẩn đoán hình ảnh, thanh toán trực tuyến hoặc tại quầy thu ngân rồi di chuyển đến phòng chỉ định.",
-    accentClass: "border-l-4 border-l-sky-500",
+    accentClass: "border-r-4 border-r-sky-500",
     badgeClass: "border-sky-500/40 bg-sky-50 text-sky-700",
   },
   {
@@ -95,7 +95,7 @@ const POSTPAID_STEPS: GuideStep[] = [
     title: "Đọc kết quả & nhận đơn thuốc",
     description:
       "Quay lại phòng khám ban đầu để bác sĩ đọc kết quả, tư vấn và kê đơn thuốc (xem lại kết quả và đơn thuốc ngay trên cổng bệnh nhân).",
-    accentClass: "border-l-4 border-l-coral",
+    accentClass: "border-r-4 border-r-coral",
     badgeClass: "border-coral/40 bg-coral-soft text-coral-strong",
   },
 ];
@@ -139,16 +139,19 @@ function VisitGuideContent() {
       <div className="space-y-2">
         <button
           type="button"
-          onClick={() => router.back()}
+          onClick={() => {
+            if (typeof window !== "undefined" && window.history.length <= 1) {
+              router.push("/portal");
+              return;
+            }
+            router.back();
+          }}
           className="inline-flex min-h-11 items-center gap-1 text-base font-medium text-primary underline-offset-4 hover:underline"
         >
           <ChevronLeft aria-hidden className="size-5" />
           Quay lại
         </button>
-        <PortalPageHeader
-          title="Quy trình khám bệnh"
-          description="Hướng dẫn các bước khi đến khám tại phòng khám theo hình thức thanh toán."
-        />
+        <PortalPageHeader title="Quy trình khám bệnh" />
       </div>
 
       <Tabs

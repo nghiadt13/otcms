@@ -39,10 +39,7 @@ import { RefundHistoryPanel } from "./RefundHistoryPanel";
 export function PaymentHistoryManagement() {
   return (
     <>
-      <PageHeader
-        title="Lịch sử thanh toán"
-        description="Các khoản đã thu và đã hoàn cho bệnh nhân. Chỉ để xem."
-      />
+      <PageHeader title="Lịch sử thanh toán" />
       <Tabs defaultValue="payments" className="gap-4">
         <TabsList className="w-full sm:w-fit">
           <TabsTrigger value="payments">Thu tiền</TabsTrigger>

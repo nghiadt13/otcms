@@ -220,10 +220,7 @@ export function ShiftUnavailabilityRequests({
         doctorView && "@container min-w-0",
       )}
     >
-      <PageHeader
-        title={title}
-        description="Gửi khoảng thời gian bạn không thể làm việc và theo dõi quyết định của quản trị viên."
-      />
+      <PageHeader title={title} />
       <div className="grid gap-6 lg:grid-cols-[24rem_1fr] lg:items-start">
         <Card className="lg:sticky lg:top-6">
           <CardHeader className={doctorView ? "gap-2 border-b" : undefined}>

@@ -96,3 +96,14 @@ it("calls the next patient of the room", async () => {
   );
   await waitFor(() => expect(queue.callNextService).toHaveBeenCalledWith("r1"));
 });
+
+it("shows retry button on error without empty placeholder blocks underneath", async () => {
+  rooms.listImagingRooms.mockRejectedValueOnce(new Error("network"));
+  render(<DashboardScreen />);
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Thử lại" })).toBeInTheDocument();
+  expect(
+    screen.queryByText("Chưa được phân công phòng"),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText("Hàng đợi đã trống")).not.toBeInTheDocument();
+});
