@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 /** Public request workflow service; Billing and Staff retain their own business decisions. */
 public interface AdminRequestService {
@@ -30,6 +31,8 @@ public interface AdminRequestService {
     List<AdminRequestView> findAllShiftRequests(AdminRequestStatus status);
     java.util.Map<AdminRequestStatus, Long> countShiftRequestsByStatus();
     List<AdminRequestView> findShiftRequestsForStaff(UUID staffProfileId);
+    Page<AdminRequestView> findShiftRequestsForStaff(UUID staffProfileId, AdminRequestStatus status, Pageable pageable);
+    java.util.Map<AdminRequestStatus, Long> countShiftRequestsForStaff(UUID staffProfileId);
     List<AdminRequestView> findOverlappingShiftRequests(UUID staffProfileId, Instant from, Instant to);
     List<AdminRequestInterval> activeShiftIntervals(Collection<UUID> staffProfileIds, Instant from, Instant to);
     Set<UUID> unavailableStaffProfileIdsAt(Collection<UUID> staffProfileIds, Instant at);

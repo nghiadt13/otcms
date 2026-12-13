@@ -8,6 +8,8 @@ public interface StaffUnavailabilityService {
     ShiftUnavailabilityDtos.RequestItem create(AuthenticatedAccount actor,
             ShiftUnavailabilityDtos.CreateRequest request);
     java.util.List<ShiftUnavailabilityDtos.RequestItem> listMine(AuthenticatedAccount actor);
+    ShiftUnavailabilityDtos.MinePageResponse listMine(AuthenticatedAccount actor, String status,
+            org.springframework.data.domain.Pageable pageable);
     ShiftUnavailabilityDtos.RequestItem withdraw(AuthenticatedAccount actor, UUID requestId,
             ShiftUnavailabilityDtos.DecisionRequest request);
     ShiftUnavailabilityDtos.PageResponse listForAdmin(String status, String query, String role, int page, int size);

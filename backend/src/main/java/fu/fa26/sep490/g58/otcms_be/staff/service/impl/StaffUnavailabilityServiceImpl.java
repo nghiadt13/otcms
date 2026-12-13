@@ -97,6 +97,31 @@ public class StaffUnavailabilityServiceImpl implements StaffUnavailabilityServic
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public ShiftUnavailabilityDtos.MinePageResponse listMine(AuthenticatedAccount actor, String status,
+            org.springframework.data.domain.Pageable pageable) {
+        requireStaff(actor);
+        if (pageable == null || pageable.getPageNumber() < 0 || pageable.getPageSize() < 1
+                || pageable.getPageSize() > 100) {
+            throw invalid();
+        }
+        AdminRequestStatus selected = parseOptionalStatus(status);
+        StaffProfileJpaEntity profile = ownActiveProfile(actor);
+        Page<AdminRequestView> result = requests.findShiftRequestsForStaff(profile.id(), selected, pageable);
+        List<ShiftUnavailabilityDtos.RequestItem> items = result.getContent().stream()
+                .map(request -> item(request, profile.displayName(), actor.accountRole().name()))
+                .toList();
+        var rawCounts = requests.countShiftRequestsForStaff(profile.id());
+        var counts = new ShiftUnavailabilityDtos.StatusCounts(
+                rawCounts.getOrDefault(AdminRequestStatus.PENDING, 0L),
+                rawCounts.getOrDefault(AdminRequestStatus.APPROVED, 0L),
+                rawCounts.getOrDefault(AdminRequestStatus.REJECTED, 0L),
+                rawCounts.getOrDefault(AdminRequestStatus.WITHDRAWN, 0L));
+        return new ShiftUnavailabilityDtos.MinePageResponse(items, result.getNumber(), result.getSize(),
+                result.getTotalElements(), result.getTotalPages(), counts);
+    }
+
+    @Override
     @Transactional
     public ShiftUnavailabilityDtos.RequestItem withdraw(AuthenticatedAccount actor, UUID requestId,
             ShiftUnavailabilityDtos.DecisionRequest body) {
@@ -315,6 +340,15 @@ public class StaffUnavailabilityServiceImpl implements StaffUnavailabilityServic
     private static AdminRequestStatus parseStatus(String value) {
         try {
             return AdminRequestStatus.valueOf(value == null || value.isBlank() ? "PENDING" : value);
+        } catch (IllegalArgumentException ex) {
+            throw invalid();
+        }
+    }
+
+    private static AdminRequestStatus parseOptionalStatus(String value) {
+        if (value == null || value.isBlank() || "ALL".equalsIgnoreCase(value.trim())) return null;
+        try {
+            return AdminRequestStatus.valueOf(value.trim());
         } catch (IllegalArgumentException ex) {
             throw invalid();
         }

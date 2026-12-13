@@ -6,6 +6,8 @@ import fu.fa26.sep490.g58.otcms_be.staff.service.StaffUnavailabilityService;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -13,6 +15,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -26,8 +29,11 @@ public class StaffUnavailabilitySelfController {
 
     @GetMapping("/api/v1/me/shift-unavailability-requests")
     @PreAuthorize("hasAnyAuthority('ROLE_DOCTOR','ROLE_RECEPTIONIST','ROLE_LAB_TECHNICIAN','ROLE_IMAGING_TECHNICIAN')")
-    public Items mine(@AuthenticationPrincipal AuthenticatedAccount actor) {
-        return new Items(unavailability.listMine(actor));
+    public ShiftUnavailabilityDtos.MinePageResponse mine(
+            @AuthenticationPrincipal AuthenticatedAccount actor,
+            @RequestParam(required = false) String status,
+            @PageableDefault(size = 5) Pageable pageable) {
+        return unavailability.listMine(actor, status, pageable);
     }
 
     @PostMapping("/api/v1/me/shift-unavailability-requests")
