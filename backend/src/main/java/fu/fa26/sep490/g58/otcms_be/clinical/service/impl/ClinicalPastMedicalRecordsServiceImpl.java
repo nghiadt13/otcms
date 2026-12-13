@@ -9,6 +9,7 @@ import fu.fa26.sep490.g58.otcms_be.clinical.service.ClinicalPrescriptionHistoryQ
 import fu.fa26.sep490.g58.otcms_be.diagnostic.model.DiagnosticHistoryItem;
 import fu.fa26.sep490.g58.otcms_be.diagnostic.service.DiagnosticPatientHistoryQueryService;
 import fu.fa26.sep490.g58.otcms_be.visit.exception.VisitOperationException;
+import fu.fa26.sep490.g58.otcms_be.visit.service.VisitDoctorCareRelationQueryService;
 import fu.fa26.sep490.g58.otcms_be.visit.service.VisitPatientHistoryQueryService;
 import java.util.*;
 import java.time.LocalDate;
@@ -26,11 +27,14 @@ public class ClinicalPastMedicalRecordsServiceImpl implements ClinicalPastMedica
     private final ClinicalMedicalDocumentHistoryQueryService documents;
     private final DiagnosticPatientHistoryQueryService diagnostic;
     private final ClinicalLaboratoryHistoryQueryService laboratory;
+    private final VisitDoctorCareRelationQueryService care;
 
     public ClinicalPastMedicalRecordsServiceImpl(DoctorAccountAccessService accounts, VisitClinicalContextPort contexts,
             VisitPatientHistoryQueryService visits, ClinicalExaminationHistoryQueryService examinations,
             ClinicalPrescriptionHistoryQueryService prescriptions, ClinicalMedicalDocumentHistoryQueryService documents,
-            DiagnosticPatientHistoryQueryService diagnostic, ClinicalLaboratoryHistoryQueryService laboratory) {
+            DiagnosticPatientHistoryQueryService diagnostic, ClinicalLaboratoryHistoryQueryService laboratory,
+            VisitDoctorCareRelationQueryService care) {
+        this.care = care;
         this.accounts = accounts; this.contexts = contexts; this.visits = visits; this.examinations = examinations;
         this.prescriptions = prescriptions; this.documents = documents; this.diagnostic = diagnostic; this.laboratory = laboratory;
     }
@@ -49,8 +53,12 @@ public class ClinicalPastMedicalRecordsServiceImpl implements ClinicalPastMedica
         if (doctorId == null || accountId == null || !accounts.isActiveDoctorAccount(accountId)) throw error("MSG-40");
         var context = contexts.getVisitContext(currentVisitId);
         if (context == null) throw error("MSG-41");
-        if (!doctorId.equals(context.responsibleDoctorId())) throw error("MSG-40");
-        if (!context.clinicalWorkAllowed()) throw error("MSG-42");
+        if (doctorId.equals(context.responsibleDoctorId())) {
+            if (!context.clinicalWorkAllowed()) throw error("MSG-42");
+        } else if (!care.hasQueuedExamForVisit(doctorId, currentVisitId)) {
+            // Before the examination starts there is no care assignment: the doctor of the waiting queue may read.
+            throw error("MSG-40");
+        }
         if (!currentVisitId.equals(context.visitId()) || context.patientId() == null) throw error("DEPENDENCY_UNAVAILABLE");
         UUID patientId = context.patientId();
         VisitPatientHistoryQueryService.HistoryPage history;

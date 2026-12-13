@@ -67,6 +67,15 @@ public interface BillingRefundService {
      */
     void confirmAppointmentRefundReceipt(UUID appointmentId, boolean received, UUID actorAccountId);
     /**
+     * ADMIN or OWNER answer a patient's NOT_RECEIVED report after checking it. {@code resolution} is VERIFIED_SENT
+     * (the money was checked as sent; the receipt stays NOT_RECEIVED) or RETRANSFERRED (bank transfer only: the money
+     * was sent again to the same account and the patient is asked to confirm anew). The note is required (MSG-39), an
+     * item without an open report is MSG-42 and any other resolution is MSG-54. An audit row is written and the
+     * patient is told.
+     */
+    Refund resolveRefundReceiptDispute(UUID itemId, String resolution, String note, AuthenticatedAccount actor);
+
+    /**
      * RECEPTIONIST only. Asks the admin to approve the refund of a REFUND_PENDING item (the item stays REFUND_PENDING,
      * the request is recorded on it) and writes an audit row. Any other state, or a request already waiting, is MSG-42.
      */
@@ -129,10 +138,13 @@ public interface BillingRefundService {
      * whom and why. {@code refundNote} is the admin's note given when confirming (null until then or when left blank).
      * {@code method} is COUNTER (also for items recorded before methods existed) or BANK_TRANSFER, with the pickup day
      * or the bank account the money goes to; {@code receiptStatus} is the patient's answer after a bank transfer.
+     * {@code disputeResolution} (VERIFIED_SENT / RETRANSFERRED), {@code disputeResolvedAt} and {@code disputeNote} are
+     * the administrator's answer to a NOT_RECEIVED report; all null while it is unanswered.
      */
     record Refund(UUID itemId, UUID invoiceId, String invoiceNumber, UUID patientId, String patientName,
             String description, BigDecimal amount, String status, String reason, Instant refundedAt,
             UUID refundedByAccountId, Instant requestedAt, UUID requestedByAccountId, String requestNote,
             String refundNote, String method, java.time.LocalDate pickupDate, String bankBin, String bankShortName,
-            String bankAccountNumber, String bankAccountName, String receiptStatus, Instant receiptAt) { }
+            String bankAccountNumber, String bankAccountName, String receiptStatus, Instant receiptAt,
+            String disputeResolution, Instant disputeResolvedAt, String disputeNote) { }
 }

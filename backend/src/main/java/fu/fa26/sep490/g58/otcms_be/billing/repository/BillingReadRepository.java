@@ -50,6 +50,9 @@ public interface BillingReadRepository extends Repository<InvoiceJpaEntity, UUID
         String getRefundBankAccountName();
         String getRefundReceiptStatus();
         Instant getRefundReceiptAt();
+        String getRefundDisputeResolution();
+        Instant getRefundDisputeResolvedAt();
+        String getRefundDisputeNote();
     }
     String PAYMENT_SCOPE = """
             from PaymentAttemptJpaEntity p, InvoiceJpaEntity i
@@ -81,10 +84,14 @@ public interface BillingReadRepository extends Repository<InvoiceJpaEntity, UUID
             + " l.refundedByAccountId as refundedByAccountId, l.refundNote as refundNote,"
             + " l.refundMethod as refundMethod, l.refundPickupDate as refundPickupDate, l.refundBankBin as refundBankBin,"
             + " l.refundBankAccountNumber as refundBankAccountNumber, l.refundBankAccountName as refundBankAccountName,"
-            + " l.refundReceiptStatus as refundReceiptStatus, l.refundReceiptAt as refundReceiptAt";
+            + " l.refundReceiptStatus as refundReceiptStatus, l.refundReceiptAt as refundReceiptAt,"
+            + " l.refundDisputeResolution as refundDisputeResolution, l.refundDisputeResolvedAt as refundDisputeResolvedAt,"
+            + " l.refundDisputeNote as refundDisputeNote";
     /** Items waiting for / done with a manual refund; active request ordering is supplied by AdminRequestService. */
     @Query(value = REFUND_COLUMNS + REFUNDS + REFUND_METHOD
             + " order by case when :requestedFirst = true and l.id in :requestedItemIds then 0 else 1 end,"
+            // Reports of a refund that never arrived and nobody has answered yet come before the rest.
+            + " case when l.refundReceiptStatus = 'NOT_RECEIVED' and l.refundDisputeResolution is null then 0 else 1 end,"
             + " i.issuedAt asc, l.lineNumber asc",
             countQuery = "select count(l.id)" + REFUNDS + REFUND_METHOD)
     Page<RefundRow> requestedRefunds(@Param("status") String status, @Param("method") String method,

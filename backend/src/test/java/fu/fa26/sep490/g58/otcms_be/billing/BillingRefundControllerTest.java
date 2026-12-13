@@ -94,7 +94,28 @@ class BillingRefundControllerTest {
         return new BillingRefundService.Refund(itemId, UUID.randomUUID(), "INV-1", UUID.randomUUID(), "Patient",
                 "Consultation fee", BigDecimal.TEN, status, "Doctor on leave", null, null,
                 Instant.parse("2026-11-29T02:00:00Z"), UUID.randomUUID(), "At the desk", null,
-                "COUNTER", null, null, null, null, null, null, null);
+                "COUNTER", null, null, null, null, null, null, null, null, null, null);
+    }
+
+    @Test void onlyAdministratorsAnswerANotReceivedReport() throws Exception {
+        var itemId = UUID.randomUUID();
+        String body = "{\"resolution\":\"RETRANSFERRED\",\"note\":\"GD 123\"}";
+        when(refunds.resolveRefundReceiptDispute(eq(itemId), eq("RETRANSFERRED"), eq("GD 123"), any()))
+                .thenReturn(refund(itemId, "REFUNDED"));
+        for (AccountRole role : List.of(AccountRole.ADMIN, AccountRole.OWNER)) {
+            mvc.perform(post("/api/v1/invoice-items/{id}/refund-dispute-resolution", itemId).with(actor(role)).with(csrf())
+                            .contentType("application/json").content(body))
+                    .andExpect(status().isOk());
+        }
+        for (AccountRole role : List.of(AccountRole.RECEPTIONIST, AccountRole.DOCTOR, AccountRole.PATIENT)) {
+            mvc.perform(post("/api/v1/invoice-items/{id}/refund-dispute-resolution", itemId).with(actor(role)).with(csrf())
+                            .contentType("application/json").content(body))
+                    .andExpect(status().isForbidden());
+        }
+        mvc.perform(post("/api/v1/invoice-items/{id}/refund-dispute-resolution", itemId).with(actor(AccountRole.ADMIN))
+                        .with(csrf()).contentType("application/json").content("{\"resolution\":\"VERIFIED_SENT\",\"note\":\" \"}"))
+                .andExpect(status().isBadRequest());
+        verify(refunds, times(2)).resolveRefundReceiptDispute(eq(itemId), eq("RETRANSFERRED"), eq("GD 123"), any());
     }
 
     @Test void adminApprovesTheRefundAndHisAccountReachesTheService() throws Exception {

@@ -14,6 +14,7 @@ import fu.fa26.sep490.g58.otcms_be.diagnostic.model.DiagnosticHistoryItem;
 import fu.fa26.sep490.g58.otcms_be.diagnostic.model.entity.enums.DiagnosticRequestStatus;
 import fu.fa26.sep490.g58.otcms_be.diagnostic.service.DiagnosticPatientHistoryQueryService;
 import fu.fa26.sep490.g58.otcms_be.diagnostic.service.DiagnosticPatientHistoryQueryService.HistoricalImagingResult;
+import fu.fa26.sep490.g58.otcms_be.visit.service.VisitDoctorCareRelationQueryService;
 import fu.fa26.sep490.g58.otcms_be.visit.service.VisitPatientHistoryQueryService;
 import fu.fa26.sep490.g58.otcms_be.visit.service.VisitPatientHistoryQueryService.*;
 import java.time.Instant;
@@ -31,7 +32,8 @@ class ClinicalPastMedicalRecordsServiceImplTest {
     ClinicalMedicalDocumentHistoryQueryService docs = mock(ClinicalMedicalDocumentHistoryQueryService.class);
     DiagnosticPatientHistoryQueryService images = mock(DiagnosticPatientHistoryQueryService.class);
     ClinicalLaboratoryHistoryQueryService laboratory = mock(ClinicalLaboratoryHistoryQueryService.class);
-    ClinicalPastMedicalRecordsService service = new ClinicalPastMedicalRecordsServiceImpl(accounts, contexts, visits, exams, rx, docs, images, laboratory);
+    VisitDoctorCareRelationQueryService care = mock(VisitDoctorCareRelationQueryService.class);
+    ClinicalPastMedicalRecordsService service = new ClinicalPastMedicalRecordsServiceImpl(accounts, contexts, visits, exams, rx, docs, images, laboratory, care);
     UUID current = UUID.randomUUID(), patient = UUID.randomUUID(), doctor = UUID.randomUUID(), account = UUID.randomUUID();
     UUID old = UUID.randomUUID(), older = UUID.randomUUID();
     @BeforeEach void setup() {
@@ -56,6 +58,17 @@ class ClinicalPastMedicalRecordsServiceImplTest {
     }
     @Test void wrongDoctorCannotCallAnyHistoryOwner() {
         when(contexts.getVisitContext(current)).thenReturn(new VisitClinicalContextPort.ClinicalVisitContext(current, patient, UUID.randomUUID(), true));
+        rejects("MSG-40"); verifyNoInteractions(visits, exams, rx, docs, images);
+    }
+    @Test void doctorOfTheWaitingQueueReadsHistoryBeforeTheExaminationStarts() {
+        when(contexts.getVisitContext(current)).thenReturn(new VisitClinicalContextPort.ClinicalVisitContext(current, patient, null, false));
+        when(care.hasQueuedExamForVisit(doctor, current)).thenReturn(true);
+        var response = service.getPastMedicalRecords(current, doctor, account, 0, 20);
+        assertEquals(patient, response.patientProfileId());
+        verify(visits).findPastVisits(patient, current, 0, 20);
+    }
+    @Test void otherDoctorStillCannotReadWhenNobodyStartedTheExamination() {
+        when(contexts.getVisitContext(current)).thenReturn(new VisitClinicalContextPort.ClinicalVisitContext(current, patient, null, false));
         rejects("MSG-40"); verifyNoInteractions(visits, exams, rx, docs, images);
     }
     @Test void inactiveDoctorCannotRead() { when(accounts.isActiveDoctorAccount(account)).thenReturn(false); rejects("MSG-40"); verifyNoInteractions(contexts, visits); }

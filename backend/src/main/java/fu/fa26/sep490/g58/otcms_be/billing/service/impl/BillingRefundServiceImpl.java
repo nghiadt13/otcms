@@ -227,10 +227,41 @@ public class BillingRefundServiceImpl implements BillingRefundService {
             if (!received) {
                 var message = NotificationMessages.refundReceiptDisputed(invoiceId, invoice.getInvoiceNumber(),
                         nameOf(invoice.getPatientProfileId()), "BANK_TRANSFER".equals(first.getRefundMethod()));
-                String key = "refund-receipt:" + invoiceId + ":NOT_RECEIVED";
+                // The report time is part of the key: a report made after an administrator answered is a new one.
+                String key = "refund-receipt:" + invoiceId + ":NOT_RECEIVED:" + now.toEpochMilli();
                 notifications.publishToRoleOnce(AccountRole.ADMIN, message, key);
                 notifications.publishToRoleOnce(AccountRole.OWNER, message, key);
             }
+        });
+    }
+
+    @Override
+    public Refund resolveRefundReceiptDispute(UUID itemId, String resolution, String note, AuthenticatedAccount actor) {
+        requireApprover(actor);
+        if (!"VERIFIED_SENT".equals(resolution) && !"RETRANSFERRED".equals(resolution)) throw new BillingException("MSG-54");
+        String cleanNote = clean(note);
+        if (cleanNote == null) throw new BillingException("MSG-39");
+        return transactions.execute(status -> {
+            Locked locked = lockItem(itemId);
+            InvoiceItemJpaEntity item = locked.item();
+            if (!InvoiceItemStatus.REFUNDED_VALUE.equals(item.getRefundStatus()) || !item.hasOpenRefundDispute()
+                    // Only a transfer can be sent again; a counter payout is checked with the staff who paid it.
+                    || ("RETRANSFERRED".equals(resolution) && !"BANK_TRANSFER".equals(item.getRefundMethod()))) {
+                throw new BillingException("MSG-42");
+            }
+            Instant now = Instant.now(clock);
+            item.resolveRefundDispute(resolution, now, actor.accountId(), cleanNote);
+            recordRefundAudit("REFUND_DISPUTE_RESOLVED", locked, actor, Map.of("receiptStatus", "NOT_RECEIVED"),
+                    Map.of("resolution", resolution), cleanNote, null);
+            UUID appointmentId = locked.invoice().getAppointmentId();
+            if (appointmentId != null) {
+                notifications.publishToPatient(locked.invoice().getPatientProfileId(),
+                        "RETRANSFERRED".equals(resolution)
+                                ? NotificationMessages.refundRetransferred(appointmentId,
+                                        bankShortName(item.getRefundBankBin()), maskAccount(item.getRefundBankAccountNumber()))
+                                : NotificationMessages.refundDisputeVerified(appointmentId, cleanNote));
+            }
+            return toRefund(item, locked.invoice(), nameOf(locked.invoice().getPatientProfileId()), null);
         });
     }
 
@@ -422,7 +453,8 @@ public class BillingRefundServiceImpl implements BillingRefundService {
                 requestNote(requestsByItem.get(row.getItemId())), row.getRefundNote(),
                 methodOf(row.getRefundMethod()), row.getRefundPickupDate(), row.getRefundBankBin(),
                 bankShortName(row.getRefundBankBin()), row.getRefundBankAccountNumber(), row.getRefundBankAccountName(),
-                row.getRefundReceiptStatus(), row.getRefundReceiptAt())).toList(),
+                row.getRefundReceiptStatus(), row.getRefundReceiptAt(), row.getRefundDisputeResolution(),
+                row.getRefundDisputeResolvedAt(), row.getRefundDisputeNote())).toList(),
                 page, size, result.getTotalElements(), result.getTotalPages());
     }
 
@@ -490,7 +522,8 @@ public class BillingRefundServiceImpl implements BillingRefundService {
                 requestedAt(request), requestedBy(request), requestNote(request), item.getRefundNote(),
                 methodOf(item.getRefundMethod()), item.getRefundPickupDate(), item.getRefundBankBin(),
                 bankShortName(item.getRefundBankBin()), item.getRefundBankAccountNumber(), item.getRefundBankAccountName(),
-                item.getRefundReceiptStatus(), item.getRefundReceiptAt());
+                item.getRefundReceiptStatus(), item.getRefundReceiptAt(), item.getRefundDisputeResolution(),
+                item.getRefundDisputeResolvedAt(), item.getRefundDisputeNote());
     }
 
     private static Instant requestedAt(AdminRequestView request) { return request == null ? null : request.createdAt(); }

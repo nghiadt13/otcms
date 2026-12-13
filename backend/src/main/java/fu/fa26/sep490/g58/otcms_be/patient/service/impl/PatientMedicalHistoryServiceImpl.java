@@ -37,7 +37,7 @@ public class PatientMedicalHistoryServiceImpl implements PatientMedicalHistorySe
 
     @Override public MedicalHistoryResponse get(AuthenticatedAccount actor, UUID profileId) {
         requireActor(actor);
-        authorizeTarget(actor, profileId);
+        authorizeTarget(actor, profileId, true);
         return actor.accountRole() == AccountRole.PATIENT ? readPublished(profileId) : readWorking(profileId);
     }
 
@@ -46,7 +46,7 @@ public class PatientMedicalHistoryServiceImpl implements PatientMedicalHistorySe
         requireDoctorActor(actor);
         // Share KAN-26's revoke coordination; only local DB work occurs while held.
         guard.acquire();
-        authorizeTarget(actor, profileId);
+        authorizeTarget(actor, profileId, false);
         if (request == null) throw invalid(List.of());
         List<FieldError> errors = new ArrayList<>();
         String conditions = text(request.conditions(), "conditions", errors);
@@ -77,12 +77,14 @@ public class PatientMedicalHistoryServiceImpl implements PatientMedicalHistorySe
         if (actor == null || actor.accountId() == null || actor.accountRole() != AccountRole.DOCTOR) throw denied();
         if (!doctors.isActiveDoctorAccount(actor.accountId())) throw denied();
     }
-    private void authorizeTarget(AuthenticatedAccount actor, UUID profileId) {
+    /** {@code readOnly}: a doctor whose queue holds the patient before the examination may read, never write. */
+    private void authorizeTarget(AuthenticatedAccount actor, UUID profileId, boolean readOnly) {
         if (profileId == null) throw missing();
         if (actor.accountRole() == AccountRole.PATIENT) {
             // Do not resolve existence before the KAN-26 helper authorizes this target.
             if (!access.canAccess(actor.accountId(), profileId)) throw missing();
-        } else if (!doctorRelations.isResponsibleDoctor(actor.accountId(), profileId)) throw denied();
+        } else if (!doctorRelations.isResponsibleDoctor(actor.accountId(), profileId)
+                && !(readOnly && doctorRelations.isQueuedDoctor(actor.accountId(), profileId))) throw denied();
         if (profiles.findProfile(profileId).isEmpty()) throw missing();
     }
     private MedicalHistoryResponse readWorking(UUID profileId) {

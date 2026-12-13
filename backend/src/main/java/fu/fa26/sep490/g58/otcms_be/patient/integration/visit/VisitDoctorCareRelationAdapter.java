@@ -21,4 +21,9 @@ public class VisitDoctorCareRelationAdapter implements DoctorCareRelationPort {
         return identities.findDoctorProfileId(doctorAccountId)
                 .map(doctor -> care.hasCurrentCare(doctor, patientProfileId)).orElse(false);
     }
+    @Override public boolean isQueuedDoctor(UUID doctorAccountId, UUID patientProfileId) {
+        if (doctorAccountId == null || patientProfileId == null || !accounts.isActiveDoctorAccount(doctorAccountId)) return false;
+        return identities.findDoctorProfileId(doctorAccountId)
+                .map(doctor -> care.hasQueuedExam(doctor, patientProfileId)).orElse(false);
+    }
 }

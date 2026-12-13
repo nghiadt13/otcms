@@ -77,3 +77,59 @@ export function buildVietQrPayload({
     "6304";
   return body + crc16Ccitt(body);
 }
+
+export type ParsedVietQr = {
+  bankBin: string;
+  accountNumber: string;
+  accountName?: string;
+};
+
+function parseTlv(input: string): Map<string, string> | null {
+  const tags = new Map<string, string>();
+  let index = 0;
+  while (index + 4 <= input.length) {
+    const id = input.slice(index, index + 2);
+    const lenText = input.slice(index + 2, index + 4);
+    if (!/^\d{2}$/.test(lenText)) return null;
+    const len = Number(lenText);
+    const start = index + 4;
+    const end = start + len;
+    if (end > input.length) return null;
+    tags.set(id, input.slice(start, end));
+    index = end;
+  }
+  return index === input.length ? tags : null;
+}
+
+/** Giải mã chuỗi EMVCo VietQR thành BIN ngân hàng, số tài khoản và tên chủ TK (nếu có ở tag 59). */
+export function parseVietQrPayload(raw: string): ParsedVietQr | null {
+  const payload = raw.trim();
+  if (payload.length < 12) return null;
+  if (payload.slice(-8, -4) === "6304") {
+    const expectedCrc = crc16Ccitt(payload.slice(0, -4));
+    if (expectedCrc !== payload.slice(-4).toUpperCase()) return null;
+  }
+  const root = parseTlv(payload);
+  if (!root) return null;
+  const napasTag = root.get("38");
+  if (!napasTag) return null;
+  const napas = parseTlv(napasTag);
+  if (!napas || napas.get("00") !== NAPAS_GUID) return null;
+  const beneficiaryRaw = napas.get("01");
+  if (!beneficiaryRaw) return null;
+  const beneficiary = parseTlv(beneficiaryRaw);
+  if (!beneficiary) return null;
+  const bankBin = beneficiary.get("00")?.trim() ?? "";
+  const accountNumber = beneficiary.get("01")?.trim() ?? "";
+  if (!/^\d{6}$/.test(bankBin) || !accountNumber) return null;
+  const merchantName = root.get("59")?.trim();
+  const hasValidName =
+    Boolean(merchantName) &&
+    !/^n\/?a$/i.test(merchantName!) &&
+    merchantName !== "-";
+  return {
+    bankBin,
+    accountNumber,
+    ...(hasValidName ? { accountName: merchantName } : {}),
+  };
+}

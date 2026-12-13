@@ -83,6 +83,10 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
     !paid &&
     !appointment.allowedActions.includes("cancel");
   const canCancel = appointment.allowedActions.includes("cancel");
+  // Phòng khám đã báo bác sĩ vắng hoặc mở quyền hoàn tiền: bệnh nhân được đổi lịch hoặc hoàn tiền.
+  const doctorAbsent =
+    appointment.status === "BOOKED" &&
+    Boolean(appointment.doctorUnavailable || appointment.refundEligible);
   // Lịch đã trả phí còn đủ 2 giờ: được hủy (phí không hoàn, BR-22, MSG-93); không tự đổi lịch trực tuyến.
   const paidNote = canCancel
     ? "Nếu hủy lịch, phí khám đã thanh toán sẽ không được hoàn lại. Cần đổi giờ hoặc hỗ trợ hoàn tiền, vui lòng liên hệ quầy lễ tân."
@@ -219,6 +223,14 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
           </ul>
         </aside>
       ) : null}
+      {doctorAbsent ? (
+        <AppointmentNotice>
+          Bác sĩ không thể khám vào giờ hẹn này.{" "}
+          {appointment.refundEligible && paid
+            ? "Bạn có thể đổi sang lịch khác hoặc chọn hoàn tiền phí khám bên dưới."
+            : "Bạn có thể đổi sang lịch khác bên dưới."}
+        </AppointmentNotice>
+      ) : null}
       {appointment.status === "BOOKED" && started && paid ? (
         <AppointmentNotice>
           Lịch hẹn đã qua và phí khám đã thanh toán. Vui lòng liên hệ lễ tân để
@@ -228,7 +240,7 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
       {cancelWindowClosed ? (
         <AppointmentNotice>{formatAppMessage("MSG-32")}</AppointmentNotice>
       ) : null}
-      {appointment.status === "BOOKED" && !started && paid ? (
+      {appointment.status === "BOOKED" && !started && paid && !doctorAbsent ? (
         <AppointmentNotice>{paidNote}</AppointmentNotice>
       ) : null}
       {appointment.status === "BOOKED" ? (
@@ -319,9 +331,15 @@ function DetailFrame({
         <PortalPageHeader
           description={
             status ? (
-              <StatusBadge tone={APPOINTMENT_STATUS_TONE[status.status]}>
-                {APPOINTMENT_STATUS_LABELS[status.status]}
-              </StatusBadge>
+              <span className="inline-flex flex-wrap items-center gap-2">
+                <StatusBadge tone={APPOINTMENT_STATUS_TONE[status.status]}>
+                  {APPOINTMENT_STATUS_LABELS[status.status]}
+                </StatusBadge>
+                {status.status === "BOOKED" &&
+                (status.doctorUnavailable || status.refundEligible) ? (
+                  <StatusBadge tone="warning">Bác sĩ vắng</StatusBadge>
+                ) : null}
+              </span>
             ) : undefined
           }
           title={title}

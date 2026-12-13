@@ -35,6 +35,25 @@ public interface VisitExamQueueJpaRepository extends JpaRepository<QueueEntryJpa
             where q.stage = 'EXAM'
             """;
 
+    /**
+     * The doctor's exam queue holds a not-yet-started row (WAITING or CALLED) of an OPEN visit of this patient. It
+     * grants reading only; no care assignment exists until the doctor starts the examination.
+     */
+    @Query("""
+            select (count(q) > 0) from QueueEntryJpaEntity q join ClinicVisitJpaEntity v on v.id = q.visitId
+            where q.stage = 'EXAM' and q.doctorProfileId = :doctorId and v.patientProfileId = :patientId
+                and v.status = 'OPEN' and q.status in ('WAITING', 'CALLED')
+            """)
+    boolean hasQueuedExamForPatient(@Param("doctorId") UUID doctorProfileId, @Param("patientId") UUID patientProfileId);
+
+    /** As {@link #hasQueuedExamForPatient}, for one given visit. */
+    @Query("""
+            select (count(q) > 0) from QueueEntryJpaEntity q join ClinicVisitJpaEntity v on v.id = q.visitId
+            where q.stage = 'EXAM' and q.doctorProfileId = :doctorId and q.visitId = :visitId
+                and v.status = 'OPEN' and q.status in ('WAITING', 'CALLED')
+            """)
+    boolean hasQueuedExamForVisit(@Param("doctorId") UUID doctorProfileId, @Param("visitId") UUID visitId);
+
     @Query(value = ROW_COLUMNS + "and q.clinic_date = :clinicDate", nativeQuery = true)
     List<Object[]> findRowsForClinicDate(@Param("clinicDate") LocalDate clinicDate);
 

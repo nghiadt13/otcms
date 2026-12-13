@@ -43,7 +43,7 @@ export function PatientAppointmentRow({
           {appointment.isFollowUp ? (
             <StatusBadge tone="neutral">Tái khám</StatusBadge>
           ) : null}
-          {appointment.doctorUnavailable ? (
+          {appointment.doctorUnavailable || appointment.refundEligible ? (
             <StatusBadge tone="warning">Bác sĩ vắng</StatusBadge>
           ) : null}
         </div>

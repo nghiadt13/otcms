@@ -15,4 +15,5 @@ public class TemporaryR3DoctorCareRelationAdapter implements DoctorCareRelationP
         // Retired, not a production bean. Fail closed for any legacy Java caller.
         return false;
     }
+    @Override public boolean isQueuedDoctor(UUID doctorAccountId, UUID patientProfileId) { return false; }
 }

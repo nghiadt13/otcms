@@ -194,6 +194,7 @@ const ACTION_LABELS: Record<string, string> = {
   REFUND_HANDED_OVER: "Bàn giao tiền hoàn",
   REFUND_RECEIPT_CONFIRMED: "Bệnh nhân xác nhận đã nhận tiền hoàn",
   REFUND_RECEIPT_DISPUTED: "Bệnh nhân báo chưa nhận tiền hoàn",
+  REFUND_DISPUTE_RESOLVED: "Xử lý báo chưa nhận tiền hoàn",
   // Phòng, dịch vụ
   CREATE_ROOM: "Tạo phòng",
   UPDATE_ROOM: "Sửa phòng",
