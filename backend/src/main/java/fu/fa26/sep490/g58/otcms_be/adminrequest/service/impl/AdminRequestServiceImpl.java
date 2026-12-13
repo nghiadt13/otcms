@@ -171,6 +171,28 @@ public class AdminRequestServiceImpl implements AdminRequestService {
 
     @Override
     @Transactional(readOnly = true)
+    public Page<AdminRequestView> findShiftRequestsForStaff(UUID staffProfileId, AdminRequestStatus status,
+            org.springframework.data.domain.Pageable pageable) {
+        if (staffProfileId == null || pageable == null) throw invalid();
+        return requests.findShiftRequestsForStaffPaged(
+                AdminRequestType.SHIFT_UNAVAILABILITY, staffProfileId, status, pageable)
+                .map(AdminRequestServiceImpl::view);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Map<AdminRequestStatus, Long> countShiftRequestsForStaff(UUID staffProfileId) {
+        if (staffProfileId == null) throw invalid();
+        var counts = new java.util.EnumMap<AdminRequestStatus, Long>(AdminRequestStatus.class);
+        for (AdminRequestStatus status : AdminRequestStatus.values()) {
+            counts.put(status, requests.countByRequestTypeAndStaffProfileIdAndStatus(
+                    AdminRequestType.SHIFT_UNAVAILABILITY, staffProfileId, status));
+        }
+        return counts;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<AdminRequestView> findOverlappingShiftRequests(UUID staffProfileId, Instant from, Instant to) {
         validateInterval(staffProfileId, from, to);
         return requests.findOverlappingStaffRequests(AdminRequestType.SHIFT_UNAVAILABILITY, staffProfileId,

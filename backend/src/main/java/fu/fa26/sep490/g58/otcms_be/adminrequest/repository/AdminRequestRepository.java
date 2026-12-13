@@ -43,6 +43,22 @@ public interface AdminRequestRepository extends JpaRepository<AdminRequestJpaEnt
     List<AdminRequestJpaEntity> findAllByRequestTypeAndStaffProfileIdOrderByStartsAtAscCreatedAtDesc(
             AdminRequestType type, UUID staffProfileId);
 
+    @Query("""
+            select r from AdminRequestJpaEntity r
+            where r.requestType = :type and r.staffProfileId = :staffId
+              and (:status is null or r.status = :status)
+            order by case when r.status = fu.fa26.sep490.g58.otcms_be.adminrequest.model.AdminRequestStatus.PENDING then 0 else 1 end,
+                     r.createdAt desc, r.id desc
+            """)
+    Page<AdminRequestJpaEntity> findShiftRequestsForStaffPaged(
+            @Param("type") AdminRequestType type,
+            @Param("staffId") UUID staffProfileId,
+            @Param("status") AdminRequestStatus status,
+            Pageable pageable);
+
+    long countByRequestTypeAndStaffProfileIdAndStatus(
+            AdminRequestType type, UUID staffProfileId, AdminRequestStatus status);
+
     @Query("select r from AdminRequestJpaEntity r where r.requestType = :type and r.staffProfileId = :staffId "
             + "and r.status in :statuses and r.startsAt < :to and r.endsAt > :from order by r.startsAt, r.id")
     List<AdminRequestJpaEntity> findOverlappingStaffRequests(@Param("type") AdminRequestType type,
