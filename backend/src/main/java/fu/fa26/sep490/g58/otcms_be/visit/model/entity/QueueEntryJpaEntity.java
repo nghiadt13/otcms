@@ -30,7 +30,7 @@ public class QueueEntryJpaEntity {
     @Id
     private UUID id;
 
-    @Column(name = "visit_id", nullable = false, updatable = false)
+    @Column(name = "visit_id", updatable = true)
     private UUID visitId;
 
     @Column(nullable = false, length = 16, updatable = false)
@@ -92,6 +92,24 @@ public class QueueEntryJpaEntity {
     @Column(name = "finished_at")
     private Instant finishedAt;
 
+    @Column(name = "appointment_id", updatable = false)
+    private UUID appointmentId;
+
+    @Column(name = "service_order_round_id", updatable = false)
+    private UUID serviceOrderRoundId;
+
+    @Column(name = "counter_display_name", length = 120)
+    private String counterDisplayName;
+
+    @Column(name = "counter_phone", length = 20)
+    private String counterPhone;
+
+    @Column(name = "counter_service_type", length = 32)
+    private String counterServiceType;
+
+    @Column(name = "ticket_token", length = 64, updatable = false)
+    private String ticketToken;
+
     protected QueueEntryJpaEntity() { }
 
     /** Walk-in reception queue: a new row always starts WAITING. */
@@ -105,6 +123,78 @@ public class QueueEntryJpaEntity {
         entity.enteredAt = enteredAt;
         entity.sortOrder = arrivedAt.toEpochMilli();
         return entity;
+    }
+
+    /** Unified reception counter queue: public or manual walk-in ticket (no visit yet). */
+    public static QueueEntryJpaEntity receptionWalkInTicket(LocalDate clinicDate, int queueNumber,
+            String displayName, String phone, String serviceType, String ticketToken, Instant arrivedAt) {
+        QueueEntryJpaEntity entity = new QueueEntryJpaEntity();
+        entity.id = UUID.randomUUID();
+        entity.stage = STAGE_RECEPTION;
+        entity.status = RECEPTION_WAITING;
+        entity.clinicDate = clinicDate;
+        entity.queueNumber = queueNumber;
+        entity.counterDisplayName = displayName;
+        entity.counterPhone = phone;
+        entity.counterServiceType = serviceType;
+        entity.ticketToken = ticketToken;
+        entity.arrivedAt = arrivedAt;
+        entity.enteredAt = arrivedAt;
+        entity.sortOrder = arrivedAt.toEpochMilli();
+        return entity;
+    }
+
+    /** Unified reception counter queue: unpaid booked appointment arriving at reception. */
+    public static QueueEntryJpaEntity receptionAppointmentTicket(UUID appointmentId, LocalDate clinicDate,
+            int queueNumber, String displayName, Instant arrivedAt) {
+        QueueEntryJpaEntity entity = new QueueEntryJpaEntity();
+        entity.id = UUID.randomUUID();
+        entity.appointmentId = appointmentId;
+        entity.stage = STAGE_RECEPTION;
+        entity.status = RECEPTION_WAITING;
+        entity.clinicDate = clinicDate;
+        entity.queueNumber = queueNumber;
+        entity.counterDisplayName = displayName;
+        entity.arrivedAt = arrivedAt;
+        entity.enteredAt = arrivedAt;
+        entity.sortOrder = arrivedAt.toEpochMilli();
+        return entity;
+    }
+
+    /** Unified reception counter queue: cash payment for clinical ordering round. */
+    public static QueueEntryJpaEntity receptionCashOrderTicket(UUID visitId, UUID serviceOrderRoundId,
+            LocalDate clinicDate, int queueNumber, Instant queuedAt) {
+        QueueEntryJpaEntity entity = new QueueEntryJpaEntity();
+        entity.id = UUID.randomUUID();
+        entity.visitId = visitId;
+        entity.serviceOrderRoundId = serviceOrderRoundId;
+        entity.stage = STAGE_RECEPTION;
+        entity.status = RECEPTION_WAITING;
+        entity.clinicDate = clinicDate;
+        entity.queueNumber = queueNumber;
+        entity.arrivedAt = queuedAt;
+        entity.enteredAt = queuedAt;
+        entity.sortOrder = queuedAt.toEpochMilli();
+        return entity;
+    }
+
+    public void attachVisit(UUID newVisitId) {
+        requireStage(STAGE_RECEPTION);
+        if (this.visitId == null && newVisitId != null) {
+            this.visitId = newVisitId;
+        }
+    }
+
+    public void recallToReception() {
+        requireStage(STAGE_RECEPTION);
+        this.status = RECEPTION_WAITING;
+    }
+
+    public void closeReception(Instant at, String reason) {
+        requireStage(STAGE_RECEPTION);
+        this.status = "LEFT_RECEPTION";
+        this.leftAt = at;
+        this.exitReason = reason;
     }
 
     /** Exam queue: walk-in visit created before payment; no queue number yet. */
@@ -319,6 +409,12 @@ public class QueueEntryJpaEntity {
     public Instant getStartedAt() { return startedAt; }
     public Instant getAwaitingAt() { return awaitingAt; }
     public Instant getFinishedAt() { return finishedAt; }
+    public UUID getAppointmentId() { return appointmentId; }
+    public UUID getServiceOrderRoundId() { return serviceOrderRoundId; }
+    public String getCounterDisplayName() { return counterDisplayName; }
+    public String getCounterPhone() { return counterPhone; }
+    public String getCounterServiceType() { return counterServiceType; }
+    public String getTicketToken() { return ticketToken; }
 
     /** Exam rows only: the status as the exam enum. */
     public VisitExamStatus getExamStatus() {

@@ -16,6 +16,7 @@ export function ReceptionCounterBar({
   assignedCounterLabel,
   unpaidCount,
   cashClinicalCount,
+  walkInCount = 0,
   checkedInCount = 0,
   paidQrCount = 0,
   laneFilter,
@@ -26,6 +27,7 @@ export function ReceptionCounterBar({
   assignedCounterLabel: string | null;
   unpaidCount: number;
   cashClinicalCount: number;
+  walkInCount?: number;
   checkedInCount?: number;
   paidQrCount?: number;
   laneFilter: IntakeLaneFilter;
@@ -33,7 +35,7 @@ export function ReceptionCounterBar({
   onCallNext: () => void;
   busy?: boolean;
 }) {
-  const counterQueueCount = unpaidCount + cashClinicalCount;
+  const counterQueueCount = unpaidCount + cashClinicalCount + walkInCount;
   const canCallNext = !busy && counterQueueCount > 0;
 
   return (

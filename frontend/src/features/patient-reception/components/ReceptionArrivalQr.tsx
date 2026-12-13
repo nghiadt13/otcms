@@ -8,7 +8,11 @@ import { getCurrentClinicArrivalProof } from "../api/receptionLiveApi";
 import { messageFromError } from "@/lib/messages/appMessages";
 import { FormModal } from "./ReceptionUi";
 
-/** Mã QR tại quầy để bệnh nhân quét trên cổng; mã tự làm mới theo `refreshAfterSeconds`. */
+/**
+ * 1 mã QR thống nhất tại quầy:
+ * - Khách chưa đăng nhập quét bằng camera điện thoại -> mở `/walk-in?proof=...` để lấy số thứ tự gặp lễ tân.
+ * - Bệnh nhân đã đặt lịch đăng nhập, mở lịch hẹn và quét cùng mã này -> tự tách `proof` và check-in vào phòng bác sĩ.
+ */
 export function ReceptionArrivalQr({ onClose }: { onClose: () => void }) {
   const [proof, setProof] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
@@ -45,16 +49,31 @@ export function ReceptionArrivalQr({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
+  const basePath = process.env.NEXT_BASE_PATH || "";
+  const qrValue =
+    proof && typeof window !== "undefined"
+      ? `${window.location.origin}${basePath}/walk-in?proof=${encodeURIComponent(proof)}`
+      : proof;
+
   return (
     <FormModal
-      title="Check-in"
-      description="Mời bệnh nhân đăng nhập, mở lịch hẹn và quét mã này để xác nhận đã đến. Mã tự làm mới định kỳ."
+      title="Check-in / Lấy số thứ tự"
+      description="Một mã QR dùng chung cho cả hai luồng. Mã tự làm mới định kỳ."
       onClose={onClose}
     >
       <div className="flex flex-col items-center gap-4">
-        {proof ? (
+        <ul className="w-full space-y-1 rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+          <li>
+            • <strong className="text-foreground">Chưa đăng nhập (Walk-in):</strong>{" "}
+            quét bằng camera điện thoại để điền thông tin và lấy số gặp lễ tân.
+          </li>
+          <li>
+            • <strong className="text-foreground">Đã đặt lịch:</strong> đăng nhập, mở lịch hẹn và quét mã này để vào hàng đợi phòng bác sĩ.
+          </li>
+        </ul>
+        {qrValue ? (
           <div className="rounded-xl bg-white p-4">
-            <QRCodeSVG value={proof} size={240} level="M" />
+            <QRCodeSVG value={qrValue} size={240} level="M" />
           </div>
         ) : (
           <p role={error ? "alert" : "status"} className="text-sm">

@@ -34,6 +34,7 @@ public class ClinicalRoundWorkflowServiceImpl implements ClinicalRoundWorkflowSe
     private final fu.fa26.sep490.g58.otcms_be.visit.service.ImagingRoomQueueService rooms;
     private final fu.fa26.sep490.g58.otcms_be.clinical.service.VisitClinicalContextPort visits;
     private final ClinicalOrderPaymentBillingPort billingPayments;
+    private final fu.fa26.sep490.g58.otcms_be.visit.service.ReceptionCounterQueueService counterQueue;
     private final Clock clock;
 
     @Autowired
@@ -44,10 +45,11 @@ public class ClinicalRoundWorkflowServiceImpl implements ClinicalRoundWorkflowSe
             fu.fa26.sep490.g58.otcms_be.visit.service.ImagingRoomQueueService rooms,
             fu.fa26.sep490.g58.otcms_be.clinical.service.VisitClinicalContextPort visits,
             ClinicalOrderPaymentBillingPort billingPayments,
+            fu.fa26.sep490.g58.otcms_be.visit.service.ReceptionCounterQueueService counterQueue,
             Clock clock) {
         this.orders = orders; this.rounds = rounds; this.preparation = preparation; this.patients = patients;
         this.statuses = statuses; this.registration = registration; this.guard = guard; this.rooms = rooms;
-        this.visits = visits; this.billingPayments = billingPayments; this.clock = clock;
+        this.visits = visits; this.billingPayments = billingPayments; this.counterQueue = counterQueue; this.clock = clock;
     }
 
     public ClinicalRoundWorkflowServiceImpl(ServiceOrderRepository orders, ClinicalOrderingRoundRepository rounds,
@@ -56,7 +58,7 @@ public class ClinicalRoundWorkflowServiceImpl implements ClinicalRoundWorkflowSe
             CoordinationGuardService guard,
             fu.fa26.sep490.g58.otcms_be.visit.service.ImagingRoomQueueService rooms,
             fu.fa26.sep490.g58.otcms_be.clinical.service.VisitClinicalContextPort visits) {
-        this(orders, rounds, preparation, patients, statuses, registration, guard, rooms, visits, null, Clock.systemUTC());
+        this(orders, rounds, preparation, patients, statuses, registration, guard, rooms, visits, null, null, Clock.systemUTC());
     }
     @Override
     @Transactional(readOnly = true)
@@ -291,6 +293,11 @@ public class ClinicalRoundWorkflowServiceImpl implements ClinicalRoundWorkflowSe
             round.queueForCashCounter(actor.accountId(), now);
         }
         rounds.saveAllAndFlush(targetRounds);
+        if (counterQueue != null) {
+            for (ClinicalOrderingRoundJpaEntity round : targetRounds) {
+                counterQueue.ensureQueuedForCashClinicalOrder(visitId, round.getId(), round.getCashCounterQueuedAt());
+            }
+        }
         Instant earliestQueuedAt = targetRounds.stream()
                 .map(ClinicalOrderingRoundJpaEntity::getCashCounterQueuedAt)
                 .filter(Objects::nonNull)

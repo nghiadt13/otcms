@@ -26,14 +26,21 @@ import {
 import { formatVisitDisplayId } from "@/lib/format/visitDisplayId";
 import { messageFromError } from "@/lib/messages/appMessages";
 import {
+  callCounterTicket,
   claimNextReceptionAppointment,
   claimReceptionAppointment,
+  completeCounterTicket,
   getReceptionCounterClaimsState,
+  issueWalkInCounterTicketManual,
   listClinicalOrderingRounds,
   listReceptionAppointments,
   listReceptionArrivals,
+  listReceptionCounterQueue,
+  markCounterTicketAbsent,
+  recallCounterTicket,
   releaseReceptionAppointmentClaim,
   type ClinicalOrderingRound,
+  type CounterTicketItem,
   type ReceptionAppointment,
   type ReceptionArrival,
   type ReceptionCounterClaim,
@@ -54,6 +61,7 @@ import {
 } from "./ReceptionCounterBar";
 import {
   dateText,
+  FormModal,
   money,
   PatientName,
   RouteLink,
@@ -84,10 +92,20 @@ type CashClinicalVisit = {
 
 type UnifiedCounterItem =
   | {
+      kind: "WALK_IN";
+      targetId: string;
+      hasActiveQueueTime: true;
+      queuedAtMs: number;
+      fixedQueueNumber: number;
+      ticket: CounterTicketItem;
+    }
+  | {
       kind: "UNPAID_APPOINTMENT";
       targetId: string;
       hasActiveQueueTime: boolean;
       queuedAtMs: number;
+      fixedQueueNumber: number | null;
+      ticket: CounterTicketItem | null;
       appointment: ReceptionAppointment;
     }
   | {
@@ -95,6 +113,8 @@ type UnifiedCounterItem =
       targetId: string;
       hasActiveQueueTime: true;
       queuedAtMs: number;
+      fixedQueueNumber: number | null;
+      ticket: CounterTicketItem | null;
       clinical: CashClinicalVisit;
     };
 
@@ -176,6 +196,14 @@ export function IntakeScreen() {
   const [clinicalRounds, setClinicalRounds] = useState<ClinicalOrderingRound[]>(
     [],
   );
+  const [counterTickets, setCounterTickets] = useState<CounterTicketItem[]>([]);
+  const [manualWalkInOpen, setManualWalkInOpen] = useState(false);
+  const [manualWalkInName, setManualWalkInName] = useState("");
+  const [manualWalkInPhone, setManualWalkInPhone] = useState("");
+  const [manualWalkInServiceType, setManualWalkInServiceType] = useState<
+    "BOOKING" | "APPOINTMENT_PAYMENT" | "CLINICAL_ORDER_PAYMENT"
+  >("BOOKING");
+  const [issuingWalkIn, setIssuingWalkIn] = useState(false);
   const [currentAccountId, setCurrentAccountId] = useState<string>("");
   const [assignedCounterLabel, setAssignedCounterLabel] = useState<
     string | null
@@ -208,11 +236,13 @@ export function IntakeScreen() {
       arrivalsResult,
       clinicalResult,
       counterStateResult,
+      counterQueueResult,
     ] = await Promise.allSettled([
       listReceptionAppointments({ from: today, to: today }),
       listReceptionArrivals({ date: today }),
       listClinicalOrderingRounds(0, undefined, 50),
       getReceptionCounterClaimsState(),
+      listReceptionCounterQueue(),
     ]);
     if (appointmentsResult.status === "fulfilled")
       setAppointments(appointmentsResult.value.items);
@@ -225,6 +255,9 @@ export function IntakeScreen() {
       setCurrentAccountId(state.currentAccountId);
       setAssignedCounterLabel(state.assignedCounterLabel);
       setActiveClaims(state.claims);
+    }
+    if (counterQueueResult.status === "fulfilled") {
+      setCounterTickets(counterQueueResult.value.items);
     }
     const failed = [appointmentsResult, arrivalsResult].find(
       (result): result is PromiseRejectedResult => result.status === "rejected",
@@ -295,32 +328,77 @@ export function IntakeScreen() {
 
   const cashClinicalVisits = buildCashClinicalVisits(clinicalRounds);
 
-  // Luồng gộp FIFO duy nhất: xếp xen kẽ Đặt lịch chưa thanh toán phí khám + Thu phí chỉ định tiền mặt.
+  const activeCounterTickets = counterTickets.filter(
+    (ticket) => ticket.status !== "LEFT_RECEPTION",
+  );
+  const walkInTickets = activeCounterTickets.filter(
+    (ticket) => ticket.kind === "WALK_IN",
+  );
+  const ticketByAppointmentId = new Map<string, CounterTicketItem>();
+  const ticketByVisitId = new Map<string, CounterTicketItem>();
+  for (const ticket of activeCounterTickets) {
+    if (ticket.appointmentId) {
+      ticketByAppointmentId.set(ticket.appointmentId, ticket);
+    }
+    if (ticket.kind === "CASH_CLINICAL_ORDER" && ticket.visitId) {
+      const existing = ticketByVisitId.get(ticket.visitId);
+      if (!existing || ticket.queueNumber < existing.queueNumber) {
+        ticketByVisitId.set(ticket.visitId, ticket);
+      }
+    }
+  }
+
+  // Luồng gộp FIFO duy nhất: Walk-in + Đặt lịch chưa thanh toán + Thu phí chỉ định tiền mặt.
+  // Ưu tiên sắp xếp theo số thứ tự cố định trong ngày (1, 2, 3...) nếu đã được cấp số.
   const unifiedQueue: UnifiedCounterItem[] = [
+    ...walkInTickets.map((ticket): UnifiedCounterItem => {
+      const ms = Date.parse(ticket.arrivedAt);
+      return {
+        kind: "WALK_IN",
+        targetId: ticket.entryId,
+        hasActiveQueueTime: true,
+        queuedAtMs: Number.isFinite(ms) ? ms : Number.MAX_SAFE_INTEGER,
+        fixedQueueNumber: ticket.queueNumber,
+        ticket,
+      };
+    }),
     ...unpaidAppointments.map((appointment): UnifiedCounterItem => {
+      const ticket = ticketByAppointmentId.get(appointment.id) ?? null;
       const arrivedMs = arrivalTimeByAppointmentId.get(appointment.id);
       const startMs = Date.parse(appointment.startTime);
       return {
         kind: "UNPAID_APPOINTMENT",
         targetId: appointment.id,
-        hasActiveQueueTime: arrivedMs !== undefined,
+        hasActiveQueueTime: ticket !== null || arrivedMs !== undefined,
         queuedAtMs:
           arrivedMs !== undefined
             ? arrivedMs
             : Number.isFinite(startMs)
               ? startMs
               : Number.MAX_SAFE_INTEGER,
+        fixedQueueNumber: ticket?.queueNumber ?? null,
+        ticket,
         appointment,
       };
     }),
-    ...cashClinicalVisits.map((clinical): UnifiedCounterItem => ({
-      kind: "CASH_CLINICAL_ORDER",
-      targetId: clinical.visitId,
-      hasActiveQueueTime: true,
-      queuedAtMs: clinical.queuedAtMs,
-      clinical,
-    })),
+    ...cashClinicalVisits.map((clinical): UnifiedCounterItem => {
+      const ticket = ticketByVisitId.get(clinical.visitId) ?? null;
+      return {
+        kind: "CASH_CLINICAL_ORDER",
+        targetId: clinical.visitId,
+        hasActiveQueueTime: true,
+        queuedAtMs: clinical.queuedAtMs,
+        fixedQueueNumber: ticket?.queueNumber ?? null,
+        ticket,
+        clinical,
+      };
+    }),
   ].sort((a, b) => {
+    if (a.fixedQueueNumber !== null && b.fixedQueueNumber !== null) {
+      return a.fixedQueueNumber - b.fixedQueueNumber;
+    }
+    if (a.fixedQueueNumber !== null) return -1;
+    if (b.fixedQueueNumber !== null) return 1;
     if (a.hasActiveQueueTime !== b.hasActiveQueueTime) {
       return a.hasActiveQueueTime ? -1 : 1;
     }
@@ -338,19 +416,31 @@ export function IntakeScreen() {
       .some((value) => value.toLocaleLowerCase().includes(normalizedSearch));
 
   const visibleQueue = unifiedQueue
-    .map((entry, index) => ({ entry, queueNumber: index + 1 }))
+    .map((entry) => ({ entry, queueNumber: entry.fixedQueueNumber }))
     .filter(({ entry }) =>
-      entry.kind === "UNPAID_APPOINTMENT"
+      entry.kind === "WALK_IN"
         ? matchesSearch([
-            entry.appointment.patientName,
-            entry.appointment.patientProfileId,
-            entry.appointment.patientCode,
+            String(entry.ticket.queueNumber),
+            entry.ticket.displayName,
+            "walk-in",
           ])
-        : matchesSearch([
-            entry.clinical.patientName,
-            entry.clinical.patientProfileId,
-            entry.clinical.visitId,
-          ]),
+        : entry.kind === "UNPAID_APPOINTMENT"
+          ? matchesSearch([
+              entry.appointment.patientName,
+              entry.appointment.patientProfileId,
+              entry.appointment.patientCode,
+              entry.fixedQueueNumber !== null
+                ? String(entry.fixedQueueNumber)
+                : null,
+            ])
+          : matchesSearch([
+              entry.clinical.patientName,
+              entry.clinical.patientProfileId,
+              entry.clinical.visitId,
+              entry.fixedQueueNumber !== null
+                ? String(entry.fixedQueueNumber)
+                : null,
+            ]),
     );
 
   const visibleSecondaryAppointments = (
@@ -425,7 +515,13 @@ export function IntakeScreen() {
       const picked = unifiedQueue.find(
         (item) => item.targetId === granted.appointmentId,
       );
-      if (picked?.kind === "UNPAID_APPOINTMENT") {
+      if (picked?.kind === "WALK_IN") {
+        void callCounterTicket(picked.ticket.entryId).catch(() => {});
+        setClaimNotice(
+          `Đang gọi số ${picked.ticket.queueNumber}${picked.ticket.displayName ? ` (${picked.ticket.displayName})` : ""}.`,
+        );
+        setCheckIn({});
+      } else if (picked?.kind === "UNPAID_APPOINTMENT") {
         setCheckIn({
           patientId: picked.appointment.patientProfileId,
           appointmentId: picked.appointment.id,
@@ -560,7 +656,18 @@ export function IntakeScreen() {
           <div className="flex flex-wrap items-center justify-end gap-2">
             <RefreshButton onClick={() => void reload()} />
             <Button variant="outline" onClick={() => setQrOpen(true)}>
-              Check-in
+              QR Check-in / Walk-in
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setManualWalkInName("");
+                setManualWalkInPhone("");
+                setManualWalkInServiceType("BOOKING");
+                setManualWalkInOpen(true);
+              }}
+            >
+              Cấp số Walk-in
             </Button>
             <Button onClick={() => setCheckIn({})}>
               <UserRoundPlus />
@@ -576,6 +683,7 @@ export function IntakeScreen() {
         assignedCounterLabel={assignedCounterLabel}
         unpaidCount={unpaidAppointments.length}
         cashClinicalCount={cashClinicalVisits.length}
+        walkInCount={walkInTickets.length}
         checkedInCount={checkedInItems.length}
         paidQrCount={paidQrAppointments.length}
         laneFilter={laneFilter}
@@ -638,12 +746,123 @@ export function IntakeScreen() {
                   currentAccountId &&
                   held.claimedByAccountId !== currentAccountId;
 
+                if (entry.kind === "WALK_IN") {
+                  const { ticket } = entry;
+                  return (
+                    <TableRow key={`walkin-${ticket.entryId}`}>
+                      <TableCell className="font-semibold tabular-nums text-foreground">
+                        {ticket.queueNumber}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="default">Walk-in</Badge>
+                      </TableCell>
+                      <TableCell>{timeText(ticket.arrivedAt)}</TableCell>
+                      <TableCell>
+                        <PatientName
+                          name={ticket.displayName ?? "Khách vãng lai"}
+                          code={`Số ${ticket.queueNumber}`}
+                        />
+                      </TableCell>
+                      <TableCell className="min-w-44 whitespace-normal">
+                        <p className="text-sm font-medium text-foreground">
+                          {ticket.serviceType === "APPOINTMENT_PAYMENT"
+                            ? "Thanh toán lịch hẹn"
+                            : ticket.serviceType === "CLINICAL_ORDER_PAYMENT"
+                              ? "Thanh toán chỉ định"
+                              : ticket.serviceType === "BOOKING"
+                                ? "Đặt lịch khám"
+                                : "Chưa chọn loại dịch vụ"}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {ticket.phone
+                            ? `SĐT: ${ticket.phone}`
+                            : "Chưa tạo hồ sơ bệnh nhân"}
+                        </p>
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={
+                            ticket.status === "ABSENT"
+                              ? "destructive"
+                              : ticket.status === "CALLED"
+                                ? "default"
+                                : "secondary"
+                          }
+                        >
+                          {ticket.status === "ABSENT"
+                            ? "Vắng mặt"
+                            : ticket.status === "CALLED"
+                              ? "Đang gọi"
+                              : "Đang chờ gọi"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            size="sm"
+                            disabled={claiming}
+                            onClick={() => {
+                              void callCounterTicket(ticket.entryId)
+                                .catch(() => {})
+                                .finally(() => void reload());
+                              setCheckIn({});
+                            }}
+                          >
+                            Tiếp nhận
+                          </Button>
+                          {ticket.status === "ABSENT" ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={claiming}
+                              onClick={() => {
+                                void recallCounterTicket(ticket.entryId)
+                                  .catch(() => {})
+                                  .finally(() => void reload());
+                              }}
+                            >
+                              Gọi lại
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={claiming}
+                              onClick={() => {
+                                void markCounterTicketAbsent(ticket.entryId)
+                                  .catch(() => {})
+                                  .finally(() => void reload());
+                              }}
+                            >
+                              Vắng mặt
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={claiming}
+                            onClick={() => {
+                              void completeCounterTicket(ticket.entryId, {
+                                reason: "CANCELLED",
+                              })
+                                .catch(() => {})
+                                .finally(() => void reload());
+                            }}
+                          >
+                            Hủy số
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                }
+
                 if (entry.kind === "CASH_CLINICAL_ORDER") {
                   const { clinical } = entry;
                   return (
                     <TableRow key={`clinical-${clinical.visitId}`}>
                       <TableCell className="font-semibold tabular-nums text-foreground">
-                        #{queueNumber}
+                        {queueNumber ?? "—"}
                       </TableCell>
                       <TableCell>
                         <Badge variant="secondary">Dịch vụ chỉ định</Badge>
@@ -694,7 +913,7 @@ export function IntakeScreen() {
                 return (
                   <TableRow key={`appt-${appointment.id}`}>
                     <TableCell className="font-semibold tabular-nums text-foreground">
-                      #{queueNumber}
+                      {queueNumber ?? "—"}
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline">Dịch vụ khám</Badge>
@@ -911,6 +1130,93 @@ export function IntakeScreen() {
         />
       )}
       {qrOpen && <ReceptionArrivalQr onClose={() => setQrOpen(false)} />}
+      {manualWalkInOpen && (
+        <FormModal
+          title="Cấp số Walk-in"
+          description="Dùng cho khách vãng lai không có điện thoại quét QR. Hệ thống sẽ cấp số thứ tự tiếp theo trong ngày."
+          onClose={() => setManualWalkInOpen(false)}
+        >
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!manualWalkInName.trim()) {
+                setError("Vui lòng nhập họ và tên.");
+                return;
+              }
+              if (!manualWalkInPhone.trim()) {
+                setError("Vui lòng nhập số điện thoại.");
+                return;
+              }
+              setIssuingWalkIn(true);
+              void issueWalkInCounterTicketManual({
+                displayName: manualWalkInName,
+                phone: manualWalkInPhone,
+                serviceType: manualWalkInServiceType,
+              })
+                .then((created) => {
+                  setClaimNotice(
+                    `Đã cấp số thứ tự ${created.queueNumber}${created.displayName ? ` cho ${created.displayName}` : ""}.`,
+                  );
+                  setManualWalkInOpen(false);
+                  void reload();
+                })
+                .catch((cause) => setError(messageFromError(cause)))
+                .finally(() => setIssuingWalkIn(false));
+            }}
+          >
+            <TextField
+              label="Họ và tên *"
+              value={manualWalkInName}
+              maxLength={120}
+              onChange={setManualWalkInName}
+            />
+            <TextField
+              label="Số điện thoại *"
+              value={manualWalkInPhone}
+              maxLength={20}
+              onChange={setManualWalkInPhone}
+            />
+            <div className="space-y-1.5">
+              <label
+                htmlFor="manual-walk-in-service-type"
+                className="text-sm font-medium text-foreground"
+              >
+                Loại dịch vụ
+              </label>
+              <select
+                id="manual-walk-in-service-type"
+                value={manualWalkInServiceType}
+                onChange={(e) =>
+                  setManualWalkInServiceType(
+                    e.target.value as
+                      | "BOOKING"
+                      | "APPOINTMENT_PAYMENT"
+                      | "CLINICAL_ORDER_PAYMENT",
+                  )
+                }
+                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              >
+                <option value="BOOKING">Đặt lịch khám</option>
+                <option value="APPOINTMENT_PAYMENT">Thanh toán lịch hẹn</option>
+                <option value="CLINICAL_ORDER_PAYMENT">Thanh toán chỉ định</option>
+              </select>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setManualWalkInOpen(false)}
+              >
+                Hủy
+              </Button>
+              <Button type="submit" disabled={issuingWalkIn}>
+                {issuingWalkIn ? "Đang cấp số…" : "Cấp số"}
+              </Button>
+            </div>
+          </form>
+        </FormModal>
+      )}
       {cashPayment && (
         <CounterPaymentForm
           invoice={cashPayment.invoice}
