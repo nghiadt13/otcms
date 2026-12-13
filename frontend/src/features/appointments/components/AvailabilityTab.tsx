@@ -5,6 +5,10 @@ import { FieldError } from "@/components/admin/FieldError";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { isApiError, toFieldErrorMap } from "@/lib/api/apiError";
 import { addDays, todayIsoDate } from "@/lib/format/formatDate";
@@ -126,22 +130,23 @@ export function AvailabilityTab({ url, lookup }: AvailabilityTabProps) {
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1.5">
-          Dịch vụ
-          <select
-            className="rounded-md border p-2"
+        <div className="grid w-full gap-1.5 sm:w-auto">
+          <Label htmlFor={`${id}-service`}>Dịch vụ</Label>
+          <NativeSelect
+            id={`${id}-service`}
+            className="w-full sm:w-56"
             value={serviceId}
             onChange={(event) => setServiceId(event.target.value)}
           >
-            <option value="">Chọn dịch vụ</option>
+            <NativeSelectOption value="">Chọn dịch vụ</NativeSelectOption>
             {services.map((service) => (
-              <option key={service.id} value={service.id}>
+              <NativeSelectOption key={service.id} value={service.id}>
                 {service.name}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-          {serviceError && <span role="alert">{serviceError}</span>}
-        </label>
+          </NativeSelect>
+          <FieldError message={serviceError} />
+        </div>
         <div className="grid w-full gap-1.5 sm:w-auto">
           <Label htmlFor={`${id}-doctor`}>Bác sĩ</Label>
           <DoctorCombobox
@@ -197,7 +202,8 @@ export function AvailabilityTab({ url, lookup }: AvailabilityTabProps) {
         từ màn này.
       </p>
       <AvailabilityResult
-        hasDoctor={Boolean(state.doctorId)}
+        hasDoctor={Boolean(doctor)}
+        hasService={Boolean(serviceId)}
         loading={avail.loading}
         error={gridError}
         data={avail.data}

@@ -1,10 +1,18 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Activity,
   Bell,
+  CalendarClock,
   CalendarDays,
   ChevronsUpDown,
   Hospital,
@@ -18,6 +26,7 @@ import { LaboratoryOrders } from "./LaboratoryOrders";
 import { LaboratorySchedule } from "./LaboratorySchedule";
 import { signOut } from "@/lib/auth/authSession";
 import { ConfirmActionDialog } from "@/components/admin/ConfirmActionDialog";
+import { PageHeader } from "@/components/PageHeader";
 import {
   fetchCurrentAccount,
   type CurrentAccount,
@@ -55,6 +64,7 @@ type Screen =
   | "Phòng dịch vụ"
   | "Lịch làm việc"
   | "Thông báo"
+  | "Báo nghỉ / báo bận"
   | "Tài khoản của tôi";
 
 const groups: {
@@ -75,6 +85,7 @@ const groups: {
       { title: "Phòng dịch vụ", icon: Hospital },
       { title: "Lịch làm việc", icon: CalendarDays },
       { title: "Thông báo", icon: Bell },
+      { title: "Báo nghỉ / báo bận", icon: CalendarClock },
     ],
   },
   {
@@ -93,7 +104,7 @@ function isOrdersScreen(
   );
 }
 
-const screenViews: Record<Screen, string> = {
+const screenViews: Record<Exclude<Screen, "Báo nghỉ / báo bận">, string> = {
   "Tổng quan": "overview",
   "Danh sách chờ": "queue",
   "Trạng thái chỉ định": "history",
@@ -102,6 +113,37 @@ const screenViews: Record<Screen, string> = {
   "Thông báo": "notifications",
   "Tài khoản của tôi": "account",
 };
+
+const viewScreens: Record<string, Screen> = Object.fromEntries(
+  Object.entries(screenViews).map(([label, view]) => [view, label as Screen]),
+);
+
+function LaboratoryViewSync({
+  active,
+  initialScreen,
+  onSync,
+}: {
+  active: boolean;
+  initialScreen: Screen;
+  onSync: (screen: Screen) => void;
+}) {
+  const searchParams = useSearchParams();
+  const view = searchParams?.get("view") ?? null;
+  const prevViewRef = useRef<string | null>(view);
+
+  useEffect(() => {
+    if (!active) return;
+    if (view === prevViewRef.current) return;
+    prevViewRef.current = view;
+    if (view && viewScreens[view]) {
+      onSync(viewScreens[view]);
+    } else if (!view) {
+      onSync(initialScreen);
+    }
+  }, [active, initialScreen, onSync, view]);
+
+  return null;
+}
 
 function Navigation({
   screen,
@@ -234,24 +276,45 @@ export function LaboratoryPreview({
   initialScreen = "Tổng quan",
   orderId,
   notificationsContent,
+  headerTitle,
+  children,
 }: {
   initialScreen?: Screen;
   orderId?: string;
   notificationsContent?: ReactNode;
+  headerTitle?: string;
+  children?: ReactNode;
 }) {
   const router = useRouter();
   const [exitOpen, setExitOpen] = useState(false);
   const [screen, setScreen] = useState<Screen>(initialScreen);
+  const handleSync = useCallback((next: Screen) => {
+    setScreen(next);
+  }, []);
+
   const change = (next: Screen) => {
-    if (orderId) {
-      router.push(`/laboratory?view=${screenViews[next]}`);
+    if (next === "Báo nghỉ / báo bận") {
+      router.push("/laboratory/shift-requests");
+      return;
+    }
+    const view = screenViews[next];
+    if (orderId || children) {
+      router.push(`/laboratory?view=${view}`);
       return;
     }
     setScreen(next);
+    router.replace(`/laboratory?view=${view}`);
   };
 
   return (
     <SidebarProvider>
+      <Suspense fallback={null}>
+        <LaboratoryViewSync
+          active={!orderId && !children}
+          initialScreen={initialScreen}
+          onSync={handleSync}
+        />
+      </Suspense>
       <Navigation
         screen={screen}
         change={change}
@@ -261,7 +324,7 @@ export function LaboratoryPreview({
         <header className="flex h-14 items-center gap-3 border-b px-4">
           <SidebarTrigger aria-label="Mở hoặc thu gọn menu" />
           <span className="text-sm font-medium">
-            {orderId ? "Chi tiết chỉ định" : screen}
+            {headerTitle ?? (orderId ? "Chi tiết chỉ định" : screen)}
           </span>
           <span className="ml-auto text-sm text-muted-foreground">
             Phòng xét nghiệm
@@ -269,15 +332,19 @@ export function LaboratoryPreview({
         </header>
         <main className="min-w-0 flex-1 p-4 md:p-6">
           <div className="mx-auto max-w-6xl space-y-6">
-            {isOrdersScreen(screen) ? (
+            {children ? (
+              children
+            ) : isOrdersScreen(screen) ? (
               <>
-                <h1 className="text-2xl font-semibold">
-                  {orderId
-                    ? "Chi tiết chỉ định"
-                    : screen === "Tổng quan"
-                      ? "Tổng quan công việc"
-                      : screen}
-                </h1>
+                <PageHeader
+                  title={
+                    orderId
+                      ? "Chi tiết chỉ định"
+                      : screen === "Tổng quan"
+                        ? "Tổng quan công việc"
+                        : screen
+                  }
+                />
                 <LaboratoryOrders
                   key={`${screen}:${orderId ?? "list"}`}
                   screen={screen}
@@ -287,20 +354,7 @@ export function LaboratoryPreview({
               </>
             ) : (
               <>
-                <div>
-                  <h1 className="text-2xl font-semibold tracking-tight">
-                    {screen}
-                  </h1>
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    {screen === "Lịch làm việc"
-                      ? "Tra cứu ca và phòng được phân công trong từng khoảng 7 ngày."
-                      : screen === "Phòng dịch vụ"
-                        ? "Tra cứu phòng xét nghiệm, trạng thái hoạt động và bước tiếp theo trong ca làm việc."
-                        : screen === "Thông báo"
-                          ? "Theo dõi nội dung, thời điểm nhận và trạng thái đọc của thông báo."
-                          : "Xem thông tin hồ sơ và tài khoản đang đăng nhập."}
-                  </p>
-                </div>
+                <PageHeader title={screen} />
                 {screen === "Lịch làm việc" ? (
                   <LaboratorySchedule />
                 ) : screen === "Thông báo" && notificationsContent ? (
@@ -308,7 +362,9 @@ export function LaboratoryPreview({
                 ) : (
                   <LaboratoryLiveInfo
                     key={screen}
-                    screen={screen}
+                    screen={
+                      screen === "Báo nghỉ / báo bận" ? "Phòng dịch vụ" : screen
+                    }
                     onOpenQueue={() => change("Danh sách chờ")}
                     onOpenSchedule={() => change("Lịch làm việc")}
                   />

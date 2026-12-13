@@ -49,7 +49,7 @@ export function DoctorDashboard() {
     <div className="@container min-w-0">
       <PageHeader
         title="Bảng điều khiển"
-        description={`${formatDate(todayIsoDate())} · Công việc của bạn trong ngày.`}
+        description={formatDate(todayIsoDate())}
         actions={
           <Link
             href={DOCTOR_ROUTES.todayPatients}

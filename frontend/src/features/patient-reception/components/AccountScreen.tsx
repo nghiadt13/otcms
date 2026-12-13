@@ -141,7 +141,6 @@ export function AccountScreen() {
     <>
       <PageHeader
         title="Tài khoản của tôi"
-        description="Thông tin đăng nhập và ảnh đại diện của tài khoản lễ tân."
         actions={
           <Button onClick={() => setPassword(true)}>Đổi mật khẩu</Button>
         }

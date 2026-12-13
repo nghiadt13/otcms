@@ -24,10 +24,7 @@ export function ValidationScreen({ id }: { id: string }) {
   if (!order || !draft)
     return (
       <>
-        <PageHeading
-          title="Kiểm tra bộ ảnh DICOM"
-          description="Kiểm tra bộ ảnh trước khi gửi cho bác sĩ."
-        />
+        <PageHeading title="Kiểm tra bộ ảnh DICOM" />
         <Panel>
           <Empty
             title="Chưa có study để kiểm tra"
@@ -62,18 +59,12 @@ export function ValidationScreen({ id }: { id: string }) {
         Chi tiết {id}
       </Link>
       <PageHeading
-        eyebrow="KẾT QUẢ KIỂM TRA"
         title={
           draft.sent
             ? "Study đã được gửi"
             : valid
               ? "Study sẵn sàng để gửi"
               : "Cần kiểm tra lại bộ ảnh"
-        }
-        description={
-          draft.sent
-            ? "Thông tin kết quả đã được cập nhật trong bản xem thử."
-            : "Kiểm tra thông tin một lần nữa trước khi gửi cho bác sĩ yêu cầu."
         }
       />
       <div className="im-upload-steps">

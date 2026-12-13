@@ -5,8 +5,17 @@ import { useCallback, useEffect, useState } from "react";
 import { UserRoundPlus } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { RefreshButton } from "@/components/RefreshButton";
+import { TableFrame } from "@/components/admin/TableFrame";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { ApiError } from "@/lib/api/apiError";
 import {
   getClinicalVisitOrderPaymentItems,
@@ -608,20 +617,20 @@ export function IntakeScreen() {
       )}
 
       {laneFilter === "QUEUE" ? (
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b text-left">
-                <th className="p-3">STT quầy</th>
-                <th className="p-3">Phân loại</th>
-                <th className="p-3">Thời gian</th>
-                <th className="p-3">Bệnh nhân</th>
-                <th className="p-3">Chi tiết</th>
-                <th className="p-3">Trạng thái</th>
-                <th className="p-3">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
+        <TableFrame>
+          <Table aria-label="Luồng chờ quầy">
+            <TableHeader>
+              <TableRow>
+                <TableHead>STT quầy</TableHead>
+                <TableHead>Phân loại</TableHead>
+                <TableHead>Thời gian</TableHead>
+                <TableHead>Bệnh nhân</TableHead>
+                <TableHead>Chi tiết</TableHead>
+                <TableHead>Trạng thái</TableHead>
+                <TableHead>Thao tác</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {visibleQueue.map(({ entry, queueNumber }) => {
                 const held = claimOf(entry.targetId);
                 const heldByOther =
@@ -632,24 +641,21 @@ export function IntakeScreen() {
                 if (entry.kind === "CASH_CLINICAL_ORDER") {
                   const { clinical } = entry;
                   return (
-                    <tr
-                      key={`clinical-${clinical.visitId}`}
-                      className="border-b last:border-0"
-                    >
-                      <td className="p-3 font-semibold tabular-nums text-foreground">
+                    <TableRow key={`clinical-${clinical.visitId}`}>
+                      <TableCell className="font-semibold tabular-nums text-foreground">
                         #{queueNumber}
-                      </td>
-                      <td className="p-3">
+                      </TableCell>
+                      <TableCell>
                         <Badge variant="secondary">Dịch vụ chỉ định</Badge>
-                      </td>
-                      <td className="p-3">{timeText(clinical.queuedAt)}</td>
-                      <td className="p-3">
+                      </TableCell>
+                      <TableCell>{timeText(clinical.queuedAt)}</TableCell>
+                      <TableCell>
                         <PatientName
                           name={clinical.patientName}
                           code={formatVisitDisplayId(clinical.visitId)}
                         />
-                      </td>
-                      <td className="p-3">
+                      </TableCell>
+                      <TableCell className="min-w-44 whitespace-normal">
                         <p className="font-medium">
                           {clinical.unpaidOrderCount} chỉ định ·{" "}
                           {money(clinical.amountDue)}
@@ -657,11 +663,11 @@ export function IntakeScreen() {
                         <p className="text-xs text-muted-foreground">
                           {clinical.serviceSummary}
                         </p>
-                      </td>
-                      <td className="p-3">
+                      </TableCell>
+                      <TableCell>
                         <Badge variant="outline">Chờ thu tiền mặt</Badge>
-                      </td>
-                      <td className="p-3">
+                      </TableCell>
+                      <TableCell>
                         {heldByOther ? (
                           <Badge variant="secondary">
                             Đang xử lý tại {held.holderLabel}
@@ -676,8 +682,8 @@ export function IntakeScreen() {
                             Thu tiền mặt
                           </Button>
                         )}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   );
                 }
 
@@ -686,26 +692,23 @@ export function IntakeScreen() {
                   (arrival) => arrival.appointmentId === appointment.id,
                 );
                 return (
-                  <tr
-                    key={`appt-${appointment.id}`}
-                    className="border-b last:border-0"
-                  >
-                    <td className="p-3 font-semibold tabular-nums text-foreground">
+                  <TableRow key={`appt-${appointment.id}`}>
+                    <TableCell className="font-semibold tabular-nums text-foreground">
                       #{queueNumber}
-                    </td>
-                    <td className="p-3">
+                    </TableCell>
+                    <TableCell>
                       <Badge variant="outline">Dịch vụ khám</Badge>
-                    </td>
-                    <td className="p-3">{timeText(appointment.startTime)}</td>
-                    <td className="p-3">
+                    </TableCell>
+                    <TableCell>{timeText(appointment.startTime)}</TableCell>
+                    <TableCell>
                       <PatientName
                         name={
                           appointment.patientName ?? "Chưa có tên bệnh nhân"
                         }
                         code={appointment.patientCode ?? ""}
                       />
-                    </td>
-                    <td className="p-3">
+                    </TableCell>
+                    <TableCell className="min-w-44 whitespace-normal">
                       <p>
                         {appointment.doctorDisplayName ?? "Chưa phân bác sĩ"}
                       </p>
@@ -716,8 +719,8 @@ export function IntakeScreen() {
                             ? "Đã xác nhận tại quầy"
                             : "Chưa quét QR"}
                       </p>
-                    </td>
-                    <td className="p-3">
+                    </TableCell>
+                    <TableCell>
                       <Status
                         value={receptionStatusValue(
                           effectiveReceptionStatus(
@@ -727,8 +730,8 @@ export function IntakeScreen() {
                           ),
                         )}
                       />
-                    </td>
-                    <td className="p-3">
+                    </TableCell>
+                    <TableCell>
                       <div className="flex flex-wrap items-center gap-2">
                         <Button
                           variant="outline"
@@ -751,39 +754,45 @@ export function IntakeScreen() {
                           </Button>
                         )}
                       </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 );
               })}
               {visibleQueue.length === 0 && (
-                <tr>
-                  <td
+                <TableRow>
+                  <TableCell
                     colSpan={7}
-                    className="p-6 text-center text-muted-foreground"
+                    className="h-24 text-center whitespace-normal text-muted-foreground"
                   >
                     Không có lượt chờ nào tại quầy.
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               )}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
+        </TableFrame>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b text-left">
-                <th className="p-3">STT</th>
-                <th className="p-3">Giờ hẹn</th>
-                <th className="p-3">Bệnh nhân</th>
-                <th className="p-3">Bác sĩ</th>
-                <th className="p-3">Phí khám</th>
-                <th className="p-3">Trạng thái</th>
-                <th className="p-3">Check-in</th>
-                <th className="p-3">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
+        <TableFrame>
+          <Table
+            aria-label={
+              laneFilter === "CHECKED_IN"
+                ? "Danh sách đã tiếp nhận"
+                : "Danh sách chờ quét QR"
+            }
+          >
+            <TableHeader>
+              <TableRow>
+                <TableHead>STT</TableHead>
+                <TableHead>Giờ hẹn</TableHead>
+                <TableHead>Bệnh nhân</TableHead>
+                <TableHead>Bác sĩ</TableHead>
+                <TableHead>Phí khám</TableHead>
+                <TableHead>Trạng thái</TableHead>
+                <TableHead>Check-in</TableHead>
+                <TableHead>Thao tác</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {visibleSecondaryAppointments.map((appointment) => {
                 const held = claimOf(appointment.id);
                 const heldByOther =
@@ -791,25 +800,25 @@ export function IntakeScreen() {
                   currentAccountId &&
                   held.claimedByAccountId !== currentAccountId;
                 return (
-                  <tr key={appointment.id} className="border-b last:border-0">
-                    <td className="p-3 font-semibold tabular-nums text-foreground">
+                  <TableRow key={appointment.id}>
+                    <TableCell className="font-semibold tabular-nums text-foreground">
                       {appointment.receptionQueueNumber != null
                         ? `#${appointment.receptionQueueNumber}`
                         : "—"}
-                    </td>
-                    <td className="p-3">{timeText(appointment.startTime)}</td>
-                    <td className="p-3">
+                    </TableCell>
+                    <TableCell>{timeText(appointment.startTime)}</TableCell>
+                    <TableCell>
                       <PatientName
                         name={
                           appointment.patientName ?? "Chưa có tên bệnh nhân"
                         }
                         code={appointment.patientCode ?? ""}
                       />
-                    </td>
-                    <td className="p-3">
+                    </TableCell>
+                    <TableCell>
                       {appointment.doctorDisplayName ?? "Chưa phân bác sĩ"}
-                    </td>
-                    <td className="p-3">
+                    </TableCell>
+                    <TableCell>
                       {appointment.examFeeStatus === "REFUNDED"
                         ? "Đã hoàn tiền"
                         : appointment.examFeeStatus === "REFUND_PENDING"
@@ -819,8 +828,8 @@ export function IntakeScreen() {
                             : appointment.examFeePaid === false
                               ? "Chưa thanh toán"
                               : "Chưa rõ"}
-                    </td>
-                    <td className="p-3">
+                    </TableCell>
+                    <TableCell>
                       <Status
                         value={receptionStatusValue(
                           effectiveReceptionStatus(
@@ -830,8 +839,8 @@ export function IntakeScreen() {
                           ),
                         )}
                       />
-                    </td>
-                    <td className="p-3">
+                    </TableCell>
+                    <TableCell>
                       {appointment.visitId
                         ? "Đã check-in"
                         : arrivals.find(
@@ -845,8 +854,8 @@ export function IntakeScreen() {
                               )
                             ? "Đã xác nhận tại quầy"
                             : "Chờ quét QR"}
-                    </td>
-                    <td className="p-3">
+                    </TableCell>
+                    <TableCell>
                       <div className="flex flex-wrap items-center gap-2">
                         <Button
                           variant="outline"
@@ -870,25 +879,25 @@ export function IntakeScreen() {
                             </Button>
                           ))}
                       </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 );
               })}
               {visibleSecondaryAppointments.length === 0 && (
-                <tr>
-                  <td
+                <TableRow>
+                  <TableCell
                     colSpan={8}
-                    className="p-6 text-center text-muted-foreground"
+                    className="h-24 text-center whitespace-normal text-muted-foreground"
                   >
                     {laneFilter === "CHECKED_IN"
                       ? "Chưa có bệnh nhân nào được tiếp nhận hôm nay."
                       : "Không có lịch hẹn đã thanh toán nào đang chờ quét QR."}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               )}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
+        </TableFrame>
       )}
 
       {detail && (

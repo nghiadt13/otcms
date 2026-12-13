@@ -103,7 +103,6 @@ export function OrderListScreen({
         title={
           statusMode ? "Trạng thái chỉ định" : "Chỉ định chẩn đoán hình ảnh"
         }
-        description="Theo dõi từng chỉ định của phòng từ khi vào phòng đến khi có kết quả. Chỉ định chưa thanh toán không xuất hiện ở đây."
       />
       <Panel
         title="Theo dõi chỉ định của phòng"

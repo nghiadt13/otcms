@@ -12,7 +12,7 @@ export default async function DoctorsPage() {
   return (
     <div className={`${publicContainerClass} py-16 lg:py-24`}>
       <PublicPageHeader
-        description="Xem chuyên khoa, bằng cấp và giới thiệu của từng bác sĩ."
+        description="Thông tin chuyên khoa và kinh nghiệm của các bác sĩ tại phòng khám."
         title="Đội ngũ bác sĩ"
       />
       <DoctorDirectory doctors={items} />

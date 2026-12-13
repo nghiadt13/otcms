@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { FilterBar } from "@/components/admin/FilterBar";
 import { RowActionsMenu } from "@/components/admin/RowActionsMenu";
 import { TableFrame } from "@/components/admin/TableFrame";
+import { TableStateRows } from "@/components/admin/TableStateRows";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -82,7 +83,6 @@ export function AdministratorManagement() {
     <>
       <PageHeader
         title="Tài khoản Admin"
-        description="Tra cứu và quản lý quyền truy cập của quản trị viên phòng khám."
         actions={
           <Button onClick={() => setCredential("create")}>
             <Plus data-icon="inline-start" />
@@ -159,111 +159,91 @@ export function AdministratorManagement() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {!ready ? (
-              <TableRow>
-                <TableCell colSpan={5}>
-                  <p
-                    role="status"
-                    className="py-8 text-center text-muted-foreground"
-                  >
-                    Đang tải danh sách…
-                  </p>
-                </TableCell>
-              </TableRow>
-            ) : error ? (
-              <TableRow>
-                <TableCell colSpan={5}>
-                  <div className="space-y-3 py-8 text-center">
-                    <p
-                      role={result?.invalidCriteria ? undefined : "alert"}
-                      className="text-destructive"
-                    >
-                      {result?.invalidCriteria
-                        ? "Hãy điều chỉnh tiêu chí tìm kiếm phía trên."
-                        : error}
-                    </p>
-                    <Button variant="outline" onClick={reload}>
-                      Thử lại
-                    </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : !data?.content.length ? (
-              <TableRow>
-                <TableCell
-                  colSpan={5}
-                  className="py-10 text-center text-muted-foreground"
-                >
-                  {query || status
+            <TableStateRows
+              colSpan={5}
+              loading={!ready}
+              error={result?.invalidCriteria ? null : (error ?? null)}
+              empty={
+                ready &&
+                (Boolean(result?.invalidCriteria) ||
+                  (!error && !data?.content.length))
+              }
+              onRetry={result?.invalidCriteria ? undefined : reload}
+              emptyText={
+                result?.invalidCriteria
+                  ? "Hãy điều chỉnh tiêu chí tìm kiếm phía trên."
+                  : query || status
                     ? "Không tìm thấy tài khoản phù hợp. Hãy thay đổi bộ lọc."
-                    : "Chưa có tài khoản Admin."}
-                </TableCell>
-              </TableRow>
-            ) : (
-              data.content.map((account) => (
-                <TableRow key={account.accountId}>
-                  <TableCell className="font-medium">
-                    {account.username}
-                  </TableCell>
-                  <TableCell>Quản trị viên</TableCell>
-                  <TableCell>
-                    <StatusBadge
-                      tone={account.status === "ACTIVE" ? "success" : "neutral"}
-                    >
-                      {statusLabel(account.status)}
-                    </StatusBadge>
-                  </TableCell>
-                  <TableCell className="tabular-nums">
-                    {new Date(account.createdAt).toLocaleDateString("vi-VN")}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center justify-end gap-1">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`Xem tài khoản ${account.username}`}
-                        onClick={() => setSelected(account.accountId)}
+                    : "Chưa có tài khoản Admin."
+              }
+            />
+            {ready && !error
+              ? (data?.content ?? []).map((account) => (
+                  <TableRow key={account.accountId}>
+                    <TableCell className="font-medium">
+                      {account.username}
+                    </TableCell>
+                    <TableCell>Quản trị viên</TableCell>
+                    <TableCell>
+                      <StatusBadge
+                        tone={
+                          account.status === "ACTIVE" ? "success" : "neutral"
+                        }
                       >
-                        Xem
-                      </Button>
-                      <RowActionsMenu
-                        label={account.username}
-                        actions={[
-                          {
-                            key: "reissue",
-                            label: "Cấp lại mật khẩu",
-                            icon: KeyRound,
-                            onSelect: () => setCredential(account),
-                          },
-                          {
-                            key: "status",
-                            label:
-                              account.status === "ACTIVE"
-                                ? "Vô hiệu hóa"
-                                : "Kích hoạt",
-                            icon:
-                              account.status === "ACTIVE" ? PowerOff : Power,
-                            destructive: account.status === "ACTIVE",
-                            onSelect: () => setTarget(account),
-                          },
-                        ]}
-                      />
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
+                        {statusLabel(account.status)}
+                      </StatusBadge>
+                    </TableCell>
+                    <TableCell className="tabular-nums">
+                      {new Date(account.createdAt).toLocaleDateString("vi-VN")}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`Xem tài khoản ${account.username}`}
+                          onClick={() => setSelected(account.accountId)}
+                        >
+                          Xem
+                        </Button>
+                        <RowActionsMenu
+                          label={account.username}
+                          actions={[
+                            {
+                              key: "reissue",
+                              label: "Cấp lại mật khẩu",
+                              icon: KeyRound,
+                              onSelect: () => setCredential(account),
+                            },
+                            {
+                              key: "status",
+                              label:
+                                account.status === "ACTIVE"
+                                  ? "Vô hiệu hóa"
+                                  : "Kích hoạt",
+                              icon:
+                                account.status === "ACTIVE" ? PowerOff : Power,
+                              destructive: account.status === "ACTIVE",
+                              onSelect: () => setTarget(account),
+                            },
+                          ]}
+                        />
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              : null}
           </TableBody>
         </Table>
       </TableFrame>
-      {data && (
+      {ready && !error && data ? (
         <TablePagination
           page={page}
           totalPages={data.totalPages}
           totalItems={data.totalElements}
           onPageChange={setPage}
         />
-      )}
+      ) : null}
       {selected && (
         <AdministratorDetail
           key={selected}

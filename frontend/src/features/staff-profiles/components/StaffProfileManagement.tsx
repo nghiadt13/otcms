@@ -23,7 +23,11 @@ import { CreateStaffAccountDialog } from "./CreateStaffAccountDialog";
 
 export function StaffProfileManagement({
   role,
-}: { role?: import("@/lib/domain/clinicRoles").StaffRole } = {}) {
+  embedded = false,
+}: {
+  role?: import("@/lib/domain/clinicRoles").StaffRole;
+  embedded?: boolean;
+} = {}) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -66,20 +70,29 @@ export function StaffProfileManagement({
     filters.isPublic !== "" ||
     filters.status !== "ACTIVE";
 
+  const showPublicColumn = !role || role === "ORTHOPEDIC_DOCTOR";
+  const headerActions = (
+    <div className="flex flex-wrap gap-2">
+      <Button variant="outline" onClick={() => setAccountOpen(true)}>
+        Cấp tài khoản nhân viên
+      </Button>
+      <Button onClick={() => setCreateOpen(true)}>Tạo hồ sơ</Button>
+    </div>
+  );
+
   return (
     <>
-      <PageHeader
-        title="Hồ sơ nhân viên"
-        description="Hồ sơ hiển thị nội bộ; bác sĩ bật công khai sẽ hiện trên website."
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => setAccountOpen(true)}>
-              Cấp tài khoản nhân viên
-            </Button>
-            <Button onClick={() => setCreateOpen(true)}>Tạo hồ sơ</Button>
-          </div>
-        }
-      />
+      {embedded ? (
+        <div className="mb-4 flex flex-wrap justify-end gap-2">
+          {headerActions}
+        </div>
+      ) : (
+        <PageHeader
+          title="Hồ sơ nhân viên"
+          description={role ? undefined : "Hồ sơ nhân sự nội bộ."}
+          actions={headerActions}
+        />
+      )}
       <StaffProfileFilters
         fixedRole={role}
         search={list.search}
@@ -93,6 +106,7 @@ export function StaffProfileManagement({
         error={list.error}
         onRetry={list.reload}
         filtered={filtered}
+        showPublicColumn={showPublicColumn}
         accountStatuses={accountStatuses}
         onView={(id) => setSheet({ id, edit: false })}
         onEdit={(id) => setSheet({ id, edit: true })}
@@ -100,12 +114,14 @@ export function StaffProfileManagement({
           setAccountTarget({ item, deactivate })
         }
       />
-      <TablePagination
-        page={list.page}
-        totalPages={list.data?.totalPages ?? 1}
-        totalItems={list.data?.totalItems ?? 0}
-        onPageChange={list.setPage}
-      />
+      {!list.loading && !list.error && list.data ? (
+        <TablePagination
+          page={list.page}
+          totalPages={list.data.totalPages}
+          totalItems={list.data.totalItems}
+          onPageChange={list.setPage}
+        />
+      ) : null}
       <StaffProfileCreateDialog
         open={createOpen}
         onOpenChange={setCreateOpen}

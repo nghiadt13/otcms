@@ -25,7 +25,7 @@ export default async function ReviewsPage({
   return (
     <div className={`${publicContainerClass} py-16 lg:py-24`}>
       <PublicPageHeader
-        description="Đánh giá phòng khám đã duyệt, kèm phản hồi của phòng khám khi có."
+        description="Chia sẻ từ bệnh nhân và phản hồi của phòng khám."
         title="Đánh giá từ bệnh nhân"
       />
       <PublicReviewList page={result} />

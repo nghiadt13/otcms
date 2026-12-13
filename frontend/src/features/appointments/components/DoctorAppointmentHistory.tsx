@@ -11,6 +11,7 @@ import {
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { StatusBadge, type StatusTone } from "@/components/admin/StatusBadge";
+import { TablePagination } from "@/components/admin/TablePagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -132,10 +133,7 @@ export function DoctorAppointmentHistory() {
 
   return (
     <div className="@container space-y-4">
-      <PageHeader
-        title="Lịch sử lịch hẹn"
-        description="Tra cứu lịch đã đặt, xem trạng thái và mở thông tin chi tiết từng lịch."
-      />
+      <PageHeader title="Lịch sử lịch hẹn" />
 
       <section
         aria-labelledby="doctor-appointment-filters"
@@ -388,34 +386,12 @@ export function DoctorAppointmentHistory() {
               );
             })}
           </ul>
-          <nav
-            aria-label="Phân trang lịch hẹn"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3"
-          >
-            <p className="text-sm text-muted-foreground">
-              Trang {page + 1} / {totalPages}
-            </p>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={page === 0 || loading}
-                onClick={() => setPage((value) => Math.max(0, value - 1))}
-              >
-                Trước
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={page + 1 >= totalPages || loading}
-                onClick={() =>
-                  setPage((value) => Math.min(totalPages - 1, value + 1))
-                }
-              >
-                Tiếp
-              </Button>
-            </div>
-          </nav>
+          <TablePagination
+            page={page}
+            totalPages={totalPages}
+            totalItems={result.totalElements}
+            onPageChange={setPage}
+          />
         </>
       )}
 

@@ -28,10 +28,7 @@ export function UnpaidItemsManagement() {
 
   return (
     <>
-      <PageHeader
-        title="Khoản chưa thanh toán"
-        description="Các khoản chỉ định và phí khám còn phải thu, theo ngày phát sinh."
-      />
+      <PageHeader title="Khoản chưa thanh toán" />
       <div className="mb-4 grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="unpaid-from">Từ ngày</Label>

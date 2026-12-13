@@ -5,6 +5,7 @@ import { ArrowRight, RefreshCw } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   CLINICAL_ORDER_PAYMENT_LABELS,
   CLINICAL_ORDER_STATUS_LABELS,
@@ -24,7 +25,7 @@ export function MultiRoomVisitProgressScreen() {
     <>
       <PageHeader
         title="Tiến trình nhiều phòng"
-        description={`${formatDate(todayIsoDate())} · Theo dõi trạng thái lượt khám và các chỉ định của bệnh nhân hôm nay.`}
+        description={formatDate(todayIsoDate())}
         actions={
           <Button variant="outline" onClick={refresh}>
             <RefreshCw aria-hidden /> Làm mới
@@ -32,7 +33,24 @@ export function MultiRoomVisitProgressScreen() {
         }
       />
       {loading ? (
-        <p role="status">Đang tải tiến trình lượt khám…</p>
+        <div
+          role="status"
+          aria-label="Đang tải tiến trình lượt khám"
+          className="space-y-3"
+        >
+          {[0, 1, 2].map((item) => (
+            <div key={item} className="space-y-3 rounded-lg border bg-card p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="space-y-2">
+                  <Skeleton className="h-5 w-44" />
+                  <Skeleton className="h-4 w-56" />
+                </div>
+                <Skeleton className="h-8 w-28" />
+              </div>
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ))}
+        </div>
       ) : error ? (
         <div role="alert" className="space-y-2">
           <p>Chưa tải được tiến trình lượt khám.</p>

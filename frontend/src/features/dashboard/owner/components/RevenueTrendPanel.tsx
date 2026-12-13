@@ -128,7 +128,7 @@ function Readout({
 
 function RevenueTable({ daily }: { daily: DailyRevenuePoint[] }) {
   return (
-    <div className="max-h-[22rem] overflow-y-auto rounded-md border">
+    <div className="max-h-[22rem] overflow-y-auto rounded-xl border bg-card">
       <Table>
         <TableHeader className="sticky top-0 bg-card">
           <TableRow>

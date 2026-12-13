@@ -5,6 +5,7 @@ import { apiRequest } from "@/lib/api/client";
 import { notifyError, notifySuccess } from "@/lib/messages/notify";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { toast } from "sonner";
 
 type Value = {
@@ -273,8 +274,8 @@ export function LaboratoryResultDraft({
           ))}
           <label className="space-y-1 text-sm">
             <span>Trạng thái chỉ số</span>
-            <select
-              className="w-full rounded-md border p-2"
+            <NativeSelect
+              className="w-full"
               required
               value={
                 item.abnormal === null
@@ -300,7 +301,7 @@ export function LaboratoryResultDraft({
               <option value="">Chọn trạng thái</option>
               <option value="normal">Bình thường</option>
               <option value="abnormal">Bất thường</option>
-            </select>
+            </NativeSelect>
           </label>
         </fieldset>
       ))}
@@ -367,16 +368,16 @@ export function LaboratoryResultDraft({
               <span id="critical-result-label" className="text-sm font-medium">
                 Kết quả có giá trị nguy cấp?
               </span>
-              <select
+              <NativeSelect
                 aria-labelledby="critical-result-label"
-                className="w-48 rounded-md border bg-background p-2"
+                className="w-48"
                 value={critical}
                 onChange={(event) => setCritical(event.target.value)}
               >
                 <option value="">Chọn tình trạng</option>
                 <option value="no">Không</option>
                 <option value="yes">Có</option>
-              </select>
+              </NativeSelect>
             </div>
           </div>
           <div className="space-y-3 rounded-md border p-4">

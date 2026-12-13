@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { PortalPagination } from "@/components/patient/PortalPagination";
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatCurrencyVnd } from "@/lib/format/formatCurrencyVnd";
 import { formatDateTime } from "@/lib/format/formatDate";
 import { PATIENT_ROUTES } from "@/lib/routes/patientRoutes";
@@ -35,9 +36,21 @@ export function PaymentHistoryList({
     );
   if (history.loading)
     return (
-      <p className="text-base text-muted-foreground" role="status">
-        Đang tải lịch sử thanh toán…
-      </p>
+      <div aria-busy="true" className={LIST_FRAME_CLASS} role="status">
+        <span className="sr-only">Đang tải lịch sử thanh toán</span>
+        {[0, 1, 2].map((row) => (
+          <div
+            className="flex items-center justify-between gap-4 px-4 py-3.5"
+            key={row}
+          >
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-5 w-32" />
+              <Skeleton className="h-4 w-48" />
+            </div>
+            <Skeleton className="h-5 w-24 shrink-0" />
+          </div>
+        ))}
+      </div>
     );
   if (history.items.length === 0)
     return (

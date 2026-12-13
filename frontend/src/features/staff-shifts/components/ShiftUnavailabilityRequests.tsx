@@ -158,10 +158,7 @@ export function ShiftUnavailabilityRequests({
         doctorView && "@container min-w-0",
       )}
     >
-      <PageHeader
-        title={title}
-        description="Gửi khoảng thời gian bạn không thể làm việc và theo dõi quyết định của quản trị viên."
-      />
+      <PageHeader title={title} />
       <Card>
         <CardHeader className={doctorView ? "gap-2 border-b" : undefined}>
           <CardTitle className="flex items-center gap-2">

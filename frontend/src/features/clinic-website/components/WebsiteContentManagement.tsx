@@ -62,7 +62,6 @@ export function WebsiteContentManagement() {
     <>
       <PageHeader
         title="Nội dung website"
-        description="Nội dung hiển thị công khai trên website."
         actions={
           <Button onClick={() => openSheet(null, true)}>
             <Plus data-icon="inline-start" />

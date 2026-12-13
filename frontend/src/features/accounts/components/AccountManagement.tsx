@@ -31,10 +31,7 @@ export function AccountManagement() {
 
   return (
     <>
-      <PageHeader
-        title="Tài khoản bệnh nhân"
-        description="Tra cứu và quản lý trạng thái tài khoản bệnh nhân."
-      />
+      <PageHeader title="Tài khoản bệnh nhân" />
 
       <AccountsFilterBar
         scope={list.filters.scope}

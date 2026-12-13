@@ -65,11 +65,7 @@ export function ChangePasswordScreen() {
 
   return (
     <>
-      <PageHeading
-        eyebrow="BẢO MẬT TÀI KHOẢN"
-        title="Đổi mật khẩu"
-        description="Cập nhật mật khẩu để bảo vệ tài khoản của bạn."
-      />
+      <PageHeading title="Đổi mật khẩu" />
       <div className="im-password-layout">
         <Panel title="Thiết lập mật khẩu mới">
           <form className="im-panel-body im-password-form" onSubmit={submit}>

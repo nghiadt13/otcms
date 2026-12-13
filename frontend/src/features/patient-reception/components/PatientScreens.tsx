@@ -1,13 +1,15 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Search } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { RefreshButton } from "@/components/RefreshButton";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { apiRequest } from "@/lib/api/client";
 import { isApiError, toFieldErrorMap } from "@/lib/api/apiError";
 import { minBirthDate } from "@/lib/domain/dateRules";
-import { todayIsoDate } from "@/lib/format/formatDate";
+import { formatTime, todayIsoDate } from "@/lib/format/formatDate";
 import { formatAppMessage, messageFromError } from "@/lib/messages/appMessages";
 import { notifySuccess } from "@/lib/messages/notify";
 import {
@@ -23,6 +25,7 @@ import {
 import {
   createPatientProfile,
   getReceptionPatient,
+  listReceptionAppointments,
   matchReceptionPatients,
   searchReceptionPatients,
   updatePatientProfile,
@@ -32,6 +35,7 @@ import {
 } from "../api/receptionLiveApi";
 import { formatReceptionDisplayCode } from "../format/receptionDisplayCode";
 import {
+  clinicLocal,
   DataTable,
   dateText,
   FormActions,
@@ -354,15 +358,84 @@ function PatientForm({
   );
 }
 
+type TodayPatient = {
+  patientProfileId: string;
+  patientCode?: string | null;
+  fullName: string;
+  sourceLabel: string;
+  timeIso: string;
+};
+
+type ReceptionVisitSummary = {
+  visitId: string;
+  patientId: string;
+  patientName: string | null;
+  status: string;
+  arrivedAt: string;
+  patientCode?: string | null;
+};
+
 export function PatientSearchScreen() {
   const [keyword, setKeyword] = useState("");
   const [results, setResults] = useState<ReceptionPatient[] | null>(null);
+  const [todayPatients, setTodayPatients] = useState<TodayPatient[]>([]);
+  const [todayLoading, setTodayLoading] = useState(true);
+  const [todayVersion, setTodayVersion] = useState(0);
   const [detail, setDetail] = useState<ReceptionPatientDetail | null>(null);
   const [create, setCreate] = useState(false);
   const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState(false);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const today = todayIsoDate();
+    const controller = new AbortController();
+    void Promise.allSettled([
+      listReceptionAppointments({ from: today, to: today }, controller.signal),
+      apiRequest<{ items: ReceptionVisitSummary[] }>(
+        "/api/v1/visits?page=0&size=50",
+        { signal: controller.signal },
+      ),
+    ])
+      .then(([apptResult, visitResult]) => {
+        if (controller.signal.aborted) return;
+        const byPatient = new Map<string, TodayPatient>();
+        if (visitResult.status === "fulfilled") {
+          for (const visit of visitResult.value.items) {
+            if (clinicLocal(visit.arrivedAt).slice(0, 10) !== today) continue;
+            if (byPatient.has(visit.patientId)) continue;
+            byPatient.set(visit.patientId, {
+              patientProfileId: visit.patientId,
+              patientCode: visit.patientCode,
+              fullName: visit.patientName?.trim() || "Bệnh nhân",
+              sourceLabel: "Lượt khám hôm nay",
+              timeIso: visit.arrivedAt,
+            });
+          }
+        }
+        if (apptResult.status === "fulfilled") {
+          for (const appt of apptResult.value.items) {
+            if (byPatient.has(appt.patientProfileId)) continue;
+            byPatient.set(appt.patientProfileId, {
+              patientProfileId: appt.patientProfileId,
+              patientCode: appt.patientCode,
+              fullName: appt.patientName?.trim() || "Bệnh nhân",
+              sourceLabel: appt.serviceName
+                ? `Lịch hẹn · ${appt.serviceName}`
+                : "Lịch hẹn hôm nay",
+              timeIso: appt.startTime,
+            });
+          }
+        }
+        setTodayPatients(Array.from(byPatient.values()));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setTodayLoading(false);
+      });
+    return () => controller.abort();
+  }, [todayVersion]);
+
   async function open(id: string) {
     setPending(true);
     setError("");
@@ -404,35 +477,39 @@ export function PatientSearchScreen() {
     setKeyword("");
     setResults(null);
     setError("");
+    setTodayLoading(true);
+    setTodayVersion((value) => value + 1);
   }
   return (
     <>
       <PageHeader
         title="Hồ sơ bệnh nhân"
-        description="Tìm và đối chiếu thông tin bệnh nhân."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {results !== null ? (
-              <RefreshButton
-                loading={searching}
-                onClick={() => {
-                  if (!keyword.trim() || pending) return;
-                  setPending(true);
-                  setSearching(true);
-                  setError("");
-                  void searchReceptionPatients(keyword)
-                    .then((items) => setResults(items))
-                    .catch((cause) => {
-                      setError(errorText(cause, "read"));
-                      setResults(null);
-                    })
-                    .finally(() => {
-                      setPending(false);
-                      setSearching(false);
-                    });
-                }}
-              />
-            ) : null}
+            <RefreshButton
+              loading={results !== null ? searching : todayLoading}
+              onClick={() => {
+                if (results === null) {
+                  setTodayLoading(true);
+                  setTodayVersion((value) => value + 1);
+                  return;
+                }
+                if (!keyword.trim() || pending) return;
+                setPending(true);
+                setSearching(true);
+                setError("");
+                void searchReceptionPatients(keyword)
+                  .then((items) => setResults(items))
+                  .catch((cause) => {
+                    setError(errorText(cause, "read"));
+                    setResults(null);
+                  })
+                  .finally(() => {
+                    setPending(false);
+                    setSearching(false);
+                  });
+              }}
+            />
             <Button
               variant="outline"
               disabled={pending}
@@ -443,7 +520,10 @@ export function PatientSearchScreen() {
           </div>
         }
       />
-      <form onSubmit={search} className="mb-4 rounded-lg border bg-card p-4">
+      <form
+        onSubmit={search}
+        className="mb-4 rounded-xl border border-border bg-card p-4 shadow-xs"
+      >
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <TextField
             label="Tên, số điện thoại hoặc mã bệnh nhân"
@@ -482,40 +562,82 @@ export function PatientSearchScreen() {
           {error}
         </p>
       )}
-      {results && (
-        <p role="status" className="mb-2 text-sm">
-          <span className="font-medium">{results.length} hồ sơ phù hợp</span>
-          <span className="text-muted-foreground"> với “{keyword.trim()}”</span>
-        </p>
+      {results === null ? (
+        <>
+          <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+            <Badge variant="secondary">Bệnh nhân hôm nay</Badge>
+            <span className="text-muted-foreground">
+              {todayLoading
+                ? "Đang tải danh sách hôm nay..."
+                : `${todayPatients.length} hồ sơ có lịch hẹn hoặc lượt khám hôm nay`}
+            </span>
+          </div>
+          <DataTable
+            key="today-patients"
+            label="Bệnh nhân hôm nay"
+            headers={["Bệnh nhân", "Nguồn hôm nay", "Thời gian", "Thao tác"]}
+            rows={todayPatients.map((p) => ({
+              id: p.patientProfileId,
+              cells: [
+                <PatientName
+                  key="name"
+                  name={p.fullName}
+                  code={formatReceptionDisplayCode("BN", p.patientCode)}
+                />,
+                p.sourceLabel,
+                formatTime(p.timeIso),
+                <Button
+                  key="open"
+                  variant="outline"
+                  onClick={() => void open(p.patientProfileId)}
+                >
+                  Mở hồ sơ
+                </Button>,
+              ],
+            }))}
+            empty={
+              todayLoading
+                ? "Đang tải danh sách bệnh nhân hôm nay..."
+                : "Chưa có bệnh nhân có lịch hẹn hoặc lượt khám hôm nay. Nhập tên, số điện thoại hoặc mã hồ sơ rồi chọn Tìm bệnh nhân."
+            }
+          />
+        </>
+      ) : (
+        <>
+          <p role="status" className="mb-2 text-sm">
+            <span className="font-medium">{results.length} hồ sơ phù hợp</span>
+            <span className="text-muted-foreground">
+              {" "}
+              với “{keyword.trim()}”
+            </span>
+          </p>
+          <DataTable
+            key={`search:${keyword.trim()}`}
+            label="Kết quả tìm bệnh nhân"
+            headers={["Bệnh nhân", "Ngày sinh", "Liên hệ", "Thao tác"]}
+            rows={results.map((p) => ({
+              id: p.patientProfileId,
+              cells: [
+                <PatientName
+                  key="name"
+                  name={p.fullName}
+                  code={formatReceptionDisplayCode("BN", p.patientCode)}
+                />,
+                dateText(p.dateOfBirth),
+                p.phoneCanonical,
+                <Button
+                  key="open"
+                  variant="outline"
+                  onClick={() => void open(p.patientProfileId)}
+                >
+                  Mở hồ sơ
+                </Button>,
+              ],
+            }))}
+            empty="Không tìm thấy hồ sơ phù hợp. Thử tên, số điện thoại hoặc mã bệnh nhân khác."
+          />
+        </>
       )}
-      <DataTable
-        label="Kết quả tìm bệnh nhân"
-        headers={["Bệnh nhân", "Ngày sinh", "Liên hệ", "Thao tác"]}
-        rows={(results ?? []).map((p) => ({
-          id: p.patientProfileId,
-          cells: [
-            <PatientName
-              key="name"
-              name={p.fullName}
-              code={formatReceptionDisplayCode("BN", p.patientCode)}
-            />,
-            dateText(p.dateOfBirth),
-            p.phoneCanonical,
-            <Button
-              key="open"
-              variant="outline"
-              onClick={() => void open(p.patientProfileId)}
-            >
-              Mở hồ sơ
-            </Button>,
-          ],
-        }))}
-        empty={
-          results === null
-            ? "Nhập tên, số điện thoại hoặc mã hồ sơ rồi chọn Tìm bệnh nhân."
-            : "Không tìm thấy hồ sơ phù hợp. Thử tên, số điện thoại hoặc mã bệnh nhân khác."
-        }
-      />
       {create && (
         <PatientForm
           onClose={() => setCreate(false)}

@@ -43,7 +43,6 @@ export function ReferenceScreen() {
     <>
       <PageHeader
         title="Danh mục dịch vụ"
-        description="Tra cứu dịch vụ và giá hiện hành từ danh mục của phòng khám."
         actions={
           <RefreshButton loading={result.loading} onClick={result.refresh} />
         }

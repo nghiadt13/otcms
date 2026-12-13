@@ -315,7 +315,6 @@ export function CheckInDialog({
       <div className="w-full">
         <PageHeader
           title="Tiếp nhận bệnh nhân"
-          description="Thực hiện lần lượt: xác minh hồ sơ, thu phí khám (nếu chưa trả) và check-in lịch hẹn."
           actions={
             <Button type="button" variant="outline" onClick={onClose}>
               <ArrowLeft className="mr-2 size-4" aria-hidden="true" />

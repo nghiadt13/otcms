@@ -152,7 +152,8 @@ function clinicDate(value: string) {
 type ReviewProps = {
   /** Trang Ca trực để chuyển khung; bỏ trống thì ẩn lối tắt (vai trò không có quyền xếp ca). */
   shiftsHref?: string;
-  appointmentsHref?: string;
+  /** Trang Lịch hẹn để mở lịch; null/rỗng để ẩn lối tắt nếu vai trò không có màn lịch hẹn. */
+  appointmentsHref?: string | null;
 };
 
 export function AdminShiftUnavailabilityReview({
@@ -247,7 +248,7 @@ export function AdminShiftUnavailabilityReview({
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl">
+    <div className="mx-auto w-full max-w-6xl">
       <PageHeader title="Yêu cầu báo nghỉ" />
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -429,7 +430,7 @@ export function AdminShiftUnavailabilityReview({
           )}
         </section>
       </div>
-    </main>
+    </div>
   );
 }
 
@@ -441,7 +442,7 @@ function RequestDetail({
 }: {
   item: RequestItem;
   shiftsHref?: string;
-  appointmentsHref: string;
+  appointmentsHref?: string | null;
   onDecided: () => void;
 }) {
   const [impact, setImpact] = useState<Impact | null>(null);
@@ -721,19 +722,21 @@ function RequestDetail({
                       </span>
                       {appointment.status !== "AWAITING_PAYMENT" ? (
                         <span className="flex flex-wrap gap-2">
-                          <Link
-                            className={buttonVariants({
-                              variant: "ghost",
-                              size: "sm",
-                            })}
-                            href={`${appointmentsHref}?${new URLSearchParams({
-                              from: clinicDate(appointment.startsAt),
-                              to: clinicDate(appointment.startsAt),
-                              doctorId: item.staffProfileId,
-                            })}`}
-                          >
-                            Mở lịch hẹn
-                          </Link>
+                          {appointmentsHref ? (
+                            <Link
+                              className={buttonVariants({
+                                variant: "ghost",
+                                size: "sm",
+                              })}
+                              href={`${appointmentsHref}?${new URLSearchParams({
+                                from: clinicDate(appointment.startsAt),
+                                to: clinicDate(appointment.startsAt),
+                                doctorId: item.staffProfileId,
+                              })}`}
+                            >
+                              Mở lịch hẹn
+                            </Link>
+                          ) : null}
                           {appointment.status === "CONFIRMED" ? (
                             <Button
                               variant="outline"

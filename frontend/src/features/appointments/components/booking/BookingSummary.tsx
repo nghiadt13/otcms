@@ -72,18 +72,12 @@ export function BookingSummary({
           value={formatCurrencyVnd(price)}
         />
       </dl>
-      {variant === "patient" ? (
-        // Đặt online dịch vụ có phí giữ giờ 15 phút, CONFIRMED chỉ sau khi trả: không có lối trả sau/tại quầy.
-        price > 0 ? (
-          <p className={sizes.detail}>
-            Sau khi đặt, bạn thanh toán trực tuyến trong 15 phút để giữ lịch.
-          </p>
-        ) : null
-      ) : (
+      {price > 0 ? (
         <p className={sizes.detail}>
-          Thanh toán trực tuyến sau khi đặt hoặc tại quầy khi đến.
+          Bạn có thể thanh toán trực tuyến ngay sau khi đặt hoặc trả sau trước
+          giờ khám tại quầy lễ tân.
         </p>
-      )}
+      ) : null}
       <Button
         type="button"
         className={`w-full ${sizes.control}`}

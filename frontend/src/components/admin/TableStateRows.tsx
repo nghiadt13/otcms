@@ -41,7 +41,7 @@ export function TableStateRows({
   if (error) {
     return (
       <TableRow>
-        <TableCell colSpan={colSpan} className="py-10 text-center">
+        <TableCell colSpan={colSpan} className="py-12 px-6 text-center">
           <p role="alert" className="text-sm text-destructive">
             {error}
           </p>
@@ -64,7 +64,7 @@ export function TableStateRows({
       <TableRow>
         <TableCell
           colSpan={colSpan}
-          className="py-10 text-center text-sm text-muted-foreground"
+          className="py-12 px-6 text-center text-sm text-muted-foreground"
         >
           {emptyText}
         </TableCell>

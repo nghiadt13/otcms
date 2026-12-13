@@ -34,10 +34,7 @@ export function ReviewModerationManagement() {
 
   return (
     <>
-      <PageHeader
-        title="Đánh giá bệnh nhân"
-        description="Duyệt đánh giá trước khi đưa lên website. Chỉ Admin trả lời nhân danh phòng khám."
-      />
+      <PageHeader title="Đánh giá bệnh nhân" />
       <ReviewStatusTabs
         status={filters.status}
         counts={list.counts}

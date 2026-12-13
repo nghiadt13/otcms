@@ -121,7 +121,7 @@ export function PayOsAttemptResultView({
           className="rounded-lg border bg-card p-5 text-base text-destructive"
           role="alert"
         >
-          Chưa lấy được trạng thái từ backend. Hãy thử kiểm tra lại.
+          Không thể kiểm tra trạng thái thanh toán lúc này. Vui lòng thử lại.
         </p>
       ) : null}
       {attempt ? (
@@ -134,26 +134,24 @@ export function PayOsAttemptResultView({
               </dd>
             </div>
             <div>
-              <dt className="text-sm text-muted-foreground">
-                Mã payment attempt
-              </dt>
+              <dt className="text-sm text-muted-foreground">Mã giao dịch</dt>
               <dd className="break-all font-mono text-sm">{attempt.id}</dd>
             </div>
           </dl>
           {attempt.status === "CONFIRMED" ? (
             <p className="text-base" role="status">
-              Backend đã xác nhận giao dịch từ webhook hoặc đối soát PayOS.
+              Giao dịch đã được xác nhận thanh toán.
             </p>
           ) : attempt.status === "PENDING" ? (
             <p className="text-base" role="status">
               {cancelled
-                ? "Đang cập nhật kết quả hủy với PayOS."
-                : "PayOS chưa xác nhận giao dịch. Trang sẽ tiếp tục kiểm tra backend."}
+                ? "Đang cập nhật trạng thái hủy giao dịch với PayOS."
+                : "Hệ thống đang xác nhận thanh toán..."}
             </p>
           ) : attempt.status === "RECONCILIATION_REQUIRED" ? (
             <p className="text-base text-destructive" role="alert">
-              Backend cần nhân viên đối soát giao dịch này. Không thanh toán lại
-              cho đến khi được xác nhận.
+              Giao dịch này cần nhân viên kiểm tra đối soát. Vui lòng không
+              thanh toán lại cho đến khi được xác nhận.
             </p>
           ) : (
             <p className="text-base" role="status">
@@ -186,7 +184,7 @@ export function PayOsAttemptResultView({
           className={publicButtonClass("secondary")}
           href={PATIENT_ROUTES.payments}
         >
-          Về trang thanh toán
+          Về mục Thanh toán
         </Link>
       </div>
     </div>
