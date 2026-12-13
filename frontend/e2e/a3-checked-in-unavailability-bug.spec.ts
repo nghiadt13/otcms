@@ -148,7 +148,8 @@ test.describe("A3 Fix (Direction 1): Block approval while CHECKED_IN appointment
             req.headers().origin || "http://localhost:3000",
           "access-control-allow-credentials": "true",
           "access-control-allow-methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
-          "access-control-allow-headers": "authorization,content-type,x-csrf-token",
+          "access-control-allow-headers":
+            "authorization,content-type,x-csrf-token",
         };
         if (req.method() === "OPTIONS") {
           return route.fulfill({ status: 204, headers });
@@ -168,7 +169,8 @@ test.describe("A3 Fix (Direction 1): Block approval while CHECKED_IN appointment
             req.headers().origin || "http://localhost:3000",
           "access-control-allow-credentials": "true",
           "access-control-allow-methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
-          "access-control-allow-headers": "authorization,content-type,x-csrf-token",
+          "access-control-allow-headers":
+            "authorization,content-type,x-csrf-token",
         };
         if (req.method() === "OPTIONS") {
           return route.fulfill({ status: 204, headers });
