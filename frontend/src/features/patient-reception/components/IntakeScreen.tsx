@@ -134,9 +134,7 @@ type VisitCashPaymentModal = {
   resumableItemIds: string[];
 };
 
-function renderQueueStatusBadge(
-  status?: CounterTicketItem["status"] | null,
-) {
+function renderQueueStatusBadge(status?: CounterTicketItem["status"] | null) {
   if (status === "ABSENT") {
     return <Badge variant="destructive">Vắng mặt</Badge>;
   }
@@ -575,8 +573,7 @@ export function IntakeScreen() {
         ) ?? {
           visitId: target.visitId,
           patientProfileId: target.patientProfileId ?? "",
-          patientName:
-            target.patientName ?? ticket.displayName ?? "Bệnh nhân",
+          patientName: target.patientName ?? ticket.displayName ?? "Bệnh nhân",
           queuedAt: ticket.arrivedAt,
           queuedAtMs: Date.parse(ticket.arrivedAt) || 0,
           unpaidOrderCount: 0,
@@ -861,167 +858,72 @@ export function IntakeScreen() {
       {laneFilter === "QUEUE" ? (
         <>
           <TableFrame>
-          <Table aria-label="Luồng chờ quầy">
-            <TableHeader>
-              <TableRow>
-                <TableHead>STT quầy</TableHead>
-                <TableHead>Phân loại</TableHead>
-                <TableHead>Thời gian</TableHead>
-                <TableHead>Bệnh nhân</TableHead>
-                <TableHead>Chi tiết</TableHead>
-                <TableHead>Trạng thái</TableHead>
-                <TableHead>Thao tác</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {pagedQueue.map(({ entry, queueNumber }) => {
-                const held = claimOf(entry.targetId);
-                const heldByOther =
-                  held &&
-                  currentAccountId &&
-                  held.claimedByAccountId !== currentAccountId;
+            <Table aria-label="Luồng chờ quầy">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>STT quầy</TableHead>
+                  <TableHead>Phân loại</TableHead>
+                  <TableHead>Thời gian</TableHead>
+                  <TableHead>Bệnh nhân</TableHead>
+                  <TableHead>Chi tiết</TableHead>
+                  <TableHead>Trạng thái</TableHead>
+                  <TableHead>Thao tác</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {pagedQueue.map(({ entry, queueNumber }) => {
+                  const held = claimOf(entry.targetId);
+                  const heldByOther =
+                    held &&
+                    currentAccountId &&
+                    held.claimedByAccountId !== currentAccountId;
 
-                if (entry.kind === "WALK_IN") {
-                  const { ticket } = entry;
-                  return (
-                    <TableRow key={`walkin-${ticket.entryId}`}>
-                      <TableCell className="font-semibold tabular-nums text-foreground">
-                        {ticket.queueNumber}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="secondary">Khách vãng lai</Badge>
-                      </TableCell>
-                      <TableCell>{timeText(ticket.arrivedAt)}</TableCell>
-                      <TableCell>
-                        <PatientName
-                          name={ticket.displayName ?? "Khách vãng lai"}
-                          code={`Số ${ticket.queueNumber}`}
-                        />
-                      </TableCell>
-                      <TableCell className="min-w-44 whitespace-normal">
-                        <p className="text-sm font-medium text-foreground">
-                          {ticket.serviceType === "APPOINTMENT_PAYMENT"
-                            ? "Thanh toán lịch hẹn"
-                            : ticket.serviceType === "CLINICAL_ORDER_PAYMENT"
-                              ? "Thanh toán chỉ định"
-                              : ticket.serviceType === "BOOKING"
-                                ? "Đặt lịch khám"
-                                : "Chưa chọn loại dịch vụ"}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {ticket.phone
-                            ? `SĐT: ${ticket.phone}`
-                            : "Chưa tạo hồ sơ bệnh nhân"}
-                        </p>
-                      </TableCell>
-                      <TableCell>{renderQueueStatusBadge(ticket.status)}</TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Button
-                            size="sm"
-                            disabled={claiming}
-                            onClick={() => void dispatchWalkInTicket(ticket)}
-                          >
-                            Tiếp nhận
-                          </Button>
-                          {ticket.status === "ABSENT" ? (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={claiming}
-                              onClick={() => {
-                                void recallCounterTicket(ticket.entryId)
-                                  .catch(() => {})
-                                  .finally(() => void reload());
-                              }}
-                            >
-                              Gọi lại
-                            </Button>
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={claiming}
-                              onClick={() => {
-                                void markCounterTicketAbsent(ticket.entryId)
-                                  .catch(() => {})
-                                  .finally(() => void reload());
-                              }}
-                            >
-                              Vắng mặt
-                            </Button>
-                          )}
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={claiming}
-                            onClick={() => {
-                              void completeCounterTicket(ticket.entryId, {
-                                reason: "CANCELLED",
-                              })
-                                .catch(() => {})
-                                .finally(() => void reload());
-                            }}
-                          >
-                            Hủy số
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                }
-
-                if (entry.kind === "CASH_CLINICAL_ORDER") {
-                  const { clinical, ticket } = entry;
-                  return (
-                    <TableRow key={`clinical-${clinical.visitId}`}>
-                      <TableCell className="font-semibold tabular-nums text-foreground">
-                        {queueNumber ?? "—"}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="secondary">Chỉ định tiền mặt</Badge>
-                      </TableCell>
-                      <TableCell>{timeText(clinical.queuedAt)}</TableCell>
-                      <TableCell>
-                        <PatientName
-                          name={clinical.patientName}
-                          code={formatVisitDisplayId(clinical.visitId)}
-                        />
-                      </TableCell>
-                      <TableCell className="min-w-44 whitespace-normal">
-                        <p className="font-medium">
-                          {clinical.unpaidOrderCount} chỉ định ·{" "}
-                          {money(clinical.amountDue)}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {clinical.serviceSummary}
-                        </p>
-                      </TableCell>
-                      <TableCell>
-                        {renderQueueStatusBadge(ticket?.status)}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap items-center gap-2">
-                          {heldByOther ? (
-                            <Badge variant="secondary">
-                              Đang xử lý tại {held.holderLabel}
-                            </Badge>
-                          ) : (
+                  if (entry.kind === "WALK_IN") {
+                    const { ticket } = entry;
+                    return (
+                      <TableRow key={`walkin-${ticket.entryId}`}>
+                        <TableCell className="font-semibold tabular-nums text-foreground">
+                          {ticket.queueNumber}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="secondary">Khách vãng lai</Badge>
+                        </TableCell>
+                        <TableCell>{timeText(ticket.arrivedAt)}</TableCell>
+                        <TableCell>
+                          <PatientName
+                            name={ticket.displayName ?? "Khách vãng lai"}
+                            code={`Số ${ticket.queueNumber}`}
+                          />
+                        </TableCell>
+                        <TableCell className="min-w-44 whitespace-normal">
+                          <p className="text-sm font-medium text-foreground">
+                            {ticket.serviceType === "APPOINTMENT_PAYMENT"
+                              ? "Thanh toán lịch hẹn"
+                              : ticket.serviceType === "CLINICAL_ORDER_PAYMENT"
+                                ? "Thanh toán chỉ định"
+                                : ticket.serviceType === "BOOKING"
+                                  ? "Đặt lịch khám"
+                                  : "Chưa chọn loại dịch vụ"}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {ticket.phone
+                              ? `SĐT: ${ticket.phone}`
+                              : "Chưa tạo hồ sơ bệnh nhân"}
+                          </p>
+                        </TableCell>
+                        <TableCell>
+                          {renderQueueStatusBadge(ticket.status)}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap items-center gap-2">
                             <Button
                               size="sm"
                               disabled={claiming}
-                              onClick={() =>
-                                void openClinicalCashPayment(
-                                  clinical,
-                                  ticket?.entryId,
-                                )
-                              }
+                              onClick={() => void dispatchWalkInTicket(ticket)}
                             >
-                              Thu tiền mặt
+                              Tiếp nhận
                             </Button>
-                          )}
-                          {ticket &&
-                            (ticket.status === "ABSENT" ? (
+                            {ticket.status === "ABSENT" ? (
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -1047,216 +949,313 @@ export function IntakeScreen() {
                               >
                                 Vắng mặt
                               </Button>
-                            ))}
+                            )}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={claiming}
+                              onClick={() => {
+                                void completeCounterTicket(ticket.entryId, {
+                                  reason: "CANCELLED",
+                                })
+                                  .catch(() => {})
+                                  .finally(() => void reload());
+                              }}
+                            >
+                              Hủy số
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  }
+
+                  if (entry.kind === "CASH_CLINICAL_ORDER") {
+                    const { clinical, ticket } = entry;
+                    return (
+                      <TableRow key={`clinical-${clinical.visitId}`}>
+                        <TableCell className="font-semibold tabular-nums text-foreground">
+                          {queueNumber ?? "—"}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="secondary">Chỉ định tiền mặt</Badge>
+                        </TableCell>
+                        <TableCell>{timeText(clinical.queuedAt)}</TableCell>
+                        <TableCell>
+                          <PatientName
+                            name={clinical.patientName}
+                            code={formatVisitDisplayId(clinical.visitId)}
+                          />
+                        </TableCell>
+                        <TableCell className="min-w-44 whitespace-normal">
+                          <p className="font-medium">
+                            {clinical.unpaidOrderCount} chỉ định ·{" "}
+                            {money(clinical.amountDue)}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {clinical.serviceSummary}
+                          </p>
+                        </TableCell>
+                        <TableCell>
+                          {renderQueueStatusBadge(ticket?.status)}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {heldByOther ? (
+                              <Badge variant="secondary">
+                                Đang xử lý tại {held.holderLabel}
+                              </Badge>
+                            ) : (
+                              <Button
+                                size="sm"
+                                disabled={claiming}
+                                onClick={() =>
+                                  void openClinicalCashPayment(
+                                    clinical,
+                                    ticket?.entryId,
+                                  )
+                                }
+                              >
+                                Thu tiền mặt
+                              </Button>
+                            )}
+                            {ticket &&
+                              (ticket.status === "ABSENT" ? (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={claiming}
+                                  onClick={() => {
+                                    void recallCounterTicket(ticket.entryId)
+                                      .catch(() => {})
+                                      .finally(() => void reload());
+                                  }}
+                                >
+                                  Gọi lại
+                                </Button>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={claiming}
+                                  onClick={() => {
+                                    void markCounterTicketAbsent(ticket.entryId)
+                                      .catch(() => {})
+                                      .finally(() => void reload());
+                                  }}
+                                >
+                                  Vắng mặt
+                                </Button>
+                              ))}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  }
+
+                  const { appointment, ticket } = entry;
+                  const arrivalRecord = arrivals.find(
+                    (arrival) => arrival.appointmentId === appointment.id,
+                  );
+                  return (
+                    <TableRow key={`appt-${appointment.id}`}>
+                      <TableCell className="font-semibold tabular-nums text-foreground">
+                        {queueNumber ?? "—"}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline">Đặt lịch khám</Badge>
+                      </TableCell>
+                      <TableCell>{timeText(appointment.startTime)}</TableCell>
+                      <TableCell>
+                        <PatientName
+                          name={
+                            appointment.patientName ?? "Chưa có tên bệnh nhân"
+                          }
+                          code={appointment.patientCode ?? ""}
+                        />
+                      </TableCell>
+                      <TableCell className="min-w-44 whitespace-normal">
+                        <p>
+                          {appointment.doctorDisplayName ?? "Chưa phân bác sĩ"}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {arrivalRecord?.source === "PATIENT_QR"
+                            ? "Đã quét QR"
+                            : arrivalRecord
+                              ? "Đã xác nhận tại quầy"
+                              : "Chưa quét QR"}
+                        </p>
+                      </TableCell>
+                      <TableCell>
+                        {renderQueueStatusBadge(ticket?.status)}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            variant="outline"
+                            onClick={() => setDetail(appointment)}
+                          >
+                            Xem chi tiết
+                          </Button>
+                          {heldByOther ? (
+                            <Badge variant="secondary">
+                              Đang xử lý tại {held.holderLabel}
+                            </Badge>
+                          ) : (
+                            <Button
+                              disabled={claiming}
+                              onClick={() =>
+                                void openAppointmentCheckIn(appointment)
+                              }
+                            >
+                              Hỗ trợ tiếp nhận
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
                   );
-                }
-
-                const { appointment, ticket } = entry;
-                const arrivalRecord = arrivals.find(
-                  (arrival) => arrival.appointmentId === appointment.id,
-                );
-                return (
-                  <TableRow key={`appt-${appointment.id}`}>
-                    <TableCell className="font-semibold tabular-nums text-foreground">
-                      {queueNumber ?? "—"}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline">Đặt lịch khám</Badge>
-                    </TableCell>
-                    <TableCell>{timeText(appointment.startTime)}</TableCell>
-                    <TableCell>
-                      <PatientName
-                        name={
-                          appointment.patientName ?? "Chưa có tên bệnh nhân"
-                        }
-                        code={appointment.patientCode ?? ""}
-                      />
-                    </TableCell>
-                    <TableCell className="min-w-44 whitespace-normal">
-                      <p>
-                        {appointment.doctorDisplayName ?? "Chưa phân bác sĩ"}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {arrivalRecord?.source === "PATIENT_QR"
-                          ? "Đã quét QR"
-                          : arrivalRecord
-                            ? "Đã xác nhận tại quầy"
-                            : "Chưa quét QR"}
-                      </p>
-                    </TableCell>
-                    <TableCell>
-                      {renderQueueStatusBadge(ticket?.status)}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          variant="outline"
-                          onClick={() => setDetail(appointment)}
-                        >
-                          Xem chi tiết
-                        </Button>
-                        {heldByOther ? (
-                          <Badge variant="secondary">
-                            Đang xử lý tại {held.holderLabel}
-                          </Badge>
-                        ) : (
-                          <Button
-                            disabled={claiming}
-                            onClick={() =>
-                              void openAppointmentCheckIn(appointment)
-                            }
-                          >
-                            Hỗ trợ tiếp nhận
-                          </Button>
-                        )}
-                      </div>
+                })}
+                {visibleQueue.length === 0 && (
+                  <TableRow>
+                    <TableCell
+                      colSpan={7}
+                      className="h-24 text-center whitespace-normal text-muted-foreground"
+                    >
+                      Không có lượt chờ nào tại quầy.
                     </TableCell>
                   </TableRow>
-                );
-              })}
-              {visibleQueue.length === 0 && (
-                <TableRow>
-                  <TableCell
-                    colSpan={7}
-                    className="h-24 text-center whitespace-normal text-muted-foreground"
-                  >
-                    Không có lượt chờ nào tại quầy.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </TableFrame>
-        <TablePagination
-          page={safePage}
-          totalPages={queueTotalPages}
-          totalItems={queueTotalItems}
-          onPageChange={setPage}
-        />
-      </>
+                )}
+              </TableBody>
+            </Table>
+          </TableFrame>
+          <TablePagination
+            page={safePage}
+            totalPages={queueTotalPages}
+            totalItems={queueTotalItems}
+            onPageChange={setPage}
+          />
+        </>
       ) : (
         <>
           <TableFrame>
-          <Table
-            aria-label={
-              laneFilter === "CHECKED_IN"
-                ? "Danh sách đã tiếp nhận"
-                : "Danh sách chờ quét QR"
-            }
-          >
-            <TableHeader>
-              <TableRow>
-                <TableHead>STT</TableHead>
-                <TableHead>Giờ hẹn</TableHead>
-                <TableHead>Bệnh nhân</TableHead>
-                <TableHead>Bác sĩ</TableHead>
-                <TableHead>Phí khám</TableHead>
-                <TableHead>Trạng thái</TableHead>
-                <TableHead>Check-in</TableHead>
-                <TableHead>Thao tác</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {pagedSecondaryAppointments.map((appointment) => {
-                const held = claimOf(appointment.id);
-                const heldByOther =
-                  held &&
-                  currentAccountId &&
-                  held.claimedByAccountId !== currentAccountId;
-                return (
-                  <TableRow key={appointment.id}>
-                    <TableCell className="font-semibold tabular-nums text-foreground">
-                      {appointment.receptionQueueNumber != null
-                        ? `#${appointment.receptionQueueNumber}`
-                        : "—"}
-                    </TableCell>
-                    <TableCell>{timeText(appointment.startTime)}</TableCell>
-                    <TableCell>
-                      <PatientName
-                        name={
-                          appointment.patientName ?? "Chưa có tên bệnh nhân"
-                        }
-                        code={appointment.patientCode ?? ""}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      {appointment.doctorDisplayName ?? "Chưa phân bác sĩ"}
-                    </TableCell>
-                    <TableCell>
-                      {appointment.examFeeStatus === "REFUNDED"
-                        ? "Đã hoàn tiền"
-                        : appointment.examFeeStatus === "REFUND_PENDING"
-                          ? "Chờ hoàn tiền"
-                          : appointment.examFeePaid === true
-                            ? "Đã thanh toán"
-                            : appointment.examFeePaid === false
-                              ? "Chưa thanh toán"
-                              : "Chưa rõ"}
-                    </TableCell>
-                    <TableCell>
-                      <Status
-                        value={receptionStatusValue(
-                          effectiveReceptionStatus(
-                            appointment.status,
-                            appointment.startTime,
-                            appointment.examFeePaid,
-                          ),
-                        )}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      {appointment.visitId
-                        ? "Đã check-in"
-                        : arrivals.find(
-                              (arrival) =>
-                                arrival.appointmentId === appointment.id,
-                            )?.source === "PATIENT_QR"
-                          ? "Đã quét QR"
-                          : arrivals.some(
+            <Table
+              aria-label={
+                laneFilter === "CHECKED_IN"
+                  ? "Danh sách đã tiếp nhận"
+                  : "Danh sách chờ quét QR"
+              }
+            >
+              <TableHeader>
+                <TableRow>
+                  <TableHead>STT</TableHead>
+                  <TableHead>Giờ hẹn</TableHead>
+                  <TableHead>Bệnh nhân</TableHead>
+                  <TableHead>Bác sĩ</TableHead>
+                  <TableHead>Phí khám</TableHead>
+                  <TableHead>Trạng thái</TableHead>
+                  <TableHead>Check-in</TableHead>
+                  <TableHead>Thao tác</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {pagedSecondaryAppointments.map((appointment) => {
+                  const held = claimOf(appointment.id);
+                  const heldByOther =
+                    held &&
+                    currentAccountId &&
+                    held.claimedByAccountId !== currentAccountId;
+                  return (
+                    <TableRow key={appointment.id}>
+                      <TableCell className="font-semibold tabular-nums text-foreground">
+                        {appointment.receptionQueueNumber != null
+                          ? `#${appointment.receptionQueueNumber}`
+                          : "—"}
+                      </TableCell>
+                      <TableCell>{timeText(appointment.startTime)}</TableCell>
+                      <TableCell>
+                        <PatientName
+                          name={
+                            appointment.patientName ?? "Chưa có tên bệnh nhân"
+                          }
+                          code={appointment.patientCode ?? ""}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        {appointment.doctorDisplayName ?? "Chưa phân bác sĩ"}
+                      </TableCell>
+                      <TableCell>
+                        {appointment.examFeeStatus === "REFUNDED"
+                          ? "Đã hoàn tiền"
+                          : appointment.examFeeStatus === "REFUND_PENDING"
+                            ? "Chờ hoàn tiền"
+                            : appointment.examFeePaid === true
+                              ? "Đã thanh toán"
+                              : appointment.examFeePaid === false
+                                ? "Chưa thanh toán"
+                                : "Chưa rõ"}
+                      </TableCell>
+                      <TableCell>
+                        <Status
+                          value={receptionStatusValue(
+                            effectiveReceptionStatus(
+                              appointment.status,
+                              appointment.startTime,
+                              appointment.examFeePaid,
+                            ),
+                          )}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        {appointment.visitId
+                          ? "Đã check-in"
+                          : arrivals.find(
                                 (arrival) =>
                                   arrival.appointmentId === appointment.id,
-                              )
-                            ? "Đã xác nhận tại quầy"
-                            : "Chờ quét QR"}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          variant="outline"
-                          onClick={() => setDetail(appointment)}
-                        >
-                          Xem chi tiết
-                        </Button>
-                      </div>
+                              )?.source === "PATIENT_QR"
+                            ? "Đã quét QR"
+                            : arrivals.some(
+                                  (arrival) =>
+                                    arrival.appointmentId === appointment.id,
+                                )
+                              ? "Đã xác nhận tại quầy"
+                              : "Chờ quét QR"}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            variant="outline"
+                            onClick={() => setDetail(appointment)}
+                          >
+                            Xem chi tiết
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+                {visibleSecondaryAppointments.length === 0 && (
+                  <TableRow>
+                    <TableCell
+                      colSpan={8}
+                      className="h-24 text-center whitespace-normal text-muted-foreground"
+                    >
+                      {laneFilter === "CHECKED_IN"
+                        ? "Chưa có bệnh nhân nào được tiếp nhận hôm nay."
+                        : "Không có lịch hẹn đã thanh toán nào đang chờ quét QR."}
                     </TableCell>
                   </TableRow>
-                );
-              })}
-              {visibleSecondaryAppointments.length === 0 && (
-                <TableRow>
-                  <TableCell
-                    colSpan={8}
-                    className="h-24 text-center whitespace-normal text-muted-foreground"
-                  >
-                    {laneFilter === "CHECKED_IN"
-                      ? "Chưa có bệnh nhân nào được tiếp nhận hôm nay."
-                      : "Không có lịch hẹn đã thanh toán nào đang chờ quét QR."}
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </TableFrame>
-        <TablePagination
-          page={safePage}
-          totalPages={secondaryTotalPages}
-          totalItems={visibleSecondaryAppointments.length}
-          onPageChange={setPage}
-        />
-      </>
+                )}
+              </TableBody>
+            </Table>
+          </TableFrame>
+          <TablePagination
+            page={safePage}
+            totalPages={secondaryTotalPages}
+            totalItems={visibleSecondaryAppointments.length}
+            onPageChange={setPage}
+          />
+        </>
       )}
 
       {detail && (
@@ -1339,7 +1338,9 @@ export function IntakeScreen() {
               >
                 <option value="BOOKING">Đặt lịch khám</option>
                 <option value="APPOINTMENT_PAYMENT">Thanh toán lịch hẹn</option>
-                <option value="CLINICAL_ORDER_PAYMENT">Thanh toán chỉ định</option>
+                <option value="CLINICAL_ORDER_PAYMENT">
+                  Thanh toán chỉ định
+                </option>
               </select>
             </div>
             <div className="flex justify-end gap-2">

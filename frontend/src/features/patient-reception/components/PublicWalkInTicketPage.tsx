@@ -69,7 +69,10 @@ const STATUS_META: Record<
   { label: string; tone: "default" | "secondary" | "outline" | "destructive" }
 > = {
   WAITING: { label: "Đang chờ gọi", tone: "secondary" },
-  CALLED: { label: "Đang được gọi — vui lòng vào quầy lễ tân", tone: "default" },
+  CALLED: {
+    label: "Đang được gọi — vui lòng vào quầy lễ tân",
+    tone: "default",
+  },
   ABSENT: { label: "Vắng mặt — vui lòng báo lại lễ tân", tone: "destructive" },
   LEFT_RECEPTION: { label: "Đã tiếp nhận xong", tone: "outline" },
 };
@@ -122,7 +125,9 @@ export function PublicWalkInTicketPage() {
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (!proof) {
-      setError("Mã QR không hợp lệ hoặc đã hết hạn. Vui lòng quét lại mã QR tại quầy lễ tân.");
+      setError(
+        "Mã QR không hợp lệ hoặc đã hết hạn. Vui lòng quét lại mã QR tại quầy lễ tân.",
+      );
       return;
     }
     if (!displayName.trim()) {
@@ -162,7 +167,8 @@ export function PublicWalkInTicketPage() {
             Lấy số thứ tự khám bệnh
           </h1>
           <p className="text-sm text-muted-foreground">
-            Không cần đăng nhập. Lấy số xong vui lòng ngồi chờ tại sảnh để lễ tân gọi tên hoặc số thứ tự.
+            Không cần đăng nhập. Lấy số xong vui lòng ngồi chờ tại sảnh để lễ
+            tân gọi tên hoặc số thứ tự.
           </p>
         </header>
 
@@ -205,7 +211,11 @@ export function PublicWalkInTicketPage() {
               <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
                 <Clock className="size-4" aria-hidden="true" />
                 <span>
-                  Đang có <strong className="text-foreground">{ticket.aheadCount}</strong> lượt chờ phía trước
+                  Đang có{" "}
+                  <strong className="text-foreground">
+                    {ticket.aheadCount}
+                  </strong>{" "}
+                  lượt chờ phía trước
                 </span>
               </div>
             )}
@@ -300,7 +310,9 @@ export function PublicWalkInTicketPage() {
               >
                 <option value="BOOKING">Đặt lịch khám</option>
                 <option value="APPOINTMENT_PAYMENT">Thanh toán lịch hẹn</option>
-                <option value="CLINICAL_ORDER_PAYMENT">Thanh toán chỉ định</option>
+                <option value="CLINICAL_ORDER_PAYMENT">
+                  Thanh toán chỉ định
+                </option>
               </select>
             </div>
 

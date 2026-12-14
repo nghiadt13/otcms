@@ -115,8 +115,7 @@ export const APP_MESSAGES: Record<string, string> = {
     "Chưa xác định được đúng hồ sơ bệnh nhân. Vui lòng hỏi thêm họ tên hoặc số CCCD/định danh.",
   NATIONAL_ID_DUPLICATE:
     "Số CCCD/Mã định danh đã tồn tại ở một hồ sơ khác. Vui lòng kiểm tra lại hoặc để trống.",
-  DEPENDENT_LIMIT_REACHED:
-    "Mỗi tài khoản chỉ được thêm tối đa 6 thành viên.",
+  DEPENDENT_LIMIT_REACHED: "Mỗi tài khoản chỉ được thêm tối đa 6 thành viên.",
   "MSG-37":
     "Không thể tiếp nhận lượt khám này. Vui lòng kiểm tra trạng thái lịch hẹn hoặc lượt khám.",
   "MSG-38":

@@ -64,11 +64,15 @@ export function ReceptionArrivalQr({ onClose }: { onClose: () => void }) {
       <div className="flex flex-col items-center gap-4">
         <ul className="w-full space-y-1 rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
           <li>
-            • <strong className="text-foreground">Chưa đăng nhập (Walk-in):</strong>{" "}
+            •{" "}
+            <strong className="text-foreground">
+              Chưa đăng nhập (Walk-in):
+            </strong>{" "}
             quét bằng camera điện thoại để điền thông tin và lấy số gặp lễ tân.
           </li>
           <li>
-            • <strong className="text-foreground">Đã đặt lịch:</strong> đăng nhập, mở lịch hẹn và quét mã này để vào hàng đợi phòng bác sĩ.
+            • <strong className="text-foreground">Đã đặt lịch:</strong> đăng
+            nhập, mở lịch hẹn và quét mã này để vào hàng đợi phòng bác sĩ.
           </li>
         </ul>
         {qrValue ? (

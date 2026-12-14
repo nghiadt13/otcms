@@ -23,10 +23,7 @@ type MockTicket = {
   displayName: string | null;
   phone: string | null;
   serviceType:
-    | "BOOKING"
-    | "APPOINTMENT_PAYMENT"
-    | "CLINICAL_ORDER_PAYMENT"
-    | null;
+    "BOOKING" | "APPOINTMENT_PAYMENT" | "CLINICAL_ORDER_PAYMENT" | null;
   visitId: string | null;
   appointmentId: string | null;
   serviceOrderRoundId: string | null;
@@ -122,10 +119,7 @@ async function setupPublicWalkInApi(page: Page) {
         displayName?: string | null;
         phone?: string | null;
         serviceType?:
-          | "BOOKING"
-          | "APPOINTMENT_PAYMENT"
-          | "CLINICAL_ORDER_PAYMENT"
-          | null;
+          "BOOKING" | "APPOINTMENT_PAYMENT" | "CLINICAL_ORDER_PAYMENT" | null;
       };
       issuedTicket = {
         entryId: "tkt-public-1",
@@ -309,7 +303,8 @@ async function setupReceptionApi(page: Page, tickets: MockTicket[]) {
     }
     if (url.pathname === "/api/v1/arrival-proofs/current") {
       return respond({
-        proof: "v1.k1.demo.1797188000.1797188300.00000000-0000-4000-8000-000000000001.sig",
+        proof:
+          "v1.k1.demo.1797188000.1797188300.00000000-0000-4000-8000-000000000001.sig",
         issuedAt: new Date().toISOString(),
         expiresAt: new Date(Date.now() + 120_000).toISOString(),
         refreshAfterSeconds: 60,
@@ -339,10 +334,7 @@ async function setupReceptionApi(page: Page, tickets: MockTicket[]) {
         displayName?: string | null;
         phone?: string | null;
         serviceType?:
-          | "BOOKING"
-          | "APPOINTMENT_PAYMENT"
-          | "CLINICAL_ORDER_PAYMENT"
-          | null;
+          "BOOKING" | "APPOINTMENT_PAYMENT" | "CLINICAL_ORDER_PAYMENT" | null;
       };
       const created: MockTicket = {
         entryId: `tkt-manual-${nextSeq}`,
@@ -436,8 +428,12 @@ test.describe("Unified reception counter queue (plain numbers 1, 2, 3...)", () =
     const rows = page.locator("tbody tr");
     await expect(rows).toHaveCount(3);
     await expect(page.getByText("Phạm Chưa Quét QR")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /Chưa quét QR/ })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /Chờ quét QR/ })).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: /Chưa quét QR/ }),
+    ).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Chờ quét QR/ })).toHaveCount(
+      0,
+    );
     await expect(rows.nth(0).locator("td").first()).toHaveText("1");
     await expect(rows.nth(0)).toContainText("Khách vãng lai");
     await expect(rows.nth(0)).toContainText("Nguyễn Văn Walk-in");
@@ -459,7 +455,9 @@ test.describe("Unified reception counter queue (plain numbers 1, 2, 3...)", () =
     await page.getByRole("button", { name: "Cấp số Walk-in" }).click();
     await page.getByLabel(/Họ và tên/).fill("Bác Hùng");
     await page.getByLabel(/Số điện thoại/).fill("0988777666");
-    await page.getByLabel("Loại dịch vụ").selectOption("CLINICAL_ORDER_PAYMENT");
+    await page
+      .getByLabel("Loại dịch vụ")
+      .selectOption("CLINICAL_ORDER_PAYMENT");
     await page.getByRole("button", { name: "Cấp số", exact: true }).click();
     await expect(rows).toHaveCount(4);
     await expect(rows.nth(3).locator("td").first()).toHaveText("4");
@@ -481,6 +479,8 @@ test.describe("Unified reception counter queue (plain numbers 1, 2, 3...)", () =
     ).toBeVisible();
     await expect(page.getByText("Chưa đăng nhập (Walk-in):")).toBeVisible();
     await expect(page.getByText("Đã đặt lịch:")).toBeVisible();
-    await expect(page.getByRole("dialog").locator("svg[role='img']")).toBeVisible();
+    await expect(
+      page.getByRole("dialog").locator("svg[role='img']"),
+    ).toBeVisible();
   });
 });

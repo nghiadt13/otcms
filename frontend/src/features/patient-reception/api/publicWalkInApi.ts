@@ -1,9 +1,7 @@
 import { publicApiRequest } from "@/lib/api/client";
 
 export type CounterServiceType =
-  | "BOOKING"
-  | "APPOINTMENT_PAYMENT"
-  | "CLINICAL_ORDER_PAYMENT";
+  "BOOKING" | "APPOINTMENT_PAYMENT" | "CLINICAL_ORDER_PAYMENT";
 
 export const COUNTER_SERVICE_TYPE_LABELS: Record<CounterServiceType, string> = {
   BOOKING: "Đặt lịch khám",

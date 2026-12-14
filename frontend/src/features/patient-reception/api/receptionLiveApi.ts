@@ -663,9 +663,7 @@ export function releaseReceptionAppointmentClaim(appointmentId: string) {
 }
 
 export type CounterTicketKind =
-  | "WALK_IN"
-  | "UNPAID_APPOINTMENT"
-  | "CASH_CLINICAL_ORDER";
+  "WALK_IN" | "UNPAID_APPOINTMENT" | "CASH_CLINICAL_ORDER";
 
 export type CounterTicketItem = {
   entryId: string;
@@ -676,10 +674,7 @@ export type CounterTicketItem = {
   displayName: string | null;
   phone: string | null;
   serviceType:
-    | "BOOKING"
-    | "APPOINTMENT_PAYMENT"
-    | "CLINICAL_ORDER_PAYMENT"
-    | null;
+    "BOOKING" | "APPOINTMENT_PAYMENT" | "CLINICAL_ORDER_PAYMENT" | null;
   visitId: string | null;
   appointmentId: string | null;
   serviceOrderRoundId: string | null;
@@ -719,14 +714,17 @@ export function issueWalkInCounterTicketManual(input?: {
   phone?: string;
   serviceType?: "BOOKING" | "APPOINTMENT_PAYMENT" | "CLINICAL_ORDER_PAYMENT";
 }) {
-  return apiRequest<CounterTicketItem>("/api/v1/reception/counter-queue/walk-in", {
-    method: "POST",
-    body: JSON.stringify({
-      displayName: input?.displayName?.trim() || null,
-      phone: input?.phone?.trim() || null,
-      serviceType: input?.serviceType ?? null,
-    }),
-  });
+  return apiRequest<CounterTicketItem>(
+    "/api/v1/reception/counter-queue/walk-in",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        displayName: input?.displayName?.trim() || null,
+        phone: input?.phone?.trim() || null,
+        serviceType: input?.serviceType ?? null,
+      }),
+    },
+  );
 }
 
 export function callNextCounterTicket() {
