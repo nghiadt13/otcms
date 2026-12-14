@@ -90,6 +90,9 @@ export function PublicWalkInTicketPage() {
       const updated = await getPublicWalkInTicketStatus(token);
       setTicket(updated);
       setError("");
+      if (updated.status === "LEFT_RECEPTION") {
+        clearStoredToken();
+      }
     } catch {
       clearStoredToken();
       setTicket(null);

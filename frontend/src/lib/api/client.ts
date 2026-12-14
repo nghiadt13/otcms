@@ -71,6 +71,13 @@ export async function publicApiRequest<T>(
 ): Promise<T> {
   const headers = new Headers(init.headers);
   if (!headers.has("Accept")) headers.set("Accept", "application/json");
+  if (
+    init.body &&
+    !(init.body instanceof FormData) &&
+    !headers.has("Content-Type")
+  ) {
+    headers.set("Content-Type", "application/json");
+  }
   // Browser calls may intentionally use a relative URL so Next's same-origin
   // rewrite can proxy the request. Server Components need an absolute backend URL.
   const requestBaseUrl =

@@ -4,10 +4,13 @@ import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
 import fu.fa26.sep490.g58.otcms_be.visit.model.dto.ReceptionCounterQueueDtos.CompleteTicketRequest;
 import fu.fa26.sep490.g58.otcms_be.visit.model.dto.ReceptionCounterQueueDtos.CounterQueueListResponse;
 import fu.fa26.sep490.g58.otcms_be.visit.model.dto.ReceptionCounterQueueDtos.CounterTicketItem;
+import fu.fa26.sep490.g58.otcms_be.visit.model.dto.ReceptionCounterQueueDtos.DispatchTargetResponse;
 import fu.fa26.sep490.g58.otcms_be.visit.model.dto.ReceptionCounterQueueDtos.ManualWalkInRequest;
 import fu.fa26.sep490.g58.otcms_be.visit.service.ReceptionCounterQueueService;
 import jakarta.validation.Valid;
 import java.util.UUID;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -17,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -30,8 +34,24 @@ public class ReceptionCounterQueueController {
     }
 
     @GetMapping
-    public CounterQueueListResponse listToday(@AuthenticationPrincipal AuthenticatedAccount actor) {
-        return service.listToday(actor);
+    public CounterQueueListResponse listToday(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "5") int size,
+            @RequestParam(required = false) String search,
+            @AuthenticationPrincipal AuthenticatedAccount actor) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(1, size), 100);
+        return service.listToday(
+                search,
+                PageRequest.of(safePage, safeSize, Sort.by("queue_number").ascending()),
+                actor);
+    }
+
+    @GetMapping("/{entryId}/dispatch-target")
+    public DispatchTargetResponse resolveDispatchTarget(
+            @PathVariable UUID entryId,
+            @AuthenticationPrincipal AuthenticatedAccount actor) {
+        return service.resolveDispatchTarget(entryId, actor);
     }
 
     @PostMapping("/walk-in")

@@ -250,10 +250,21 @@ async function setupReceptionApi(page: Page, tickets: MockTicket[]) {
             startTime: `${TODAY}T08:30:00+07:00`,
             endTime: `${TODAY}T09:00:00+07:00`,
           },
+          {
+            id: "apt-unarrived-99",
+            patientProfileId: "pat-99",
+            patientCode: "BN-000999",
+            patientName: "Phạm Chưa Quét QR",
+            doctorDisplayName: "BS. Trần Minh Khang",
+            status: "CONFIRMED",
+            examFeePaid: false,
+            startTime: `${TODAY}T09:00:00+07:00`,
+            endTime: `${TODAY}T09:30:00+07:00`,
+          },
         ],
         page: 0,
         size: 100,
-        total: 1,
+        total: 2,
       });
     }
     if (url.pathname === "/api/v1/appointment-arrivals") {
@@ -308,9 +319,16 @@ async function setupReceptionApi(page: Page, tickets: MockTicket[]) {
       url.pathname === "/api/v1/reception/counter-queue" &&
       request.method() === "GET"
     ) {
+      const page = Number(url.searchParams.get("page") ?? "0");
+      const size = Number(url.searchParams.get("size") ?? "5");
+      const paged = tickets.slice(page * size, (page + 1) * size);
       return respond({
         clinicDate: TODAY,
-        items: tickets,
+        items: paged,
+        page,
+        size,
+        totalElements: tickets.length,
+        totalPages: Math.max(1, Math.ceil(tickets.length / size)),
       });
     }
     if (
@@ -417,19 +435,25 @@ test.describe("Unified reception counter queue (plain numbers 1, 2, 3...)", () =
 
     const rows = page.locator("tbody tr");
     await expect(rows).toHaveCount(3);
+    await expect(page.getByText("Phạm Chưa Quét QR")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Chưa quét QR/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Chờ quét QR/ })).toHaveCount(0);
     await expect(rows.nth(0).locator("td").first()).toHaveText("1");
-    await expect(rows.nth(0)).toContainText("Walk-in");
+    await expect(rows.nth(0)).toContainText("Khách vãng lai");
     await expect(rows.nth(0)).toContainText("Nguyễn Văn Walk-in");
     await expect(rows.nth(0)).toContainText("Đặt lịch khám");
     await expect(rows.nth(0)).toContainText("0901234567");
+    await expect(rows.nth(0)).toContainText("Đang chờ gọi");
 
     await expect(rows.nth(1).locator("td").first()).toHaveText("2");
-    await expect(rows.nth(1)).toContainText("Dịch vụ khám");
+    await expect(rows.nth(1)).toContainText("Đặt lịch khám");
     await expect(rows.nth(1)).toContainText("Trần Thị Đặt Lịch");
+    await expect(rows.nth(1)).toContainText("Đang chờ gọi");
 
     await expect(rows.nth(2).locator("td").first()).toHaveText("3");
-    await expect(rows.nth(2)).toContainText("Dịch vụ chỉ định");
+    await expect(rows.nth(2)).toContainText("Chỉ định tiền mặt");
     await expect(rows.nth(2)).toContainText("Lê Minh Chỉ Định");
+    await expect(rows.nth(2)).toContainText("Đang chờ gọi");
 
     // Manual walk-in ticket button assigns number 4.
     await page.getByRole("button", { name: "Cấp số Walk-in" }).click();

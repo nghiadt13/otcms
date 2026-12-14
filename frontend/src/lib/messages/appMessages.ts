@@ -113,6 +113,10 @@ export const APP_MESSAGES: Record<string, string> = {
   // Khu Lễ tân (plan 261024-0512 phase 00 / plan lễ tân phase 00), câu chữ theo R3 Drive.
   "MSG-18":
     "Chưa xác định được đúng hồ sơ bệnh nhân. Vui lòng hỏi thêm họ tên hoặc số CCCD/định danh.",
+  NATIONAL_ID_DUPLICATE:
+    "Số CCCD/Mã định danh đã tồn tại ở một hồ sơ khác. Vui lòng kiểm tra lại hoặc để trống.",
+  DEPENDENT_LIMIT_REACHED:
+    "Mỗi tài khoản chỉ được thêm tối đa 6 thành viên.",
   "MSG-37":
     "Không thể tiếp nhận lượt khám này. Vui lòng kiểm tra trạng thái lịch hẹn hoặc lượt khám.",
   "MSG-38":
@@ -181,18 +185,21 @@ const DETAILED_BACKEND_MESSAGE_CODES = new Set<string>([
 
 /** Chuỗi hiển thị cho một lỗi bất kỳ: ưu tiên message tiếng Việt cụ thể từ BE cho nhóm lỗi lịch/ca, còn lại → bảng MSG hoặc MSG-04. */
 export function messageFromError(error: unknown): string {
+  const resolvedCode = isApiError(error)
+    ? (error.code ?? error.errorCode)
+    : undefined;
   if (
     isApiError(error) &&
-    error.code &&
-    DETAILED_BACKEND_MESSAGE_CODES.has(error.code) &&
+    resolvedCode &&
+    DETAILED_BACKEND_MESSAGE_CODES.has(resolvedCode) &&
     error.message &&
     !/^API trả về mã \d+\.$/.test(error.message) &&
     /[^\u0000-\u007F]/.test(error.message)
   ) {
     return error.message;
   }
-  if (isApiError(error) && error.code && error.code in APP_MESSAGES)
-    return formatAppMessage(error.code, error.params);
+  if (isApiError(error) && resolvedCode && resolvedCode in APP_MESSAGES)
+    return formatAppMessage(resolvedCode as MsgCode, error.params);
   if (isApiError(error) && error.status === 404)
     return formatAppMessage("MSG-41");
   if (isApiError(error) && error.status === 403)

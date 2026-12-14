@@ -37,9 +37,11 @@ import { PaymentReceiptDialog } from "./PaymentReceiptDialog";
 export function WalkInVisitForm({
   patientProfileId,
   priorAppointmentId,
+  onCompleted,
 }: {
   patientProfileId: string;
   priorAppointmentId?: string;
+  onCompleted?: (visitId: string) => void;
 }) {
   const [services, setServices] = useState<ExaminationService[]>([]);
   const [slots, setSlots] = useState<ReceptionAvailabilitySlot[]>([]);
@@ -156,6 +158,7 @@ export function WalkInVisitForm({
       setAvailabilityReload((value) => value + 1);
       if (visit.examStatus === "WAITING") {
         toast.success(queuedFeedbackText(visit.queueNumber, visit.roomLabel));
+        onCompleted?.(visit.visitId);
       } else {
         setUnpaidVisit(true);
         setFeeDue({ visitId: visit.visitId, serviceId });
@@ -269,8 +272,10 @@ export function WalkInVisitForm({
           onClose={() => setFeeDue(null)}
           onReceipt={setReceiptId}
           onQueued={() => {
+            const completedVisitId = feeDue.visitId;
             setFeeDue(null);
             setUnpaidVisit(false);
+            onCompleted?.(completedVisitId);
           }}
         />
       )}

@@ -6,20 +6,31 @@ import fu.fa26.sep490.g58.otcms_be.config.AppointmentBookingProperties;
 import fu.fa26.sep490.g58.otcms_be.visit.exception.VisitOperationException;
 import fu.fa26.sep490.g58.otcms_be.visit.model.dto.ReceptionCounterQueueDtos.CounterQueueListResponse;
 import fu.fa26.sep490.g58.otcms_be.visit.model.dto.ReceptionCounterQueueDtos.CounterTicketItem;
+import fu.fa26.sep490.g58.otcms_be.visit.model.dto.ReceptionCounterQueueDtos.DispatchAction;
+import fu.fa26.sep490.g58.otcms_be.visit.model.dto.ReceptionCounterQueueDtos.DispatchTargetResponse;
 import fu.fa26.sep490.g58.otcms_be.visit.model.dto.ReceptionCounterQueueDtos.PublicTicketResponse;
 import fu.fa26.sep490.g58.otcms_be.visit.model.dto.ReceptionCounterQueueDtos.TicketKind;
 import fu.fa26.sep490.g58.otcms_be.visit.model.entity.QueueEntryJpaEntity;
 import fu.fa26.sep490.g58.otcms_be.visit.repository.WalkInReceptionQueueEntryJpaRepository;
+import fu.fa26.sep490.g58.otcms_be.visit.repository.WalkInReceptionQueueEntryJpaRepository.CashClinicalVisitMatch;
+import fu.fa26.sep490.g58.otcms_be.visit.repository.WalkInReceptionQueueEntryJpaRepository.UnpaidAppointmentMatch;
 import fu.fa26.sep490.g58.otcms_be.visit.service.ReceptionCounterQueueService;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Base64;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -103,9 +114,13 @@ public class ReceptionCounterQueueServiceImpl implements ReceptionCounterQueueSe
         if (visitId == null || serviceOrderRoundId == null) {
             throw new VisitOperationException("VALIDATION_FAILED");
         }
-        Optional<QueueEntryJpaEntity> existing = entries.findActiveByServiceOrderRoundId(serviceOrderRoundId);
-        if (existing.isPresent()) {
-            return toItem(existing.get());
+        Optional<QueueEntryJpaEntity> existingByRound = entries.findActiveByServiceOrderRoundId(serviceOrderRoundId);
+        if (existingByRound.isPresent()) {
+            return toItem(existingByRound.get());
+        }
+        Optional<QueueEntryJpaEntity> existingByVisit = entries.findActiveReceptionByVisitId(visitId);
+        if (existingByVisit.isPresent()) {
+            return toItem(existingByVisit.get());
         }
         Instant effectiveTime = queuedAt != null ? queuedAt : clock.instant();
         LocalDate today = clinicDate(effectiveTime);
@@ -114,6 +129,21 @@ public class ReceptionCounterQueueServiceImpl implements ReceptionCounterQueueSe
                 QueueEntryJpaEntity.receptionCashOrderTicket(
                         visitId, serviceOrderRoundId, today, nextNumber, effectiveTime));
         return toItem(saved);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, Integer> findActiveQueueNumbersByAppointmentIds(Collection<UUID> appointmentIds) {
+        if (appointmentIds == null || appointmentIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, Integer> numbers = new HashMap<>();
+        for (QueueEntryJpaEntity entry : entries.findActiveByAppointmentIds(appointmentIds)) {
+            if (entry.getAppointmentId() != null && entry.getQueueNumber() != null) {
+                numbers.put(entry.getAppointmentId(), entry.getQueueNumber());
+            }
+        }
+        return Map.copyOf(numbers);
     }
 
     @Override
@@ -133,12 +163,29 @@ public class ReceptionCounterQueueServiceImpl implements ReceptionCounterQueueSe
     @Override
     @Transactional(readOnly = true)
     public CounterQueueListResponse listToday(AuthenticatedAccount actor) {
+        return listToday(null, PageRequest.of(0, 100, Sort.by("queue_number").ascending()), actor);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CounterQueueListResponse listToday(String search, Pageable pageable, AuthenticatedAccount actor) {
         requireReceptionist(actor);
         LocalDate today = clinicDate(clock.instant());
-        List<CounterTicketItem> items = entries.findTodayReceptionTickets(today).stream()
+        String cleanSearch = search == null ? "" : search.trim().toLowerCase(java.util.Locale.ROOT);
+        Pageable effective = pageable != null
+                ? pageable
+                : PageRequest.of(0, 5, Sort.by("queue_number").ascending());
+        Page<QueueEntryJpaEntity> pageResult = entries.findActiveReceptionTicketsPage(today, cleanSearch, effective);
+        List<CounterTicketItem> items = pageResult.getContent().stream()
                 .map(ReceptionCounterQueueServiceImpl::toItem)
                 .toList();
-        return new CounterQueueListResponse(today, items);
+        return new CounterQueueListResponse(
+                today,
+                items,
+                pageResult.getNumber(),
+                pageResult.getSize(),
+                pageResult.getTotalElements(),
+                pageResult.getTotalPages());
     }
 
     @Override
@@ -212,6 +259,105 @@ public class ReceptionCounterQueueServiceImpl implements ReceptionCounterQueueSe
         }
         entry.closeReception(clock.instant(), exitReason);
         return toItem(entries.saveAndFlush(entry));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public DispatchTargetResponse resolveDispatchTarget(UUID entryId, AuthenticatedAccount actor) {
+        requireReceptionist(actor);
+        if (entryId == null) {
+            throw new VisitOperationException("VALIDATION_FAILED");
+        }
+        QueueEntryJpaEntity entry = entries.findById(entryId)
+                .filter(e -> QueueEntryJpaEntity.STAGE_RECEPTION.equals(e.getStage()))
+                .orElseThrow(() -> new VisitOperationException("RESOURCE_NOT_FOUND"));
+        String searchHint = entry.getCounterPhone() != null && !entry.getCounterPhone().isBlank()
+                ? entry.getCounterPhone().trim()
+                : (entry.getCounterDisplayName() != null ? entry.getCounterDisplayName().trim() : "");
+        String phoneSuffix = phoneSuffix9(entry.getCounterPhone());
+        String fullName = entry.getCounterDisplayName() == null
+                ? ""
+                : entry.getCounterDisplayName().trim().toLowerCase(java.util.Locale.ROOT);
+
+        if (entry.getServiceOrderRoundId() != null && entry.getVisitId() != null) {
+            return new DispatchTargetResponse(entry.getId(), DispatchAction.OPEN_CASH_PAYMENT,
+                    null, null, entry.getCounterDisplayName(), null, entry.getVisitId(), searchHint, null);
+        }
+        if (entry.getAppointmentId() != null) {
+            return new DispatchTargetResponse(entry.getId(), DispatchAction.OPEN_APPOINTMENT,
+                    null, null, entry.getCounterDisplayName(), entry.getAppointmentId(), null, searchHint, null);
+        }
+
+        if ("CLINICAL_ORDER_PAYMENT".equals(entry.getCounterServiceType())) {
+            List<CashClinicalVisitMatch> matches = (phoneSuffix.isEmpty() && fullName.isEmpty())
+                    ? List.of()
+                    : entries.findOpenCashVisitsByPhoneOrName(phoneSuffix, fullName);
+            CashClinicalVisitMatch picked = pickBestCashVisit(matches, phoneSuffix, fullName);
+            if (picked != null) {
+                return new DispatchTargetResponse(entry.getId(), DispatchAction.OPEN_CASH_PAYMENT,
+                        picked.getPatientProfileId(), null, picked.getFullName(), null,
+                        picked.getVisitId(), searchHint, null);
+            }
+            return new DispatchTargetResponse(entry.getId(), DispatchAction.OPEN_PATIENT_SEARCH,
+                    null, null, entry.getCounterDisplayName(), null, null, searchHint,
+                    "Khách chọn Thanh toán chỉ định nhưng chưa thấy khoản chỉ định tiền mặt đang chờ — vui lòng kiểm tra hồ sơ bên dưới.");
+        }
+
+        if ("APPOINTMENT_PAYMENT".equals(entry.getCounterServiceType())) {
+            LocalDate today = clinicDate(clock.instant());
+            Instant from = today.atStartOfDay(booking.clinicTimeZone()).toInstant();
+            Instant to = today.plusDays(1).atStartOfDay(booking.clinicTimeZone()).toInstant();
+            List<UnpaidAppointmentMatch> matches = (phoneSuffix.isEmpty() && fullName.isEmpty())
+                    ? List.of()
+                    : entries.findTodayUnpaidAppointmentsByPhoneOrName(from, to, phoneSuffix, fullName);
+            UnpaidAppointmentMatch picked = pickSingleAppointment(matches, phoneSuffix, fullName);
+            if (picked != null) {
+                return new DispatchTargetResponse(entry.getId(), DispatchAction.OPEN_APPOINTMENT,
+                        picked.getPatientProfileId(), picked.getPatientCode(), picked.getFullName(),
+                        picked.getAppointmentId(), null, searchHint, null);
+            }
+            return new DispatchTargetResponse(entry.getId(), DispatchAction.OPEN_PATIENT_SEARCH,
+                    null, null, entry.getCounterDisplayName(), null, null, searchHint,
+                    "Khách chọn Thanh toán lịch hẹn — vui lòng chọn hồ sơ từ kết quả tìm kiếm bên dưới để xác minh & thu phí.");
+        }
+
+        String displayName = entry.getCounterDisplayName() != null ? entry.getCounterDisplayName() : "Chưa rõ tên";
+        String phonePart = entry.getCounterPhone() != null ? " · SĐT: " + entry.getCounterPhone() : "";
+        return new DispatchTargetResponse(entry.getId(), DispatchAction.OPEN_PATIENT_SEARCH,
+                null, null, entry.getCounterDisplayName(), null, null, searchHint,
+                "Khách vãng lai đặt lịch khám: " + displayName + phonePart + " — chọn hoặc tạo hồ sơ để đặt lịch.");
+    }
+
+    private static String phoneSuffix9(String phone) {
+        if (phone == null) return "";
+        String digits = phone.replaceAll("\\D", "");
+        if (digits.isEmpty()) return "";
+        return digits.length() > 9 ? digits.substring(digits.length() - 9) : digits;
+    }
+
+    private static CashClinicalVisitMatch pickBestCashVisit(
+            List<CashClinicalVisitMatch> matches, String phoneSuffix, String fullName) {
+        if (matches.isEmpty()) return null;
+        for (CashClinicalVisitMatch m : matches) {
+            boolean phoneOk = phoneSuffix.isEmpty() || phoneSuffix9(m.getPhoneCanonical()).equals(phoneSuffix);
+            boolean nameOk = fullName.isEmpty() || (m.getFullName() != null
+                    && m.getFullName().trim().toLowerCase(java.util.Locale.ROOT).equals(fullName));
+            if (phoneOk && nameOk) return m;
+        }
+        return matches.size() == 1 ? matches.get(0) : null;
+    }
+
+    private static UnpaidAppointmentMatch pickSingleAppointment(
+            List<UnpaidAppointmentMatch> matches, String phoneSuffix, String fullName) {
+        if (matches.isEmpty()) return null;
+        List<UnpaidAppointmentMatch> exact = matches.stream().filter(m -> {
+            boolean phoneOk = phoneSuffix.isEmpty() || phoneSuffix9(m.getPhoneCanonical()).equals(phoneSuffix);
+            boolean nameOk = fullName.isEmpty() || (m.getFullName() != null
+                    && m.getFullName().trim().toLowerCase(java.util.Locale.ROOT).equals(fullName));
+            return phoneOk && nameOk;
+        }).toList();
+        if (exact.size() == 1) return exact.get(0);
+        return matches.size() == 1 ? matches.get(0) : null;
     }
 
     private QueueEntryJpaEntity lockReceptionEntry(UUID entryId) {

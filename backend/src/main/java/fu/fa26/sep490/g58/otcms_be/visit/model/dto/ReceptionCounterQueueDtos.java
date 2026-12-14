@@ -25,6 +25,23 @@ public final class ReceptionCounterQueueDtos {
         CLINICAL_ORDER_PAYMENT
     }
 
+    public enum DispatchAction {
+        OPEN_APPOINTMENT,
+        OPEN_CASH_PAYMENT,
+        OPEN_PATIENT_SEARCH
+    }
+
+    public record DispatchTargetResponse(
+            UUID entryId,
+            DispatchAction action,
+            UUID patientProfileId,
+            String patientCode,
+            String patientName,
+            UUID appointmentId,
+            UUID visitId,
+            String searchHint,
+            String notice) { }
+
     public record PublicWalkInRequest(
             @NotBlank @Size(max = 2048) String proof,
             @NotBlank @Size(max = 120) String displayName,
@@ -73,5 +90,9 @@ public final class ReceptionCounterQueueDtos {
 
     public record CounterQueueListResponse(
             LocalDate clinicDate,
-            List<CounterTicketItem> items) { }
+            List<CounterTicketItem> items,
+            int page,
+            int size,
+            long totalElements,
+            int totalPages) { }
 }

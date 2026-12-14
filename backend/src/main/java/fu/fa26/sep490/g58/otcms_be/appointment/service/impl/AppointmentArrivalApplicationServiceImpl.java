@@ -116,10 +116,33 @@ public class AppointmentArrivalApplicationServiceImpl implements AppointmentArri
             }
 
             // Clinic-day and exam-fee rules are enforced inside the check-in transaction, shared with the counter path.
-            var checkedIn = checkIn.checkIn(appointmentId, new CheckInAppointmentCommand(accountId,
-                    patientProfileId, "patient-qr:" + appointmentId, correlationId));
-            return qrResponse(claim, appointment.startTime(), "CHECKED_IN", checkedIn.visitId(),
-                    checkedIn.checkedInAt(), true, checkedIn.queueTicket());
+            // If the exam fee is unpaid (MSG-94), automatically issue a reception counter queue number (1, 2, 3...)
+            // instead of failing, so the patient waits for the receptionist to call them for payment.
+            try {
+                var checkedIn = checkIn.checkIn(appointmentId, new CheckInAppointmentCommand(accountId,
+                        patientProfileId, "patient-qr:" + appointmentId, correlationId));
+                return qrResponse(claim, appointment.startTime(), "CHECKED_IN", checkedIn.visitId(),
+                        checkedIn.checkedInAt(), true, checkedIn.queueTicket());
+            } catch (AppointmentBookingException unpaidOrBlocked) {
+                if ("MSG-94".equals(unpaidOrBlocked.code()) && counterQueue != null) {
+                    var counterTicket = counterQueue.ensureQueuedForAppointment(appointmentId, null, claim.arrivedAt());
+                    return new PatientQrCheckInResponse(
+                            claim.appointmentId(),
+                            claim.patientProfileId(),
+                            claim.source(),
+                            state(claim.arrivedAt(), appointment.startTime()),
+                            claim.arrivedAt(),
+                            claim.recordedAt(),
+                            appointment.status(),
+                            null,
+                            null,
+                            false,
+                            counterTicket.queueNumber(),
+                            null,
+                            null);
+                }
+                throw unpaidOrBlocked;
+            }
         } catch (DataAccessException exception) {
             throw new AppointmentBookingException("DEPENDENCY_UNAVAILABLE", exception);
         }

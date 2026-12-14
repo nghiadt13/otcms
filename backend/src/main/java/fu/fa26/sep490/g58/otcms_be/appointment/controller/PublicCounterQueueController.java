@@ -37,7 +37,7 @@ public class PublicCounterQueueController {
 
     @PostMapping("/walk-in")
     public ResponseEntity<PublicTicketResponse> issueWalkIn(@Valid @RequestBody PublicWalkInRequest body) {
-        proofs.validate(body.proof(), clock.instant());
+        proofs.validateForWalkInForm(body.proof(), clock.instant());
         PublicTicketResponse ticket = counterQueue.issueWalkInTicket(
                 body.displayName(),
                 body.phone(),

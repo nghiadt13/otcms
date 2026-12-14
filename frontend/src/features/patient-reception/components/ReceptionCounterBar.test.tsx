@@ -12,8 +12,8 @@ describe("ReceptionCounterBar", () => {
         assignedCounterLabel="Quầy lễ tân 01"
         unpaidCount={3}
         cashClinicalCount={2}
+        walkInCount={1}
         checkedInCount={4}
-        paidQrCount={5}
         laneFilter="QUEUE"
         onLaneFilterChange={onLaneFilterChange}
         onCallNext={onCallNext}
@@ -24,27 +24,25 @@ describe("ReceptionCounterBar", () => {
     expect(screen.queryByLabelText("Chế độ quầy")).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Luồng chờ quầy/i }),
-    ).toHaveTextContent("5");
+    ).toHaveTextContent("6");
 
     fireEvent.click(
       screen.getByRole("button", { name: /Gọi lượt tiếp theo/i }),
     );
     expect(onCallNext).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(
-      screen.getByRole("button", { name: /Chờ quét QR · Đã TT/i }),
-    );
-    expect(onLaneFilterChange).toHaveBeenCalledWith("PAID_QR");
+    fireEvent.click(screen.getByRole("button", { name: /Đã tiếp nhận/i }));
+    expect(onLaneFilterChange).toHaveBeenCalledWith("CHECKED_IN");
   });
 
-  it("vô hiệu hóa nút Gọi lượt tiếp theo khi luồng gộp trống kể cả khi còn bệnh nhân đã thanh toán chờ quét QR", () => {
+  it("vô hiệu hóa nút Gọi lượt tiếp theo khi luồng gộp trống", () => {
     render(
       <ReceptionCounterBar
         assignedCounterLabel="Quầy lễ tân 01"
         unpaidCount={0}
         cashClinicalCount={0}
+        walkInCount={0}
         checkedInCount={1}
-        paidQrCount={4}
         laneFilter="QUEUE"
         onLaneFilterChange={vi.fn()}
         onCallNext={vi.fn()}

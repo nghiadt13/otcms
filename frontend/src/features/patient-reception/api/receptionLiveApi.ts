@@ -693,12 +693,25 @@ export type CounterTicketItem = {
 export type CounterQueueListResponse = {
   clinicDate: string;
   items: CounterTicketItem[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
 };
 
-export function listReceptionCounterQueue(signal?: AbortSignal) {
-  return apiRequest<CounterQueueListResponse>("/api/v1/reception/counter-queue", {
-    signal,
+export function listReceptionCounterQueue(
+  query: { page?: number; size?: number; search?: string } = {},
+  signal?: AbortSignal,
+) {
+  const params = toQueryString({
+    page: query.page ?? 0,
+    size: query.size ?? 5,
+    search: query.search?.trim() || undefined,
   });
+  return apiRequest<CounterQueueListResponse>(
+    `/api/v1/reception/counter-queue${params}`,
+    { signal },
+  );
 }
 
 export function issueWalkInCounterTicketManual(input?: {
@@ -741,6 +754,24 @@ export function recallCounterTicket(entryId: string) {
   return apiRequest<CounterTicketItem>(
     `/api/v1/reception/counter-queue/${encodeURIComponent(entryId)}/recall`,
     { method: "POST" },
+  );
+}
+
+export type CounterDispatchTarget = {
+  entryId: string;
+  action: "OPEN_APPOINTMENT" | "OPEN_CASH_PAYMENT" | "OPEN_PATIENT_SEARCH";
+  patientProfileId: string | null;
+  patientCode: string | null;
+  patientName: string | null;
+  appointmentId: string | null;
+  visitId: string | null;
+  searchHint: string;
+  notice: string | null;
+};
+
+export function getCounterTicketDispatchTarget(entryId: string) {
+  return apiRequest<CounterDispatchTarget>(
+    `/api/v1/reception/counter-queue/${encodeURIComponent(entryId)}/dispatch-target`,
   );
 }
 

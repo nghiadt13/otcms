@@ -16,4 +16,5 @@ public interface CareRelationshipRepository extends JpaRepository<CareRelationsh
     java.util.List<CareRelationshipJpaEntity> findAllByRequesterAccountIdOrderByRequestedAtAscIdAsc(UUID accountId);
     java.util.List<CareRelationshipJpaEntity> findAllByStateAndPendingReasonOrderByRequestedAtAscIdAsc(
             CareRelationship.State state, CareRelationship.PendingReason pendingReason);
+    long countByRequesterAccountIdAndStateIn(UUID requesterAccountId, Collection<CareRelationship.State> states);
 }
