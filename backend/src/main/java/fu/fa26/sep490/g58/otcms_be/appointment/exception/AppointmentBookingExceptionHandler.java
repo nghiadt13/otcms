@@ -14,7 +14,8 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 
 @RestControllerAdvice(assignableTypes = {AppointmentBookingController.class,
-        fu.fa26.sep490.g58.otcms_be.appointment.controller.AppointmentArrivalController.class})
+        fu.fa26.sep490.g58.otcms_be.appointment.controller.AppointmentArrivalController.class,
+        fu.fa26.sep490.g58.otcms_be.appointment.controller.PublicCounterQueueController.class})
 public class AppointmentBookingExceptionHandler {
     /** Wrong role on a booking/arrival endpoint (MSG-50 = access denied in the appointment flow). */
     @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)

@@ -26,7 +26,8 @@ public class CareRelationshipExceptionHandler {
         int status = switch (code) {
             case "ACCESS_DENIED" -> 403;
             case "CARE_LINK_NOT_FOUND" -> 404;
-            case "CARE_LINK_NOT_AVAILABLE", "CARE_LINK_HAS_UPCOMING_BOOKINGS" -> 409;
+            case "CARE_LINK_NOT_AVAILABLE", "CARE_LINK_HAS_UPCOMING_BOOKINGS", "NATIONAL_ID_DUPLICATE",
+                    "DEPENDENT_LIMIT_REACHED" -> 409;
             case "RATE_LIMIT_EXCEEDED" -> 429;
             case "EMAIL_DELIVERY_UNAVAILABLE" -> 503;
             default -> 400;
@@ -66,6 +67,11 @@ public class CareRelationshipExceptionHandler {
     }
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> constraint(DataIntegrityViolationException error, HttpServletRequest request) {
+        String text = error.getMostSpecificCause() != null ? error.getMostSpecificCause().getMessage() : error.getMessage();
+        if (text != null && text.toLowerCase(java.util.Locale.ROOT).contains("national_id")) {
+            return problem(409, "NATIONAL_ID_DUPLICATE", request,
+                    List.of(new ErrorResponse.FieldError("nationalId", "NATIONAL_ID_DUPLICATE")));
+        }
         return problem(409, "MSG-21", request, List.of());
     }
     @ExceptionHandler(Exception.class)
@@ -83,12 +89,16 @@ public class CareRelationshipExceptionHandler {
             case "CARE_LINK_HAS_UPCOMING_BOOKINGS" -> "MSG-42";
             case "RATE_LIMIT_EXCEEDED" -> technical;
             case "EMAIL_DELIVERY_UNAVAILABLE" -> "MSG-04";
+            case "NATIONAL_ID_DUPLICATE" -> "NATIONAL_ID_DUPLICATE";
+            case "DEPENDENT_LIMIT_REACHED" -> "DEPENDENT_LIMIT_REACHED";
             default -> "MSG-21";
         };
     }
     private ResponseEntity<ErrorResponse> problem(int status, String code, HttpServletRequest request, List<ErrorResponse.FieldError> fields) {
         String message = switch (code) {
             case "MSG-17" -> "Thông tin hồ sơ chưa hợp lệ. Vui lòng kiểm tra và nhập lại.";
+            case "NATIONAL_ID_DUPLICATE" -> "Số CCCD/Mã định danh đã tồn tại ở một hồ sơ khác. Vui lòng kiểm tra lại hoặc để trống.";
+            case "DEPENDENT_LIMIT_REACHED" -> "Mỗi tài khoản chỉ được thêm tối đa 6 thành viên.";
             case "MSG-21" -> "Không thể quản lý hồ sơ người phụ thuộc này. Vui lòng kiểm tra lại mối quan hệ chăm sóc.";
             case "MSG-42" -> "Không thể thực hiện thao tác này với trạng thái hiện tại.";
             case "MSG-77" -> "Mã OTP không đúng hoặc đã hết hạn. Vui lòng nhập lại hoặc yêu cầu mã mới.";

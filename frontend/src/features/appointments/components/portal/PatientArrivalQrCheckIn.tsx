@@ -108,6 +108,12 @@ export function PatientArrivalQrCheckIn({
         throw new Error("CHECK_IN_NOT_COMPLETED");
       }
       stopCamera();
+      if (!result.checkedIn) {
+        onRecorded();
+        setOpen(false);
+        setError(null);
+        return;
+      }
       notifySuccess("MSG-88", {
         number: result.queueNumber ?? "—",
         room: result.roomLabel ?? "—",

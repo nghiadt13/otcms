@@ -18,6 +18,7 @@ import fu.fa26.sep490.g58.otcms_be.patient.exception.PatientAuthorizationDeniedE
 import fu.fa26.sep490.g58.otcms_be.patient.service.AuthorizePatientProfileService;
 import fu.fa26.sep490.g58.otcms_be.visit.service.AppointmentArrivalClaimStore;
 import fu.fa26.sep490.g58.otcms_be.visit.service.AppointmentArrivalClaimStore.ArrivalClaim;
+import fu.fa26.sep490.g58.otcms_be.visit.service.ReceptionCounterQueueService;
 import fu.fa26.sep490.g58.otcms_be.visit.service.ReceptionWorkflowService;
 import fu.fa26.sep490.g58.otcms_be.visit.exception.VisitOperationException;
 import fu.fa26.sep490.g58.otcms_be.visit.model.ExamQueueTicket;
@@ -29,6 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,15 +43,18 @@ public class AppointmentArrivalApplicationServiceImpl implements AppointmentArri
     private final AppointmentJpaRepository appointments;
     private final CheckInAppointmentService checkIn;
     private final ReceptionWorkflowService reception;
+    private final ReceptionCounterQueueService counterQueue;
     private final AuthorizePatientProfileService patientAuthorization;
     private final AppointmentArrivalClaimStore arrivals;
     private final ClinicArrivalProofService proofs;
     private final AppointmentBookingProperties booking;
     private final Clock clock;
 
+    @Autowired
     public AppointmentArrivalApplicationServiceImpl(CoordinationGuardService guard,
             AppointmentCheckInRepository checkIns, AppointmentJpaRepository appointments,
             CheckInAppointmentService checkIn, ReceptionWorkflowService reception,
+            ReceptionCounterQueueService counterQueue,
             AuthorizePatientProfileService patientAuthorization, AppointmentArrivalClaimStore arrivals,
             ClinicArrivalProofService proofs, AppointmentBookingProperties booking, Clock clock) {
         this.guard = guard;
@@ -57,11 +62,21 @@ public class AppointmentArrivalApplicationServiceImpl implements AppointmentArri
         this.appointments = appointments;
         this.checkIn = checkIn;
         this.reception = reception;
+        this.counterQueue = counterQueue;
         this.patientAuthorization = patientAuthorization;
         this.arrivals = arrivals;
         this.proofs = proofs;
         this.booking = booking;
         this.clock = clock;
+    }
+
+    public AppointmentArrivalApplicationServiceImpl(CoordinationGuardService guard,
+            AppointmentCheckInRepository checkIns, AppointmentJpaRepository appointments,
+            CheckInAppointmentService checkIn, ReceptionWorkflowService reception,
+            AuthorizePatientProfileService patientAuthorization, AppointmentArrivalClaimStore arrivals,
+            ClinicArrivalProofService proofs, AppointmentBookingProperties booking, Clock clock) {
+        this(guard, checkIns, appointments, checkIn, reception, null, patientAuthorization, arrivals, proofs, booking,
+                clock);
     }
 
     @Override
@@ -101,10 +116,33 @@ public class AppointmentArrivalApplicationServiceImpl implements AppointmentArri
             }
 
             // Clinic-day and exam-fee rules are enforced inside the check-in transaction, shared with the counter path.
-            var checkedIn = checkIn.checkIn(appointmentId, new CheckInAppointmentCommand(accountId,
-                    patientProfileId, "patient-qr:" + appointmentId, correlationId));
-            return qrResponse(claim, appointment.startTime(), "CHECKED_IN", checkedIn.visitId(),
-                    checkedIn.checkedInAt(), true, checkedIn.queueTicket());
+            // If the exam fee is unpaid (MSG-94), automatically issue a reception counter queue number (1, 2, 3...)
+            // instead of failing, so the patient waits for the receptionist to call them for payment.
+            try {
+                var checkedIn = checkIn.checkIn(appointmentId, new CheckInAppointmentCommand(accountId,
+                        patientProfileId, "patient-qr:" + appointmentId, correlationId));
+                return qrResponse(claim, appointment.startTime(), "CHECKED_IN", checkedIn.visitId(),
+                        checkedIn.checkedInAt(), true, checkedIn.queueTicket());
+            } catch (AppointmentBookingException unpaidOrBlocked) {
+                if ("MSG-94".equals(unpaidOrBlocked.code()) && counterQueue != null) {
+                    var counterTicket = counterQueue.ensureQueuedForAppointment(appointmentId, null, claim.arrivedAt());
+                    return new PatientQrCheckInResponse(
+                            claim.appointmentId(),
+                            claim.patientProfileId(),
+                            claim.source(),
+                            state(claim.arrivedAt(), appointment.startTime()),
+                            claim.arrivedAt(),
+                            claim.recordedAt(),
+                            appointment.status(),
+                            null,
+                            null,
+                            false,
+                            counterTicket.queueNumber(),
+                            null,
+                            null);
+                }
+                throw unpaidOrBlocked;
+            }
         } catch (DataAccessException exception) {
             throw new AppointmentBookingException("DEPENDENCY_UNAVAILABLE", exception);
         }
@@ -130,8 +168,12 @@ public class AppointmentArrivalApplicationServiceImpl implements AppointmentArri
             }
             requireRecordable(appointment);
             Instant now = Instant.now(clock);
-            return response(record(appointmentId, appointment.patientProfileId(), accountId,
-                    "RECEPTIONIST", cleanReason, now), appointment.startTime());
+            ArrivalClaim claim = record(appointmentId, appointment.patientProfileId(), accountId,
+                    "RECEPTIONIST", cleanReason, now);
+            if (counterQueue != null) {
+                counterQueue.ensureQueuedForAppointment(appointmentId, null, now);
+            }
+            return response(claim, appointment.startTime());
         } catch (DataAccessException exception) {
             throw new AppointmentBookingException("DEPENDENCY_UNAVAILABLE", exception);
         }

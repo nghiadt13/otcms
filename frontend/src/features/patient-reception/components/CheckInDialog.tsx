@@ -39,6 +39,8 @@ export function CheckInDialog({
   patientId: initialPatient,
   appointmentId: initialAppointment,
   patientCode: initialPatientCode,
+  initialSearch,
+  notice,
   inline = false,
   onClose,
   onUpdated,
@@ -46,6 +48,8 @@ export function CheckInDialog({
   patientId?: string;
   appointmentId?: string;
   patientCode?: string | null;
+  initialSearch?: string;
+  notice?: string;
   inline?: boolean;
   onClose: () => void;
   onUpdated: () => void;
@@ -221,8 +225,17 @@ export function CheckInDialog({
           ) : null}
         </div>
       )}
+      {notice && (
+        <p className="rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-sm text-foreground">
+          {notice}
+        </p>
+      )}
       {!initialPatient && (
-        <ReceptionPatientPicker onPick={pickPatient} onTyping={resetPatient} />
+        <ReceptionPatientPicker
+          initialQuery={initialSearch}
+          onPick={pickPatient}
+          onTyping={resetPatient}
+        />
       )}
       {selected && (
         <p className="text-sm">
@@ -279,6 +292,7 @@ export function CheckInDialog({
               key={verified.patientProfileId}
               patientProfileId={verified.patientProfileId}
               priorAppointmentId={initialAppointment}
+              onCompleted={() => onUpdated()}
             />
           )}
         </>
@@ -359,8 +373,14 @@ export function CheckInDialog({
                 ) : null}
               </div>
             )}
+            {notice && (
+              <p className="rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-sm text-foreground">
+                {notice}
+              </p>
+            )}
             {!initialPatient && (
               <ReceptionPatientPicker
+                initialQuery={initialSearch}
                 onPick={pickPatient}
                 onTyping={resetPatient}
               />
@@ -445,6 +465,7 @@ export function CheckInDialog({
                     key={verified.patientProfileId}
                     patientProfileId={verified.patientProfileId}
                     priorAppointmentId={initialAppointment}
+                    onCompleted={() => onUpdated()}
                   />
                 )}
               </>

@@ -32,8 +32,19 @@ public class ClinicArrivalProofServiceImpl implements ClinicArrivalProofService 
         return new ArrivalProof(payload + "." + enc(sign(payload)), now, expires, properties.refreshSeconds());
     }
 
+    private static final long WALK_IN_FORM_GRACE_SECONDS = 300L;
+
     @Override
     public void validate(String proof, Instant now) {
+        validateWithGrace(proof, now, 0L);
+    }
+
+    @Override
+    public void validateForWalkInForm(String proof, Instant now) {
+        validateWithGrace(proof, now, WALK_IN_FORM_GRACE_SECONDS);
+    }
+
+    private void validateWithGrace(String proof, Instant now, long graceSeconds) {
         try {
             String[] parts = proof == null ? new String[0] : proof.split("\\.", -1);
             if (parts.length != 7 || !"v1".equals(parts[0]) || !"k1".equals(parts[1])
@@ -45,7 +56,7 @@ public class ClinicArrivalProofServiceImpl implements ClinicArrivalProofService 
             String signed = String.join(".", parts[0], parts[1], parts[2], parts[3], parts[4], parts[5]);
             if (!MessageDigest.isEqual(sign(signed), supplied) || expires - issued != properties.ttlSeconds()
                     || issued > now.getEpochSecond()) throw invalid();
-            if (expires <= now.getEpochSecond()) {
+            if (expires + graceSeconds <= now.getEpochSecond()) {
                 throw new AppointmentBookingException("ARRIVAL_PROOF_EXPIRED");
             }
         } catch (AppointmentBookingException exception) {

@@ -11,13 +11,26 @@ export interface PatientArrivalCheckInResult extends PatientQrCheckIn {
   roomLabel: string | null;
 }
 
+/** Nếu mã QR là URL thống nhất `/walk-in?proof=...`, tự tách lấy tham số `proof`; ngược lại giữ nguyên. */
+function extractArrivalProof(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed.includes("proof=")) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.searchParams.get("proof") || trimmed;
+  } catch {
+    return trimmed;
+  }
+}
+
 /** POST /api/v1/appointments/{id}/arrivals. Lỗi ném ApiError, mã nghiệp vụ nằm ở `errorCode`. */
 export function recordPatientArrivalCheckIn(
   appointmentId: string,
   proof: string,
 ): Promise<PatientArrivalCheckInResult> {
+  const normalizedProof = extractArrivalProof(proof);
   return apiRequest<PatientArrivalCheckInResult>(
     `/api/v1/appointments/${encodeURIComponent(appointmentId)}/arrivals`,
-    { method: "POST", body: JSON.stringify({ proof }) },
+    { method: "POST", body: JSON.stringify({ proof: normalizedProof }) },
   );
 }

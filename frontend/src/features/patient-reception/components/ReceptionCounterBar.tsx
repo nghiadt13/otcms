@@ -5,19 +5,19 @@ import { ArrowRight, Headphones, Layers } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-export type IntakeLaneFilter = "QUEUE" | "CHECKED_IN" | "PAID_QR";
+export type IntakeLaneFilter = "QUEUE" | "CHECKED_IN";
 
 /**
  * Thanh điều phối quầy lễ tân theo mô hình 1 luồng gộp FIFO duy nhất:
- * - Luồng chờ quầy: xếp xen kẽ FIFO giữa Đặt lịch chưa thanh toán phí khám + Thu phí chỉ định tiền mặt.
- * - Bệnh nhân đã thanh toán phí khám đi thẳng quét QR; chỉ giữ tab phụ "Chờ quét QR · Đã TT" cho ca ngoại lệ.
+ * - Luồng chờ quầy: Walk-in + Đặt lịch chưa thanh toán đã quét QR + Thu phí chỉ định tiền mặt.
+ * - Đã tiếp nhận: các lượt đã check-in vào phòng khám trong ngày.
  */
 export function ReceptionCounterBar({
   assignedCounterLabel,
   unpaidCount,
   cashClinicalCount,
+  walkInCount = 0,
   checkedInCount = 0,
-  paidQrCount = 0,
   laneFilter,
   onLaneFilterChange,
   onCallNext,
@@ -26,14 +26,14 @@ export function ReceptionCounterBar({
   assignedCounterLabel: string | null;
   unpaidCount: number;
   cashClinicalCount: number;
+  walkInCount?: number;
   checkedInCount?: number;
-  paidQrCount?: number;
   laneFilter: IntakeLaneFilter;
   onLaneFilterChange: (lane: IntakeLaneFilter) => void;
   onCallNext: () => void;
   busy?: boolean;
 }) {
-  const counterQueueCount = unpaidCount + cashClinicalCount;
+  const counterQueueCount = unpaidCount + cashClinicalCount + walkInCount;
   const canCallNext = !busy && counterQueueCount > 0;
 
   return (
@@ -89,17 +89,6 @@ export function ReceptionCounterBar({
           Đã tiếp nhận
           <Badge variant="secondary" className="ml-1.5">
             {checkedInCount}
-          </Badge>
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={laneFilter === "PAID_QR" ? "secondary" : "outline"}
-          onClick={() => onLaneFilterChange("PAID_QR")}
-        >
-          Chờ quét QR · Đã TT
-          <Badge variant="secondary" className="ml-1.5">
-            {paidQrCount}
           </Badge>
         </Button>
         <Button

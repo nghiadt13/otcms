@@ -74,9 +74,15 @@ public class DependentProfileServiceImpl implements DependentProfileService, Cou
         }
     }
 
+    private static final int MAX_DEPENDENTS_PER_ACCOUNT = 6;
+
     private PreparedLink prepareAdd(UUID actor, AddDependentRequest request) {
         requirePatient(actor);
         if (request == null || request.relationship() == null) throw invalid();
+        if (links.countByRequesterAccountIdAndStateIn(actor, List.of(State.REQUESTED, State.CONFIRMED))
+                >= MAX_DEPENDENTS_PER_ACCOUNT) {
+            throw new CareRelationshipException("DEPENDENT_LIMIT_REACHED");
+        }
         var input = AdministrativeProfileFields.record(UUID.randomUUID(), null, request.fullName(), null, null,
                 request.dateOfBirth(), request.gender(), null, request.nationalId(), request.identityDocumentType(),
                 0, false, true);
@@ -86,7 +92,7 @@ public class DependentProfileServiceImpl implements DependentProfileService, Cou
         if (candidates.size() > 1) throw unavailable();
         Instant now = clock.instant();
         if (candidates.isEmpty()) {
-            if (profiles.nationalIdTaken(input.nationalId(), null)) throw unavailable();
+            if (profiles.nationalIdTaken(input.nationalId(), null)) throw duplicateNationalId();
             var created = profiles.create(input, null);
             var link = new CareRelationship(UUID.randomUUID(), actor, created.id(), null, State.CONFIRMED,
                     now, now, null, null, request.relationship(), VerificationMethod.CREATED_WITHOUT_OTP, null, actor, now);
@@ -254,7 +260,7 @@ public class DependentProfileServiceImpl implements DependentProfileService, Cou
                 current.phoneOwnerType(), request.dateOfBirth(), request.gender(), request.address(), request.nationalId(),
                 request.identityDocumentType(), current.email(), current.emailOwnerType(), current.version(), false,
                 current.accountId() == null && current.phoneOwnerType() == null);
-        if (profiles.nationalIdTaken(input.nationalId(), profileId)) throw unavailable();
+        if (profiles.nationalIdTaken(input.nationalId(), profileId)) throw duplicateNationalId();
         return detail(profiles.update(input, current.version()));
     }
 
@@ -380,4 +386,5 @@ public class DependentProfileServiceImpl implements DependentProfileService, Cou
     private static CareRelationshipException invalid() { return new CareRelationshipException("VALIDATION_FAILED"); }
     private static CareRelationshipException missing() { return new CareRelationshipException("CARE_LINK_NOT_FOUND"); }
     private static CareRelationshipException unavailable() { return new CareRelationshipException("CARE_LINK_NOT_AVAILABLE"); }
+    private static CareRelationshipException duplicateNationalId() { return new CareRelationshipException("NATIONAL_ID_DUPLICATE"); }
 }

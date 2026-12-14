@@ -15,17 +15,19 @@ export function ReceptionPatientPicker({
   onTyping,
   selectedPatient,
   onClear,
+  initialQuery = "",
 }: {
   onPick: (patient: ReceptionPatient) => void;
   /** Gọi mỗi khi người dùng sửa ô tìm: hồ sơ đã chọn trước đó không còn hiệu lực. */
   onTyping: () => void;
   selectedPatient?: ReceptionPatient | null;
   onClear?: () => void;
+  initialQuery?: string;
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [patients, setPatients] = useState<ReceptionPatient[]>([]);
   const [patientsQuery, setPatientsQuery] = useState("");
-  const [searching, setSearching] = useState(false);
+  const [searching, setSearching] = useState(initialQuery.trim().length >= 2);
   const [pickedLocally, setPickedLocally] = useState(false);
   const [error, setError] = useState("");
 

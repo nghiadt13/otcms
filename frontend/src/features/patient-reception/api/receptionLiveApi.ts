@@ -661,3 +661,130 @@ export function releaseReceptionAppointmentClaim(appointmentId: string) {
     { method: "DELETE" },
   );
 }
+
+export type CounterTicketKind =
+  "WALK_IN" | "UNPAID_APPOINTMENT" | "CASH_CLINICAL_ORDER";
+
+export type CounterTicketItem = {
+  entryId: string;
+  clinicDate: string;
+  queueNumber: number;
+  kind: CounterTicketKind;
+  status: "WAITING" | "CALLED" | "ABSENT" | "LEFT_RECEPTION";
+  displayName: string | null;
+  phone: string | null;
+  serviceType:
+    "BOOKING" | "APPOINTMENT_PAYMENT" | "CLINICAL_ORDER_PAYMENT" | null;
+  visitId: string | null;
+  appointmentId: string | null;
+  serviceOrderRoundId: string | null;
+  arrivedAt: string;
+  calledAt: string | null;
+  absentAt: string | null;
+  leftAt: string | null;
+  exitReason: string | null;
+};
+
+export type CounterQueueListResponse = {
+  clinicDate: string;
+  items: CounterTicketItem[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+};
+
+export function listReceptionCounterQueue(
+  query: { page?: number; size?: number; search?: string } = {},
+  signal?: AbortSignal,
+) {
+  const params = toQueryString({
+    page: query.page ?? 0,
+    size: query.size ?? 5,
+    search: query.search?.trim() || undefined,
+  });
+  return apiRequest<CounterQueueListResponse>(
+    `/api/v1/reception/counter-queue${params}`,
+    { signal },
+  );
+}
+
+export function issueWalkInCounterTicketManual(input?: {
+  displayName?: string;
+  phone?: string;
+  serviceType?: "BOOKING" | "APPOINTMENT_PAYMENT" | "CLINICAL_ORDER_PAYMENT";
+}) {
+  return apiRequest<CounterTicketItem>(
+    "/api/v1/reception/counter-queue/walk-in",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        displayName: input?.displayName?.trim() || null,
+        phone: input?.phone?.trim() || null,
+        serviceType: input?.serviceType ?? null,
+      }),
+    },
+  );
+}
+
+export function callNextCounterTicket() {
+  return apiRequest<CounterTicketItem | undefined>(
+    "/api/v1/reception/counter-queue/call-next",
+    { method: "POST" },
+  );
+}
+
+export function callCounterTicket(entryId: string) {
+  return apiRequest<CounterTicketItem>(
+    `/api/v1/reception/counter-queue/${encodeURIComponent(entryId)}/call`,
+    { method: "POST" },
+  );
+}
+
+export function markCounterTicketAbsent(entryId: string) {
+  return apiRequest<CounterTicketItem>(
+    `/api/v1/reception/counter-queue/${encodeURIComponent(entryId)}/absent`,
+    { method: "POST" },
+  );
+}
+
+export function recallCounterTicket(entryId: string) {
+  return apiRequest<CounterTicketItem>(
+    `/api/v1/reception/counter-queue/${encodeURIComponent(entryId)}/recall`,
+    { method: "POST" },
+  );
+}
+
+export type CounterDispatchTarget = {
+  entryId: string;
+  action: "OPEN_APPOINTMENT" | "OPEN_CASH_PAYMENT" | "OPEN_PATIENT_SEARCH";
+  patientProfileId: string | null;
+  patientCode: string | null;
+  patientName: string | null;
+  appointmentId: string | null;
+  visitId: string | null;
+  searchHint: string;
+  notice: string | null;
+};
+
+export function getCounterTicketDispatchTarget(entryId: string) {
+  return apiRequest<CounterDispatchTarget>(
+    `/api/v1/reception/counter-queue/${encodeURIComponent(entryId)}/dispatch-target`,
+  );
+}
+
+export function completeCounterTicket(
+  entryId: string,
+  input?: { visitId?: string; reason?: string },
+) {
+  return apiRequest<CounterTicketItem>(
+    `/api/v1/reception/counter-queue/${encodeURIComponent(entryId)}/complete`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        visitId: input?.visitId ?? null,
+        reason: input?.reason ?? "CARE_STARTED",
+      }),
+    },
+  );
+}
