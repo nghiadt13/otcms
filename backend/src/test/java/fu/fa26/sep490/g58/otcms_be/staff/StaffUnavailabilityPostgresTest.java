@@ -209,16 +209,216 @@ class StaffUnavailabilityPostgresTest {
         mvc.perform(get("/api/v1/admin/shift-unavailability-requests/{id}/impact", requestId)
                         .with(admin(adminId)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.canApprove").value(false))
+                .andExpect(jsonPath("$.canApprove").value(true))
                 .andExpect(jsonPath("$.appointments[0].appointmentId").value(appointmentId.toString()))
                 .andExpect(jsonPath("$.appointments[0].status").value("CONFIRMED"));
 
         mvc.perform(post("/api/v1/admin/shift-unavailability-requests/{id}/decision", requestId)
                         .param("decision", "APPROVE").with(admin(adminId)).with(csrf())
                         .contentType("application/json").content("{\"version\":0,\"note\":null}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPROVED"));
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from appointments where id=? and status='CONFIRMED' and unavailability_request_id=?",
+                Integer.class, appointmentId, requestId));
+    }
+
+    @Test
+    void adminRejectRestoresDoctorSlotAvailabilityPersistsNoteAndNotifiesStaff() throws Exception {
+        UUID adminId = createAccount("ADMIN", "phase7-reject-admin");
+        DoctorFixture doctor = createPublishedDoctor(adminId, "phase7-reject");
+        int originalSlots = availableSlots(doctor).size();
+        assertTrue(originalSlots > 0);
+
+        Instant unavailableStart = doctor.startsAt().plus(Duration.ofHours(1));
+        Instant unavailableEnd = unavailableStart.plus(Duration.ofMinutes(30));
+        mvc.perform(post("/api/v1/me/shift-unavailability-requests")
+                        .with(doctor(doctor.accountId())).with(csrf()).contentType("application/json")
+                        .content(requestBody(unavailableStart, unavailableEnd)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING"));
+        UUID requestId = findRequestId(doctor.profileId());
+        assertTrue(availableSlots(doctor).size() < originalSlots);
+
+        mvc.perform(post("/api/v1/admin/shift-unavailability-requests/{id}/decision", requestId)
+                        .param("decision", "REJECT").with(admin(adminId)).with(csrf())
+                        .contentType("application/json")
+                        .content("{\"version\":0,\"note\":\"Không đủ bác sĩ trực thay\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REJECTED"))
+                .andExpect(jsonPath("$.resolutionNote").value("Không đủ bác sĩ trực thay"));
+
+        assertEquals(1, jdbc.queryForObject("select count(*) from admin_requests where id=? "
+                        + "and status='REJECTED' and resolved_by_account_id=? "
+                        + "and resolution_note='Không đủ bác sĩ trực thay' and resolved_at is not null",
+                Integer.class, requestId, adminId));
+        assertEquals(1, jdbc.queryForObject("select count(*) from audit_logs where dedup_key=?", Integer.class,
+                "shift-request:" + requestId + ":SHIFT_UNAVAILABILITY_REJECTED"));
+        assertEquals(1, notificationCount(NotificationMessages.SHIFT_UNAVAILABILITY_REJECTED,
+                doctor.accountId(), requestId));
+        var notice = notifications.list(
+                        new AuthenticatedAccount(doctor.accountId(), AccountRole.DOCTOR, UUID.randomUUID()), false, 0, 100)
+                .items().stream().filter(item -> item.relatedRecord() != null
+                        && requestId.equals(item.relatedRecord().id())).findFirst().orElseThrow();
+        assertFalse(notice.content().contains("Không đủ bác sĩ trực thay"));
+        assertEquals(originalSlots, availableSlots(doctor).size(),
+                "Rejecting a shift unavailability request must restore doctor slot availability");
+    }
+
+    @Test
+    void adminListAndFilterOrdersPendingFirstAndCheckedInOverlapBlocksApproval() throws Exception {
+        UUID adminId = createAccount("ADMIN", "phase7-filter-admin");
+        DoctorFixture doctor = createPublishedDoctor(adminId, "phase7-filter");
+
+        // Create and approve an older request for the doctor
+        Instant firstStart = doctor.startsAt();
+        Instant firstEnd = firstStart.plus(Duration.ofMinutes(30));
+        mvc.perform(post("/api/v1/me/shift-unavailability-requests")
+                        .with(doctor(doctor.accountId())).with(csrf()).contentType("application/json")
+                        .content(requestBody(firstStart, firstEnd)))
+                .andExpect(status().isCreated());
+        UUID approvedRequestId = findRequestId(doctor.profileId());
+        mvc.perform(post("/api/v1/admin/shift-unavailability-requests/{id}/decision", approvedRequestId)
+                        .param("decision", "APPROVE").with(admin(adminId)).with(csrf())
+                        .contentType("application/json").content("{\"version\":0,\"note\":\"Đã sắp xếp\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPROVED"));
+
+        // Create a newer PENDING request for the doctor
+        Instant secondStart = doctor.startsAt().plus(Duration.ofHours(1));
+        Instant secondEnd = secondStart.plus(Duration.ofMinutes(30));
+        mvc.perform(post("/api/v1/me/shift-unavailability-requests")
+                        .with(doctor(doctor.accountId())).with(csrf()).contentType("application/json")
+                        .content(requestBody(secondStart, secondEnd)))
+                .andExpect(status().isCreated());
+        UUID pendingDoctorRequestId = findRequestId(doctor.profileId());
+
+        // Create a PENDING request for a lab technician
+        UUID techAccountId = createAccount("LAB_TECHNICIAN", "phase7-filter-tech");
+        UUID techProfileId = UUID.randomUUID();
+        jdbc.update("insert into staff_profiles (id,account_id,display_name,work_contact) values (?,?,'Phase 7 Tech','')",
+                techProfileId, techAccountId);
+        mvc.perform(post("/api/v1/me/shift-unavailability-requests")
+                        .with(staff(techAccountId, AccountRole.LAB_TECHNICIAN)).with(csrf())
+                        .contentType("application/json").content(requestBody(secondStart, secondEnd)))
+                .andExpect(status().isCreated());
+        UUID pendingTechRequestId = findRequestId(techProfileId);
+
+        // Staff self list orders PENDING first before APPROVED
+        mvc.perform(get("/api/v1/me/shift-unavailability-requests")
+                        .with(doctor(doctor.accountId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(pendingDoctorRequestId.toString()))
+                .andExpect(jsonPath("$.items[0].status").value("PENDING"))
+                .andExpect(jsonPath("$.items[1].id").value(approvedRequestId.toString()))
+                .andExpect(jsonPath("$.items[1].status").value("APPROVED"));
+
+        // Admin list/filter by status, query, and role
+        mvc.perform(get("/api/v1/admin/shift-unavailability-requests")
+                        .param("status", "PENDING").param("q", "Phase 6 doctor").param("role", "DOCTOR")
+                        .with(admin(adminId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.id=='" + pendingDoctorRequestId + "')]").isNotEmpty())
+                .andExpect(jsonPath("$.items[?(@.id=='" + pendingTechRequestId + "')]").isEmpty());
+        mvc.perform(get("/api/v1/admin/shift-unavailability-requests")
+                        .param("status", "PENDING").param("role", "LAB_TECHNICIAN")
+                        .with(admin(adminId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.id=='" + pendingTechRequestId + "')]").isNotEmpty())
+                .andExpect(jsonPath("$.items[?(@.id=='" + pendingDoctorRequestId + "')]").isEmpty());
+        mvc.perform(get("/api/v1/admin/shift-unavailability-requests")
+                        .param("status", "APPROVED").param("role", "DOCTOR")
+                        .with(admin(adminId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.id=='" + approvedRequestId + "')]").isNotEmpty());
+        mvc.perform(get("/api/v1/admin/shift-unavailability-requests/counts").with(admin(adminId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pending").isNumber())
+                .andExpect(jsonPath("$.approved").isNumber());
+
+        // CHECKED_IN appointment overlap blocks approval with 409 Conflict
+        UUID patientAccountId = createAccount("PATIENT", "phase7-checkedin-patient");
+        UUID patientProfileId = UUID.randomUUID();
+        UUID visitId = UUID.randomUUID();
+        UUID appointmentId = UUID.randomUUID();
+        jdbc.update("insert into patient_profiles (id,account_id,full_name,phone_canonical,phone_owner_type,"
+                        + "date_of_birth,gender) values (?,?,'Phase 7 patient',?,'PATIENT','1990-01-01','OTHER')",
+                patientProfileId, patientAccountId, "+849" + patientProfileId.toString().replace("-", "").substring(0, 9));
+        Instant checkedInNow = Instant.now();
+        jdbc.update("insert into visits (id,patient_profile_id,source,arrived_at,checked_in_at,created_by_account_id,status) "
+                        + "values (?,?,'WALK_IN',?,?,?,'OPEN')",
+                visitId, patientProfileId, Timestamp.from(checkedInNow), Timestamp.from(checkedInNow), adminId);
+        jdbc.update("insert into appointments (id,patient_profile_id,service_id,doctor_profile_id,visit_id,status,booking_source,"
+                        + "purpose,start_time,end_time,duration_minutes,buffer_minutes,created_by_account_id) "
+                        + "values (?,?,?,?,?,'CHECKED_IN','RECEPTIONIST_ASSISTED','Checked-in overlap',?,?,30,0,?)",
+                appointmentId, patientProfileId, doctor.serviceId(), doctor.profileId(), visitId,
+                Timestamp.from(secondStart), Timestamp.from(secondEnd), patientAccountId);
+
+        mvc.perform(get("/api/v1/admin/shift-unavailability-requests/{id}/impact", pendingDoctorRequestId)
+                        .with(admin(adminId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.canApprove").value(false))
+                .andExpect(jsonPath("$.appointments[0].appointmentId").value(appointmentId.toString()))
+                .andExpect(jsonPath("$.appointments[0].status").value("CHECKED_IN"));
+
+        mvc.perform(post("/api/v1/admin/shift-unavailability-requests/{id}/decision", pendingDoctorRequestId)
+                        .param("decision", "APPROVE").with(admin(adminId)).with(csrf())
+                        .contentType("application/json").content("{\"version\":0,\"note\":\"Try approve\"}"))
                 .andExpect(status().isConflict());
-        assertEquals(1, jdbc.queryForObject("select count(*) from appointments where id=? and status='CONFIRMED'",
-                Integer.class, appointmentId));
+        assertEquals(1, jdbc.queryForObject("select count(*) from admin_requests where id=? and status='PENDING'",
+                Integer.class, pendingDoctorRequestId));
+    }
+
+    @Test
+    void adminStaleVersionDecisionReturnsConflictAndLeavesDbUnchanged() throws Exception {
+        UUID adminId = createAccount("ADMIN", "phase7-stale-admin");
+        DoctorFixture doctor = createPublishedDoctor(adminId, "phase7-stale");
+        Instant unavailableStart = doctor.startsAt().plus(Duration.ofHours(1));
+        Instant unavailableEnd = unavailableStart.plus(Duration.ofMinutes(30));
+
+        mvc.perform(post("/api/v1/me/shift-unavailability-requests")
+                        .with(doctor(doctor.accountId())).with(csrf()).contentType("application/json")
+                        .content(requestBody(unavailableStart, unavailableEnd)))
+                .andExpect(status().isCreated());
+        UUID requestId = findRequestId(doctor.profileId());
+
+        mvc.perform(post("/api/v1/admin/shift-unavailability-requests/{id}/decision", requestId)
+                        .param("decision", "APPROVE").with(admin(adminId)).with(csrf())
+                        .contentType("application/json").content("{\"version\":99,\"note\":\"Stale version\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("MSG-16"));
+
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from admin_requests where id=? and status='PENDING' and version=0 and resolution_note is null",
+                Integer.class, requestId));
+    }
+
+    @Test
+    void nonAdminRolesAreRefusedOnAdminShiftUnavailabilityEndpoints() throws Exception {
+        UUID adminId = createAccount("ADMIN", "phase7-rbac-admin");
+        UUID receptionistId = createAccount("RECEPTIONIST", "phase7-rbac-rec");
+        DoctorFixture doctor = createPublishedDoctor(adminId, "phase7-rbac");
+        Instant unavailableStart = doctor.startsAt().plus(Duration.ofHours(1));
+        Instant unavailableEnd = unavailableStart.plus(Duration.ofMinutes(30));
+
+        mvc.perform(post("/api/v1/me/shift-unavailability-requests")
+                        .with(doctor(doctor.accountId())).with(csrf()).contentType("application/json")
+                        .content(requestBody(unavailableStart, unavailableEnd)))
+                .andExpect(status().isCreated());
+        UUID requestId = findRequestId(doctor.profileId());
+
+        for (RequestPostProcessor nonAdmin : List.of(doctor(doctor.accountId()), staff(receptionistId, AccountRole.RECEPTIONIST))) {
+            mvc.perform(get("/api/v1/admin/shift-unavailability-requests").with(nonAdmin))
+                    .andExpect(status().isForbidden());
+            mvc.perform(get("/api/v1/admin/shift-unavailability-requests/counts").with(nonAdmin))
+                    .andExpect(status().isForbidden());
+            mvc.perform(get("/api/v1/admin/shift-unavailability-requests/{id}/impact", requestId).with(nonAdmin))
+                    .andExpect(status().isForbidden());
+            mvc.perform(post("/api/v1/admin/shift-unavailability-requests/{id}/decision", requestId)
+                            .param("decision", "APPROVE").with(nonAdmin).with(csrf())
+                            .contentType("application/json").content("{\"version\":0,\"note\":\"Forbidden\"}"))
+                    .andExpect(status().isForbidden());
+        }
     }
 
     private DoctorFixture createPublishedDoctor(UUID adminId, String label) throws Exception {

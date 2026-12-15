@@ -180,4 +180,117 @@ class RescheduleAppointmentServiceImplT024Test {
         verify(appointments).reschedule(current, doctorId, target, target.plusSeconds(1800), accountId, "RECEPTIONIST",
                 "clinic request", now, command.correlationId());
     }
+
+    @Test
+    void patientCanSelfRescheduleWhenAppointmentIsImpactedByDoctorUnavailability() {
+        current = new ReschedulableAppointment(appointmentId, patientId, serviceId, doctorId, "CONFIRMED",
+                "knee pain", now.plusSeconds(30 * 60L), now.plusSeconds(30 * 60L + 1800), 30, 5,
+                "PATIENT_ONLINE", null, null, now.minusSeconds(86400));
+        when(appointments.findForUpdate(appointmentId)).thenReturn(Optional.of(current));
+        when(appointments.hasUnavailabilityImpact(appointmentId)).thenReturn(true);
+
+        Instant target = now.plusSeconds(2 * 86400L);
+        var expected = new CreatedAppointment(appointmentId, patientId, serviceId, doctorId, "CONFIRMED",
+                "PATIENT_ONLINE", "knee pain", target, target.plusSeconds(1800), 30, 5,
+                target.plusSeconds(2100), null, null, current.createdAt(), now);
+        when(slots.generate(any())).thenReturn(List.of(new AvailableSlot(serviceId, doctorId, target,
+                target.plusSeconds(1800), target.plusSeconds(2100))));
+        when(appointments.reschedule(current, doctorId, target, target.plusSeconds(1800), accountId, "PATIENT",
+                null, now, "corr-unavail")).thenReturn(expected);
+
+        var result = handler.reschedule(appointmentId, new RescheduleAppointmentCommand(accountId,
+                RescheduleAppointmentCommand.Actor.PATIENT, OffsetDateTime.ofInstant(target, ZoneId.of("UTC")),
+                null, "corr-unavail"));
+
+        assertEquals(expected, result);
+        verify(appointments).hasUnavailabilityImpact(appointmentId);
+        verifyNoInteractions(auth, invoicePaidStatus, rescheduleCounts);
+        verify(appointments).reschedule(current, doctorId, target, target.plusSeconds(1800), accountId, "PATIENT",
+                null, now, "corr-unavail");
+    }
+
+    @Test
+    void receptionistCanReschedulePaidNoShowWithinSevenDaysAndRejectsBeyondSevenDays() {
+        current = new ReschedulableAppointment(appointmentId, patientId, serviceId, doctorId, "NO_SHOW",
+                "knee pain", now.minusSeconds(3600), now.minusSeconds(1800), 30, 5,
+                "PATIENT_ONLINE", null, null, now.minusSeconds(86400));
+        when(appointments.findForUpdate(appointmentId)).thenReturn(Optional.of(current));
+        when(invoicePaidStatus.paidStatus(List.of(appointmentId))).thenReturn(Map.of(appointmentId, true));
+
+        Instant daySevenTarget = now.plusSeconds(7 * 86400L + 4 * 3600L);
+        var expected = new CreatedAppointment(appointmentId, patientId, serviceId, doctorId, "CONFIRMED",
+                "PATIENT_ONLINE", "knee pain", daySevenTarget, daySevenTarget.plusSeconds(1800), 30, 5,
+                daySevenTarget.plusSeconds(2100), null, null, current.createdAt(), now);
+        when(slots.generate(any())).thenReturn(List.of(new AvailableSlot(serviceId, doctorId, daySevenTarget,
+                daySevenTarget.plusSeconds(1800), daySevenTarget.plusSeconds(2100))));
+        when(appointments.reschedule(current, doctorId, daySevenTarget, daySevenTarget.plusSeconds(1800),
+                accountId, "RECEPTIONIST", "no-show recovery", now, "corr-7d")).thenReturn(expected);
+
+        var ok = handler.reschedule(appointmentId, new RescheduleAppointmentCommand(accountId,
+                RescheduleAppointmentCommand.Actor.RECEPTIONIST,
+                OffsetDateTime.ofInstant(daySevenTarget, ZoneId.of("UTC")), "no-show recovery", "corr-7d"));
+        assertEquals(expected, ok);
+
+        Instant dayEightTarget = now.plusSeconds(8 * 86400L + 4 * 3600L);
+        var beyondWindow = new RescheduleAppointmentCommand(accountId,
+                RescheduleAppointmentCommand.Actor.RECEPTIONIST,
+                OffsetDateTime.ofInstant(dayEightTarget, ZoneId.of("UTC")), "no-show recovery", "corr-8d");
+        var failure = assertThrows(AppointmentBookingException.class,
+                () -> handler.reschedule(appointmentId, beyondWindow));
+        assertEquals("BOOKING_WINDOW_VIOLATION", failure.code());
+    }
+
+    @Test
+    void receptionistCannotRescheduleUnpaidNoShowAppointment() {
+        current = new ReschedulableAppointment(appointmentId, patientId, serviceId, doctorId, "NO_SHOW",
+                "knee pain", now.minusSeconds(3600), now.minusSeconds(1800), 30, 5,
+                "PATIENT_ONLINE", null, null, now.minusSeconds(86400));
+        when(appointments.findForUpdate(appointmentId)).thenReturn(Optional.of(current));
+        when(invoicePaidStatus.paidStatus(List.of(appointmentId))).thenReturn(Map.of(appointmentId, false));
+
+        Instant target = now.plusSeconds(2 * 86400L);
+        var command = new RescheduleAppointmentCommand(accountId, RescheduleAppointmentCommand.Actor.RECEPTIONIST,
+                OffsetDateTime.ofInstant(target, ZoneId.of("UTC")), "no-show recovery", "corr-unpaid");
+
+        var failure = assertThrows(AppointmentBookingException.class,
+                () -> handler.reschedule(appointmentId, command));
+        assertEquals("APPOINTMENT_NOT_CHANGEABLE", failure.code());
+        verifyNoInteractions(slots);
+        verify(appointments, never()).reschedule(any(), any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void rejectsReschedulingToAPastTime() {
+        Instant pastTarget = now.minusSeconds(60);
+        var command = new RescheduleAppointmentCommand(accountId, RescheduleAppointmentCommand.Actor.RECEPTIONIST,
+                OffsetDateTime.ofInstant(pastTarget, ZoneId.of("UTC")), "clinic request", "corr-past");
+
+        var failure = assertThrows(AppointmentBookingException.class,
+                () -> handler.reschedule(appointmentId, command));
+
+        assertEquals("BOOKING_TIME_IN_PAST", failure.code());
+        verifyNoInteractions(slots);
+        verify(appointments, never()).reschedule(any(), any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void rejectsReschedulingClosedAppointmentStatuses() {
+        Instant target = now.plusSeconds(2 * 86400L);
+        var command = new RescheduleAppointmentCommand(accountId, RescheduleAppointmentCommand.Actor.RECEPTIONIST,
+                OffsetDateTime.ofInstant(target, ZoneId.of("UTC")), "clinic request", "corr-closed");
+
+        for (String closedStatus : List.of("COMPLETED", "CANCELLED")) {
+            current = new ReschedulableAppointment(appointmentId, patientId, serviceId, doctorId, closedStatus,
+                    "knee pain", now.plusSeconds(4 * 86400L), now.plusSeconds(4 * 86400L + 1800), 30, 5,
+                    "PATIENT_ONLINE", null, null, now.minusSeconds(86400));
+            when(appointments.findForUpdate(appointmentId)).thenReturn(Optional.of(current));
+
+            var failure = assertThrows(AppointmentBookingException.class,
+                    () -> handler.reschedule(appointmentId, command));
+            assertEquals("APPOINTMENT_NOT_CHANGEABLE", failure.code());
+        }
+
+        verifyNoInteractions(slots);
+        verify(appointments, never()).reschedule(any(), any(), any(), any(), any(), any(), any(), any(), any());
+    }
 }
