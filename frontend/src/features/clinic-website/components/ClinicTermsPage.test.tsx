@@ -36,7 +36,9 @@ describe("ClinicTermsPage", () => {
       screen.getByRole("heading", { name: "Chính sách hủy lịch & hoàn tiền" }),
     ).toBeInTheDocument();
 
-    const hotlineLink = screen.getByRole("link", { name: /Gọi 028 3822 1234/i });
+    const hotlineLink = screen.getByRole("link", {
+      name: /Gọi 028 3822 1234/i,
+    });
     expect(hotlineLink).toHaveAttribute("href", "tel:02838221234");
     expect(
       screen.getByRole("link", { name: "Hỏi đáp & Hướng dẫn" }),

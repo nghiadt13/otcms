@@ -167,7 +167,10 @@ async function setupPatientPortalApi(
     if (url.pathname === "/api/v1/appointments/availability")
       return ok({ slots: [slot] });
 
-    if (url.pathname === "/api/v1/appointments" && request.method() === "POST") {
+    if (
+      url.pathname === "/api/v1/appointments" &&
+      request.method() === "POST"
+    ) {
       if (options.sessionLimitError) {
         return ok(
           {
@@ -231,7 +234,10 @@ async function setupPatientPortalApi(
       url.pathname === `/api/v1/appointments/${appointment.id}/reschedule` &&
       request.method() === "PATCH"
     ) {
-      const body = request.postDataJSON() as { startTime: string; doctorId?: string };
+      const body = request.postDataJSON() as {
+        startTime: string;
+        doctorId?: string;
+      };
       appointment = {
         ...appointment,
         startTime: body.startTime,
@@ -286,10 +292,14 @@ test.describe("Đặt lịch, Điều khoản bước 5, Đổi lịch trong tu�
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText("Điều khoản thanh toán");
-    await expect(dialog).toContainText("1 ca sáng trước 12:00 và 1 ca chiều từ 12:00");
+    await expect(dialog).toContainText(
+      "1 ca sáng trước 12:00 và 1 ca chiều từ 12:00",
+    );
     await expect(dialog).toContainText("cùng tuần lịch (Thứ 2–Chủ nhật)");
 
-    const agreeBtn = dialog.getByRole("button", { name: "Đồng ý và thanh toán" });
+    const agreeBtn = dialog.getByRole("button", {
+      name: "Đồng ý và thanh toán",
+    });
     await expect(agreeBtn).toBeDisabled();
     await dialog.getByRole("checkbox").click();
     await expect(agreeBtn).toBeEnabled();
@@ -356,7 +366,9 @@ test.describe("Đặt lịch, Điều khoản bước 5, Đổi lịch trong tu�
     // Chọn Thứ 2 tuần sau -> báo lỗi khóa cứng trong tuần
     await dialog.locator('input[type="date"]').fill(nextMondayDate);
     await expect(
-      dialog.getByText(/Chỉ hỗ trợ đổi lịch trong cùng tuần lịch \(Thứ 2–Chủ nhật\)/),
+      dialog.getByText(
+        /Chỉ hỗ trợ đổi lịch trong cùng tuần lịch \(Thứ 2–Chủ nhật\)/,
+      ),
     ).toBeVisible();
   });
 
@@ -379,7 +391,12 @@ test.describe("Đặt lịch, Điều khoản bước 5, Đổi lịch trong tu�
 
     await dialog.getByRole("button", { name: /Nhận tại phòng khám/i }).click();
     await dialog.locator('input[type="date"]').fill(nextWeekday);
-    await dialog.locator('button[type="submit"], button:has-text("Xác nhận"), button:has-text("Gửi")').first().click();
+    await dialog
+      .locator(
+        'button[type="submit"], button:has-text("Xác nhận"), button:has-text("Gửi")',
+      )
+      .first()
+      .click();
 
     await expect(page.getByText("Đã hủy")).toBeVisible();
   });

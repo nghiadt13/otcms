@@ -1,9 +1,5 @@
 export type TermsSectionId =
-  | "dat-lich"
-  | "doi-lich"
-  | "huy-hoan-tien"
-  | "thanh-toan"
-  | "bao-mat";
+  "dat-lich" | "doi-lich" | "huy-hoan-tien" | "thanh-toan" | "bao-mat";
 
 export interface TermsHighlight {
   value: string;

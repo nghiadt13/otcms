@@ -127,7 +127,11 @@ describe("listMyAppointments", () => {
     const page = await listMyAppointments({ when: "upcoming", patientId: an });
     expect(page.items.map((item) => item.id)).toContain(booked.id);
     const created = page.items.find((item) => item.id === booked.id);
-    expect(created?.allowedActions).toEqual(["cancel", "reschedule", "payExamFee"]);
+    expect(created?.allowedActions).toEqual([
+      "cancel",
+      "reschedule",
+      "payExamFee",
+    ]);
   });
 
   it("hồ sơ bị bỏ gắn: lịch của hồ sơ đó không còn hiện", async () => {

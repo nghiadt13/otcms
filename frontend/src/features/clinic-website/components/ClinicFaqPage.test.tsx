@@ -83,14 +83,14 @@ describe("ClinicFaqPage", () => {
       }),
     ).toHaveAttribute("aria-expanded", "true");
 
-    fireEvent.change(searchInput, { target: { value: "tu khoa khong ton tai xyz" } });
+    fireEvent.change(searchInput, {
+      target: { value: "tu khoa khong ton tai xyz" },
+    });
     expect(
       screen.getByText("Không tìm thấy câu hỏi phù hợp"),
     ).toBeInTheDocument();
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Xem tất cả câu hỏi" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Xem tất cả câu hỏi" }));
     expect(
       screen.getByRole("heading", { name: "Đặt lịch & đặt hộ" }),
     ).toBeInTheDocument();

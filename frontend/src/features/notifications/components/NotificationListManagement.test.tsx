@@ -39,7 +39,9 @@ describe("NotificationListManagement", () => {
     await userEvent.click(screen.getByRole("button", { name: "Chưa đọc" }));
     const unread = MOCK_NOTIFICATIONS.filter((item) => !item.read).length;
     await waitFor(() => expect(dataRows()).toHaveLength(unread));
-    expect(screen.queryByRole("navigation", { name: "Phân trang" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("navigation", { name: "Phân trang" }),
+    ).not.toBeInTheDocument();
   });
 
   it("danh sách rỗng: hướng dẫn rõ ràng và không có nút đánh dấu tất cả", async () => {

@@ -1,4 +1,8 @@
-import { DEFAULT_PAGE_SIZE, type CursorPageQuery, type CursorPageResponse } from "@/lib/api/pagination";
+import {
+  DEFAULT_PAGE_SIZE,
+  type CursorPageQuery,
+  type CursorPageResponse,
+} from "@/lib/api/pagination";
 import { mockDelay, mockFail } from "@/lib/api/mockServer";
 import type {
   NotificationItem,
@@ -45,7 +49,8 @@ export async function listMyNotifications(
   const safeStart = Math.max(0, startIndex);
   const items = rows.slice(safeStart, safeStart + size);
   const hasMore = safeStart + size < rows.length;
-  const nextCursor = hasMore && items.length > 0 ? items[items.length - 1].id : null;
+  const nextCursor =
+    hasMore && items.length > 0 ? items[items.length - 1].id : null;
   return structuredClone({ items, size, nextCursor, hasMore });
 }
 

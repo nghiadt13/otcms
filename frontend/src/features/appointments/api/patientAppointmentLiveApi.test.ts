@@ -215,7 +215,11 @@ describe("patientAppointmentLiveApi hạn tự hủy 120 phút", () => {
       startTime: "2026-10-31T12:00:00+07:00",
     });
     const appointment = await getMyAppointment("apt-past");
-    expect(appointment.allowedActions).toEqual(["cancel", "reschedule", "payExamFee"]);
+    expect(appointment.allowedActions).toEqual([
+      "cancel",
+      "reschedule",
+      "payExamFee",
+    ]);
   });
 
   it("chưa thanh toán còn dưới hạn: không hủy được nhưng vẫn trả online", async () => {

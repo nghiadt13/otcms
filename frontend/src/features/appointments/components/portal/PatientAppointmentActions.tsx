@@ -46,12 +46,7 @@ export function PatientAppointmentActions({
     (canRefundForUnavailability ? 1 : 0) +
     (canCancel ? 1 : 0);
 
-  if (
-    !canPay &&
-    secondaryCount === 0 &&
-    !visitHref
-  )
-    return null;
+  if (!canPay && secondaryCount === 0 && !visitHref) return null;
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center">
