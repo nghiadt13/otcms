@@ -158,16 +158,16 @@ export type ReceptionArrival = {
 
 export type ReceptionArrivalWorklist = {
   date: string;
-  page: number;
   size: number;
+  nextCursor: string | null;
   hasMore: boolean;
   items: ReceptionArrival[];
 };
 
 export type ReceptionQueue = {
   date: string;
-  page: number;
   size: number;
+  nextCursor: string | null;
   hasMore: boolean;
   items: {
     queueEntryId: string;
@@ -351,10 +351,10 @@ export function cancelReceptionAppointment(input: {
 }
 
 export function listReceptionArrivals(
-  query: { date: string; state?: string },
+  query: { date: string; state?: string; cursor?: string | null },
   signal?: AbortSignal,
 ) {
-  const params = toQueryString({ ...query, page: 0, size: 100 });
+  const params = toQueryString({ ...query, size: 100 });
   return apiRequest<ReceptionArrivalWorklist>(
     `/api/v1/appointment-arrivals${params}`,
     { signal },
@@ -374,8 +374,12 @@ export function recordManualReceptionArrival(input: {
   );
 }
 
-export function listWalkInReceptionQueue(date: string, signal?: AbortSignal) {
-  const params = toQueryString({ date, page: 0, size: 100 });
+export function listWalkInReceptionQueue(
+  date: string,
+  signal?: AbortSignal,
+  cursor?: string | null,
+) {
+  const params = toQueryString({ date, cursor, size: 100 });
   return apiRequest<ReceptionQueue>(`/api/v1/reception-queue${params}`, {
     signal,
   });

@@ -79,14 +79,14 @@ class NotificationPostgresIntegrationTest {
         UUID latest = notification(a, null, null, NOW.minusSeconds(10));
         UUID read = notification(a, null, null, NOW.minusSeconds(30)); inbox.markRead(patient, read);
         notification(b, null, null, NOW);
-        var page = inbox.list(patient, false, 0, 20);
+        var page = inbox.list(patient, false, null, 20);
         assertEquals(List.of(latest, read, old), page.items().stream().map(i -> i.id()).toList());
-        assertEquals(3, page.totalItems()); assertEquals(2, inbox.unreadCount(patient).unreadCount());
-        var unread = inbox.list(patient, true, 0, 20);
+        assertEquals(3, page.items().size()); assertEquals(2, inbox.unreadCount(patient).unreadCount());
+        var unread = inbox.list(patient, true, null, 20);
         assertEquals(List.of(latest, old), unread.items().stream().map(i -> i.id()).toList());
         assertTrue(unread.items().stream().allMatch(i -> i.allowedActions().equals(List.of("markRead"))));
-        assertEquals(1, inbox.list(other, false, 0, 20).totalItems());
-        assertEquals(2, inbox.list(patient, false, 0, 2).items().size());
+        assertEquals(1, inbox.list(other, false, null, 20).items().size());
+        assertEquals(2, inbox.list(patient, false, null, 2).items().size());
     }
     @Test void twoHttpPagesAreScopedCompleteAndUseDeterministicNewestOrder() throws Exception {
         UUID oldest = notification(a, null, null, NOW.minusSeconds(20));
@@ -96,20 +96,20 @@ class NotificationPostgresIntegrationTest {
         UUID foreign = notification(b, null, null, NOW.plusSeconds(10));
         var tied = new ArrayList<>(List.of(tiedOne, tiedTwo));
         tied.sort(Comparator.comparing(UUID::toString).reversed());
-        var first = httpPage(patient, 0, 2, null);
-        var second = httpPage(patient, 1, 2, null);
+        var first = httpPage(patient, null, 2, null);
+        var second = httpPage(patient, first.get("nextCursor").asText(), 2, null);
         assertEquals(List.of(newest, tied.get(0)), ids(first));
         assertEquals(List.of(tied.get(1), oldest), ids(second));
+        assertTrue(first.get("hasMore").asBoolean());
+        assertFalse(second.get("hasMore").asBoolean());
         for (var page : List.of(first, second)) {
-            assertEquals(2, page.get("size").asInt()); assertEquals(4, page.get("totalItems").asInt());
-            assertEquals(2, page.get("totalPages").asInt()); assertEquals(2, page.get("items").size());
+            assertEquals(2, page.get("size").asInt()); assertEquals(2, page.get("items").size());
             assertFalse(ids(page).contains(foreign));
         }
-        assertEquals(0, first.get("page").asInt()); assertEquals(1, second.get("page").asInt());
         assertTrue(Collections.disjoint(ids(first), ids(second)));
         var combined = new HashSet<>(ids(first)); combined.addAll(ids(second));
         assertEquals(Set.of(oldest, tiedOne, tiedTwo, newest), combined);
-        assertEquals(ids(first), ids(httpPage(patient, 0, 2, null)));
+        assertEquals(ids(first), ids(httpPage(patient, null, 2, null)));
     }
     @Test void readAllMixedDatasetPreservesPreReadRowsAndOtherRecipient() throws Exception {
         var unread = List.of(notification(a, null, null, NOW), notification(a, null, null, NOW), notification(a, null, null, NOW));
@@ -138,14 +138,14 @@ class NotificationPostgresIntegrationTest {
         UUID unreadTwo = notification(a, null, null, NOW.minusSeconds(10));
         UUID read = notification(a, null, null, NOW.minusSeconds(20)); inbox.markRead(patient, read);
         notification(b, null, null, NOW);
-        var omitted = httpPage(patient, 0, 20, null);
-        assertEquals(omitted, httpPage(patient, 0, 20, false));
+        var omitted = httpPage(patient, null, 20, null);
+        assertEquals(omitted, httpPage(patient, null, 20, false));
         assertEquals(List.of(unreadOne, unreadTwo, read), ids(omitted));
-        assertEquals(3, omitted.get("totalItems").asInt());
+        assertEquals(3, omitted.get("items").size());
         assertTrue(omitted.get("items").get(2).get("read").asBoolean());
-        var unread = httpPage(patient, 0, 20, true);
+        var unread = httpPage(patient, null, 20, true);
         assertEquals(List.of(unreadOne, unreadTwo), ids(unread));
-        assertEquals(2, unread.get("totalItems").asInt());
+        assertEquals(2, unread.get("items").size());
         for (var item : unread.get("items")) assertFalse(item.get("read").asBoolean());
         mvc.perform(get(base() + "/unread-count").with(actor(patient)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.unreadCount").value(2));
@@ -158,7 +158,7 @@ class NotificationPostgresIntegrationTest {
         UUID reviewRecord = UUID.randomUUID();
         UUID review = notification(a, NotificationRelatedKind.REVIEW, reviewRecord, NOW.minusSeconds(3));
         UUID plainRead = notification(a, null, null, NOW.minusSeconds(4)); inbox.markRead(patient, plainRead);
-        var page = httpPage(patient, 0, 20, null);
+        var page = httpPage(patient, null, 20, null);
         assertEquals(Set.of(own, unauthorized, missing, review, plainRead), new HashSet<>(ids(page)));
         var mapper = tools.jackson.databind.json.JsonMapper.builder().build();
         for (var item : page.get("items")) {
@@ -176,8 +176,9 @@ class NotificationPostgresIntegrationTest {
             assertEquals(expectedRecord.toString(), related.get("id").asText());
         }
     }
-    private tools.jackson.databind.JsonNode httpPage(AuthenticatedAccount current, int page, int size, Boolean unread) throws Exception {
-        var request = get(base()).with(actor(current)).param("page", Integer.toString(page)).param("size", Integer.toString(size));
+    private tools.jackson.databind.JsonNode httpPage(AuthenticatedAccount current, String cursor, int size, Boolean unread) throws Exception {
+        var request = get(base()).with(actor(current)).param("size", Integer.toString(size));
+        if (cursor != null) request.param("cursor", cursor);
         if (unread != null) request.param("unread", unread.toString());
         var response = mvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return tools.jackson.databind.json.JsonMapper.builder().build().readTree(response);
@@ -210,33 +211,33 @@ class NotificationPostgresIntegrationTest {
         mvc.perform(post(base() + "/read-all").with(actor(patient)).with(csrf())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.updatedCount").value(2));
         assertEquals(0, inbox.readAll(patient).updatedCount()); assertEquals(1, inbox.unreadCount(other).unreadCount());
-        assertTrue(inbox.list(patient, false, 0, 20).items().stream().allMatch(i -> i.read() && i.allowedActions().isEmpty()));
+        assertTrue(inbox.list(patient, false, null, 20).items().stream().allMatch(i -> i.read() && i.allowedActions().isEmpty()));
     }
     @Test void forgedQueryCannotListAnotherAccountsNotifications() throws Exception {
         notification(a, null, null, NOW); notification(b, null, null, NOW); notification(b, null, null, NOW);
         mvc.perform(get(base()).with(actor(patient)).param("accountId", b.toString()).param("recipientAccountId", b.toString()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(1));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1));
         mvc.perform(get(base() + "/unread-count").with(actor(patient))).andExpect(status().isOk()).andExpect(jsonPath("$.unreadCount").value(1));
     }
     @Test void relatedVisitAvailabilityIsDynamicAndDoesNotHideNotification() {
         UUID own = notification(a, NotificationRelatedKind.VISIT, visit, NOW);
         notification(a, NotificationRelatedKind.VISIT, foreignVisit, NOW);
         notification(a, NotificationRelatedKind.VISIT, UUID.randomUUID(), NOW);
-        var page = inbox.list(patient, false, 0, 20);
-        assertEquals(3, page.totalItems());
+        var page = inbox.list(patient, false, null, 20);
+        assertEquals(3, page.items().size());
         assertTrue(page.items().stream().filter(i -> i.id().equals(own)).findFirst().orElseThrow().relatedRecord().available());
         assertEquals(1, page.items().stream().filter(i -> i.relatedRecord().available()).count());
         jdbc.update("update patient_profiles set account_id = null where id=?", profile);
-        assertTrue(inbox.list(patient, false, 0, 20).items().stream().noneMatch(i -> i.relatedRecord().available()));
+        assertTrue(inbox.list(patient, false, null, 20).items().stream().noneMatch(i -> i.relatedRecord().available()));
     }
     @Test void bookingAndReassignmentPublishAppointmentNotifications() {
         jdbc.update("update staff_profiles set display_name='Bác sĩ ban đầu' where id=?", doctor);
         jdbc.update("update staff_profiles set display_name='Bác sĩ thay thế' where id=?", replacement);
         var created = book(profile, CreateAppointmentCommand.Actor.PATIENT);
         assertMessage(NotificationMessages.APPOINTMENT_BOOKED, a, created.id(), "APPOINTMENT", "03/11/2026 lúc 10:00", "Bác sĩ ban đầu");
-        assertTrue(inbox.list(patient, false, 0, 20).items().getFirst().relatedRecord().available());
+        assertTrue(inbox.list(patient, false, null, 20).items().getFirst().relatedRecord().available());
         notification(b, NotificationRelatedKind.APPOINTMENT, created.id(), NOW);
-        assertFalse(inbox.list(other, false, 0, 20).items().getFirst().relatedRecord().available());
+        assertFalse(inbox.list(other, false, null, 20).items().getFirst().relatedRecord().available());
         reassign.reassign(created.id(), new ReassignAppointmentCommand(receptionist, replacement, "Doctor unavailable", "notification-test"));
         assertMessage(NotificationMessages.APPOINTMENT_DOCTOR_CHANGED, a, created.id(), "APPOINTMENT", "03/11/2026 lúc 10:00", "Bác sĩ thay thế");
         assertEquals(0, count("APPOINTMENT_DOCTOR_REASSIGNED", a, created.id()));
@@ -282,13 +283,13 @@ class NotificationPostgresIntegrationTest {
         assertTrue(jdbc.queryForObject("select content from notifications where recipient_account_id=? and related_id=?", String.class, admin, created.id()).contains("5/5"));
         assertEquals(0, count("REVIEW_SUBMITTED", owner, created.id()));
         assertEquals(0, count("REVIEW_SUBMITTED", disabledAdmin, created.id()));
-        var item = inbox.list(administrator, false, 0, 100).items().stream()
+        var item = inbox.list(administrator, false, null, 100).items().stream()
                 .filter(i -> i.relatedRecord() != null && i.relatedRecord().id().equals(created.id())).findFirst().orElseThrow();
         assertEquals(NotificationRelatedKind.REVIEW, item.relatedRecord().kind()); assertTrue(item.relatedRecord().available());
         var changedRole = new AuthenticatedAccount(admin, AccountRole.OWNER, UUID.randomUUID());
-        assertFalse(inbox.list(changedRole, false, 0, 100).items().getFirst().relatedRecord().available());
+        assertFalse(inbox.list(changedRole, false, null, 100).items().getFirst().relatedRecord().available());
         UUID missing = notification(admin, NotificationRelatedKind.REVIEW, UUID.randomUUID(), NOW);
-        assertFalse(inbox.list(administrator, false, 0, 100).items().stream().filter(i -> i.id().equals(missing)).findFirst().orElseThrow().relatedRecord().available());
+        assertFalse(inbox.list(administrator, false, null, 100).items().stream().filter(i -> i.id().equals(missing)).findFirst().orElseThrow().relatedRecord().available());
     }
     @Test void receptionistCancellationPublishesOnceAndPatientSelfCancellationDoesNot() {
         var created = book(profile, CreateAppointmentCommand.Actor.PATIENT);

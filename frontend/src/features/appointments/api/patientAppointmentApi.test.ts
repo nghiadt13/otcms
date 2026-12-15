@@ -127,7 +127,7 @@ describe("listMyAppointments", () => {
     const page = await listMyAppointments({ when: "upcoming", patientId: an });
     expect(page.items.map((item) => item.id)).toContain(booked.id);
     const created = page.items.find((item) => item.id === booked.id);
-    expect(created?.allowedActions).toEqual(["cancel", "payExamFee"]);
+    expect(created?.allowedActions).toEqual(["cancel", "reschedule", "payExamFee"]);
   });
 
   it("hồ sơ bị bỏ gắn: lịch của hồ sơ đó không còn hiện", async () => {
@@ -141,15 +141,15 @@ describe("listMyAppointments", () => {
 });
 
 describe("getMyAppointment", () => {
-  it("lịch đã thanh toán còn đủ 2 giờ: chỉ được hủy (phí không hoàn), không có thao tác thanh toán hay đổi lịch", async () => {
+  it("lịch đã thanh toán còn đủ 2 giờ: được hủy và đổi lịch, không có thao tác thanh toán", async () => {
     const item = await getMyAppointment("apt-1003");
     expect(item.examFee).toEqual({ amount: 200000, status: "PAID" });
-    expect(item.allowedActions).toEqual(["cancel"]);
+    expect(item.allowedActions).toEqual(["cancel", "reschedule"]);
   });
 
-  it("lịch chưa thanh toán: được hủy và được trả online", async () => {
+  it("lịch chưa thanh toán: được hủy, đổi lịch và trả online", async () => {
     const item = await getMyAppointment("apt-1001");
-    expect(item.allowedActions).toEqual(["cancel", "payExamFee"]);
+    expect(item.allowedActions).toEqual(["cancel", "reschedule", "payExamFee"]);
     expect(item.doctor.fullName).toBe("BS. Phạm Thu Hà");
     expect(item.roomName).toBe("Phòng khám 2");
   });

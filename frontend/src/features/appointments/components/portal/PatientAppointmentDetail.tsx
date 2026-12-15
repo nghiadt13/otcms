@@ -89,8 +89,8 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
     Boolean(appointment.doctorUnavailable || appointment.refundEligible);
   // Lịch đã trả phí còn đủ 2 giờ: được hủy (phí không hoàn, BR-22, MSG-93); không tự đổi lịch trực tuyến.
   const paidNote = canCancel
-    ? "Nếu hủy lịch, phí khám đã thanh toán sẽ không được hoàn lại. Cần đổi giờ hoặc hỗ trợ hoàn tiền, vui lòng liên hệ quầy lễ tân."
-    : "Đã quá hạn tự hủy lịch (ít nhất 2 giờ trước giờ hẹn). Lịch hẹn đã thanh toán không thể tự hủy trực tuyến; nếu cần đổi giờ hoặc hỗ trợ đặc biệt, vui lòng liên hệ quầy lễ tân.";
+    ? "Bạn có thể đổi lịch (trong tuần này, tối đa 2 lần) hoặc hủy lịch và chọn hình thức hoàn phí khi còn ít nhất 2 giờ trước giờ hẹn."
+    : "Đã quá hạn tự hủy hoặc đổi lịch (ít nhất 2 giờ trước giờ hẹn). Vui lòng liên hệ quầy lễ tân nếu cần hỗ trợ.";
   // Vừa chọn hoàn tiền trong phiên này thì đã có thông báo riêng (refundNoticeText), không nhắc lại.
   const refundStatusText = refundNoticeText
     ? null
@@ -257,7 +257,10 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
       ) : null}
       <PatientAppointmentActions
         appointment={appointment}
-        onRequestCancel={() => setCancelOpen(true)}
+        onRequestCancel={() => {
+          if (paid && canCancel) setRefundOpen(true);
+          else setCancelOpen(true);
+        }}
         onRequestReschedule={() => setRescheduleOpen(true)}
         onRequestRefund={() => setRefundOpen(true)}
       />
@@ -272,22 +275,43 @@ export function PatientAppointmentDetail({ id }: { id: string }) {
           }}
         />
       ) : null}
-      <RescheduleAppointmentDialog
-        open={rescheduleOpen}
-        onClose={() => setRescheduleOpen(false)}
-        requireReason={false}
-        loadSlots={(date, signal) =>
-          getMyRescheduleSlots(appointment.id, date, signal)
-        }
-        onConfirm={async (slot) => {
-          const updated = await rescheduleMyAppointment(appointment.id, {
-            startTime: slot.startTime,
-            doctorId: slot.doctorId,
-          });
-          replace(updated);
-          setRescheduleOpen(false);
-        }}
-      />
+      {(() => {
+        const apptDate = appointment.startAt.slice(0, 10);
+        const [ay, am, ad] = apptDate.split("-").map(Number);
+        const dt = new Date(Date.UTC(ay, am - 1, ad));
+        const dow = (dt.getUTCDay() + 6) % 7; // 0 = Monday .. 6 = Sunday
+        const mon = new Date(Date.UTC(ay, am - 1, ad - dow))
+          .toISOString()
+          .slice(0, 10);
+        const sun = new Date(Date.UTC(ay, am - 1, ad + (6 - dow)))
+          .toISOString()
+          .slice(0, 10);
+        return (
+          <RescheduleAppointmentDialog
+            open={rescheduleOpen}
+            onClose={() => setRescheduleOpen(false)}
+            requireReason={false}
+            minDate={doctorAbsent ? undefined : mon}
+            maxDate={doctorAbsent ? undefined : sun}
+            emptySlotHint={
+              doctorAbsent
+                ? undefined
+                : "Không còn khung giờ trống trong tuần này. Nếu muốn chuyển sang tuần sau, vui lòng hủy lịch (được hoàn phí nếu đã thanh toán và còn ít nhất 2 giờ trước giờ khám) rồi đặt lịch mới."
+            }
+            loadSlots={(date, signal) =>
+              getMyRescheduleSlots(appointment.id, date, signal)
+            }
+            onConfirm={async (slot) => {
+              const updated = await rescheduleMyAppointment(appointment.id, {
+                startTime: slot.startTime,
+                doctorId: slot.doctorId,
+              });
+              replace(updated);
+              setRescheduleOpen(false);
+            }}
+          />
+        );
+      })()}
       <PatientCancelDialog
         appointment={appointment}
         onCancelled={(next: PatientAppointment) => replace(next)}

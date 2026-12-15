@@ -20,16 +20,16 @@ import { cn } from "@/lib/utils";
 // trả không hoàn khi bệnh nhân tự hủy; chỉ hoàn khi phòng khám hủy hoặc bác sĩ không thể khám.
 const PAYMENT_TERMS = [
   {
-    title: "Hủy lịch",
-    body: "Bạn có thể tự hủy lịch hẹn khi còn ít nhất 2 giờ trước giờ khám. Sau thời điểm này, vui lòng liên hệ phòng khám.",
+    title: "Hủy lịch & Hoàn phí",
+    body: "Bạn có thể tự hủy lịch hẹn khi còn ít nhất 2 giờ trước giờ khám. Nếu đã thanh toán, bạn được chọn nhận hoàn phí tại phòng khám hoặc chuyển khoản ngân hàng. Sau mốc 2 giờ trước giờ khám, vui lòng liên hệ phòng khám.",
   },
   {
-    title: "Phí khám",
-    body: "Phí khám đã thanh toán không được hoàn lại khi bạn tự hủy lịch hẹn, kể cả khi hủy trước giờ khám 2 giờ.",
+    title: "Đổi lịch hẹn",
+    body: "Bạn có thể tự đổi lịch (cả chưa thanh toán và đã thanh toán) tối đa 2 lần khi còn ít nhất 2 giờ trước giờ khám, giới hạn trong cùng tuần lịch (Thứ 2–Chủ nhật). Nếu cuối tuần không còn ca trống, vui lòng hủy lịch và đặt lịch mới cho tuần sau.",
   },
   {
-    title: "Trường hợp được hoàn phí",
-    body: "Nếu phòng khám hủy lịch hoặc bác sĩ không thể khám, phòng khám sẽ liên hệ để đổi lịch hoặc hoàn lại phí khám.",
+    title: "Giới hạn đặt lịch",
+    body: "Mỗi hồ sơ bệnh nhân được đặt tối đa 2 lịch hẹn trong 1 ngày (1 ca sáng trước 12:00 và 1 ca chiều từ 12:00).",
   },
   {
     title: "Thanh toán",
@@ -37,16 +37,37 @@ const PAYMENT_TERMS = [
   },
 ];
 
+function NavigateAgreeButton({
+  appointmentId,
+  disabled,
+}: {
+  appointmentId: string;
+  disabled: boolean;
+}) {
+  const router = useRouter();
+  return (
+    <button
+      className={cn(publicButtonClass("primary"), "w-full sm:w-auto")}
+      disabled={disabled}
+      onClick={() => router.push(PATIENT_ROUTES.payAppointment(appointmentId))}
+      type="button"
+    >
+      Đồng ý và thanh toán
+    </button>
+  );
+}
+
 export function PaymentTermsDialog({
   appointmentId,
   open,
   onOpenChange,
+  onAgree,
 }: {
   appointmentId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onAgree?: () => void;
 }) {
-  const router = useRouter();
   const checkboxId = useId();
   const [agreed, setAgreed] = useState(false);
 
@@ -102,16 +123,24 @@ export function PaymentTermsDialog({
           >
             Để sau
           </button>
-          <button
-            className={cn(publicButtonClass("primary"), "w-full sm:w-auto")}
-            disabled={!agreed}
-            onClick={() =>
-              router.push(PATIENT_ROUTES.payAppointment(appointmentId))
-            }
-            type="button"
-          >
-            Đồng ý và thanh toán
-          </button>
+          {onAgree ? (
+            <button
+              className={cn(publicButtonClass("primary"), "w-full sm:w-auto")}
+              disabled={!agreed}
+              onClick={() => {
+                handleOpenChange(false);
+                onAgree();
+              }}
+              type="button"
+            >
+              Đồng ý và thanh toán
+            </button>
+          ) : (
+            <NavigateAgreeButton
+              appointmentId={appointmentId}
+              disabled={!agreed}
+            />
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

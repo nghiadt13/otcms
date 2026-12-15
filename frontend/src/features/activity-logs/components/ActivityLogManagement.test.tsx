@@ -45,32 +45,37 @@ beforeEach(() => {
     if (!path.includes("?"))
       return { ...item, recordCode: "P.101", systemNote: null };
     const q = new URL(path, "http://local").searchParams;
+    const cursor = q.get("cursor");
     return {
       items: [item, noShow],
-      page: Number(q.get("page") ?? 0),
       size: 20,
-      totalItems: 21,
-      totalPages: 2,
+      nextCursor: cursor ? null : "cursor-2",
+      hasMore: !cursor,
     };
   });
 });
 it("loads the real endpoint, paginates on the server and resets pagination after filtering", async () => {
   render(<ActivityLogManagement />);
-  await screen.findByText(/Trang 1\/2/);
+  await screen.findByText("Trang 1");
   const q = new URL(request.mock.calls[0][0], "http://local").searchParams;
   expect(
     (Date.parse(q.get("to")!) - Date.parse(q.get("from")!)) / 86400000,
   ).toBe(6);
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Sau" }));
-  await screen.findByText(/Trang 2\/2/);
+  await screen.findByText("Trang 2");
+  expect(
+    new URL(request.mock.calls.at(-1)![0], "http://local").searchParams.get(
+      "cursor",
+    ),
+  ).toBe("cursor-2");
   await user.selectOptions(screen.getByLabelText("Loại hành động"), "ROOM");
   await waitFor(() =>
     expect(
       new URL(request.mock.calls.at(-1)![0], "http://local").searchParams.get(
-        "page",
+        "cursor",
       ),
-    ).toBe("0"),
+    ).toBeNull(),
   );
   expect(
     new URL(request.mock.calls.at(-1)![0], "http://local").searchParams.get(
@@ -93,7 +98,7 @@ it("keeps existing results and does not fetch when dates are reversed", async ()
 });
 it("opens a read-only detail without old or new values", async () => {
   render(<ActivityLogManagement />);
-  await screen.findByText(/Trang 1\/2/);
+  await screen.findByText("Trang 1");
   const user = userEvent.setup();
   await user.click(
     screen.getAllByRole("button", { name: /Xem chi tiết hoạt động lúc/ })[0],
@@ -115,11 +120,11 @@ it("shows backend failure with retry, without manufacturing audit rows", async (
   render(<ActivityLogManagement />);
   await screen.findByText(formatAppMessage("MSG-04"));
   await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
-  await screen.findByText(/Trang 1\/2/);
+  await screen.findByText("Trang 1");
 });
 it("names the action, the record and the reason in words admins recognise", async () => {
   render(<ActivityLogManagement />);
-  await screen.findByText(/Trang 1\/2/);
+  await screen.findByText("Trang 1");
   expect(
     screen.getByText(
       (_, el) =>

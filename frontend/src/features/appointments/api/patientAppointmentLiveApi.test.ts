@@ -184,7 +184,7 @@ describe("patientAppointmentLiveApi hạn tự hủy 120 phút", () => {
     });
     const appointment = await getMyAppointment("apt-past");
     expect(appointment.status).toBe("BOOKED");
-    expect(appointment.allowedActions).toEqual(["cancel"]);
+    expect(appointment.allowedActions).toEqual(["cancel", "reschedule"]);
   });
 
   it("đã thanh toán hết 2 lượt đổi lịch: không còn nút đổi lịch, vẫn hủy được", async () => {
@@ -209,13 +209,13 @@ describe("patientAppointmentLiveApi hạn tự hủy 120 phút", () => {
     expect(appointment.allowedActions).toEqual([]);
   });
 
-  it("chưa thanh toán còn đủ hạn: được hủy và trả online, không được đổi lịch", async () => {
+  it("chưa thanh toán còn đủ hạn: được hủy, đổi lịch và trả online", async () => {
     apiRequest.mockResolvedValueOnce({
       ...dto(false),
       startTime: "2026-10-31T12:00:00+07:00",
     });
     const appointment = await getMyAppointment("apt-past");
-    expect(appointment.allowedActions).toEqual(["cancel", "payExamFee"]);
+    expect(appointment.allowedActions).toEqual(["cancel", "reschedule", "payExamFee"]);
   });
 
   it("chưa thanh toán còn dưới hạn: không hủy được nhưng vẫn trả online", async () => {
@@ -268,6 +268,6 @@ describe("patientAppointmentLiveApi reschedule", () => {
       },
     );
     expect(updated.remainingReschedules).toBe(1);
-    expect(updated.allowedActions).toEqual(["cancel"]);
+    expect(updated.allowedActions).toEqual(["cancel", "reschedule"]);
   });
 });

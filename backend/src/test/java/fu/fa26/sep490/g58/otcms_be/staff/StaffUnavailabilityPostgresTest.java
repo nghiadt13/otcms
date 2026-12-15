@@ -165,7 +165,7 @@ class StaffUnavailabilityPostgresTest {
         assertEquals(0, notificationCount(NotificationMessages.SHIFT_UNAVAILABILITY_APPROVED, adminId, requestId));
         assertEquals(0, notificationCount(NotificationMessages.SHIFT_UNAVAILABILITY_APPROVED, ownerId, requestId));
         var requesterNotice = notifications.list(
-                new AuthenticatedAccount(doctor.accountId(), AccountRole.DOCTOR, UUID.randomUUID()), false, 0, 100)
+                new AuthenticatedAccount(doctor.accountId(), AccountRole.DOCTOR, UUID.randomUUID()), false, null, 100)
                 .items().stream().filter(item -> item.relatedRecord() != null
                         && requestId.equals(item.relatedRecord().id())).findFirst().orElseThrow();
         assertTrue(requesterNotice.relatedRecord().available());
@@ -175,7 +175,7 @@ class StaffUnavailabilityPostgresTest {
         var patientNotice = NotificationMessages.shiftUnavailabilityApproved(requestId);
         notificationPublisher.publishOnce(patientId, patientNotice, "phase7-auth-probe:" + requestId);
         var unrelatedNotice = notifications.list(
-                new AuthenticatedAccount(patientId, AccountRole.PATIENT, UUID.randomUUID()), false, 0, 100)
+                new AuthenticatedAccount(patientId, AccountRole.PATIENT, UUID.randomUUID()), false, null, 100)
                 .items().getFirst();
         assertFalse(unrelatedNotice.relatedRecord().available(),
                 "A patient must never receive an openable staff request link");

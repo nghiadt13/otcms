@@ -38,14 +38,19 @@ public class AppointmentArrivalRepository {
     }
 
     @SuppressWarnings("unchecked")
-    public List<Object[]> findArrivals(Timestamp from, Timestamp to, int offset, int limit) {
+    public List<Object[]> findArrivals(Timestamp from, Timestamp to, Timestamp cursorAt, UUID cursorId, int limit) {
         return entityManager.createNativeQuery("""
                 select a.id, a.patient_profile_id, r.arrival_recorded_by, r.arrival_source, r.arrival_reason,
                     r.arrived_at, r.arrival_recorded_at from appointments a
                 join appointment_arrivals r on r.appointment_id = a.id
-                where r.arrived_at >= :from and r.arrived_at < :to order by r.arrived_at, a.id
+                where r.arrived_at >= :from and r.arrived_at < :to
+                  and (cast(:cursorAt AS timestamptz) IS NULL OR r.arrived_at > cast(:cursorAt AS timestamptz)
+                       OR (r.arrived_at = cast(:cursorAt AS timestamptz) AND a.id > :cursorId))
+                order by r.arrived_at, a.id
                 """).setParameter("from", from).setParameter("to", to)
-                .setFirstResult(offset).setMaxResults(limit).getResultList();
+                .setParameter("cursorAt", cursorAt)
+                .setParameter("cursorId", cursorId == null ? new UUID(0L, 0L) : cursorId)
+                .setMaxResults(limit).getResultList();
     }
 
     @SuppressWarnings("unchecked")

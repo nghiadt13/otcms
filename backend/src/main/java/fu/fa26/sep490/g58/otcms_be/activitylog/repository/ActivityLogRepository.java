@@ -6,9 +6,10 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ActivityLogRepository {
-    record Criteria(Instant from, Instant until, String category, String record, String actor, int page, int size) {
+    record Criteria(Instant from, Instant until, String category, String record, String actor,
+            Instant cursorAt, String cursorId, int size) {
     }
-    record Page(List<ActivityLogEntry> items, int page, int size, long totalItems, int totalPages) {
+    record Page(List<ActivityLogEntry> items, int size, String nextCursor, boolean hasMore) {
     }
     Page list(Criteria criteria);
     Optional<ActivityLogEntry> find(String id);

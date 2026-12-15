@@ -97,11 +97,6 @@ public class GetAppointmentChangeAvailabilityServiceImpl implements GetAppointme
         boolean impactedByUnavailability = actor == AppointmentAvailabilityQuery.Audience.PUBLIC
                 && appointments.hasUnavailabilityImpact(appointmentId);
         if (actor == AppointmentAvailabilityQuery.Audience.PUBLIC && !impactedByUnavailability) {
-            boolean paid = Boolean.TRUE.equals(
-                    invoicePaidStatus.paidStatus(List.of(appointmentId)).get(appointmentId));
-            if (!paid) {
-                throw new AppointmentAvailabilityException("APPOINTMENT_NOT_CHANGEABLE");
-            }
             if (rescheduleCounts.countPatientReschedules(appointmentId)
                     >= AppointmentRescheduleCountQueryService.MAX_PATIENT_RESCHEDULES) {
                 throw new AppointmentAvailabilityException("APPOINTMENT_NOT_CHANGEABLE");
@@ -111,6 +106,13 @@ public class GetAppointmentChangeAvailabilityServiceImpl implements GetAppointme
             }
         }
         validateWindow(fromDate, toDate, MAX_RESCHEDULE_HORIZON_DAYS);
+        LocalDate appointmentDate = LocalDate.ofInstant(appointment.startTime(), properties.clinicTimeZone());
+        LocalDate weekStart = appointmentDate.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
+        LocalDate weekEnd = appointmentDate.with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.SUNDAY));
+        if (actor == AppointmentAvailabilityQuery.Audience.PUBLIC && !impactedByUnavailability
+                && (toDate.isBefore(weekStart) || fromDate.isAfter(weekEnd))) {
+            return List.of();
+        }
         Set<UUID> assigned = Set.copyOf(assignments.findActiveDoctorProfileIds(appointment.serviceId()));
         Set<UUID> eligible = providers.findAcceptingDoctorsInActiveDirectory().stream()
                 .map(StaffAvailabilityProviderQueryService.AvailabilityProvider::doctorProfileId)
@@ -120,6 +122,9 @@ public class GetAppointmentChangeAvailabilityServiceImpl implements GetAppointme
                 .filter(slot -> actor == AppointmentAvailabilityQuery.Audience.PUBLIC
                         ? slot.startTime().isAfter(now)
                         : !slot.startTime().isBefore(now))
+                .filter(slot -> actor != AppointmentAvailabilityQuery.Audience.PUBLIC || impactedByUnavailability
+                        || (!LocalDate.ofInstant(slot.startTime(), properties.clinicTimeZone()).isBefore(weekStart)
+                                && !LocalDate.ofInstant(slot.startTime(), properties.clinicTimeZone()).isAfter(weekEnd)))
                 .filter(slot -> actor != AppointmentAvailabilityQuery.Audience.PUBLIC
                         || !(slot.doctorId().equals(appointment.doctorProfileId())
                                 && slot.startTime().equals(appointment.startTime())))

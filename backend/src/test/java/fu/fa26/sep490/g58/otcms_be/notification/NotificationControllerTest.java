@@ -49,12 +49,12 @@ class NotificationControllerTest {
         mvc.perform(get(base)).andExpect(status().isUnauthorized()); verifyNoInteractions(notifications);
     }
     @Test void ignoresForgedRecipientAndUsesPrincipalForEveryEndpoint() throws Exception {
-        when(notifications.list(current, true, 0, 20)).thenReturn(new NotificationPage(List.of(), 0, 20, 0, 1));
+        when(notifications.list(current, true, null, 20)).thenReturn(new NotificationPage(List.of(), 20, null, false));
         when(notifications.unreadCount(current)).thenReturn(new UnreadCount(0));
         when(notifications.readAll(current)).thenReturn(new ReadAllResult(3));
         mvc.perform(get(base).with(actor()).param("unread", "true").param("recipientAccountId", UUID.randomUUID().toString()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isArray()).andExpect(jsonPath("$.totalItems").value(0));
-        verify(notifications).list(current, true, 0, 20);
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isArray()).andExpect(jsonPath("$.hasMore").value(false));
+        verify(notifications).list(current, true, null, 20);
         mvc.perform(get(base + "/unread-count").with(actor())).andExpect(status().isOk()).andExpect(jsonPath("$.unreadCount").value(0));
         mvc.perform(post(base + "/read-all").with(actor()).with(csrf())).andExpect(status().isOk()).andExpect(jsonPath("$.updatedCount").value(3));
         verify(notifications).readAll(current);
@@ -83,14 +83,14 @@ class NotificationControllerTest {
         var identity = authentication(new UsernamePasswordAuthenticationToken(principal, null,
                 List.of(new SimpleGrantedAuthority("ROLE_" + role.name()))));
         UUID id = UUID.randomUUID();
-        when(notifications.list(principal, false, 0, 20)).thenReturn(new NotificationPage(List.of(), 0, 20, 0, 1));
+        when(notifications.list(principal, false, null, 20)).thenReturn(new NotificationPage(List.of(), 20, null, false));
         when(notifications.unreadCount(principal)).thenReturn(new UnreadCount(0));
         when(notifications.markRead(principal, id)).thenReturn(new Item(id, "Title", "Content",
                 java.time.OffsetDateTime.parse("2026-11-02T08:00:00+07:00"), true, null, List.of()));
         when(notifications.readAll(principal)).thenReturn(new ReadAllResult(0));
         for (String endpoint : List.of("list", "count", "read", "readAll"))
             mvc.perform(notificationRequest(endpoint, id).with(identity).with(csrf())).andExpect(status().isOk());
-        verify(notifications).list(principal, false, 0, 20);
+        verify(notifications).list(principal, false, null, 20);
         verify(notifications).unreadCount(principal);
         verify(notifications).markRead(principal, id);
         verify(notifications).readAll(principal);

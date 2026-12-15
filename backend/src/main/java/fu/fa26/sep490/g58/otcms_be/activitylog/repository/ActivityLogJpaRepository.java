@@ -40,15 +40,14 @@ public interface ActivityLogJpaRepository extends JpaRepository<ActivityLogViewJ
             + "AND (cast(:fromAt AS timestamptz) IS NULL OR e.occurred_at >= :fromAt) "
             + "AND (cast(:untilAt AS timestamptz) IS NULL OR e.occurred_at < :untilAt) ";
 
-    @Query(value = SAFE_SELECT + FILTERS + " ORDER BY e.occurred_at DESC, e.id DESC LIMIT :size OFFSET :offset",
+    @Query(value = SAFE_SELECT + FILTERS
+            + " AND (cast(:cursorAt AS timestamptz) IS NULL OR e.occurred_at < cast(:cursorAt AS timestamptz)"
+            + " OR (e.occurred_at = cast(:cursorAt AS timestamptz) AND e.id < :cursorId))"
+            + " ORDER BY e.occurred_at DESC, e.id DESC LIMIT :limit",
             nativeQuery = true)
-    List<SafeActivityRow> findSafePage(@Param("fromAt") Instant from, @Param("untilAt") Instant until,
+    List<SafeActivityRow> findSafeCursorPage(@Param("fromAt") Instant from, @Param("untilAt") Instant until,
             @Param("category") String category, @Param("record") String record, @Param("actor") String actor,
-            @Param("size") int size, @Param("offset") long offset);
-
-    @Query(value = "SELECT count(*) " + FILTERS, nativeQuery = true)
-    long countSafe(@Param("fromAt") Instant from, @Param("untilAt") Instant until,
-            @Param("category") String category, @Param("record") String record, @Param("actor") String actor);
+            @Param("cursorAt") Instant cursorAt, @Param("cursorId") String cursorId, @Param("limit") int limit);
 
     @Query(value = SAFE_SELECT + " FROM activity_log_entries e LEFT JOIN accounts a ON a.id=e.actor_account_id "
             + "WHERE e.id=:id " + PAYMENT_HOLD_FILTER, nativeQuery = true)

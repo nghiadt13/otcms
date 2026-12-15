@@ -88,8 +88,8 @@ public class VisitReceptionReadServiceImpl implements VisitReceptionReadService 
 
     @Override
     @Transactional(readOnly = true)
-    public ReceptionQueueResponse listWalkInQueue(UUID receptionistAccountId, LocalDate date, int page, int size) {
-        if (date == null || page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
+    public ReceptionQueueResponse listWalkInQueue(UUID receptionistAccountId, LocalDate date, String cursor, int size) {
+        if (date == null || size < 1 || size > MAX_PAGE_SIZE) {
             throw new VisitOperationException("VALIDATION_FAILED");
         }
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -100,21 +100,46 @@ public class VisitReceptionReadServiceImpl implements VisitReceptionReadService 
                 || !receptionists.isActiveReceptionistAccount(receptionistAccountId)) {
             throw new VisitOperationException("ACCESS_DENIED");
         }
-        int offset;
-        try {
-            offset = Math.multiplyExact(page, size);
-        } catch (ArithmeticException exception) {
-            throw new VisitOperationException("VALIDATION_FAILED");
-        }
+        DecodedCursor decoded = decodeQueueCursor(cursor);
         Timestamp from = Timestamp.from(date.atStartOfDay(booking.clinicTimeZone()).toInstant());
         Timestamp to = Timestamp.from(nextClinicDay(date).atStartOfDay(booking.clinicTimeZone()).toInstant());
-        List<Object[]> rows = reads.findQueue(from, to, offset, size + 1);
-        List<ReceptionQueueItemResponse> items = rows.stream()
-                .limit(size).map(row -> new ReceptionQueueItemResponse((UUID) row[0], (UUID) row[1],
+        List<Object[]> rows = reads.findQueue(from, to,
+                decoded == null ? null : Timestamp.from(decoded.timestamp()),
+                decoded == null ? null : decoded.id(),
+                size + 1);
+        boolean hasMore = rows.size() > size;
+        List<Object[]> pageRows = hasMore ? rows.subList(0, size) : rows;
+        List<ReceptionQueueItemResponse> items = pageRows.stream()
+                .map(row -> new ReceptionQueueItemResponse((UUID) row[0], (UUID) row[1],
                         instant(row[2]), (String) row[3], ((Number) row[4]).intValue(), (String) row[5],
                         (String) row[6], row[7] == null ? null : ((Number) row[7]).intValue(), (UUID) row[8])).toList();
-        return new ReceptionQueueResponse(date, page, size, rows.size() > size, items);
+        String nextCursor = hasMore && !pageRows.isEmpty()
+                ? encodeQueueCursor(instant(pageRows.getLast()[2]), asUuid(pageRows.getLast()[9]))
+                : null;
+        return new ReceptionQueueResponse(date, size, nextCursor, hasMore, items);
     }
+
+    private static DecodedCursor decodeQueueCursor(String cursor) {
+        if (cursor == null || cursor.isBlank()) return null;
+        try {
+            if (cursor.length() > 256) throw new IllegalArgumentException();
+            String raw = new String(java.util.Base64.getUrlDecoder().decode(cursor.trim()),
+                    java.nio.charset.StandardCharsets.UTF_8);
+            int sep = raw.indexOf('|');
+            if (sep <= 0 || sep == raw.length() - 1) throw new IllegalArgumentException();
+            return new DecodedCursor(Instant.parse(raw.substring(0, sep)), UUID.fromString(raw.substring(sep + 1)));
+        } catch (IllegalArgumentException | java.time.format.DateTimeParseException ex) {
+            throw new VisitOperationException("VALIDATION_FAILED");
+        }
+    }
+
+    private static String encodeQueueCursor(Instant timestamp, UUID id) {
+        String raw = timestamp.toString() + "|" + id;
+        return java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private record DecodedCursor(Instant timestamp, UUID id) { }
 
     @Override
     @Transactional(readOnly = true)

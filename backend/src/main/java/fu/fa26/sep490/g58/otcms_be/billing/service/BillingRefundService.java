@@ -146,5 +146,17 @@ public interface BillingRefundService {
             UUID refundedByAccountId, Instant requestedAt, UUID requestedByAccountId, String requestNote,
             String refundNote, String method, java.time.LocalDate pickupDate, String bankBin, String bankShortName,
             String bankAccountNumber, String bankAccountName, String receiptStatus, Instant receiptAt,
-            String disputeResolution, Instant disputeResolvedAt, String disputeNote) { }
+            String disputeResolution, Instant disputeResolvedAt, String disputeNote, Instant refundRequestedAt) {
+        public Refund(UUID itemId, UUID invoiceId, String invoiceNumber, UUID patientId, String patientName,
+                String description, BigDecimal amount, String status, String reason, Instant refundedAt,
+                UUID refundedByAccountId, Instant requestedAt, UUID requestedByAccountId, String requestNote,
+                String refundNote, String method, java.time.LocalDate pickupDate, String bankBin, String bankShortName,
+                String bankAccountNumber, String bankAccountName, String receiptStatus, Instant receiptAt,
+                String disputeResolution, Instant disputeResolvedAt, String disputeNote) {
+            this(itemId, invoiceId, invoiceNumber, patientId, patientName, description, amount, status, reason,
+                    refundedAt, refundedByAccountId, requestedAt, requestedByAccountId, requestNote, refundNote,
+                    method, pickupDate, bankBin, bankShortName, bankAccountNumber, bankAccountName, receiptStatus,
+                    receiptAt, disputeResolution, disputeResolvedAt, disputeNote, requestedAt);
+        }
+    }
 }

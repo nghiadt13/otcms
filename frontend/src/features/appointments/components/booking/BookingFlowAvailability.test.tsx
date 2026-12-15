@@ -431,10 +431,15 @@ describe("Patient booking availability", () => {
       });
       expect(onBooked).not.toHaveBeenCalled();
       await user.click(screen.getByRole("button", { name: paymentChoice }));
-      if (paymentChoice === "Thanh toán ngay")
+      if (paymentChoice === "Thanh toán ngay") {
+        await user.click(screen.getByRole("checkbox"));
+        await user.click(
+          screen.getByRole("button", { name: "Đồng ý và thanh toán" }),
+        );
         await user.click(
           screen.getByRole("button", { name: "Hoàn tất thanh toán" }),
         );
+      }
       expect(onBooked).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
           id: "apt-1",

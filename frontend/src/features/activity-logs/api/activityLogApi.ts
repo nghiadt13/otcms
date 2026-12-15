@@ -1,6 +1,6 @@
 import { ApiError, type MsgCode } from "@/lib/api/apiError";
 import { apiRequest } from "@/lib/api/client";
-import type { PageQuery } from "@/lib/api/pagination";
+import type { CursorPageQuery } from "@/lib/api/pagination";
 import type {
   ActivityLogDetail,
   ActivityLogFilters,
@@ -8,7 +8,7 @@ import type {
 } from "../types/activityLog";
 const root = "/api/v1/admin/activity-logs" as const;
 export function listActivityLogs(
-  query: ActivityLogFilters & PageQuery,
+  query: ActivityLogFilters & CursorPageQuery,
   signal?: AbortSignal,
 ): Promise<ActivityLogPage> {
   const params = new URLSearchParams();

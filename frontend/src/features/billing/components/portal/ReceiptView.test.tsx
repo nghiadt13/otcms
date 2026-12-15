@@ -40,7 +40,7 @@ it("hiện phiếu thu và chính sách", async () => {
   expect(screen.getByText("Nguyễn An")).toBeInTheDocument();
   expect(screen.getByText("Phí khám")).toBeInTheDocument();
   expect(
-    screen.getByText(/Phí khám đã thanh toán sẽ không được hoàn lại/),
+    screen.getByText(/Phí khám đã thanh toán có thể hủy và chọn hoàn tiền/),
   ).toBeInTheDocument();
   expect(request.mock.calls[0][0]).toBe("/api/v1/payments/p1");
 });

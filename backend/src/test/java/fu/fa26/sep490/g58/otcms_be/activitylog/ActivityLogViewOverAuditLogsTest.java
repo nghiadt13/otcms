@@ -45,12 +45,12 @@ class ActivityLogViewOverAuditLogsTest {
         String id = "room:" + jdbc.queryForObject("select id from audit_logs where record_label=?", UUID.class, label);
         var admin = actor(AccountRole.ADMIN);
         mvc.perform(get("/api/v1/admin/activity-logs").param("action", "ROOM").param("record", label).with(admin))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
                 .andExpect(jsonPath("$.items[0].id").value(id))
                 .andExpect(jsonPath("$.items[0].action").value("CREATE_ROOM"))
                 .andExpect(jsonPath("$.items[0].recordLabel").value(label));
         mvc.perform(get("/api/v1/admin/activity-logs").param("record", "%' OR 1=1 --").with(admin))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(0));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
         mvc.perform(get("/api/v1/admin/activity-logs/" + id).with(admin))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.recordCode").value(room.toString()))
                 .andExpect(jsonPath("$.beforeState").doesNotExist()).andExpect(jsonPath("$.afterState").doesNotExist())
@@ -69,7 +69,7 @@ class ActivityLogViewOverAuditLogsTest {
                         .recordLabel(label).visibleInActivityLog(false).build()));
         String id = "room:" + jdbc.queryForObject("select id from audit_logs where record_label=?", UUID.class, label);
         mvc.perform(get("/api/v1/admin/activity-logs").param("record", label).with(actor(AccountRole.ADMIN)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(0));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
         mvc.perform(get("/api/v1/admin/activity-logs/" + id).with(actor(AccountRole.ADMIN)))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.error.code").value("MSG-50"));
     }
@@ -83,7 +83,7 @@ class ActivityLogViewOverAuditLogsTest {
         writer.record(AuditEntry.builder("room_management_audits", "ROOM", "CREATE_ROOM", "ROOM")
                 .actorAccountId(actor).build());
         mvc.perform(get("/api/v1/admin/activity-logs").param("actor", "p01_" + actor).with(actor(AccountRole.ADMIN)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(1));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1));
     }
 
     @Test
@@ -116,7 +116,7 @@ class ActivityLogViewOverAuditLogsTest {
             String id = "appointment:" + jdbc.queryForObject("select id from audit_logs where record_label=?", UUID.class, label);
             boolean visible = state.equals("CONFIRMED");
             mvc.perform(get("/api/v1/admin/activity-logs").param("record", label).with(actor(AccountRole.ADMIN)))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(visible ? 1 : 0));
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(visible ? 1 : 0));
             mvc.perform(get("/api/v1/admin/activity-logs/" + id).with(actor(AccountRole.ADMIN)))
                     .andExpect(visible ? status().isOk() : status().isNotFound());
             // Avoid overlap with the next synthetic booking in this rollback-only fixture.

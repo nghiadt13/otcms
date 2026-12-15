@@ -14,8 +14,8 @@ public final class NotificationDtos {
     public record Item(UUID id, String title, String content, OffsetDateTime createdAt, boolean read,
             RelatedRecord relatedRecord,
             @Schema(description = "Unread: [markRead]; read: []; calculated by backend") List<String> allowedActions) { }
-    @Schema(name = "NotificationPage", description = "Zero-based page with newest createdAt/id first; totalPages is at least one")
-    public record NotificationPage(List<Item> items, int page, int size, long totalItems, int totalPages) { }
+    @Schema(name = "NotificationPage", description = "Keyset cursor page with newest createdAt/id first")
+    public record NotificationPage(List<Item> items, int size, String nextCursor, boolean hasMore) { }
     @Schema(name = "UnreadNotificationCount")
     public record UnreadCount(long unreadCount) { }
     @Schema(name = "MarkAllNotificationsReadResult")

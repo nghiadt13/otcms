@@ -1,8 +1,8 @@
 import { apiRequest } from "@/lib/api/client";
 import {
   toQueryString,
-  type PageQuery,
-  type PageResponse,
+  type CursorPageQuery,
+  type CursorPageResponse,
 } from "@/lib/api/pagination";
 import type {
   NotificationItem,
@@ -11,9 +11,9 @@ import type {
 } from "../types/notification";
 const root = "/api/v1/me/notifications";
 export function listMyNotifications(
-  query: PageQuery & NotificationListFilters = {},
+  query: CursorPageQuery & NotificationListFilters = {},
   signal?: AbortSignal,
-): Promise<PageResponse<NotificationItem>> {
+): Promise<CursorPageResponse<NotificationItem>> {
   return apiRequest(`${root}${toQueryString({ ...query })}`, { signal });
 }
 export function getUnreadNotificationCount(

@@ -53,6 +53,8 @@ public interface BillingReadRepository extends Repository<InvoiceJpaEntity, UUID
         String getRefundDisputeResolution();
         Instant getRefundDisputeResolvedAt();
         String getRefundDisputeNote();
+        Instant getRefundRequestedAt();
+        Instant getIssuedAt();
     }
     String PAYMENT_SCOPE = """
             from PaymentAttemptJpaEntity p, InvoiceJpaEntity i
@@ -86,7 +88,7 @@ public interface BillingReadRepository extends Repository<InvoiceJpaEntity, UUID
             + " l.refundBankAccountNumber as refundBankAccountNumber, l.refundBankAccountName as refundBankAccountName,"
             + " l.refundReceiptStatus as refundReceiptStatus, l.refundReceiptAt as refundReceiptAt,"
             + " l.refundDisputeResolution as refundDisputeResolution, l.refundDisputeResolvedAt as refundDisputeResolvedAt,"
-            + " l.refundDisputeNote as refundDisputeNote";
+            + " l.refundDisputeNote as refundDisputeNote, l.refundRequestedAt as refundRequestedAt, i.issuedAt as issuedAt";
     /** Items waiting for / done with a manual refund; active request ordering is supplied by AdminRequestService. */
     @Query(value = REFUND_COLUMNS + REFUNDS + REFUND_METHOD
             + " order by case when :requestedFirst = true and l.id in :requestedItemIds then 0 else 1 end,"

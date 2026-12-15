@@ -6,7 +6,7 @@ export async function apiRequest(path: string, init: RequestInit = {}) {
     return server.listMyNotifications(
       {
         unread: url.searchParams.get("unread") === "true",
-        page: Number(url.searchParams.get("page") || 0),
+        cursor: url.searchParams.get("cursor") ?? undefined,
         size: Number(url.searchParams.get("size") || 20),
       },
       init.signal ?? undefined,

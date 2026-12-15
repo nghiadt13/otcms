@@ -41,9 +41,11 @@ public class AppointmentArrivalClaimStoreImpl implements AppointmentArrivalClaim
 
     @Override
     @Transactional(readOnly = true)
-    public List<ArrivalClaim> list(Instant fromInclusive, Instant toExclusive, int page, int size) {
+    public List<ArrivalClaim> list(Instant fromInclusive, Instant toExclusive, Instant cursorArrivedAt,
+            UUID cursorAppointmentId, int limit) {
         return arrivals.findArrivals(Timestamp.from(fromInclusive), Timestamp.from(toExclusive),
-                        Math.multiplyExact(page, size), size).stream()
+                        cursorArrivedAt == null ? null : Timestamp.from(cursorArrivedAt), cursorAppointmentId, limit)
+                .stream()
                 .map(AppointmentArrivalClaimStoreImpl::toClaim)
                 .toList();
     }

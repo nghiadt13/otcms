@@ -30,6 +30,11 @@ it("mở thanh toán ngay", async () => {
   await userEvent.click(
     screen.getByRole("button", { name: "Thanh toán ngay" }),
   );
+  expect(screen.getByRole("dialog")).toHaveTextContent("Điều khoản thanh toán");
+  await userEvent.click(screen.getByRole("checkbox"));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Đồng ý và thanh toán" }),
+  );
   expect(screen.getByText("Mã thanh toán")).toBeInTheDocument();
   expect(renderPayment).toHaveBeenCalledWith(
     expect.objectContaining({ appointment }),

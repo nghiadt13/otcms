@@ -65,12 +65,18 @@ export function RescheduleAppointmentDialog({
   onConfirm,
   currentDoctorId,
   requireReason = true,
+  minDate,
+  maxDate: maxDateProp,
+  emptySlotHint,
 }: {
   open: boolean;
   onClose: () => void;
   /** R3 has a success toast only for doctor reassignment (MSG-27); a time-only change shows none yet. */
   currentDoctorId?: string | null;
   requireReason?: boolean;
+  minDate?: string;
+  maxDate?: string;
+  emptySlotHint?: string;
   loadSlots: (date: string, signal: AbortSignal) => Promise<RescheduleSlot[]>;
   onConfirm: (slot: RescheduleSlot, reason: string) => Promise<void>;
 }) {
@@ -87,13 +93,14 @@ export function RescheduleAppointmentDialog({
   }, [loadSlots]);
 
   const today = todayIsoDate();
+  const effectiveMinDate = minDate && minDate > today ? minDate : today;
   const maxDate = (() => {
+    if (maxDateProp) return maxDateProp;
     const [y, m, d] = today.split("-").map(Number);
     const dt = new Date(Date.UTC(y, m - 1, d + 7));
     return dt.toISOString().slice(0, 10);
   })();
-  // Ngày quá khứ hoặc vượt quá 7 ngày không tải khung giờ và báo lỗi dưới ô.
-  const pastDate = date !== "" && date < today;
+  const pastDate = date !== "" && date < effectiveMinDate;
   const tooFarDate = date !== "" && date > maxDate;
   const invalidDate = pastDate || tooFarDate;
 
@@ -184,7 +191,7 @@ export function RescheduleAppointmentDialog({
             <span>1. Ngày khám</span>
             <Input
               type="date"
-              min={today}
+              min={effectiveMinDate}
               max={maxDate}
               value={date}
               onChange={(e) => {
@@ -202,7 +209,9 @@ export function RescheduleAppointmentDialog({
             </p>
           ) : tooFarDate ? (
             <p role="alert" className="text-sm text-destructive">
-              Chỉ hỗ trợ dời lịch trong phạm vi tối đa 7 ngày kể từ hôm nay.
+              {maxDateProp
+                ? "Chỉ hỗ trợ đổi lịch trong cùng tuần lịch (Thứ 2–Chủ nhật). Nếu muốn khám tuần sau, vui lòng hủy lịch (được hoàn phí nếu đã thanh toán và còn ≥ 2 giờ) rồi đặt lịch mới."
+                : "Chỉ hỗ trợ dời lịch trong phạm vi tối đa 7 ngày kể từ hôm nay."}
             </p>
           ) : error ? (
             <p role="alert" className="text-sm text-destructive">
@@ -214,7 +223,8 @@ export function RescheduleAppointmentDialog({
             </p>
           ) : doctorGroups.length === 0 ? (
             <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
-              Không có giờ trống trong ngày này. Vui lòng chọn ngày khác.
+              {emptySlotHint ??
+                "Không có giờ trống trong ngày này. Vui lòng chọn ngày khác."}
             </p>
           ) : (
             <>

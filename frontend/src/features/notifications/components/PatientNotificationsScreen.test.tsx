@@ -139,11 +139,11 @@ describe("PatientNotificationsScreen", () => {
       })),
     );
     renderScreen();
-    expect(await screen.findByText("Trang 1/2")).toBeInTheDocument();
+    expect(await screen.findByText("Trang 1")).toBeInTheDocument();
     expect(rows()).toHaveLength(10);
     await userEvent.click(screen.getByRole("button", { name: "Trang sau" }));
     await waitFor(() => expect(rows()).toHaveLength(2));
-    expect(screen.getByText("Trang 2/2")).toBeInTheDocument();
+    expect(screen.getByText("Trang 2")).toBeInTheDocument();
   });
 
   it("lỗi tải thông báo: nói rõ lỗi và có nút Thử lại", async () => {

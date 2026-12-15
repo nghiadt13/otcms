@@ -88,7 +88,7 @@ class ActivityLogPostgresIntegrationTest {
         .content(body.replace("200000","250000"))).andExpect(status().isOk());
         assertEquals(2,jdbc.queryForObject("select count(*) from audit_logs where source='service_audits' and entity_id=? and action in ('CREATE_SERVICE','UPDATE_SERVICE')",Integer.class,UUID.fromString(id)));
         mvc.perform(get("/api/v1/admin/activity-logs").param("action","SERVICE").param("record","KAN40 audit service").with(auth))
-        .andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(2));
+        .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(2));
     }
     @Test void creatingRoomAppearsInActivityLog() throws Exception {
         var auth=actor();
@@ -103,9 +103,9 @@ class ActivityLogPostgresIntegrationTest {
         .andExpect(status().isCreated());
         assertEquals(1,jdbc.queryForObject("select count(*) from audit_logs a join rooms r on r.id=a.entity_id where a.source='room_management_audits' and a.action='CREATE_ROOM' and r.room_code=upper(?)",Integer.class,code));
         mvc.perform(get("/api/v1/admin/activity-logs").param("action","ROOM").param("record",code).with(auth))
-        .andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(1));
+        .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1));
         mvc.perform(get("/api/v1/admin/activity-logs").param("record","%' OR 1=1 --").with(auth))
-        .andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(0));
+        .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
     }
     @Test void invalidDateRangeUsesMessage54AndMissingCompositeIdUsesMessage50() throws Exception {
         var auth=actor();
@@ -126,14 +126,14 @@ class ActivityLogPostgresIntegrationTest {
                 + "values(?,'diagnostic_audit_events','DIAGNOSTIC','DIAGNOSTIC_REQUEST',?,?,?,'SAVE_FINDINGS:SUCCESS',"
                 + "'{\"findings\":\"PRIVATE-PAYLOAD\"}'::jsonb)", diagnostic, target, target.toString(), actorId);
         mvc.perform(get("/api/v1/admin/activity-logs").param("action", "ACCOUNT").param("record", actorId.toString()).with(auth))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(1));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1));
         mvc.perform(get("/api/v1/admin/activity-logs/diagnostic:" + diagnostic).with(auth))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.recordCode").value(target.toString()))
                 .andExpect(jsonPath("$.actorUsername").value("recorded-actor-" + actorId))
                 .andExpect(jsonPath("$.action").value("SAVE_FINDINGS:SUCCESS"))
                 .andExpect(jsonPath("$.metadata").doesNotExist()).andExpect(jsonPath("$.payload").doesNotExist());
         mvc.perform(get("/api/v1/admin/activity-logs").param("action", "DIAGNOSTIC").param("record", target.toString()).with(auth))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(1));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1));
     }
 
     private RequestPostProcessor actor() {

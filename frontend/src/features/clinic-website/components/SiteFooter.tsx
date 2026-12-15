@@ -15,13 +15,19 @@ import {
 const footerLinkClass =
   "rounded-sm text-brand-muted transition-colors duration-150 hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-white motion-reduce:transition-none";
 
-// Cột "Khám phá" lấy từ menu chính (bỏ các neo như "Liên hệ", vì cột Liên hệ nằm ngay bên cạnh).
-const discoverLinks = siteNavItems.filter((item) => !item.href.startsWith("#"));
+// Cột "Khám phá" lấy từ menu chính (bỏ các neo như "Liên hệ", vì cột Liên hệ nằm ngay bên cạnh)
+// và bổ sung liên kết tới trang Điều khoản phòng khám & Hỏi đáp.
+const discoverLinks = [
+  ...siteNavItems.filter((item) => !item.href.startsWith("#")),
+  { label: "Hỏi đáp & Hướng dẫn", href: "/hoi-dap" },
+  { label: "Điều khoản phòng khám", href: "/dieu-khoan" },
+];
 
 // `href: null` là nút "Đặt lịch khám": đích phụ thuộc đã đăng nhập hay chưa nên giao cho
 // PublicBookAppointmentLink.
 const patientLinks = [
   { label: "Đặt lịch khám", href: null },
+  { label: "Hướng dẫn đặt lịch", href: "/hoi-dap#dat-lich" },
   { label: "Đăng nhập", href: "/login" },
   { label: "Đăng ký bệnh nhân", href: "/register" },
   { label: "Quên mật khẩu", href: "/forgot-password" },

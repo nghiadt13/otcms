@@ -61,11 +61,15 @@ function allowedActionsOf(
   status: AppointmentStatus,
   feeStatus: ExamFeeStatus,
   startAt: string,
+  remainingReschedules: number,
 ): PatientAppointmentAction[] {
   const now = bookingMockNow().getTime();
   if (status !== "BOOKED" || Date.parse(startAt) <= now) return [];
   const actions: PatientAppointmentAction[] = [];
-  if (isPatientCancellable(startAt, now)) actions.push("cancel");
+  if (isPatientCancellable(startAt, now)) {
+    actions.push("cancel");
+    if (remainingReschedules > 0) actions.push("reschedule");
+  }
   if (feeStatus === "PENDING_PAYMENT") actions.push("payExamFee");
   return actions;
 }
@@ -98,6 +102,7 @@ function withPatient(
       projection.status,
       projection.examFee.status,
       projection.startAt,
+      remainingReschedules,
     ),
   };
 }

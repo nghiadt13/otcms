@@ -5,26 +5,36 @@ import { formatInteger } from "@/lib/format/formatNumber";
 type TablePaginationProps = {
   /** 0-based */
   page: number;
-  totalPages: number;
-  totalItems: number;
+  totalPages?: number;
+  totalItems?: number;
+  hasMore?: boolean;
   onPageChange: (page: number) => void;
 };
 
-/** Thanh dưới bảng: tổng số bản ghi + trước/sau. Ẩn khi chưa có bản ghi nào. */
+/** Thanh dưới bảng: tổng số bản ghi (nếu có) + trước/sau. */
 export function TablePagination({
   page,
   totalPages,
   totalItems,
+  hasMore = false,
   onPageChange,
 }: TablePaginationProps) {
-  if (totalItems === 0) return null;
+  const isCursorMode = totalItems === undefined || totalPages === undefined;
+  if (isCursorMode) {
+    if (page === 0 && !hasMore) return null;
+  } else if (totalItems === 0) {
+    return null;
+  }
+  const hasNext = isCursorMode ? hasMore : page < totalPages - 1;
   return (
     <nav
       aria-label="Phân trang"
       className="mt-3 flex flex-wrap items-center justify-between gap-3 px-1 text-sm"
     >
       <p className="text-muted-foreground tabular-nums">
-        {formatInteger(totalItems)} bản ghi · Trang {page + 1}/{totalPages}
+        {isCursorMode
+          ? `Trang ${page + 1}`
+          : `${formatInteger(totalItems)} bản ghi · Trang ${page + 1}/${totalPages}`}
       </p>
       <div className="flex gap-2">
         <Button
@@ -39,7 +49,7 @@ export function TablePagination({
         <Button
           variant="outline"
           size="sm"
-          disabled={page >= totalPages - 1}
+          disabled={!hasNext}
           onClick={() => onPageChange(page + 1)}
         >
           Sau

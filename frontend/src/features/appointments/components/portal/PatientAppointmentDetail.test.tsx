@@ -139,7 +139,7 @@ afterEach(() => {
 });
 
 describe("PatientAppointmentDetail: lịch đã thanh toán (Lan)", () => {
-  it("ghi người khám và quan hệ, phí đã trả; không có nút thanh toán hay đổi lịch; còn đủ 2 giờ nên có nút hủy kèm hướng dẫn", async () => {
+  it("ghi người khám và quan hệ, phí đã trả; còn đủ 2 giờ nên có nút hủy và nút đổi lịch kèm hướng dẫn", async () => {
     render(<PatientAppointmentDetail id="apt-1003" />);
 
     expect(
@@ -158,30 +158,22 @@ describe("PatientAppointmentDetail: lịch đã thanh toán (Lan)", () => {
       screen.getByRole("button", { name: "Hủy lịch hẹn" }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Đổi lịch hẹn" }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("button", { name: "Đổi lịch hẹn" }),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(
-        /Nếu hủy lịch, phí khám đã thanh toán sẽ không được hoàn lại/,
+        /Bạn có thể đổi lịch \(trong tuần này, tối đa 2 lần\) hoặc hủy lịch và chọn hình thức hoàn phí/,
       ),
     ).toBeInTheDocument();
   });
 
-  it("hủy lịch đã thanh toán: hộp thoại có cảnh báo MSG-93 trước khi xác nhận; xác nhận thì Đã hủy, phí vẫn Đã thanh toán", async () => {
+  it("hủy lịch đã thanh toán còn đủ 2 giờ: mở thẳng hộp thoại chọn hoàn tiền (không cần Admin mở quyền)", async () => {
     const user = userEvent.setup();
     render(<PatientAppointmentDetail id="apt-1003" />);
     await user.click(
       await screen.findByRole("button", { name: "Hủy lịch hẹn" }),
     );
-    expect(dialog()).toHaveTextContent(formatAppMessage("MSG-93"));
-    await user.click(
-      within(dialog()).getByRole("button", { name: "Hủy lịch hẹn" }),
-    );
-
-    expect(await screen.findByText("Đã hủy")).toBeInTheDocument();
-    expect(toast.success).toHaveBeenCalledWith("Đã hủy lịch hẹn khám.");
-    expect(screen.getByText(money(200000))).toBeInTheDocument();
-    expect(screen.getByText("Đã thanh toán")).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toHaveTextContent(/hoàn tiền/i);
   });
 });
 
@@ -195,7 +187,7 @@ describe("PatientAppointmentDetail: lịch chưa thanh toán (An)", () => {
     );
     const terms = screen.getByRole("dialog");
     expect(terms).toHaveTextContent(
-      "Phí khám đã thanh toán không được hoàn lại khi bạn tự hủy lịch hẹn",
+      "Nếu đã thanh toán, bạn được chọn nhận hoàn phí tại phòng khám hoặc chuyển khoản ngân hàng",
     );
     const proceed = within(terms).getByRole("button", {
       name: "Đồng ý và thanh toán",
@@ -384,7 +376,7 @@ describe("PatientAppointmentDetail: hạn tự hủy 120 phút", () => {
     clockAt("2026-10-28T12:15:00+07:00");
     render(<PatientAppointmentDetail id="apt-1003" />);
     expect(
-      await screen.findByText(/Đã quá hạn tự hủy lịch/),
+      await screen.findByText(/Đã quá hạn tự hủy hoặc đổi lịch/),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Hủy lịch hẹn" }),

@@ -30,18 +30,18 @@ class NotificationServiceTest {
     }
     @Test void listUsesOnlyPrincipalAndNewestSort() {
         var n = notification();
-        when(repo.findByRecipientAccountId(eq(actor.accountId()), any())).thenAnswer(invocation ->
-                new PageImpl<>(List.of(n), invocation.getArgument(1), 1));
+        when(repo.findByRecipientAccountIdOrderByCreatedAtDescIdDesc(eq(actor.accountId()), any()))
+                .thenReturn(List.of(n));
         when(resolver.kind()).thenReturn(NotificationRelatedKind.VISIT);
         when(resolver.available(eq(actor), anyCollection())).thenReturn(Set.of(n.getRelatedId()));
-        var page = service.list(actor, false, 0, 10);
+        var page = service.list(actor, false, null, 10);
         assertEquals(List.of("markRead"), page.items().getFirst().allowedActions());
         assertTrue(page.items().getFirst().relatedRecord().available());
         var captor = org.mockito.ArgumentCaptor.forClass(Pageable.class);
-        verify(repo).findByRecipientAccountId(eq(actor.accountId()), captor.capture());
-        assertEquals(Sort.Direction.DESC, captor.getValue().getSort().getOrderFor("createdAt").getDirection());
+        verify(repo).findByRecipientAccountIdOrderByCreatedAtDescIdDesc(eq(actor.accountId()), captor.capture());
+        assertEquals(11, captor.getValue().getPageSize());
         when(resolver.available(eq(actor), anyCollection())).thenReturn(Set.of());
-        assertFalse(service.list(actor, false, 0, 10).items().getFirst().relatedRecord().available());
+        assertFalse(service.list(actor, false, null, 10).items().getFirst().relatedRecord().available());
     }
     @Test void requestLinksAreBatchAuthorizedOncePerPage() {
         UUID availableRequest = UUID.randomUUID();
@@ -50,12 +50,12 @@ class NotificationServiceTest {
                 NotificationRelatedKind.SHIFT_REQUEST, availableRequest), now.minusSeconds(30));
         var second = NotificationJpaEntity.create(actor.accountId(), new NotificationMessage("SHIFT", "Title", "Content",
                 NotificationRelatedKind.SHIFT_REQUEST, foreignRequest), now.minusSeconds(20));
-        when(repo.findByRecipientAccountId(eq(actor.accountId()), any())).thenAnswer(invocation ->
-                new PageImpl<>(List.of(first, second), invocation.getArgument(1), 2));
+        when(repo.findByRecipientAccountIdOrderByCreatedAtDescIdDesc(eq(actor.accountId()), any()))
+                .thenReturn(List.of(first, second));
         when(resolver.kind()).thenReturn(NotificationRelatedKind.SHIFT_REQUEST);
         when(resolver.available(eq(actor), anyCollection())).thenReturn(Set.of(availableRequest));
 
-        var page = service.list(actor, false, 0, 10);
+        var page = service.list(actor, false, null, 10);
 
         assertTrue(page.items().get(0).relatedRecord().available());
         assertFalse(page.items().get(1).relatedRecord().available());
@@ -65,12 +65,12 @@ class NotificationServiceTest {
         verify(resolver, never()).available(eq(actor), any(UUID.class));
     }
     @Test void unreadQueryAndCountAreScoped() {
-        when(repo.findByRecipientAccountIdAndReadAtIsNull(eq(actor.accountId()), any()))
-                .thenReturn(new PageImpl<>(List.of()));
+        when(repo.findByRecipientAccountIdAndReadAtIsNullOrderByCreatedAtDescIdDesc(eq(actor.accountId()), any()))
+                .thenReturn(List.of());
         when(repo.countByRecipientAccountIdAndReadAtIsNull(actor.accountId())).thenReturn(3L);
-        assertTrue(service.list(actor, true, 0, 20).items().isEmpty());
+        assertTrue(service.list(actor, true, null, 20).items().isEmpty());
         assertEquals(3, service.unreadCount(actor).unreadCount());
-        verify(repo, never()).findByRecipientAccountId(any(), any());
+        verify(repo, never()).findByRecipientAccountIdOrderByCreatedAtDescIdDesc(any(), any());
     }
     @Test void markReadIsIdempotentAndDoesNotWriteAgain() {
         var n = notification(); when(repo.findOwnedForUpdate(n.getId(), actor.accountId())).thenReturn(Optional.of(n));

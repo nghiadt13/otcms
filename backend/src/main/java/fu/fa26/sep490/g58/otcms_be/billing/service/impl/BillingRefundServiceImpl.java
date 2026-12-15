@@ -88,6 +88,7 @@ public class BillingRefundServiceImpl implements BillingRefundService {
             switch (locked.snapshot().status(locked.item())) {
                 case PAID -> {
                     locked.item().requestRefund(cleanReason);
+                    locked.item().markRefundRequestedAtIfAbsent(now);
                     if (clinicCancelledAppointmentStart != null) {
                         notifications.publishToPatient(locked.invoice().getPatientProfileId(),
                                 NotificationMessages.refundAwaitingClinicCancellation(locked.invoice().getId(),
@@ -187,12 +188,15 @@ public class BillingRefundServiceImpl implements BillingRefundService {
     public java.util.Optional<AppointmentRefund> findAppointmentRefund(UUID appointmentId) {
         UUID invoiceId = invoiceOfAppointment(appointmentId);
         if (invoiceId == null) return java.util.Optional.empty();
+        Instant now = Instant.now(clock);
         return items.findAllByInvoiceIdOrderByLineNumber(invoiceId).stream()
                 .filter(item -> item.getRefundStatus() != null)
                 .findFirst()
                 .map(item -> new AppointmentRefund(methodOf(item.getRefundMethod()), item.getRefundStatus(),
                         item.getRefundPickupDate(), bankShortName(item.getRefundBankBin()),
-                        maskAccount(item.getRefundBankAccountNumber()), item.getRefundReceiptStatus()));
+                        maskAccount(item.getRefundBankAccountNumber()),
+                        effectiveReceiptStatus(item.getRefundStatus(), item.getRefundMethod(),
+                                item.getRefundReceiptStatus(), item.getRefundedAt(), now)));
     }
 
     @Override
@@ -203,9 +207,11 @@ public class BillingRefundServiceImpl implements BillingRefundService {
             InvoiceJpaEntity invoice = settlement.lockInvoiceFresh(invoiceId).orElseThrow(() -> new BillingException("MSG-41"));
             Instant now = Instant.now(clock);
             List<InvoiceItemJpaEntity> answerable = settlement.lockItems(invoiceId, now).items().stream()
-                    // Only refunds whose method the patient chose (counter day or transfer) ask for their answer.
+                    // Only refunds whose method the patient chose (counter day or transfer) and still within 72h ask for an answer.
                     .filter(item -> InvoiceItemStatus.REFUNDED_VALUE.equals(item.getRefundStatus())
-                            && item.getRefundMethod() != null && item.getRefundReceiptStatus() == null)
+                            && item.getRefundMethod() != null && item.getRefundReceiptStatus() == null
+                            && !isAutoConfirmed(item.getRefundStatus(), item.getRefundMethod(),
+                                    item.getRefundReceiptStatus(), item.getRefundedAt(), now))
                     .toList();
             if (answerable.isEmpty()) throw new BillingException("MSG-42");
             answerable.forEach(item -> item.recordReceipt(received, now));
@@ -444,6 +450,7 @@ public class BillingRefundServiceImpl implements BillingRefundService {
         requestViews.forEach(request -> requestsByItem.put(request.invoiceItemId(), request));
         Map<UUID, PatientClinicalIdentityQueryService.ClinicalIdentity> names = identities.findClinicalIdentities(
                 new HashSet<>(result.stream().map(BillingReadRepository.RefundRow::getPatientId).toList()));
+        Instant now = Instant.now(clock);
         return new ResultPage<>(result.stream().map(row -> new Refund(row.getItemId(), row.getInvoiceId(),
                 row.getInvoiceNumber(), row.getPatientId(),
                 names.containsKey(row.getPatientId()) ? names.get(row.getPatientId()).fullName() : null,
@@ -453,8 +460,13 @@ public class BillingRefundServiceImpl implements BillingRefundService {
                 requestNote(requestsByItem.get(row.getItemId())), row.getRefundNote(),
                 methodOf(row.getRefundMethod()), row.getRefundPickupDate(), row.getRefundBankBin(),
                 bankShortName(row.getRefundBankBin()), row.getRefundBankAccountNumber(), row.getRefundBankAccountName(),
-                row.getRefundReceiptStatus(), row.getRefundReceiptAt(), row.getRefundDisputeResolution(),
-                row.getRefundDisputeResolvedAt(), row.getRefundDisputeNote())).toList(),
+                effectiveReceiptStatus(row.getRefundStatus(), row.getRefundMethod(),
+                        row.getRefundReceiptStatus(), row.getRefundedAt(), now),
+                effectiveReceiptAt(row.getRefundStatus(), row.getRefundMethod(),
+                        row.getRefundReceiptStatus(), row.getRefundReceiptAt(), row.getRefundedAt(), now),
+                row.getRefundDisputeResolution(),
+                row.getRefundDisputeResolvedAt(), row.getRefundDisputeNote(),
+                row.getRefundRequestedAt() != null ? row.getRefundRequestedAt() : row.getIssuedAt())).toList(),
                 page, size, result.getTotalElements(), result.getTotalPages());
     }
 
@@ -523,12 +535,34 @@ public class BillingRefundServiceImpl implements BillingRefundService {
                 methodOf(item.getRefundMethod()), item.getRefundPickupDate(), item.getRefundBankBin(),
                 bankShortName(item.getRefundBankBin()), item.getRefundBankAccountNumber(), item.getRefundBankAccountName(),
                 item.getRefundReceiptStatus(), item.getRefundReceiptAt(), item.getRefundDisputeResolution(),
-                item.getRefundDisputeResolvedAt(), item.getRefundDisputeNote());
+                item.getRefundDisputeResolvedAt(), item.getRefundDisputeNote(),
+                item.getRefundRequestedAt() != null ? item.getRefundRequestedAt() : invoice.getIssuedAt());
     }
 
     private static Instant requestedAt(AdminRequestView request) { return request == null ? null : request.createdAt(); }
     private static UUID requestedBy(AdminRequestView request) { return request == null ? null : request.requestedByAccountId(); }
     private static String requestNote(AdminRequestView request) { return request == null ? null : request.requestNote(); }
+
+    private static boolean isAutoConfirmed(String refundStatus, String refundMethod, String receiptStatus,
+            Instant refundedAt, Instant now) {
+        return InvoiceItemStatus.REFUNDED_VALUE.equals(refundStatus)
+                && refundMethod != null
+                && receiptStatus == null
+                && refundedAt != null
+                && !refundedAt.isAfter(now.minus(AutoConfirmRefundReceiptJob.AUTO_CONFIRM_WINDOW));
+    }
+
+    private static String effectiveReceiptStatus(String refundStatus, String refundMethod, String receiptStatus,
+            Instant refundedAt, Instant now) {
+        return isAutoConfirmed(refundStatus, refundMethod, receiptStatus, refundedAt, now) ? "RECEIVED" : receiptStatus;
+    }
+
+    private static Instant effectiveReceiptAt(String refundStatus, String refundMethod, String receiptStatus,
+            Instant receiptAt, Instant refundedAt, Instant now) {
+        return isAutoConfirmed(refundStatus, refundMethod, receiptStatus, refundedAt, now)
+                ? refundedAt.plus(AutoConfirmRefundReceiptJob.AUTO_CONFIRM_WINDOW)
+                : receiptAt;
+    }
 
     private static BigDecimal amountOf(BigDecimal unitPrice, int quantity) {
         return unitPrice.multiply(BigDecimal.valueOf(quantity));

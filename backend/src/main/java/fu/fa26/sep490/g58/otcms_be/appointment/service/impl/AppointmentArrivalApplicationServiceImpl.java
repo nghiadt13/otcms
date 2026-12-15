@@ -181,22 +181,24 @@ public class AppointmentArrivalApplicationServiceImpl implements AppointmentArri
 
     @Override
     @Transactional(readOnly = true)
-    public ArrivalWorklistResponse list(LocalDate clinicDate, String requestedState, int page, int size) {
+    public ArrivalWorklistResponse list(LocalDate clinicDate, String requestedState, String cursor, int size) {
         if (clinicDate == null || clinicDate.getYear() < 1900 || clinicDate.getYear() > 2200
-                || page < 0 || size < 1 || size > 100
+                || size < 1 || size > 100
                 || (requestedState != null && !STATES.contains(requestedState))) {
             throw new AppointmentBookingException("VALIDATION_FAILED");
         }
+        DecodedArrivalCursor decoded = decodeCursor(cursor);
         Instant from = clinicDate.atStartOfDay(booking.clinicTimeZone()).toInstant();
         Instant to = clinicDate.plusDays(1).atStartOfDay(booking.clinicTimeZone()).toInstant();
         try {
             List<ArrivalResponse> matching = new ArrayList<>();
-            int scanPage = 0;
+            Instant scanCursorAt = decoded == null ? null : decoded.arrivedAt();
+            UUID scanCursorId = decoded == null ? null : decoded.appointmentId();
             int scanSize = 500;
-            long requiredMatches = ((long) page * size) + size + 1;
+            int requiredMatches = size + 1;
             List<ArrivalClaim> claims;
             do {
-                claims = arrivals.list(from, to, scanPage++, scanSize);
+                claims = arrivals.list(from, to, scanCursorAt, scanCursorId, scanSize);
                 for (ArrivalClaim claim : claims) {
                     AppointmentJpaEntity appointment = appointments.findById(claim.appointmentId()).orElse(null);
                     if (appointment == null || !appointment.getPatientProfileId().equals(claim.patientProfileId())) continue;
@@ -208,15 +210,44 @@ public class AppointmentArrivalApplicationServiceImpl implements AppointmentArri
                             state, claim.arrivedAt(), claim.recordedAt()));
                     if (matching.size() >= requiredMatches) break;
                 }
+                if (!claims.isEmpty()) {
+                    ArrivalClaim last = claims.getLast();
+                    scanCursorAt = last.arrivedAt();
+                    scanCursorId = last.appointmentId();
+                }
             } while (claims.size() == scanSize && matching.size() < requiredMatches);
-            long offset = (long) page * size;
-            List<ArrivalResponse> items = matching.stream().skip(offset).limit(size).toList();
-            boolean hasMore = matching.size() > offset + size;
-            return new ArrivalWorklistResponse(clinicDate, page, size, hasMore, List.copyOf(items));
+            boolean hasMore = matching.size() > size;
+            List<ArrivalResponse> items = hasMore ? List.copyOf(matching.subList(0, size)) : List.copyOf(matching);
+            String nextCursor = hasMore && !items.isEmpty()
+                    ? encodeCursor(items.getLast().arrivedAt(), items.getLast().appointmentId())
+                    : null;
+            return new ArrivalWorklistResponse(clinicDate, size, nextCursor, hasMore, items);
         } catch (DataAccessException exception) {
             throw new AppointmentBookingException("DEPENDENCY_UNAVAILABLE", exception);
         }
     }
+
+    private static DecodedArrivalCursor decodeCursor(String cursor) {
+        if (cursor == null || cursor.isBlank()) return null;
+        try {
+            if (cursor.length() > 256) throw new IllegalArgumentException();
+            String raw = new String(java.util.Base64.getUrlDecoder().decode(cursor.trim()),
+                    java.nio.charset.StandardCharsets.UTF_8);
+            int sep = raw.indexOf('|');
+            if (sep <= 0 || sep == raw.length() - 1) throw new IllegalArgumentException();
+            return new DecodedArrivalCursor(Instant.parse(raw.substring(0, sep)), UUID.fromString(raw.substring(sep + 1)));
+        } catch (IllegalArgumentException | java.time.format.DateTimeParseException ex) {
+            throw new AppointmentBookingException("VALIDATION_FAILED");
+        }
+    }
+
+    private static String encodeCursor(Instant arrivedAt, UUID appointmentId) {
+        String raw = arrivedAt.toString() + "|" + appointmentId;
+        return java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private record DecodedArrivalCursor(Instant arrivedAt, UUID appointmentId) { }
 
     private CheckInAppointment lock(UUID appointmentId) {
         try {

@@ -1,5 +1,5 @@
-import { mockDelay, mockFail, paginate } from "@/lib/api/mockServer";
-import type { PageQuery, PageResponse } from "@/lib/api/pagination";
+import { DEFAULT_PAGE_SIZE, type CursorPageQuery, type CursorPageResponse } from "@/lib/api/pagination";
+import { mockDelay, mockFail } from "@/lib/api/mockServer";
 import type {
   NotificationItem,
   NotificationListFilters,
@@ -28,17 +28,25 @@ export function resetNotificationMockStore(
   failList = options.failList ?? false;
 }
 
-/** GET /api/v1/me/notifications?unread=&page=&size= (mới nhất trước) */
+/** GET /api/v1/me/notifications?unread=&cursor=&size= (mới nhất trước) */
 export async function listMyNotifications(
-  query: PageQuery & NotificationListFilters = {},
+  query: CursorPageQuery & NotificationListFilters = {},
   signal?: AbortSignal,
-): Promise<PageResponse<NotificationItem>> {
+): Promise<CursorPageResponse<NotificationItem>> {
   await mockDelay(LATENCY_MS, signal);
   if (failList) mockFail(500, "MSG-04");
+  const size = Math.max(1, Math.min(100, query.size ?? DEFAULT_PAGE_SIZE));
   const rows = store
     .filter((item) => (query.unread ? !item.read : true))
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  return structuredClone(paginate(rows, query));
+  const startIndex = query.cursor
+    ? rows.findIndex((item) => item.id === query.cursor) + 1
+    : 0;
+  const safeStart = Math.max(0, startIndex);
+  const items = rows.slice(safeStart, safeStart + size);
+  const hasMore = safeStart + size < rows.length;
+  const nextCursor = hasMore && items.length > 0 ? items[items.length - 1].id : null;
+  return structuredClone({ items, size, nextCursor, hasMore });
 }
 
 /** GET /api/v1/me/notifications/unread-count */

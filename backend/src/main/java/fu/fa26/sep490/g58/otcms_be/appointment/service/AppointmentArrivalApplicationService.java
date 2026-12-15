@@ -9,5 +9,5 @@ import java.util.UUID;
 public interface AppointmentArrivalApplicationService {
     PatientQrCheckInResponse recordQr(UUID appointmentId, UUID accountId, String proof, String correlationId);
     ArrivalResponse recordManual(UUID appointmentId, UUID accountId, String reason);
-    ArrivalWorklistResponse list(LocalDate clinicDate, String state, int page, int size);
+    ArrivalWorklistResponse list(LocalDate clinicDate, String state, String cursor, int size);
 }

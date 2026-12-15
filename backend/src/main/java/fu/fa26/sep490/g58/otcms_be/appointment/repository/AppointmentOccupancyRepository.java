@@ -62,6 +62,19 @@ public interface AppointmentOccupancyRepository extends JpaRepository<Appointmen
             @Param("dayStart") Instant dayStart, @Param("toExclusive") Instant toExclusive);
 
     @Query(value = """
+            select count(*) > 0 from appointments a
+            where a.patient_profile_id = :patientProfileId
+              and a.status in ('CONFIRMED', 'CHECKED_IN', 'IN_PROGRESS', 'COMPLETED')
+              and a.start_time >= :sessionFrom and a.start_time < :sessionTo
+              and (cast(:excludedAppointmentId as uuid) is null or a.id <> cast(:excludedAppointmentId as uuid))
+            """, nativeQuery = true)
+    boolean existsActiveBookingInSession(
+            @Param("patientProfileId") UUID patientProfileId,
+            @Param("sessionFrom") Instant sessionFrom,
+            @Param("sessionTo") Instant sessionTo,
+            @Param("excludedAppointmentId") UUID excludedAppointmentId);
+
+    @Query(value = """
             select count(*) from appointments a where a.doctor_profile_id = :doctorId
               and a.service_id = :serviceId and (a.status in ('CONFIRMED', 'CHECKED_IN')
                    or (a.status = 'AWAITING_PAYMENT' and a.payment_deadline > :now))

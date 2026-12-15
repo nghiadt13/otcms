@@ -24,6 +24,6 @@ public final class ActivityLogDtos {
                 e.recordCode(), e.systemNote());
         }
     }
-    public record PageResponse(List<ItemResponse> items, int page, int size, long totalItems, int totalPages) {
+    public record PageResponse(List<ItemResponse> items, int size, String nextCursor, boolean hasMore) {
     }
 }

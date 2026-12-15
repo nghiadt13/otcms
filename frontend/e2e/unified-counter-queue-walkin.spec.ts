@@ -23,7 +23,7 @@ type MockTicket = {
   displayName: string | null;
   phone: string | null;
   serviceType:
-    "BOOKING" | "APPOINTMENT_PAYMENT" | "CLINICAL_ORDER_PAYMENT" | null;
+  "BOOKING" | "APPOINTMENT_PAYMENT" | "CLINICAL_ORDER_PAYMENT" | null;
   visitId: string | null;
   appointmentId: string | null;
   serviceOrderRoundId: string | null;
@@ -119,7 +119,7 @@ async function setupPublicWalkInApi(page: Page) {
         displayName?: string | null;
         phone?: string | null;
         serviceType?:
-          "BOOKING" | "APPOINTMENT_PAYMENT" | "CLINICAL_ORDER_PAYMENT" | null;
+        "BOOKING" | "APPOINTMENT_PAYMENT" | "CLINICAL_ORDER_PAYMENT" | null;
       };
       issuedTicket = {
         entryId: "tkt-public-1",
@@ -334,7 +334,7 @@ async function setupReceptionApi(page: Page, tickets: MockTicket[]) {
         displayName?: string | null;
         phone?: string | null;
         serviceType?:
-          "BOOKING" | "APPOINTMENT_PAYMENT" | "CLINICAL_ORDER_PAYMENT" | null;
+        "BOOKING" | "APPOINTMENT_PAYMENT" | "CLINICAL_ORDER_PAYMENT" | null;
       };
       const created: MockTicket = {
         entryId: `tkt-manual-${nextSeq}`,

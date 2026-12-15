@@ -1,6 +1,6 @@
 "use client";
 
-import { usePagedList } from "@/hooks/usePagedList";
+import { useCursorPagedList } from "@/hooks/useCursorPagedList";
 import { listMyNotifications } from "../api/notificationApi";
 import type {
   NotificationItem,
@@ -9,7 +9,7 @@ import type {
 
 /** Danh sách thông báo của tôi, phân trang. Hộp thư dùng size mặc định, chuông dùng 5. */
 export function useNotificationList(pageSize?: number) {
-  return usePagedList<NotificationItem, NotificationListFilters>(
+  return useCursorPagedList<NotificationItem, NotificationListFilters>(
     listMyNotifications,
     {},
     pageSize,

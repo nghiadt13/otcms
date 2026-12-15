@@ -44,6 +44,8 @@ public class AppointmentMutationImpactServiceImpl implements AppointmentMutation
     private final Clock clock;
     private RefundBankVerificationService refundBankVerification;
     private AuditLogWriter audit;
+    private fu.fa26.sep490.g58.otcms_be.billing.service.AppointmentInvoicePaidStatusQueryService invoicePaidStatus;
+    private fu.fa26.sep490.g58.otcms_be.config.AppointmentBookingProperties bookingProperties;
 
     @Autowired(required = false)
     public void setRefundBankVerification(RefundBankVerificationService refundBankVerification) {
@@ -53,6 +55,18 @@ public class AppointmentMutationImpactServiceImpl implements AppointmentMutation
     @Autowired(required = false)
     public void setAuditLogWriter(AuditLogWriter audit) {
         this.audit = audit;
+    }
+
+    @Autowired(required = false)
+    public void setInvoicePaidStatus(
+            fu.fa26.sep490.g58.otcms_be.billing.service.AppointmentInvoicePaidStatusQueryService invoicePaidStatus) {
+        this.invoicePaidStatus = invoicePaidStatus;
+    }
+
+    @Autowired(required = false)
+    public void setBookingProperties(
+            fu.fa26.sep490.g58.otcms_be.config.AppointmentBookingProperties bookingProperties) {
+        this.bookingProperties = bookingProperties;
     }
 
     public AppointmentMutationImpactServiceImpl(AppointmentOccupancyRepository occupancy,
@@ -318,15 +332,25 @@ public class AppointmentMutationImpactServiceImpl implements AppointmentMutation
         billingRefund.confirmAppointmentRefundReceipt(appointmentId, received, actorAccountId);
     }
 
-    /** The patient's appointment, still booked and offered a refund after the doctor's absence. */
+    /** The patient's appointment, offered a refund (doctor absence) OR paid and >= 2 hours before start. */
     private AppointmentJpaEntity refundableAppointment(UUID appointmentId, UUID actorAccountId) {
         AppointmentJpaEntity appointment = appointmentRepository.findById(appointmentId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy lịch hẹn"));
         if (patientAuthorization != null) {
             patientAuthorization.authorize(actorAccountId, appointment.getPatientProfileId());
         }
-        if (!"CONFIRMED".equals(appointment.getStatus()) || !appointment.isRefundEligible()) {
+        if (!"CONFIRMED".equals(appointment.getStatus())) {
             throw new IllegalStateException("Lịch hẹn chưa được mở quyền hoàn tiền hoặc đã thay đổi trạng thái");
+        }
+        if (appointment.isRefundEligible()) {
+            return appointment;
+        }
+        long deadlineMinutes = bookingProperties == null ? 120L : bookingProperties.patientChangeDeadlineMinutes();
+        boolean paid = invoicePaidStatus != null
+                && Boolean.TRUE.equals(invoicePaidStatus.paidStatus(List.of(appointmentId)).get(appointmentId));
+        Instant now = clock.instant();
+        if (!paid || appointment.getStartTime().isBefore(now.plus(deadlineMinutes, java.time.temporal.ChronoUnit.MINUTES))) {
+            throw new IllegalStateException("Lịch hẹn chưa đủ điều kiện hoàn tiền");
         }
         return appointment;
     }
