@@ -29,6 +29,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -55,6 +56,8 @@ class RescheduleAppointmentT024PostgresIntegrationTest {
     private UUID patientProfile;
     private UUID otherPatientProfile;
     private UUID doctorProfile;
+    private UUID receptionistProfile;
+    private UUID receptionistRoom;
     private UUID service;
     private UUID appointment;
     private UUID collisionAppointment;
@@ -80,6 +83,15 @@ class RescheduleAppointmentT024PostgresIntegrationTest {
                         + "values (?, ?, ?, ?, ?)",
                 UUID.randomUUID(), doctorProfile, Timestamp.from(Instant.parse("2026-10-16T02:00:00Z")),
                 Timestamp.from(Instant.parse("2026-10-16T05:00:00Z")), Timestamp.from(Instant.parse("2026-10-16T02:00:00Z")));
+        receptionistProfile = UUID.randomUUID();
+        receptionistRoom = UUID.randomUUID();
+        jdbc.update("insert into staff_profiles (id, account_id, display_name, work_contact) values (?, ?, 'T024 Receptionist', '')",
+                receptionistProfile, receptionistAccount);
+        jdbc.update("insert into rooms (id, room_code, display_label, room_type) values (?, ?, 'T024 Reception', 'RECEPTION')",
+                receptionistRoom, "T024-" + receptionistRoom.toString().substring(0, 8));
+        jdbc.update("insert into work_shifts (id, staff_profile_id, room_id, starts_at, ends_at) values (?, ?, ?, ?, ?)",
+                UUID.randomUUID(), receptionistProfile, receptionistRoom,
+                Timestamp.from(NOW.minusSeconds(3600)), Timestamp.from(NOW.plusSeconds(14400)));
         appointment = insertAppointment(patientProfile, patientAccount, OLD_START, "T024 private purpose");
     }
 
@@ -106,6 +118,13 @@ class RescheduleAppointmentT024PostgresIntegrationTest {
             if (replacementProfile != null) {
                 jdbc.update("delete from work_shifts where staff_profile_id = ?", replacementProfile);
                 jdbc.update("delete from staff_profiles where id = ?", replacementProfile);
+            }
+            if (receptionistProfile != null) {
+                jdbc.update("delete from work_shifts where staff_profile_id = ?", receptionistProfile);
+                jdbc.update("delete from staff_profiles where id = ?", receptionistProfile);
+            }
+            if (receptionistRoom != null) {
+                jdbc.update("delete from rooms where id = ?", receptionistRoom);
             }
             if (patientProfile != null) jdbc.update("delete from patient_profiles where id = ?", patientProfile);
             if (otherPatientProfile != null) jdbc.update("delete from patient_profiles where id = ?", otherPatientProfile);
@@ -245,6 +264,93 @@ class RescheduleAppointmentT024PostgresIntegrationTest {
                 + "and action = 'CREATED'", Integer.class, appointment));
         assertEquals(0, jdbc.queryForObject("select count(*) from audit_logs where source = 'appointment_audits' and entity_id = ? "
                 + "and action = 'RESCHEDULED'", Integer.class, appointment));
+    }
+
+    @Test
+    void receptionistReschedulingPaidNoShowSucceedsWithinSevenDaysAndRejectsBeyondSevenDays() throws Exception {
+        jdbc.update("update appointments set status = 'NO_SHOW' where id = ?", appointment);
+        insertPaidInvoice(appointment, patientProfile, patientAccount);
+
+        Instant withinSevenDays = Instant.parse("2026-10-20T02:00:00Z");
+        Instant beyondSevenDays = Instant.parse("2026-10-22T02:00:00Z");
+        jdbc.update("insert into work_shifts (id, staff_profile_id, starts_at, ends_at, booking_published_at) "
+                        + "values (?, ?, ?, ?, ?)", UUID.randomUUID(), doctorProfile,
+                Timestamp.from(withinSevenDays), Timestamp.from(Instant.parse("2026-10-20T05:00:00Z")),
+                Timestamp.from(withinSevenDays));
+        jdbc.update("insert into work_shifts (id, staff_profile_id, starts_at, ends_at, booking_published_at) "
+                        + "values (?, ?, ?, ?, ?)", UUID.randomUUID(), doctorProfile,
+                Timestamp.from(beyondSevenDays), Timestamp.from(Instant.parse("2026-10-22T05:00:00Z")),
+                Timestamp.from(beyondSevenDays));
+
+        // Beyond 7-day window from NOW (2026-10-14) is rejected with BOOKING_WINDOW_VIOLATION (422 MSG-31)
+        mvc.perform(patch("/api/v1/appointments/{id}/reschedule", appointment)
+                        .with(actor(receptionistAccount, AccountType.RECEPTIONIST)).with(csrf())
+                        .contentType("application/json")
+                        .content("{\"startTime\":\"" + beyondSevenDays + "\",\"reason\":\"Too far in future\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("MSG-31"));
+        assertEquals("NO_SHOW", jdbc.queryForObject("select status from appointments where id = ?", String.class, appointment));
+        assertEquals(0, jdbc.queryForObject("select count(*) from audit_logs where source = 'appointment_audits' and entity_id = ? "
+                + "and action = 'RESCHEDULED'", Integer.class, appointment));
+
+        // Within 7-day window succeeds, restores CONFIRMED, preserves paid invoice, and audits NO_SHOW -> CONFIRMED
+        mvc.perform(patch("/api/v1/appointments/{id}/reschedule", appointment)
+                        .with(actor(receptionistAccount, AccountType.RECEPTIONIST)).with(csrf())
+                        .contentType("application/json")
+                        .content("{\"startTime\":\"" + withinSevenDays + "\",\"reason\":\"No-show rebooked within 7 days\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.startTime").value(withinSevenDays.toString()));
+
+        assertEquals("CONFIRMED", jdbc.queryForObject("select status from appointments where id = ?", String.class, appointment));
+        assertEquals(withinSevenDays, jdbc.queryForObject("select start_time from appointments where id = ?",
+                Timestamp.class, appointment).toInstant());
+        assertEquals(1, jdbc.queryForObject("select count(*) from invoices where appointment_id = ? and status = 'PAID'",
+                Integer.class, appointment));
+        assertEquals(1, jdbc.queryForObject("select count(*) from audit_logs where source = 'appointment_audits' and entity_id = ? "
+                        + "and action = 'RESCHEDULED' and actor_account_id = ? and before_state->>'status' = 'NO_SHOW' "
+                        + "and after_state->>'status' = 'CONFIRMED' and metadata->>'reason' = 'No-show rebooked within 7 days'",
+                Integer.class, appointment, receptionistAccount));
+    }
+
+    @Test
+    void rescheduleToPastIsRejectedAndReschedulingFreesOldSlotInAvailability() throws Exception {
+        Instant pastTime = NOW.minusSeconds(3600);
+        mvc.perform(patch("/api/v1/appointments/{id}/reschedule", appointment)
+                        .with(actor(receptionistAccount, AccountType.RECEPTIONIST)).with(csrf())
+                        .contentType("application/json")
+                        .content("{\"startTime\":\"" + pastTime + "\",\"reason\":\"Past slot\"}"))
+                .andExpect(status().isUnprocessableEntity());
+        assertEquals(OLD_START, jdbc.queryForObject("select start_time from appointments where id = ?", Timestamp.class,
+                appointment).toInstant());
+        assertEquals(0, jdbc.queryForObject("select count(*) from audit_logs where source = 'appointment_audits' and entity_id = ? "
+                + "and action = 'RESCHEDULED'", Integer.class, appointment));
+
+        // Before rescheduling: OLD_START is occupied and TARGET_START is available
+        mvc.perform(get("/api/v1/appointments/availability")
+                        .param("serviceId", service.toString())
+                        .param("from", "2026-10-16")
+                        .param("to", "2026-10-16")
+                        .param("doctorId", doctorProfile.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.slots[?(@.startTime=='" + OLD_START + "')]").isEmpty())
+                .andExpect(jsonPath("$.slots[?(@.startTime=='" + TARGET_START + "')]").isNotEmpty());
+
+        mvc.perform(patch("/api/v1/appointments/{id}/reschedule", appointment)
+                        .with(actor(receptionistAccount, AccountType.RECEPTIONIST)).with(csrf())
+                        .contentType("application/json")
+                        .content("{\"startTime\":\"" + TARGET_START + "\",\"reason\":\"Move to free old slot\"}"))
+                .andExpect(status().isOk());
+
+        // After rescheduling: OLD_START is available again and TARGET_START is occupied
+        mvc.perform(get("/api/v1/appointments/availability")
+                        .param("serviceId", service.toString())
+                        .param("from", "2026-10-16")
+                        .param("to", "2026-10-16")
+                        .param("doctorId", doctorProfile.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.slots[?(@.startTime=='" + OLD_START + "')]").isNotEmpty())
+                .andExpect(jsonPath("$.slots[?(@.startTime=='" + TARGET_START + "')]").isEmpty());
     }
 
     private void insertPaidInvoice(UUID appointmentId, UUID profileId, UUID creatorId) {

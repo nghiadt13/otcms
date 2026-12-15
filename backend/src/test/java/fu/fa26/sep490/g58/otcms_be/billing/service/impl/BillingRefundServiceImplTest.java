@@ -402,6 +402,28 @@ class BillingRefundServiceImplTest {
         verify(adminRequests, never()).resolve(any(), anyLong(), any(), any(), any(), any());
     }
 
+    @Test
+    void listRefundsRejectsOutOfBoundsPaginationWithMsg39() {
+        var admin = staff(AccountRole.ADMIN);
+        assertEquals("MSG-39", assertThrows(BillingException.class,
+                () -> service.listRefunds(admin, "PENDING", -1, 20)).code());
+        assertEquals("MSG-39", assertThrows(BillingException.class,
+                () -> service.listRefunds(admin, "PENDING", 0, 0)).code());
+        assertEquals("MSG-39", assertThrows(BillingException.class,
+                () -> service.listRefunds(admin, "PENDING", 0, 101)).code());
+        verifyNoInteractions(reads);
+    }
+
+    @Test
+    void resolveRefundReceiptDisputeRejectsInvalidResolutionWithMsg54() {
+        var admin = staff(AccountRole.ADMIN);
+        assertEquals("MSG-54", assertThrows(BillingException.class,
+                () -> service.resolveRefundReceiptDispute(itemId, "UNKNOWN_RESOLUTION", "note", admin)).code());
+        assertEquals("MSG-54", assertThrows(BillingException.class,
+                () -> service.resolveRefundReceiptDispute(itemId, null, "note", admin)).code());
+        verifyNoInteractions(item, audit);
+    }
+
     private void stubOwedItem() {
         stubLockedItem(InvoiceItemStatus.REFUND_PENDING);
         when(item.getRefundStatus()).thenReturn(InvoiceItemStatus.REFUND_PENDING_VALUE);

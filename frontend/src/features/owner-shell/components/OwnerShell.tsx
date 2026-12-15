@@ -4,10 +4,13 @@ import { OtcmsBrandMark } from "@/components/brand/OtcmsBrandMark";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  BarChart3,
   Bell,
   CalendarClock,
   ChartColumn,
   HandCoins,
+  Receipt,
+  ScrollText,
   ShieldCheck,
   Wallet,
 } from "lucide-react";
@@ -44,6 +47,17 @@ const NAV_ITEMS = [
     icon: CalendarClock,
   },
   { href: OWNER_ROUTES.refunds, label: "Chờ hoàn tiền", icon: HandCoins },
+  {
+    href: OWNER_ROUTES.unpaidItems,
+    label: "Khoản chưa thanh toán",
+    icon: Receipt,
+  },
+  { href: OWNER_ROUTES.reports, label: "Báo cáo", icon: BarChart3 },
+  {
+    href: OWNER_ROUTES.activityLogs,
+    label: "Nhật ký hoạt động",
+    icon: ScrollText,
+  },
   { href: OWNER_ROUTES.notifications, label: "Thông báo", icon: Bell },
 ];
 

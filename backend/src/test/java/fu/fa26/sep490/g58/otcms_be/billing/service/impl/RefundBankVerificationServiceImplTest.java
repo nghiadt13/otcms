@@ -7,9 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import fu.fa26.sep490.g58.otcms_be.auth.model.entity.VerificationCodeJpaEntity;
@@ -87,6 +89,42 @@ class RefundBankVerificationServiceImplTest {
     void maskedAddressKeepsOnlyTheFirstLetterAndTheDomain() {
         assertEquals("a***@example.com", RefundBankVerificationServiceImpl.maskEmail("an@example.com"));
         assertEquals("***@example.com", RefundBankVerificationServiceImpl.maskEmail("a@example.com"));
+    }
+
+    @Test
+    void issueSupersedesPendingCodeAndThrowsWhenEmailDeliveryFails() {
+        UUID codeId = UUID.randomUUID();
+        when(accounts.find(account)).thenReturn(Optional.of(new MyAccountQueryService.MyAccountView(account, "PATIENT",
+                "an@example.com", "An", null, null, null, null, false, "ACTIVE", java.util.List.of())));
+        when(auth.resend()).thenReturn(new AuthProperties.RateLimit(3, 600));
+        when(codes.countSince(eq(account), any())).thenReturn(0L);
+        when(otp.generate()).thenReturn("123456");
+        when(otp.hash("DELIVERY_PENDING")).thenReturn("pending-hash");
+        when(otp.expiresAt(NOW)).thenReturn(NOW.plusSeconds(300));
+        when(codes.saveAndFlush(any(VerificationCodeJpaEntity.class))).thenAnswer(invocation -> {
+            VerificationCodeJpaEntity entity = invocation.getArgument(0);
+            if (entity.getId() == null) {
+                entity.setId(codeId);
+            }
+            when(codes.findByIdForUpdate(codeId)).thenReturn(Optional.of(entity));
+            return entity;
+        });
+        doThrow(new RuntimeException("SMTP down")).when(email).sendVerificationCode("an@example.com", "123456", account);
+
+        assertEquals("EMAIL_DELIVERY_UNAVAILABLE",
+                assertThrows(BillingException.class, () -> service.issue(account)).code());
+        VerificationCodeJpaEntity saved = codes.findByIdForUpdate(codeId).orElseThrow();
+        assertEquals(NOW, saved.getSupersededAt());
+        verify(codes, never()).activateIfCurrent(any(), any(), any());
+    }
+
+    @Test
+    void issueAndConsumeRejectNullAccountIdWithAccessDenied() {
+        assertEquals("ACCESS_DENIED",
+                assertThrows(BillingException.class, () -> service.issue(null)).code());
+        assertEquals("ACCESS_DENIED",
+                assertThrows(BillingException.class, () -> service.consume(null, "123456")).code());
+        verifyNoInteractions(codes, accounts, otp, email);
     }
 
     private VerificationCodeJpaEntity current(int failedAttempts) {

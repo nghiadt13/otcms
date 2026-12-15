@@ -1,5 +1,6 @@
 package fu.fa26.sep490.g58.otcms_be.billing;
 
+import fu.fa26.sep490.g58.otcms_be.auth.service.EmailDeliveryService;
 import fu.fa26.sep490.g58.otcms_be.billing.event.ServiceOrderPaidEvent;
 import fu.fa26.sep490.g58.otcms_be.billing.exception.BillingException;
 import fu.fa26.sep490.g58.otcms_be.billing.model.PaymentChannel;
@@ -11,14 +12,19 @@ import fu.fa26.sep490.g58.otcms_be.billing.service.PaymentGateway;
 import fu.fa26.sep490.g58.otcms_be.common.security.AccountRole;
 import fu.fa26.sep490.g58.otcms_be.common.security.AuthenticatedAccount;
 import java.sql.Timestamp;
+import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.event.ApplicationEvents;
@@ -30,6 +36,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -43,8 +52,11 @@ class BillingRefundPostgresTest extends HoldBillingTestSupport {
     @Autowired BillingRefundService refunds;
     @Autowired BillingQueryService billingQuery;
     @Autowired ApplicationEvents events;
+    @MockitoBean EmailDeliveryService emailDelivery;
     private UUID phase7AdminRecipient;
     private UUID phase7OwnerRecipient;
+    private UUID receptionistProfileId;
+    private UUID receptionistRoomId;
 
     private final UUID visitId = UUID.randomUUID();
     private final UUID orderId = UUID.randomUUID();
@@ -70,6 +82,17 @@ class BillingRefundPostgresTest extends HoldBillingTestSupport {
 
     @AfterEach
     void removeOrderFixture() {
+        jdbc.update("delete from notifications where recipient_account_id in (?, ?, ?)",
+                patientAccountId, receptionistAccountId, doctorAccountId);
+        if (receptionistProfileId != null) {
+            jdbc.update("delete from work_shifts where staff_profile_id = ?", receptionistProfileId);
+            jdbc.update("delete from staff_profiles where id = ?", receptionistProfileId);
+            receptionistProfileId = null;
+        }
+        if (receptionistRoomId != null) {
+            jdbc.update("delete from rooms where id = ?", receptionistRoomId);
+            receptionistRoomId = null;
+        }
         if (phase7AdminRecipient != null || phase7OwnerRecipient != null) {
             jdbc.update("delete from notifications where recipient_account_id in (?, ?)",
                     phase7AdminRecipient, phase7OwnerRecipient);
@@ -402,5 +425,292 @@ class BillingRefundPostgresTest extends HoldBillingTestSupport {
                 + "'IMAGING',?,'Pain','KNEE',125000,'ORDERED','PENDING_PAYMENT',null,now(),now())",
                 orderId, "RF-" + orderId.toString().substring(0, 8), round, visitId, patientProfileId, serviceId, doctorProfileId);
         jdbc.update("update invoice_items set service_order_id = ? where id = ?", orderId, itemId);
+    }
+
+    @org.junit.jupiter.api.BeforeEach
+    void seedActiveReceptionistShift() {
+        if (receptionistProfileId != null) return;
+        receptionistProfileId = UUID.randomUUID();
+        receptionistRoomId = UUID.randomUUID();
+        jdbc.update("insert into staff_profiles (id, account_id, display_name, work_contact) values (?, ?, 'Hold Receptionist', '')",
+                receptionistProfileId, receptionistAccountId);
+        jdbc.update("insert into rooms (id, room_code, display_label, room_type) values (?, ?, 'Hold Reception', 'RECEPTION')",
+                receptionistRoomId, "HR-" + receptionistRoomId.toString().substring(0, 8));
+        Instant now = clock.instant();
+        jdbc.update("insert into work_shifts (id, staff_profile_id, room_id, starts_at, ends_at) values (?, ?, ?, ?, ?)",
+                UUID.randomUUID(), receptionistProfileId, receptionistRoomId,
+                Timestamp.from(now.minusSeconds(3600)), Timestamp.from(now.plusSeconds(14400)));
+    }
+
+    @Test
+    void counterCashRefundFlowRejectsWeekendAndPastThenHandoverAndPatientConfirmReceiptPersistAudit() throws Exception {
+        UUID appointmentId = appointment("CONFIRMED", null);
+        var invoice = invoiceFor(appointmentId);
+        UUID item = invoice.items().getFirst().id();
+        payments.recordCounterPayment(invoice.id(), new CounterPaymentRequest(List.of(item), "CASH"), receptionist,
+                "counter-e2e-" + UUID.randomUUID());
+
+        mockMvc.perform(post("/api/v1/admin/appointments/{id}/unavailability-refund-offer", appointmentId)
+                        .with(as(admin())).with(csrf()))
+                .andExpect(status().isNoContent());
+
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        LocalDate pastDate = today.minusDays(1);
+        LocalDate weekendDate = today.plusDays(1);
+        while (weekendDate.getDayOfWeek() != DayOfWeek.SATURDAY && weekendDate.getDayOfWeek() != DayOfWeek.SUNDAY) {
+            weekendDate = weekendDate.plusDays(1);
+        }
+        LocalDate weekdayDate = today.plusDays(1);
+        while (weekdayDate.getDayOfWeek() == DayOfWeek.SATURDAY || weekdayDate.getDayOfWeek() == DayOfWeek.SUNDAY) {
+            weekdayDate = weekdayDate.plusDays(1);
+        }
+
+        // Past and weekend pickup dates must be rejected
+        mockMvc.perform(post("/api/v1/appointments/{id}/unavailability-refund", appointmentId)
+                        .with(as(patient)).with(csrf()).contentType("application/json")
+                        .content("{\"method\":\"COUNTER\",\"refundDate\":\"" + pastDate + "\",\"reason\":\"Past\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("MSG-31"));
+        mockMvc.perform(post("/api/v1/appointments/{id}/unavailability-refund", appointmentId)
+                        .with(as(patient)).with(csrf()).contentType("application/json")
+                        .content("{\"method\":\"COUNTER\",\"refundDate\":\"" + weekendDate + "\",\"reason\":\"Weekend\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("MSG-31"));
+
+        // Valid future weekday succeeds
+        mockMvc.perform(post("/api/v1/appointments/{id}/unavailability-refund", appointmentId)
+                        .with(as(patient)).with(csrf()).contentType("application/json")
+                        .content("{\"method\":\"COUNTER\",\"refundDate\":\"" + weekdayDate + "\",\"reason\":\"Nhận tiền mặt\"}"))
+                .andExpect(status().isNoContent());
+        assertEquals("REFUND_PENDING", refundStatus(item));
+        assertEquals("COUNTER", jdbc.queryForObject("select refund_method from invoice_items where id = ?", String.class, item));
+        assertEquals(weekdayDate, jdbc.queryForObject("select refund_pickup_date from invoice_items where id = ?", LocalDate.class, item));
+
+        // Receptionist hands over counter refund
+        mockMvc.perform(post("/api/v1/invoice-items/{id}/counter-refund-handover", item)
+                        .with(as(receptionist)).with(csrf()).contentType("application/json")
+                        .content("{\"note\":\"CCCD 079090001234\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REFUNDED"))
+                .andExpect(jsonPath("$.method").value("COUNTER"))
+                .andExpect(jsonPath("$.refundedByAccountId").value(receptionistAccountId.toString()));
+
+        // Patient confirms receipt
+        mockMvc.perform(post("/api/v1/appointments/{id}/refund-receipt", appointmentId)
+                        .with(as(patient)).with(csrf()).contentType("application/json")
+                        .content("{\"received\":true}"))
+                .andExpect(status().isNoContent());
+
+        assertEquals("REFUNDED", refundStatus(item));
+        assertEquals(receptionistAccountId, jdbc.queryForObject(
+                "select refunded_by_account_id from invoice_items where id = ?", UUID.class, item));
+        assertEquals("RECEIVED", jdbc.queryForObject(
+                "select refund_receipt_status from invoice_items where id = ?", String.class, item));
+        assertNotNull(jdbc.queryForObject(
+                "select refund_receipt_at from invoice_items where id = ?", Timestamp.class, item));
+        assertEquals(1, jdbc.queryForObject("select count(*) from audit_logs where action = 'REFUND_HANDED_OVER' "
+                + "and record_type = 'INVOICE_ITEM' and entity_id = ? and actor_account_id = ?",
+                Integer.class, item, receptionistAccountId));
+        assertEquals(1, jdbc.queryForObject("select count(*) from audit_logs where action = 'REFUND_RECEIPT_CONFIRMED' "
+                + "and record_type = 'INVOICE' and entity_id = ? and actor_account_id = ?",
+                Integer.class, invoice.id(), patientAccountId));
+    }
+
+    @Test
+    void bankTransferWithOtpAndDisputeRetransferredThenPatientConfirmsReceipt() throws Exception {
+        UUID appointmentId = appointment("CONFIRMED", null);
+        var invoice = invoiceFor(appointmentId);
+        UUID item = invoice.items().getFirst().id();
+        payments.recordCounterPayment(invoice.id(), new CounterPaymentRequest(List.of(item), "CASH"), receptionist,
+                "bank-retransfer-" + UUID.randomUUID());
+
+        mockMvc.perform(post("/api/v1/admin/appointments/{id}/unavailability-refund-offer", appointmentId)
+                        .with(as(admin())).with(csrf()))
+                .andExpect(status().isNoContent());
+
+        // Issue OTP and capture code sent via EmailDeliveryService
+        mockMvc.perform(post("/api/v1/appointments/{id}/unavailability-refund/otp", appointmentId)
+                        .with(as(patient)).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.maskedEmail").isNotEmpty());
+        ArgumentCaptor<String> otpCaptor = ArgumentCaptor.forClass(String.class);
+        verify(emailDelivery, atLeastOnce()).sendVerificationCode(
+                eq("hold-billing-" + patientAccountId + "@example.test"), otpCaptor.capture(), eq(patientAccountId));
+        String otp = otpCaptor.getValue();
+
+        // Patient chooses bank transfer with OTP
+        mockMvc.perform(post("/api/v1/appointments/{id}/unavailability-refund", appointmentId)
+                        .with(as(patient)).with(csrf()).contentType("application/json")
+                        .content("{\"method\":\"BANK_TRANSFER\",\"bankBin\":\"970436\",\"accountNumber\":\"0123456789\","
+                                + "\"accountName\":\"NGUYEN VAN A\",\"otpCode\":\"" + otp + "\",\"reason\":\"Chuyển khoản\"}"))
+                .andExpect(status().isNoContent());
+        assertEquals("BANK_TRANSFER", jdbc.queryForObject(
+                "select refund_method from invoice_items where id = ?", String.class, item));
+        assertNotNull(jdbc.queryForObject(
+                "select consumed_at from verification_codes where account_id = ? and purpose = 'REFUND_BANK' "
+                        + "order by created_at desc limit 1", Timestamp.class, patientAccountId));
+
+        // Admin confirms transfer
+        mockMvc.perform(post("/api/v1/invoice-items/{id}/refund-confirmation", item)
+                        .with(as(admin())).with(csrf()).contentType("application/json")
+                        .content("{\"note\":\"VietQR FT100001\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REFUNDED"));
+
+        // Patient reports NOT_RECEIVED
+        mockMvc.perform(post("/api/v1/appointments/{id}/refund-receipt", appointmentId)
+                        .with(as(patient)).with(csrf()).contentType("application/json")
+                        .content("{\"received\":false}"))
+                .andExpect(status().isNoContent());
+        assertEquals("NOT_RECEIVED", jdbc.queryForObject(
+                "select refund_receipt_status from invoice_items where id = ?", String.class, item));
+
+        // Admin resolves via RETRANSFERRED
+        mockMvc.perform(post("/api/v1/invoice-items/{id}/refund-dispute-resolution", item)
+                        .with(as(admin())).with(csrf()).contentType("application/json")
+                        .content("{\"resolution\":\"RETRANSFERRED\",\"note\":\"Chuyển lại lần 2 FT100002\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.disputeResolution").value("RETRANSFERRED"));
+
+        var disputeRow = jdbc.queryForMap("select refund_dispute_resolution, refund_dispute_resolved_at, "
+                + "refund_dispute_resolved_by_account_id, refund_dispute_note, refund_receipt_status, refund_receipt_at "
+                + "from invoice_items where id = ?", item);
+        assertEquals("RETRANSFERRED", disputeRow.get("refund_dispute_resolution"));
+        assertNotNull(disputeRow.get("refund_dispute_resolved_at"));
+        assertEquals(doctorAccountId, disputeRow.get("refund_dispute_resolved_by_account_id"));
+        assertEquals("Chuyển lại lần 2 FT100002", disputeRow.get("refund_dispute_note"));
+        assertNull(disputeRow.get("refund_receipt_status"));
+        assertNull(disputeRow.get("refund_receipt_at"));
+
+        // Patient confirms RECEIVED after retransfer
+        mockMvc.perform(post("/api/v1/appointments/{id}/refund-receipt", appointmentId)
+                        .with(as(patient)).with(csrf()).contentType("application/json")
+                        .content("{\"received\":true}"))
+                .andExpect(status().isNoContent());
+        assertEquals("RECEIVED", jdbc.queryForObject(
+                "select refund_receipt_status from invoice_items where id = ?", String.class, item));
+        assertNotNull(jdbc.queryForObject(
+                "select refund_receipt_at from invoice_items where id = ?", Timestamp.class, item));
+    }
+
+    @Test
+    void bankTransferDisputeVerifiedSentPersistsNoteAndRejectsDuplicateResolution() throws Exception {
+        UUID appointmentId = appointment("CONFIRMED", null);
+        var invoice = invoiceFor(appointmentId);
+        UUID item = invoice.items().getFirst().id();
+        payments.recordCounterPayment(invoice.id(), new CounterPaymentRequest(List.of(item), "CASH"), receptionist,
+                "bank-verified-" + UUID.randomUUID());
+
+        mockMvc.perform(post("/api/v1/admin/appointments/{id}/unavailability-refund-offer", appointmentId)
+                        .with(as(admin())).with(csrf()))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(post("/api/v1/appointments/{id}/unavailability-refund/otp", appointmentId)
+                        .with(as(patient)).with(csrf()))
+                .andExpect(status().isOk());
+        ArgumentCaptor<String> otpCaptor = ArgumentCaptor.forClass(String.class);
+        verify(emailDelivery, atLeastOnce()).sendVerificationCode(
+                eq("hold-billing-" + patientAccountId + "@example.test"), otpCaptor.capture(), eq(patientAccountId));
+
+        mockMvc.perform(post("/api/v1/appointments/{id}/unavailability-refund", appointmentId)
+                        .with(as(patient)).with(csrf()).contentType("application/json")
+                        .content("{\"method\":\"BANK_TRANSFER\",\"bankBin\":\"970418\",\"accountNumber\":\"9876543210\","
+                                + "\"accountName\":\"TRAN THI B\",\"otpCode\":\"" + otpCaptor.getValue() + "\",\"reason\":\"Chuyển khoản\"}"))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(post("/api/v1/invoice-items/{id}/refund-confirmation", item)
+                        .with(as(admin())).with(csrf()).contentType("application/json")
+                        .content("{\"note\":\"VietQR FT200001\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/appointments/{id}/refund-receipt", appointmentId)
+                        .with(as(patient)).with(csrf()).contentType("application/json")
+                        .content("{\"received\":false}"))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(post("/api/v1/invoice-items/{id}/refund-dispute-resolution", item)
+                        .with(as(admin())).with(csrf()).contentType("application/json")
+                        .content("{\"resolution\":\"VERIFIED_SENT\",\"note\":\"Đã đối soát sao kê FT200001\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.disputeResolution").value("VERIFIED_SENT"))
+                .andExpect(jsonPath("$.receiptStatus").value("NOT_RECEIVED"));
+
+        var disputeRow = jdbc.queryForMap("select refund_dispute_resolution, refund_dispute_resolved_at, "
+                + "refund_dispute_resolved_by_account_id, refund_dispute_note, refund_receipt_status "
+                + "from invoice_items where id = ?", item);
+        assertEquals("VERIFIED_SENT", disputeRow.get("refund_dispute_resolution"));
+        assertNotNull(disputeRow.get("refund_dispute_resolved_at"));
+        assertEquals(doctorAccountId, disputeRow.get("refund_dispute_resolved_by_account_id"));
+        assertEquals("Đã đối soát sao kê FT200001", disputeRow.get("refund_dispute_note"));
+        assertEquals("NOT_RECEIVED", disputeRow.get("refund_receipt_status"));
+
+        // Duplicate resolution must be rejected
+        mockMvc.perform(post("/api/v1/invoice-items/{id}/refund-dispute-resolution", item)
+                        .with(as(admin())).with(csrf()).contentType("application/json")
+                        .content("{\"resolution\":\"RETRANSFERRED\",\"note\":\"Duplicate resolution\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("MSG-42"));
+    }
+
+    @Test
+    void otherPatientCannotConfirmOrDisputeReceiptAndReceptionistCannotHandOverBankTransferRefund() throws Exception {
+        UUID otherPatientAccountId = createActiveAccount("PATIENT");
+        AuthenticatedAccount otherPatient = new AuthenticatedAccount(otherPatientAccountId, AccountRole.PATIENT, UUID.randomUUID());
+        try {
+            UUID appointmentId = appointment("CONFIRMED", null);
+            var invoice = invoiceFor(appointmentId);
+            UUID item = invoice.items().getFirst().id();
+            payments.recordCounterPayment(invoice.id(), new CounterPaymentRequest(List.of(item), "CASH"), receptionist,
+                    "edge-auth-" + UUID.randomUUID());
+
+            mockMvc.perform(post("/api/v1/admin/appointments/{id}/unavailability-refund-offer", appointmentId)
+                            .with(as(admin())).with(csrf()))
+                    .andExpect(status().isNoContent());
+
+            mockMvc.perform(post("/api/v1/appointments/{id}/unavailability-refund/otp", appointmentId)
+                            .with(as(patient)).with(csrf()))
+                    .andExpect(status().isOk());
+            ArgumentCaptor<String> otpCaptor = ArgumentCaptor.forClass(String.class);
+            verify(emailDelivery, atLeastOnce()).sendVerificationCode(
+                    eq("hold-billing-" + patientAccountId + "@example.test"), otpCaptor.capture(), eq(patientAccountId));
+
+            mockMvc.perform(post("/api/v1/appointments/{id}/unavailability-refund", appointmentId)
+                            .with(as(patient)).with(csrf()).contentType("application/json")
+                            .content("{\"method\":\"BANK_TRANSFER\",\"bankBin\":\"970436\",\"accountNumber\":\"0123456789\","
+                                    + "\"accountName\":\"NGUYEN VAN A\",\"otpCode\":\"" + otpCaptor.getValue() + "\",\"reason\":\"Chuyển khoản\"}"))
+                    .andExpect(status().isNoContent());
+
+            // Receptionist cannot hand over a BANK_TRANSFER refund item at the counter
+            mockMvc.perform(post("/api/v1/invoice-items/{id}/counter-refund-handover", item)
+                            .with(as(receptionist)).with(csrf()).contentType("application/json")
+                            .content("{\"note\":\"Try counter handover on bank transfer\"}"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("MSG-42"));
+            assertEquals("REFUND_PENDING", refundStatus(item));
+            assertNull(jdbc.queryForObject("select refunded_by_account_id from invoice_items where id = ?", UUID.class, item));
+            assertEquals(0, jdbc.queryForObject("select count(*) from audit_logs where action = 'REFUND_HANDED_OVER' "
+                    + "and record_type = 'INVOICE_ITEM' and entity_id = ?", Integer.class, item));
+
+            // Admin confirms the bank transfer
+            mockMvc.perform(post("/api/v1/invoice-items/{id}/refund-confirmation", item)
+                            .with(as(admin())).with(csrf()).contentType("application/json")
+                            .content("{\"note\":\"VietQR FT300001\"}"))
+                    .andExpect(status().isOk());
+
+            // Another patient cannot confirm RECEIVED or report NOT_RECEIVED on someone else's refund
+            jakarta.servlet.ServletException confirmDenied = assertThrows(jakarta.servlet.ServletException.class, () ->
+                    mockMvc.perform(post("/api/v1/appointments/{id}/refund-receipt", appointmentId)
+                            .with(as(otherPatient)).with(csrf()).contentType("application/json")
+                            .content("{\"received\":true}")));
+            assertEquals("NOT_FOUND", confirmDenied.getCause().getMessage());
+            jakarta.servlet.ServletException disputeDenied = assertThrows(jakarta.servlet.ServletException.class, () ->
+                    mockMvc.perform(post("/api/v1/appointments/{id}/refund-receipt", appointmentId)
+                            .with(as(otherPatient)).with(csrf()).contentType("application/json")
+                            .content("{\"received\":false}")));
+            assertEquals("NOT_FOUND", disputeDenied.getCause().getMessage());
+            assertNull(jdbc.queryForObject("select refund_receipt_status from invoice_items where id = ?", String.class, item));
+        } finally {
+            jdbc.update("delete from accounts where id = ?", otherPatientAccountId);
+        }
     }
 }

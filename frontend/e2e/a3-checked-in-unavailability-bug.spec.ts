@@ -140,7 +140,7 @@ test.describe("A3 Fix (Direction 1): Block approval while CHECKED_IN appointment
     await mockSession(page, "ADMIN");
 
     await page.route(
-      `**/api/v1/admin/appointments/${appointmentId}/unavailability-checked-in-cancel`,
+      `**/api/v1/admin/appointments/${appointmentId}/unavailability-refund-offer`,
       async (route) => {
         const req = route.request();
         const headers = {
@@ -174,6 +174,13 @@ test.describe("A3 Fix (Direction 1): Block approval while CHECKED_IN appointment
         };
         if (req.method() === "OPTIONS") {
           return route.fulfill({ status: 204, headers });
+        }
+        if (req.method() === "GET" && url.pathname.endsWith("/counts")) {
+          return route.fulfill({
+            status: 200,
+            headers,
+            json: { pending: 1, approved: 0, rejected: 0, withdrawn: 0 },
+          });
         }
         if (req.method() === "GET" && url.pathname.endsWith("/impact")) {
           return route.fulfill({
@@ -236,24 +243,21 @@ test.describe("A3 Fix (Direction 1): Block approval while CHECKED_IN appointment
     ).toBeVisible();
     await expect(
       page.getByText(
-        "Còn bệnh nhân đã tiếp nhận (check-in). Vui lòng chuyển bác sĩ phụ trách và sắp xếp lại khung trực trước khi duyệt.",
+        "Còn bệnh nhân đã tiếp nhận (check-in). Vui lòng chuyển bác sĩ phụ trách và sắp xếp lại khung trực, hoặc cho phép bệnh nhân đổi lịch/hoàn tiền trước khi duyệt.",
       ),
     ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Cho phép hoàn tiền" }),
-    ).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "Duyệt yêu cầu" }),
     ).toBeDisabled();
 
     await snap(page, "a3-fixed-admin-blocked-checked-in");
 
-    // Admin hủy lượt chờ & hoàn tiền khi không có bác sĩ thay thế
-    await page.getByRole("button", { name: "Hủy lượt & hoàn tiền" }).click();
+    // Admin cho phép bệnh nhân đổi lịch hoặc hoàn tiền khi không có bác sĩ thay thế
+    await page.getByRole("button", { name: "Cho phép hoàn tiền" }).click();
     const cancelDialog = page.getByRole("alertdialog");
     await expect(cancelDialog).toBeVisible();
     await cancelDialog
-      .getByRole("button", { name: "Hủy lượt & hoàn tiền" })
+      .getByRole("button", { name: "Cho phép hoàn tiền" })
       .click();
 
     await expect(
