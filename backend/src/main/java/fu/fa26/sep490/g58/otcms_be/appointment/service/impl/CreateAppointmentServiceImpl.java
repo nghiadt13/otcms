@@ -53,6 +53,13 @@ public class CreateAppointmentServiceImpl implements CreateAppointmentService {
     private final AppointmentBookingProperties properties;
     private final Clock clock;
     private final NotificationPublisher notifications;
+    private fu.fa26.sep490.g58.otcms_be.appointment.repository.AppointmentOccupancyRepository patientSessionOccupancy;
+
+    @Autowired(required = false)
+    public void setPatientSessionOccupancy(
+            fu.fa26.sep490.g58.otcms_be.appointment.repository.AppointmentOccupancyRepository patientSessionOccupancy) {
+        this.patientSessionOccupancy = patientSessionOccupancy;
+    }
     private final InvoiceService invoices;
     /** Null in plain unit tests (no transaction manager): the body then simply runs without a transaction. */
     private final TransactionTemplate transaction;
@@ -116,6 +123,17 @@ public class CreateAppointmentServiceImpl implements CreateAppointmentService {
         LocalDate clinicToday = LocalDate.ofInstant(now, properties.clinicTimeZone());
         if (startDate.isBefore(clinicToday) || startDate.isAfter(clinicToday.plusDays(properties.maxHorizonDays()))) {
             throw new AppointmentBookingException("BOOKING_WINDOW_VIOLATION");
+        }
+        if (patientSessionOccupancy != null) {
+            Instant sessionFrom = clinicStart.toLocalTime().isBefore(java.time.LocalTime.NOON)
+                    ? startDate.atStartOfDay(properties.clinicTimeZone()).toInstant()
+                    : startDate.atTime(java.time.LocalTime.NOON).atZone(properties.clinicTimeZone()).toInstant();
+            Instant sessionTo = clinicStart.toLocalTime().isBefore(java.time.LocalTime.NOON)
+                    ? startDate.atTime(java.time.LocalTime.NOON).atZone(properties.clinicTimeZone()).toInstant()
+                    : startDate.plusDays(1).atStartOfDay(properties.clinicTimeZone()).toInstant();
+            if (patientSessionOccupancy.existsActiveBookingInSession(patientProfileId, sessionFrom, sessionTo, null)) {
+                throw new AppointmentBookingException("PATIENT_SESSION_BOOKING_LIMIT");
+            }
         }
 
         ClinicServiceBookingQueryService.BookingAudience audience = command.actor() == CreateAppointmentCommand.Actor.PATIENT

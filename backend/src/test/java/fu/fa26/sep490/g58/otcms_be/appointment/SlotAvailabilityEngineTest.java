@@ -29,7 +29,7 @@ class SlotAvailabilityEngineTest {
     private final SlotAvailabilityEngine engine = new SlotAvailabilityEngine();
 
     @Test
-    void generatesGridSlotsThatFitShiftAndAvoidAppointmentsAndCare() {
+    void generatesGridSlotsThatFitShiftAndAllowSharedAppointmentsAndCare() {
         var context = SlotServiceContext.current(SERVICE_ID, Duration.ofMinutes(60), Duration.ofMinutes(15));
         var request = new SlotAvailabilityRequest(Set.of(DOCTOR_ID), LocalDate.of(2026, 10, 15),
                 LocalDate.of(2026, 10, 15), context);
@@ -44,10 +44,10 @@ class SlotAvailabilityEngineTest {
         List<AvailableSlot> slots = engine.generate(request, window, CLINIC_ZONE, 15,
                 List.of(schedule), List.of(appointment), List.of(care));
 
-        // Starts after 01:45 overlap the appointment (03:00); starts from 04:15 on overlap the care or run past the shift.
-        assertEquals(List.of(Instant.parse("2026-10-15T01:00:00Z"), Instant.parse("2026-10-15T01:15:00Z"),
-                        Instant.parse("2026-10-15T01:30:00Z"), Instant.parse("2026-10-15T01:45:00Z")),
-                slots.stream().map(AvailableSlot::startTime).toList());
+        // Slots are shared across patients; only shift boundary (<= 05:00) restricts starts after 03:45.
+        assertEquals(Instant.parse("2026-10-15T01:00:00Z"), slots.getFirst().startTime());
+        assertEquals(Instant.parse("2026-10-15T03:45:00Z"), slots.getLast().startTime());
+        assertEquals(12, slots.size());
         assertEquals(Instant.parse("2026-10-15T02:15:00Z"), slots.getFirst().occupiedUntil());
     }
 
@@ -127,7 +127,7 @@ class SlotAvailabilityEngineTest {
     }
 
     @Test
-    void snapshotContextExcludesOnlyItsOwnAppointmentAndValidLinkedCare() {
+    void snapshotContextKeepsSlotAvailableEvenWhenOtherAppointmentsOrCareExist() {
         UUID appointmentId = UUID.randomUUID();
         UUID patientId = UUID.randomUUID();
         var context = SlotServiceContext.snapshot(SERVICE_ID, 60, 15, appointmentId, patientId);
@@ -146,13 +146,13 @@ class SlotAvailabilityEngineTest {
 
         var competingAppointment = new AppointmentOccupancy(UUID.randomUUID(), DOCTOR_ID,
                 interval("2026-10-15T01:00:00Z", "2026-10-15T02:15:00Z"));
-        assertTrue(engine.generate(request, window, CLINIC_ZONE, 15,
-                List.of(schedule), List.of(ownAppointment, competingAppointment), List.of(ownCare)).isEmpty());
+        assertEquals(1, engine.generate(request, window, CLINIC_ZONE, 15,
+                List.of(schedule), List.of(ownAppointment, competingAppointment), List.of(ownCare)).size());
 
         var otherPatientCare = new CareOccupancy(UUID.randomUUID(), DOCTOR_ID, UUID.randomUUID(), appointmentId,
                 interval("2026-10-15T01:30:00Z", "2026-10-15T02:00:00Z"));
-        assertTrue(engine.generate(request, window, CLINIC_ZONE, 15,
-                List.of(schedule), List.of(ownAppointment), List.of(otherPatientCare)).isEmpty());
+        assertEquals(1, engine.generate(request, window, CLINIC_ZONE, 15,
+                List.of(schedule), List.of(ownAppointment), List.of(otherPatientCare)).size());
     }
 
     @Test

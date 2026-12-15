@@ -29,9 +29,9 @@ public class MyNotificationController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))})
     public NotificationPage list(@Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedAccount actor,
             @Parameter(description = "true: unread only; false or omitted: all") @RequestParam(defaultValue = "false") boolean unread,
-            @Parameter(description = "Zero-based page; clamped to an existing page") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Opaque cursor from previous page") @RequestParam(required = false) String cursor,
             @Parameter(description = "Page size, clamped to 1–100") @RequestParam(defaultValue = "20") int size) {
-        return notifications.list(actor, unread, page, size);
+        return notifications.list(actor, unread, cursor, size);
     }
     @GetMapping("/unread-count")
     @Operation(summary = "Count my unread notifications", description = "Counts only rows for the authenticated recipient with read_at IS NULL.")

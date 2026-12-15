@@ -305,8 +305,7 @@ export function NotificationListManagement({
       {data && !error ? (
         <TablePagination
           page={page}
-          totalPages={data.totalPages}
-          totalItems={data.totalItems}
+          hasMore={data.hasMore}
           onPageChange={setPage}
         />
       ) : null}

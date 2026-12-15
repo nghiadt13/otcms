@@ -75,11 +75,11 @@ public class AppointmentArrivalController {
     public ResponseEntity<ArrivalWorklistResponse> worklist(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) String state,
-            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "50") int size,
             HttpServletRequest request) {
         LocalDate clinicDate = date == null ? LocalDate.now(clock.withZone(booking.clinicTimeZone())) : date;
         return ResponseEntity.ok().header(CorrelationIdFilter.HEADER, CorrelationIdFilter.current(request))
-                .body(arrivals.list(clinicDate, state, page, size));
+                .body(arrivals.list(clinicDate, state, cursor, size));
     }
 }

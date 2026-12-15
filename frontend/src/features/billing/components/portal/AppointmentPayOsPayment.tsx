@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLeft, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { publicButtonClass } from "@/components/brand/publicButtonStyles";
@@ -9,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatCurrencyVnd } from "@/lib/format/formatCurrencyVnd";
 import { formatAppMessage } from "@/lib/messages/appMessages";
 import { PATIENT_ROUTES } from "@/lib/routes/patientRoutes";
+import { cn } from "@/lib/utils";
 import {
   clearPayOsIdempotencyKey,
   clearPayOsIdempotencyKeyForAppointment,
@@ -491,19 +493,27 @@ export function AppointmentPayOsPayment({
               <PayOsTransferDetails amount={attempt.amount} attempt={attempt} />
             ) : null}
           </div>
-          <div className="flex flex-wrap justify-end gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-row-reverse sm:flex-wrap sm:items-center sm:justify-start">
             <button
-              className={publicButtonClass("secondary")}
+              className={cn(
+                publicButtonClass("primary"),
+                "w-full sm:w-auto sm:min-w-48",
+              )}
               onClick={() => void checkNow()}
               type="button"
             >
+              <RefreshCw aria-hidden className="size-4 shrink-0" />
               Kiểm tra trạng thái
             </button>
             {embedded ? null : (
               <Link
-                className={publicButtonClass("secondary")}
+                className={cn(
+                  publicButtonClass("secondary"),
+                  "w-full sm:w-auto",
+                )}
                 href={returnHref}
               >
+                <ArrowLeft aria-hidden className="size-4 shrink-0" />
                 {appointmentId ? "Quay lại lịch hẹn" : "Về mục Thanh toán"}
               </Link>
             )}

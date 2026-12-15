@@ -37,14 +37,14 @@ public class VisitReceptionReadController {
     @PreAuthorize("hasAuthority('ROLE_RECEPTIONIST')")
     public ResponseEntity<ReceptionQueueResponse> queue(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "50") int size,
             @AuthenticationPrincipal AuthenticatedAccount account, HttpServletRequest request) {
         if (account == null) throw new VisitOperationException("ACCESS_DENIED");
         LocalDate clinicDate = date == null ? LocalDate.now(clock.withZone(booking.clinicTimeZone()))
                 : VisitQueryDateGuard.require(date);
         return ResponseEntity.ok().header(CorrelationIdFilter.HEADER, CorrelationIdFilter.current(request))
-                .body(reads.listWalkInQueue(account.accountId(), clinicDate, page, size));
+                .body(reads.listWalkInQueue(account.accountId(), clinicDate, cursor, size));
     }
 
     @GetMapping("/api/v1/visits/{visitId}/progress")

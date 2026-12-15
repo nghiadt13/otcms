@@ -143,8 +143,8 @@ beforeEach(() => {
     if (path.startsWith("/api/v1/appointment-arrivals?"))
       return {
         date: "2026-11-11",
-        page: 0,
         size: 100,
+        nextCursor: null,
         hasMore: false,
         items: [],
       };

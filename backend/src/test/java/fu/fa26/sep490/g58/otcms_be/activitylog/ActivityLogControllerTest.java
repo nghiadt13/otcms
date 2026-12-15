@@ -52,8 +52,8 @@ class ActivityLogControllerTest {
     @Test void authorizedResponsesHaveOnlySafeFieldsAndViewAction() throws Exception {
         var entry = new ActivityLogEntry("room:11111111-1111-1111-1111-111111111111", java.time.Instant.now(),
         "admin", "ADMIN", "ROOM", "CREATE_ROOM", null, null, "ROOM", "P.101", "Mở phòng mới", "P.101", null);
-        when(query.list(anyString(), anyString(), anyString(), anyString(), anyString(), anyInt(), anyInt()))
-        .thenReturn(new ActivityLogPage(List.of(entry), 0, 20, 1, 1));
+        when(query.list(anyString(), anyString(), anyString(), anyString(), anyString(), isNull(), anyInt()))
+        .thenReturn(new ActivityLogPage(List.of(entry), 20, null, false));
         when(query.detail(entry.id())).thenReturn(entry);
         for (String role : List.of("ADMIN", "OWNER")) {
             mvc.perform(get(base).with(user("reader").roles(role))).andExpect(status().isOk())
@@ -69,11 +69,11 @@ class ActivityLogControllerTest {
         }
     }
     @Test void invalidCriteriaAndMissingRowsUseDirectMessageCodes() throws Exception {
-        when(query.list(anyString(), anyString(), anyString(), anyString(), anyString(), anyInt(), anyInt()))
+        when(query.list(anyString(), anyString(), anyString(), anyString(), anyString(), any(), anyInt()))
         .thenThrow(new ActivityLogOperationException("MSG-54"));
         mvc.perform(get(base).param("from", "2026-11-07").param("to", "2026-11-01").with(user("admin").roles("ADMIN")))
         .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("MSG-54"));
-        mvc.perform(get(base).param("page", "wrong").with(user("admin").roles("ADMIN")))
+        mvc.perform(get(base).param("size", "wrong").with(user("admin").roles("ADMIN")))
         .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("MSG-54"));
         when(query.detail(anyString())).thenThrow(new ActivityLogOperationException("MSG-50"));
         mvc.perform(get(base + "/unknown").with(user("admin").roles("ADMIN")))

@@ -73,10 +73,10 @@ export function PatientNotificationList({
           </li>
         ))}
       </ul>
-      {data.totalPages > 1 ? (
+      {list.page > 0 || data.hasMore ? (
         <Pager
           page={list.page}
-          totalPages={data.totalPages}
+          hasMore={data.hasMore}
           onPageChange={list.setPage}
         />
       ) : null}
@@ -86,11 +86,11 @@ export function PatientNotificationList({
 
 function Pager({
   page,
-  totalPages,
+  hasMore,
   onPageChange,
 }: {
   page: number;
-  totalPages: number;
+  hasMore: boolean;
   onPageChange: (page: number) => void;
 }) {
   return (
@@ -98,7 +98,7 @@ function Pager({
       label="Phân trang thông báo"
       onPageChange={onPageChange}
       page={page}
-      totalPages={totalPages}
+      hasMore={hasMore}
     />
   );
 }

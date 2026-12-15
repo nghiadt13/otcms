@@ -21,22 +21,53 @@ public class MyNotificationServiceImpl implements MyNotificationService {
     public MyNotificationServiceImpl(NotificationRepository notifications, List<NotificationRelatedRecordResolver> resolvers, Clock clock) {
         this.notifications = notifications; this.resolvers = List.copyOf(resolvers); this.clock = clock;
     }
-    public NotificationPage list(AuthenticatedAccount actor, boolean unread, int page, int size) {
+    public NotificationPage list(AuthenticatedAccount actor, boolean unread, String cursor, int size) {
         int normalizedSize = Math.max(1, Math.min(100, size));
-        var result = find(actor.accountId(), unread, Math.max(0, page), normalizedSize);
-        if (result.getTotalElements() == 0 && result.getNumber() > 0)
-            result = new PageImpl<>(List.of(), PageRequest.of(0, normalizedSize), 0);
-        else if (result.getTotalPages() > 0 && result.getNumber() >= result.getTotalPages())
-            result = find(actor.accountId(), unread, result.getTotalPages() - 1, normalizedSize);
-        Map<NotificationRelatedKind, Set<UUID>> availableRecords = availableRecords(actor, result.getContent());
-        return new NotificationPage(result.getContent().stream().map(n -> item(n, availableRecords)).toList(),
-                result.getNumber(), result.getSize(), result.getTotalElements(), Math.max(1, result.getTotalPages()));
+        DecodedCursor decoded = decodeCursor(cursor);
+        List<NotificationJpaEntity> rows = find(actor.accountId(), unread, decoded, normalizedSize + 1);
+        boolean hasMore = rows.size() > normalizedSize;
+        List<NotificationJpaEntity> pageRows = hasMore ? rows.subList(0, normalizedSize) : rows;
+        Map<NotificationRelatedKind, Set<UUID>> availableRecords = availableRecords(actor, pageRows);
+        String nextCursor = hasMore && !pageRows.isEmpty()
+                ? encodeCursor(pageRows.getLast())
+                : null;
+        return new NotificationPage(pageRows.stream().map(n -> item(n, availableRecords)).toList(),
+                normalizedSize, nextCursor, hasMore);
     }
-    private Page<NotificationJpaEntity> find(UUID account, boolean unread, int page, int size) {
-        var request = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
-        return unread ? notifications.findByRecipientAccountIdAndReadAtIsNull(account, request)
-                : notifications.findByRecipientAccountId(account, request);
+
+    private List<NotificationJpaEntity> find(UUID account, boolean unread, DecodedCursor cursor, int limit) {
+        var pageLimit = PageRequest.of(0, limit);
+        if (cursor == null) {
+            return unread
+                    ? notifications.findByRecipientAccountIdAndReadAtIsNullOrderByCreatedAtDescIdDesc(account, pageLimit)
+                    : notifications.findByRecipientAccountIdOrderByCreatedAtDescIdDesc(account, pageLimit);
+        }
+        return unread
+                ? notifications.findUnreadPageAfterCursor(account, cursor.createdAt(), cursor.id(), pageLimit)
+                : notifications.findPageAfterCursor(account, cursor.createdAt(), cursor.id(), pageLimit);
     }
+
+    private static DecodedCursor decodeCursor(String cursor) {
+        if (cursor == null || cursor.isBlank()) return null;
+        if (cursor.length() > 256) throw new IllegalArgumentException("Invalid cursor");
+        String raw = new String(java.util.Base64.getUrlDecoder().decode(cursor.trim()),
+                java.nio.charset.StandardCharsets.UTF_8);
+        int sep = raw.indexOf('|');
+        if (sep <= 0 || sep == raw.length() - 1) throw new IllegalArgumentException("Invalid cursor");
+        try {
+            return new DecodedCursor(Instant.parse(raw.substring(0, sep)), UUID.fromString(raw.substring(sep + 1)));
+        } catch (java.time.format.DateTimeParseException ex) {
+            throw new IllegalArgumentException("Invalid cursor", ex);
+        }
+    }
+
+    private static String encodeCursor(NotificationJpaEntity entity) {
+        String raw = entity.getCreatedAt().toString() + "|" + entity.getId();
+        return java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private record DecodedCursor(Instant createdAt, UUID id) { }
     public UnreadCount unreadCount(AuthenticatedAccount actor) {
         return new UnreadCount(notifications.countByRecipientAccountIdAndReadAtIsNull(actor.accountId()));
     }

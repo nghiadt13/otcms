@@ -56,6 +56,13 @@ public class RescheduleAppointmentServiceImpl implements RescheduleAppointmentSe
     private final AppointmentRescheduleCountQueryService rescheduleCounts;
     private final VisitScheduledCareService visitScheduledCare;
     private final ClinicalVisitOrderQueryService clinicalOrders;
+    private fu.fa26.sep490.g58.otcms_be.appointment.repository.AppointmentOccupancyRepository patientSessionOccupancy;
+
+    @Autowired(required = false)
+    public void setPatientSessionOccupancy(
+            fu.fa26.sep490.g58.otcms_be.appointment.repository.AppointmentOccupancyRepository patientSessionOccupancy) {
+        this.patientSessionOccupancy = patientSessionOccupancy;
+    }
 
     public RescheduleAppointmentServiceImpl(CoordinationGuardService guard, AppointmentRescheduleRepository appointments,
             AuthorizePatientProfileService patientAuthorization, GenerateAvailableSlotsService slotEngine,
@@ -98,9 +105,6 @@ public class RescheduleAppointmentServiceImpl implements RescheduleAppointmentSe
         boolean isPatient = command != null && command.actor() == RescheduleAppointmentCommand.Actor.PATIENT;
         boolean impactedByUnavailability = isPatient && appointmentId != null
                 && appointments.hasUnavailabilityImpact(appointmentId);
-        if (isPatient && !impactedByUnavailability) {
-            throw new AppointmentBookingException("ACCESS_DENIED");
-        }
         String normalizedReason = command == null || command.reason() == null ? null : command.reason().trim();
         if (isPatient && normalizedReason != null && normalizedReason.isEmpty()) {
             normalizedReason = null;
@@ -139,11 +143,6 @@ public class RescheduleAppointmentServiceImpl implements RescheduleAppointmentSe
         }
         Instant now = Instant.now(clock);
         if (isPatient && !impactedByUnavailability) {
-            boolean paid = Boolean.TRUE.equals(
-                    invoicePaidStatus.paidStatus(List.of(appointmentId)).get(appointmentId));
-            if (!paid) {
-                throw new AppointmentBookingException("APPOINTMENT_NOT_CHANGEABLE");
-            }
             if (rescheduleCounts.countPatientReschedules(appointmentId)
                     >= AppointmentRescheduleCountQueryService.MAX_PATIENT_RESCHEDULES) {
                 throw new AppointmentBookingException("APPOINTMENT_NOT_CHANGEABLE");
@@ -167,6 +166,26 @@ public class RescheduleAppointmentServiceImpl implements RescheduleAppointmentSe
             throw new AppointmentBookingException("BOOKING_WINDOW_VIOLATION");
         }
         LocalDate targetDate = clinicStart.toLocalDate();
+        if (isPatient && !impactedByUnavailability) {
+            LocalDate currentDate = LocalDate.ofInstant(current.startTime(), properties.clinicTimeZone());
+            LocalDate weekStart = currentDate.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
+            LocalDate weekEnd = currentDate.with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.SUNDAY));
+            if (targetDate.isBefore(weekStart) || targetDate.isAfter(weekEnd)) {
+                throw new AppointmentBookingException("BOOKING_WINDOW_VIOLATION");
+            }
+        }
+        if (patientSessionOccupancy != null) {
+            Instant sessionFrom = clinicStart.toLocalTime().isBefore(java.time.LocalTime.NOON)
+                    ? targetDate.atStartOfDay(properties.clinicTimeZone()).toInstant()
+                    : targetDate.atTime(java.time.LocalTime.NOON).atZone(properties.clinicTimeZone()).toInstant();
+            Instant sessionTo = clinicStart.toLocalTime().isBefore(java.time.LocalTime.NOON)
+                    ? targetDate.atTime(java.time.LocalTime.NOON).atZone(properties.clinicTimeZone()).toInstant()
+                    : targetDate.plusDays(1).atStartOfDay(properties.clinicTimeZone()).toInstant();
+            if (patientSessionOccupancy.existsActiveBookingInSession(
+                    current.patientProfileId(), sessionFrom, sessionTo, current.id())) {
+                throw new AppointmentBookingException("PATIENT_SESSION_BOOKING_LIMIT");
+            }
+        }
         UUID doctorId = command.doctorId() == null ? current.doctorProfileId() : command.doctorId();
         if (isPatient && doctorId.equals(current.doctorProfileId()) && start.equals(current.startTime())) {
             throw new AppointmentBookingException("VALIDATION_FAILED");

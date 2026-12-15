@@ -103,11 +103,15 @@ function allowedActionsOf(
   status: AppointmentStatus,
   dto: AppointmentDto,
   now: number,
+  remainingReschedules: number,
 ): PatientAppointmentAction[] {
   if (status !== "BOOKED" || Date.parse(dto.startTime) <= now) return [];
   const actions: PatientAppointmentAction[] = [];
   const feePaid = dto.examFeePaid === true;
-  if (isPatientCancellable(dto.startTime, now)) actions.push("cancel");
+  if (isPatientCancellable(dto.startTime, now)) {
+    actions.push("cancel");
+    if (remainingReschedules > 0) actions.push("reschedule");
+  }
   if (dto.servicePrice != null && !feePaid) actions.push("payExamFee");
   return actions;
 }
@@ -167,7 +171,7 @@ function toPatientAppointment(
     maxPatientReschedules,
     receptionQueueNumber: dto.receptionQueueNumber ?? null,
     calledCounterLabel: dto.calledCounterLabel ?? null,
-    allowedActions: allowedActionsOf(status, dto, now),
+    allowedActions: allowedActionsOf(status, dto, now, remainingReschedules),
   };
 }
 

@@ -9,13 +9,13 @@ import {
 vi.mock("@/lib/api/client", () => ({ apiRequest: vi.fn() }));
 it("uses the current account inbox and read endpoints", async () => {
   const request = vi.mocked(apiRequest).mockResolvedValue({});
-  await listMyNotifications({ unread: true, page: 1 });
+  await listMyNotifications({ unread: true, cursor: "c1" });
   await getUnreadNotificationCount();
   await markNotificationRead("id");
   await markAllNotificationsRead();
   expect(request).toHaveBeenNthCalledWith(
     1,
-    "/api/v1/me/notifications?unread=true&page=1",
+    "/api/v1/me/notifications?unread=true&cursor=c1",
     { signal: undefined },
   );
   expect(request).toHaveBeenNthCalledWith(

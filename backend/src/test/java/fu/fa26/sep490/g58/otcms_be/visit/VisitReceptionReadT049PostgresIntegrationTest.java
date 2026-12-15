@@ -120,10 +120,11 @@ class VisitReceptionReadT049PostgresIntegrationTest {
 
     @Test
     void receptionistGetsClinicDayFifoPagesAndOnlyCurrentRoomAssignment() throws Exception {
-        mvc.perform(get("/api/v1/reception-queue").with(actor(receptionistId, AccountType.RECEPTIONIST))
-                        .param("date", clinicDate.toString()).param("page", "0").param("size", "2"))
+        String firstBody = mvc.perform(get("/api/v1/reception-queue").with(actor(receptionistId, AccountType.RECEPTIONIST))
+                        .param("date", clinicDate.toString()).param("size", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.hasMore").value(true))
+                .andExpect(jsonPath("$.nextCursor").isNotEmpty())
                 .andExpect(jsonPath("$.items.length()").value(2))
                 .andExpect(jsonPath("$.items[0].visitId").value(firstVisitId.toString()))
                 .andExpect(jsonPath("$.items[0].position").value(1))
@@ -132,10 +133,13 @@ class VisitReceptionReadT049PostgresIntegrationTest {
                 .andExpect(jsonPath("$.items[0].currentRoom").value("T049-R1"))
                 .andExpect(jsonPath("$.items[1].visitId").value(secondVisitId.toString()))
                 .andExpect(jsonPath("$.items[1].position").value(2))
-                .andExpect(jsonPath("$.items[1].currentRoom").doesNotExist());
+                .andExpect(jsonPath("$.items[1].currentRoom").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        String nextCursor = tools.jackson.databind.json.JsonMapper.builder().build()
+                .readTree(firstBody).get("nextCursor").asText();
 
         mvc.perform(get("/api/v1/reception-queue").with(actor(receptionistId, AccountType.RECEPTIONIST))
-                        .param("date", clinicDate.toString()).param("page", "1").param("size", "2"))
+                        .param("date", clinicDate.toString()).param("cursor", nextCursor).param("size", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.hasMore").value(false))
                 .andExpect(jsonPath("$.items.length()").value(1))

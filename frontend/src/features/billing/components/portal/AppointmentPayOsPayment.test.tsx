@@ -73,14 +73,14 @@ beforeEach(() => {
   window.sessionStorage.clear();
 });
 describe("AppointmentPayOsPayment", () => {
-  it("hiện QR và chính sách không hoàn phí", async () => {
+  it("hiện QR và chính sách hoàn phí", async () => {
     route({});
     render(
       <AppointmentPayOsPayment appointmentId="apt-1" onFinish={() => {}} />,
     );
     expect(await screen.findByLabelText("Quét mã QR")).toBeInTheDocument();
     expect(
-      screen.getByText(/Phí khám đã thanh toán sẽ không được hoàn lại/),
+      screen.getByText(/Phí khám đã thanh toán có thể hủy và chọn hoàn tiền/),
     ).toBeInTheDocument();
   });
   it("hiện đã trả khi hóa đơn hết dư nợ", async () => {

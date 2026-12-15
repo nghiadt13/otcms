@@ -229,7 +229,6 @@ class AppointmentInputHardeningTest {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("MSG-31"));
         mvc.perform(get("/api/v1/appointment-arrivals").param("date", "2026-13-45"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("MSG-31"));
-        mvc.perform(get("/api/v1/appointment-arrivals").param("page", "abc")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/v1/appointment-arrivals").param("size", "99999999999")).andExpect(status().isBadRequest());
         verifyNoInteractions(arrivals);
     }

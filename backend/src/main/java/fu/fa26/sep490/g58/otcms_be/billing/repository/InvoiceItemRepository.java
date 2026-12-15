@@ -35,4 +35,18 @@ public interface InvoiceItemRepository extends JpaRepository<InvoiceItemJpaEntit
             + " and i.serviceOrderId = :serviceOrderId and i.voidedAt is null and i.refundStatus is null"
             + " and a.status = fu.fa26.sep490.g58.otcms_be.billing.model.PaymentAttemptStatus.CONFIRMED")
     boolean existsPaidItemOfServiceOrder(@Param("serviceOrderId") UUID serviceOrderId);
+
+    /** Auto-confirms refunded items whose patient did not respond within the 72-hour receipt window. */
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update InvoiceItemJpaEntity i
+            set i.refundReceiptStatus = 'RECEIVED', i.refundReceiptAt = :now
+            where i.refundStatus = 'REFUNDED'
+              and i.refundMethod is not null
+              and i.refundReceiptStatus is null
+              and i.refundedAt is not null
+              and i.refundedAt <= :cutoff
+            """)
+    int autoConfirmExpiredRefundReceipts(@Param("cutoff") java.time.Instant cutoff,
+            @Param("now") java.time.Instant now);
 }

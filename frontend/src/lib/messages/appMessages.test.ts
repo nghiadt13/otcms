@@ -77,7 +77,7 @@ describe("formatAppMessage", () => {
       "Chưa thể hoàn tất khám: cần có chẩn đoán chính và mọi chỉ định đã có kết quả (kể cả kết quả đọc phim) hoặc đã hủy.",
     );
     expect(formatAppMessage("MSG-93")).toBe(
-      "Phí khám đã thanh toán sẽ không được hoàn lại khi bạn hủy lịch hẹn. Chỉ định cận lâm sàng đã thanh toán nhưng chưa thực hiện có thể hủy và được hoàn tiền mặt tại quầy. Vui lòng kiểm tra kỹ trước khi thanh toán hoặc hủy.",
+      "Phí khám đã thanh toán có thể hủy và chọn hoàn tiền (tại quầy hoặc chuyển khoản) khi còn ít nhất 2 giờ trước giờ hẹn. Chỉ định cận lâm sàng đã thanh toán nhưng chưa thực hiện có thể hủy và được hoàn tiền mặt tại quầy. Vui lòng kiểm tra kỹ trước khi thanh toán hoặc hủy.",
     );
     expect(formatAppMessage("MSG-94")).toBe(
       "Bạn chưa thanh toán phí khám nên chưa thể tiếp nhận. Vui lòng thanh toán trực tuyến hoặc tại quầy lễ tân.",

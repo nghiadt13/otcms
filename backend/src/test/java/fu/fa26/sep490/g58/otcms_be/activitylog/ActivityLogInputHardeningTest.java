@@ -39,9 +39,8 @@ class ActivityLogInputHardeningTest {
     @MockitoBean private ProductionReadinessGateInterceptor productionReadinessGateInterceptor;
     private final String base = "/api/v1/admin/activity-logs";
 
-    @Test void nonNumericOrOverflowingPageAndSizeAreMsg54() throws Exception {
-        for (String[] pair : new String[][] {{"page", "abc"}, {"size", "abc"}, {"page", "99999999999999999999"},
-                {"size", "99999999999999999999"}, {"page", "1.5"}}) {
+    @Test void nonNumericOrOverflowingSizeAreMsg54() throws Exception {
+        for (String[] pair : new String[][] {{"size", "abc"}, {"size", "99999999999999999999"}, {"size", "1.5"}}) {
             mvc.perform(get(base).with(user("admin").roles("ADMIN")).param(pair[0], pair[1]))
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("MSG-54"));
         }
@@ -49,7 +48,7 @@ class ActivityLogInputHardeningTest {
     }
 
     @Test void serviceRejectionOfBadCriteriaIsMsg54AndUnknownIdIsMsg50() throws Exception {
-        when(query.list(anyString(), anyString(), anyString(), anyString(), anyString(), anyInt(), anyInt()))
+        when(query.list(anyString(), anyString(), anyString(), anyString(), anyString(), any(), anyInt()))
                 .thenThrow(new ActivityLogOperationException("MSG-54"));
         var admin = user("admin").roles("ADMIN");
         mvc.perform(get(base).with(admin).param("size", "100000").param("from", "2026-12-31").param("to", "2026-01-01")

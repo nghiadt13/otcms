@@ -14,7 +14,7 @@ public class VisitReceptionReadRepository {
         this.entityManager = entityManager;
     }
 
-    public List<Object[]> findQueue(Timestamp from, Timestamp to, int offset, int limit) {
+    public List<Object[]> findQueue(Timestamp from, Timestamp to, Timestamp cursorAt, UUID cursorId, int limit) {
         return entityManager.createNativeQuery("""
                 with queue_rows as (
                     select q.id, q.visit_id, q.arrived_at, q.status
@@ -37,7 +37,7 @@ public class VisitReceptionReadRepository {
                 )
                 select coalesce(exam.id, a.id), a.visit_id, a.arrived_at, coalesce(exam.status, a.status), a.position,
                        coalesce(c.step_code, v.status) as current_stage, coalesce(exam_room.room_code, r.room_code),
-                       exam.queue_number, v.originating_appointment_id
+                       exam.queue_number, v.originating_appointment_id, a.id as cursor_row_id
                 from active a
                 join visits v on v.id = a.visit_id
                 left join queue_entries exam on exam.visit_id = v.id and exam.stage = 'EXAM'
@@ -53,10 +53,14 @@ public class VisitReceptionReadRepository {
                     where reservation.visit_id = v.id and reservation.status = 'IN_PROGRESS'
                     order by reservation.assigned_at desc, reservation.id desc limit 1
                 ) r on true
-                order by a.arrived_at, a.id offset :offset limit :limit
+                where (cast(:cursorAt AS timestamptz) IS NULL OR a.arrived_at > cast(:cursorAt AS timestamptz)
+                       OR (a.arrived_at = cast(:cursorAt AS timestamptz) AND a.id > :cursorId))
+                order by a.arrived_at, a.id limit :limit
                 """)
                 .setParameter("from", from).setParameter("to", to)
-                .setParameter("offset", offset).setParameter("limit", limit)
+                .setParameter("cursorAt", cursorAt)
+                .setParameter("cursorId", cursorId == null ? new UUID(0L, 0L) : cursorId)
+                .setParameter("limit", limit)
                 .getResultList();
     }
 

@@ -8,8 +8,22 @@ import org.springframework.data.domain.*;
 import org.springframework.data.jpa.repository.*;
 
 public interface NotificationRepository extends JpaRepository<NotificationJpaEntity, UUID> {
-    Page<NotificationJpaEntity> findByRecipientAccountId(UUID recipient, Pageable page);
-    Page<NotificationJpaEntity> findByRecipientAccountIdAndReadAtIsNull(UUID recipient, Pageable page);
+    List<NotificationJpaEntity> findByRecipientAccountIdOrderByCreatedAtDescIdDesc(UUID recipient, Pageable limit);
+    List<NotificationJpaEntity> findByRecipientAccountIdAndReadAtIsNullOrderByCreatedAtDescIdDesc(UUID recipient, Pageable limit);
+    @Query("""
+            select n from NotificationJpaEntity n
+            where n.recipientAccountId = :recipient
+              and (n.createdAt < :cursorAt or (n.createdAt = :cursorAt and n.id < :cursorId))
+            order by n.createdAt desc, n.id desc
+            """)
+    List<NotificationJpaEntity> findPageAfterCursor(UUID recipient, Instant cursorAt, UUID cursorId, Pageable limit);
+    @Query("""
+            select n from NotificationJpaEntity n
+            where n.recipientAccountId = :recipient and n.readAt is null
+              and (n.createdAt < :cursorAt or (n.createdAt = :cursorAt and n.id < :cursorId))
+            order by n.createdAt desc, n.id desc
+            """)
+    List<NotificationJpaEntity> findUnreadPageAfterCursor(UUID recipient, Instant cursorAt, UUID cursorId, Pageable limit);
     long countByRecipientAccountIdAndReadAtIsNull(UUID recipient);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select n from NotificationJpaEntity n where n.id = :id and n.recipientAccountId = :recipient")

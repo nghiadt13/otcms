@@ -49,8 +49,7 @@ class NotificationInputHardeningTest {
     final String base = "/api/v1/me/notifications";
 
     @Test void wrongTypedQueryValuesAreMsg54() throws Exception {
-        for (String[] pair : new String[][] {{"unread", "maybe"}, {"page", "abc"}, {"size", "abc"},
-                {"page", "99999999999999999999"}, {"size", "99999999999999999999"}, {"page", "1.5"}}) {
+        for (String[] pair : new String[][] {{"unread", "maybe"}, {"size", "abc"}, {"size", "99999999999999999999"}}) {
             mvc.perform(get(base).with(actor()).param(pair[0], pair[1]))
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("MSG-54"));
         }
@@ -65,10 +64,10 @@ class NotificationInputHardeningTest {
         verifyNoInteractions(notifications);
     }
 
-    /** Out-of-range page and size are clamped by the service, so they are answered normally (200), not with an error. */
-    @Test void negativePageAndHugeSizeAreHandedToTheClampingService() throws Exception {
-        when(notifications.list(current, false, -5, 100000)).thenReturn(new NotificationPage(List.of(), 0, 100, 0, 1));
-        mvc.perform(get(base).with(actor()).param("page", "-5").param("size", "100000"))
+    /** Out-of-range size is clamped by the service, so it is answered normally (200), not with an error. */
+    @Test void hugeSizeIsHandedToTheClampingService() throws Exception {
+        when(notifications.list(current, false, null, 100000)).thenReturn(new NotificationPage(List.of(), 100, null, false));
+        mvc.perform(get(base).with(actor()).param("size", "100000"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items").isArray());
     }
 

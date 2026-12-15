@@ -1,4 +1,4 @@
-import type { PageResponse } from "@/lib/api/pagination";
+import type { CursorPageResponse } from "@/lib/api/pagination";
 import type { ActorRole, StaffRole } from "@/lib/domain/clinicRoles";
 
 /**
@@ -61,4 +61,4 @@ export type ActivityLogFilters = {
   actor: string;
 };
 
-export type ActivityLogPage = PageResponse<ActivityLogItem>;
+export type ActivityLogPage = CursorPageResponse<ActivityLogItem>;

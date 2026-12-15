@@ -36,4 +36,13 @@ jobs:
           java-version: '21'
           cache: maven
           cache-dependency-path: backend/pom.xml
+      - name: Bootstrap Maven Wrapper
+        run: |
+          for attempt in 1 2 3; do
+            MVNW_VERBOSE=true bash mvnw --version && exit 0
+            echo "mvnw attempt $attempt failed; retrying with repo1.maven.org..."
+            MVNW_VERBOSE=true MVNW_REPOURL=https://repo1.maven.org/maven2 bash mvnw --version && exit 0
+            sleep 5
+          done
+          exit 1
       - run: bash mvnw -B -ntp -DskipTests package

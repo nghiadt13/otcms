@@ -48,6 +48,8 @@ export type RefundItem = {
   disputeResolution: RefundDisputeResolution | null;
   disputeResolvedAt: string | null;
   disputeNote: string | null;
+  /** Thời điểm bệnh nhân hoặc lễ tân mở yêu cầu hoàn tiền. */
+  refundRequestedAt?: string | null;
 };
 
 /** VERIFIED_SENT: đã kiểm tra tiền đã gửi. RETRANSFERRED: đã chuyển lại (chỉ chuyển khoản). */

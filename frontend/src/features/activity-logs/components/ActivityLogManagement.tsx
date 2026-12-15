@@ -30,8 +30,7 @@ export function ActivityLogManagement() {
       {!list.loading && !list.error ? (
         <TablePagination
           page={list.page}
-          totalPages={list.data?.totalPages ?? 0}
-          totalItems={list.data?.totalItems ?? 0}
+          hasMore={list.data?.hasMore ?? false}
           onPageChange={list.setPage}
         />
       ) : null}

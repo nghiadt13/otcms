@@ -116,6 +116,8 @@ export const APP_MESSAGES: Record<string, string> = {
   NATIONAL_ID_DUPLICATE:
     "Số CCCD/Mã định danh đã tồn tại ở một hồ sơ khác. Vui lòng kiểm tra lại hoặc để trống.",
   DEPENDENT_LIMIT_REACHED: "Mỗi tài khoản chỉ được thêm tối đa 6 thành viên.",
+  PATIENT_SESSION_BOOKING_LIMIT:
+    "Mỗi bệnh nhân chỉ được đặt tối đa 1 lịch ca sáng (trước 12:00) và 1 lịch ca chiều (từ 12:00) trong cùng một ngày.",
   "MSG-37":
     "Không thể tiếp nhận lượt khám này. Vui lòng kiểm tra trạng thái lịch hẹn hoặc lượt khám.",
   "MSG-38":
@@ -140,7 +142,7 @@ export const APP_MESSAGES: Record<string, string> = {
     "Chưa thể hoàn tất khám: cần có chẩn đoán chính và mọi chỉ định đã có kết quả (kể cả kết quả đọc phim) hoặc đã hủy.",
   "MSG-88": "Đã tiếp nhận bệnh nhân. Số thứ tự {number}, phòng {room}.",
   "MSG-93":
-    "Phí khám đã thanh toán sẽ không được hoàn lại khi bạn hủy lịch hẹn. Chỉ định cận lâm sàng đã thanh toán nhưng chưa thực hiện có thể hủy và được hoàn tiền mặt tại quầy. Vui lòng kiểm tra kỹ trước khi thanh toán hoặc hủy.",
+    "Phí khám đã thanh toán có thể hủy và chọn hoàn tiền (tại quầy hoặc chuyển khoản) khi còn ít nhất 2 giờ trước giờ hẹn. Chỉ định cận lâm sàng đã thanh toán nhưng chưa thực hiện có thể hủy và được hoàn tiền mặt tại quầy. Vui lòng kiểm tra kỹ trước khi thanh toán hoặc hủy.",
   "MSG-94":
     "Bạn chưa thanh toán phí khám nên chưa thể tiếp nhận. Vui lòng thanh toán trực tuyến hoặc tại quầy lễ tân.",
   "MSG-95":

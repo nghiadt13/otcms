@@ -58,21 +58,30 @@ public interface AppointmentNoShowRepository extends JpaRepository<AppointmentJp
         return AppointmentRowMapper.createdAppointment(findNoShowResult(old.id()).getFirst());
     }
 
+    interface NoShowCandidate {
+        UUID getId();
+        Instant getStartTime();
+    }
+
     /**
      * Auto no-show candidates (BR-64): CONFIRMED, not checked in, started inside the look-back window. Read without a
-     * lock; each one is re-checked under its row lock. Paged by offset because rows still inside their shift stay in
-     * the result set. An appointment whose doctor was reported absent is left alone: the patient did not miss it, the
-     * clinic did, and they may still be choosing between rescheduling and a refund.
+     * lock; each one is re-checked under its row lock. Paged by keyset cursor (start_time, id) so rows checked in
+     * mid-sweep do not shift subsequent batches. An appointment whose doctor was reported absent is left alone: the
+     * patient did not miss it, the clinic did, and they may still be choosing between rescheduling and a refund.
      */
     @Query(value = """
-            select id from appointments
+            select id as id, start_time as startTime from appointments
             where status = 'CONFIRMED' and visit_id is null and start_time < :now and start_time >= :since
               and unavailability_request_id is null and refund_eligible = false
+              and (cast(:cursorStartTime as timestamptz) is null
+                   or start_time > cast(:cursorStartTime as timestamptz)
+                   or (start_time = cast(:cursorStartTime as timestamptz) and id > :cursorId))
             order by start_time, id
-            limit :limit offset :offset
+            limit :limit
             """, nativeQuery = true)
-    List<UUID> findNoShowCandidateIds(@Param("now") Instant now, @Param("since") Instant since,
-            @Param("limit") int limit, @Param("offset") int offset);
+    List<NoShowCandidate> findNoShowCandidates(@Param("now") Instant now, @Param("since") Instant since,
+            @Param("cursorStartTime") Instant cursorStartTime, @Param("cursorId") UUID cursorId,
+            @Param("limit") int limit);
 
     @Query(value = "select created_by_account_id from appointments where id = :id", nativeQuery = true)
     List<UUID> findCreatedByAccountIds(@Param("id") UUID id);

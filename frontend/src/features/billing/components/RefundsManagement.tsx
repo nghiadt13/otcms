@@ -71,7 +71,7 @@ export function RefundsManagement({
   const isReception = role === "reception";
   const isPending = refunds.tab === "PENDING";
   const showData = !refunds.loading && !refunds.error;
-  const colSpan = isPending ? 7 : 8;
+  const colSpan = 8;
 
   return (
     <>
@@ -142,7 +142,11 @@ export function RefundsManagement({
               <TableHead className="text-right">Số tiền</TableHead>
               <TableHead>Cách nhận</TableHead>
               <TableHead>Lý do</TableHead>
-              {isPending ? null : <TableHead>Phản hồi bệnh nhân</TableHead>}
+              {isPending ? (
+                <TableHead>Gửi yêu cầu lúc</TableHead>
+              ) : (
+                <TableHead>Phản hồi bệnh nhân</TableHead>
+              )}
               <TableHead className="text-right">
                 {isPending ? "Thao tác" : "Đã hoàn lúc"}
               </TableHead>
@@ -195,7 +199,15 @@ export function RefundsManagement({
                         </p>
                       ) : null}
                     </TableCell>
-                    {isPending ? null : (
+                    {isPending ? (
+                      <TableCell className="whitespace-nowrap tabular-nums">
+                        {item.refundRequestedAt || item.requestedAt
+                          ? formatDateTime(
+                              (item.refundRequestedAt ?? item.requestedAt)!,
+                            )
+                          : "—"}
+                      </TableCell>
+                    ) : (
                       <TableCell>
                         <RefundReceiptBadge item={item} />
                       </TableCell>

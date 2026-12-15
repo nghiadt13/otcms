@@ -22,8 +22,8 @@ final class AppointmentMsgCodes {
             case "CHECK_IN_TIME_NOT_ALLOWED", "ARRIVAL_PROOF_INVALID" -> "MSG-37";
             case "PATIENT_IDENTITY_MISMATCH" -> "MSG-18";
             // Refund bank-account verification: the screen shows its own text for each.
-            case "PATIENT_HAS_OPEN_VISIT", "REFUND_OTP_INVALID", "RATE_LIMIT_EXCEEDED",
-                    "EMAIL_DELIVERY_UNAVAILABLE" -> technical;
+            case "PATIENT_HAS_OPEN_VISIT", "PATIENT_SESSION_BOOKING_LIMIT", "REFUND_OTP_INVALID",
+                    "RATE_LIMIT_EXCEEDED", "EMAIL_DELIVERY_UNAVAILABLE" -> technical;
             case "VISIT_LINK_CONFLICT", "VISIT_CANCELLATION_NOT_ALLOWED", "IDEMPOTENCY_CONFLICT",
                     "ARRIVAL_RECORD_CONFLICT", "VISIT_EXAM_STATE_CONFLICT", "VISIT_COMPLETION_NOT_ALLOWED" -> "MSG-42";
             default -> "MSG-04"; // includes DEPENDENCY_UNAVAILABLE and ARRIVAL_PROOF_UNAVAILABLE

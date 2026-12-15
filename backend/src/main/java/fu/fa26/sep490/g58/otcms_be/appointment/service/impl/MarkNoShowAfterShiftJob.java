@@ -54,16 +54,18 @@ public class MarkNoShowAfterShiftJob {
         Instant now = clock.instant();
         Instant since = now.minus(LOOKBACK);
         int marked = 0;
-        int pending = 0;
+        Instant cursorStartTime = null;
+        UUID cursorId = new UUID(0L, 0L);
         for (int batch = 0; batch < MAX_BATCHES_PER_RUN; batch++) {
-            // Pending rows (shift still running, or a failed attempt) stay in the result set, so page past them.
-            List<UUID> ids = appointments.findNoShowCandidateIds(now, since, BATCH_SIZE, pending);
-            for (UUID id : ids) {
-                Outcome outcome = decide(id, now);
-                if (outcome == Outcome.MARKED) marked++;
-                else if (outcome == Outcome.PENDING) pending++;
+            List<AppointmentNoShowRepository.NoShowCandidate> candidates = appointments
+                    .findNoShowCandidates(now, since, cursorStartTime, cursorId, BATCH_SIZE);
+            for (AppointmentNoShowRepository.NoShowCandidate candidate : candidates) {
+                if (decide(candidate.getId(), now) == Outcome.MARKED) marked++;
             }
-            if (ids.size() < BATCH_SIZE) break;
+            if (candidates.size() < BATCH_SIZE) break;
+            AppointmentNoShowRepository.NoShowCandidate last = candidates.getLast();
+            cursorStartTime = last.getStartTime();
+            cursorId = last.getId();
         }
         return marked;
     }

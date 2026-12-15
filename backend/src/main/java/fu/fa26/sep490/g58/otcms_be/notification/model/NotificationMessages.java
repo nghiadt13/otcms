@@ -78,20 +78,21 @@ public final class NotificationMessages {
     }
     public static NotificationMessage appointmentRefundByTransferRequested(UUID id, String bank, String maskedAccount) {
         return appointment("APPOINTMENT_REFUND_TRANSFER_REQUESTED", "Lịch hẹn đã hủy — chờ chuyển khoản hoàn tiền",
-                "Lịch khám đã được hủy do bác sĩ báo bận và không có bác sĩ thay thế. Phòng khám sẽ chuyển khoản hoàn tiền tới "
-                        + account(bank, maskedAccount) + ".",
+                "Lịch khám đã được hủy theo yêu cầu hoàn tiền. Phòng khám sẽ chuyển khoản hoàn tiền tới "
+                        + account(bank, maskedAccount)
+                        + " trong vòng 1–2 ngày làm việc. Nếu chưa nhận được, vui lòng liên hệ hotline 028 3822 1234.",
                 id);
     }
     public static NotificationMessage refundTransferred(UUID appointmentId, String bank, String maskedAccount) {
         return appointment("REFUND_TRANSFERRED", "Đã chuyển khoản hoàn tiền",
                 "Phòng khám đã chuyển khoản hoàn tiền tới " + account(bank, maskedAccount)
-                        + ". Vui lòng mở lịch hẹn và xác nhận bạn đã nhận được tiền hay chưa.",
+                        + ". Vui lòng mở lịch hẹn và xác nhận bạn đã nhận được tiền hay chưa. Nếu sau 72 giờ bạn không phản hồi, hệ thống sẽ tự động ghi nhận bạn đã nhận được tiền.",
                 appointmentId);
     }
     public static NotificationMessage refundPaidAtCounter(UUID appointmentId) {
         return appointment("REFUND_PAID_AT_COUNTER", "Đã hoàn tiền",
                 "Phòng khám đã ghi nhận hoàn lại phí khám của lịch hẹn này cho bạn tại quầy."
-                        + " Vui lòng mở lịch hẹn và xác nhận bạn đã nhận được tiền hay chưa.", appointmentId);
+                        + " Vui lòng mở lịch hẹn và xác nhận bạn đã nhận được tiền hay chưa. Nếu sau 72 giờ bạn không phản hồi, hệ thống sẽ tự động ghi nhận bạn đã nhận được tiền.", appointmentId);
     }
     public static NotificationMessage refundReceiptDisputed(UUID invoiceId, String invoiceNumber, String patientName,
             boolean bankTransfer) {
@@ -117,8 +118,9 @@ public final class NotificationMessages {
     }
     public static NotificationMessage appointmentRefundScheduled(UUID id, Instant refundAt) {
         return appointment("APPOINTMENT_REFUND_SCHEDULED", "Lịch hẹn đã hủy — hẹn đến nhận hoàn tiền",
-                "Lịch khám đã được hủy do bác sĩ báo bận và không có bác sĩ thay thế. Vui lòng đến phòng khám vào "
-                        + TIME.format(refundAt) + " để nhận lại tiền.",
+                "Lịch khám đã được hủy theo yêu cầu hoàn tiền. Vui lòng đến phòng khám vào "
+                        + TIME.format(refundAt)
+                        + " để nhận lại tiền. Nếu cần hỗ trợ, vui lòng liên hệ hotline 028 3822 1234.",
                 id);
     }
     public static NotificationMessage visitClosedReviewInvite(UUID id, Instant at, String doctor) {

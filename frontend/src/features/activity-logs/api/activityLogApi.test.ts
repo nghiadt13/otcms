@@ -7,7 +7,7 @@ beforeEach(() => {
   request.mockReset();
 });
 it("forwards filters, pagination and cancellation to the actual backend", async () => {
-  const page = { items: [], totalItems: 0, totalPages: 0, page: 2, size: 20 };
+  const page = { items: [], size: 20, nextCursor: "c1", hasMore: true };
   request.mockResolvedValue(page);
   const signal = new AbortController().signal;
   expect(
@@ -18,7 +18,7 @@ it("forwards filters, pagination and cancellation to the actual backend", async 
         action: "ROOM",
         record: "P.101 & khám",
         actor: "admin",
-        page: 2,
+        cursor: "cur-1",
         size: 20,
       },
       signal,
@@ -31,7 +31,7 @@ it("forwards filters, pagination and cancellation to the actual backend", async 
     action: "ROOM",
     record: "P.101 & khám",
     actor: "admin",
-    page: "2",
+    cursor: "cur-1",
     size: "20",
   });
   expect(request.mock.calls[0][1].signal).toBe(signal);
@@ -53,13 +53,12 @@ it("bỏ chuỗi chỉ có khoảng trắng và cắt khoảng trắng đầu cu
     action: null,
     record: "   ",
     actor: "  admin  ",
-    page: 0,
+    cursor: null,
     size: 20,
   });
   const params = new URL(request.mock.calls[0][0], "http://local").searchParams;
   expect(Object.fromEntries(params)).toEqual({
     actor: "admin",
-    page: "0",
     size: "20",
   });
 });

@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { PaymentTermsDialog } from "../portal/PaymentTermsDialog";
 import type { BookedAppointment, PaymentRenderer } from "../../types/booking";
 
 /**
  * Bước 5 (tùy chọn) của wizard đặt lịch: lịch đã xác nhận, phí khám còn chờ trả. Bệnh nhân chọn
- * trả ngay (màn PayOS được ghép ở app) hoặc trả sau. Không giữ giờ: rời bước không hủy lịch.
+ * trả ngay (mở điều khoản thanh toán rồi tới màn PayOS) hoặc trả sau. Không giữ giờ: rời bước không hủy lịch.
  */
 export function PaymentOfferStep({
   appointment,
@@ -22,6 +23,7 @@ export function PaymentOfferStep({
   onLater: () => void;
 }) {
   const [payNow, setPayNow] = useState(false);
+  const [termsOpen, setTermsOpen] = useState(false);
   if (payNow) return <>{renderPayment({ appointment, onFinish })}</>;
 
   return (
@@ -37,11 +39,17 @@ export function PaymentOfferStep({
         </p>
       </div>
       <div className="flex flex-wrap gap-3">
-        <Button onClick={() => setPayNow(true)}>Thanh toán ngay</Button>
+        <Button onClick={() => setTermsOpen(true)}>Thanh toán ngay</Button>
         <Button variant="outline" onClick={onLater}>
           Trả sau
         </Button>
       </div>
+      <PaymentTermsDialog
+        appointmentId={appointment.id}
+        open={termsOpen}
+        onOpenChange={setTermsOpen}
+        onAgree={() => setPayNow(true)}
+      />
     </section>
   );
 }

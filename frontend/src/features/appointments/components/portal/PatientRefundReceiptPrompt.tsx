@@ -45,6 +45,10 @@ export function PatientRefundReceiptPrompt({
           ? "Bạn đã nhận được tiền hoàn tại phòng khám chưa?"
           : "Bạn đã nhận được tiền hoàn trong tài khoản chưa?"}
       </p>
+      <p className="text-sm text-muted-foreground">
+        Nếu bạn không phản hồi trong vòng 72 giờ kể từ khi phòng khám xác nhận
+        hoàn tiền, hệ thống sẽ tự động ghi nhận bạn đã nhận được tiền.
+      </p>
       <div className="flex flex-wrap gap-3">
         <Button
           type="button"

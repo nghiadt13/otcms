@@ -193,6 +193,10 @@ describe("PatientBookingPage", () => {
     await user.click(
       await screen.findByRole("button", { name: "Thanh toán ngay" }),
     );
+    await user.click(await screen.findByRole("checkbox"));
+    await user.click(
+      screen.getByRole("button", { name: "Đồng ý và thanh toán" }),
+    );
     const pay = await screen.findByRole("button", {
       name: "Thanh toán apt-9001",
     });

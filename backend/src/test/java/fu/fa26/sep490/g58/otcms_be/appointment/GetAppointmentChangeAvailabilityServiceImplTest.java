@@ -104,19 +104,28 @@ class GetAppointmentChangeAvailabilityServiceImplTest {
     }
 
     @Test
-    void rejectsUnpaidOrMaxedOutPatientRescheduleAvailability() {
+    void allowsUnpaidWithinWeekAndRejectsMaxedOutOrOutOfWeekPatientRescheduleAvailability() {
+        Instant candidate = LocalDate.of(2026, 10, 17).atTime(9, 0)
+                .atZone(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toInstant();
         when(invoicePaidStatus.paidStatus(List.of(appointmentId))).thenReturn(Map.of(appointmentId, false));
-        assertEquals("APPOINTMENT_NOT_CHANGEABLE", assertThrows(AppointmentAvailabilityException.class,
-                () -> handler.findRescheduleSlots(appointmentId, accountId, AppointmentAvailabilityQuery.Audience.PUBLIC,
-                        LocalDate.of(2026, 10, 17), LocalDate.of(2026, 10, 17))).code());
-        verifyNoInteractions(slots);
+        when(rescheduleCounts.countPatientReschedules(appointmentId)).thenReturn(0);
+        when(slots.generate(any())).thenReturn(List.of(
+                new AvailableSlot(serviceId, replacement, candidate, candidate.plusSeconds(1800), candidate.plusSeconds(2100))));
 
-        when(invoicePaidStatus.paidStatus(List.of(appointmentId))).thenReturn(Map.of(appointmentId, true));
+        // Unpaid appointment within the same calendar week (Oct 12-18, 2026) is allowed
+        var withinWeek = handler.findRescheduleSlots(appointmentId, accountId, AppointmentAvailabilityQuery.Audience.PUBLIC,
+                LocalDate.of(2026, 10, 17), LocalDate.of(2026, 10, 17));
+        assertEquals(1, withinWeek.size());
+
+        // Outside the appointment's calendar week (Monday Oct 19+) returns empty
+        var nextWeek = handler.findRescheduleSlots(appointmentId, accountId, AppointmentAvailabilityQuery.Audience.PUBLIC,
+                LocalDate.of(2026, 10, 19), LocalDate.of(2026, 10, 19));
+        assertTrue(nextWeek.isEmpty());
+
         when(rescheduleCounts.countPatientReschedules(appointmentId)).thenReturn(2);
         assertEquals("APPOINTMENT_NOT_CHANGEABLE", assertThrows(AppointmentAvailabilityException.class,
                 () -> handler.findRescheduleSlots(appointmentId, accountId, AppointmentAvailabilityQuery.Audience.PUBLIC,
                         LocalDate.of(2026, 10, 17), LocalDate.of(2026, 10, 17))).code());
-        verifyNoInteractions(slots);
     }
 
     @Test

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { usePagedList } from "@/hooks/usePagedList";
+import { useCursorPagedList } from "@/hooks/useCursorPagedList";
 import { addDays, todayIsoDate } from "@/lib/format/formatDate";
 import type { MsgCode } from "@/lib/api/apiError";
 import { listActivityLogs } from "../api/activityLogApi";
@@ -44,7 +44,7 @@ export function useActivityLogList() {
     draft.to,
   );
 
-  const list = usePagedList<ActivityLogItem, ActivityLogFilters>(
+  const list = useCursorPagedList<ActivityLogItem, ActivityLogFilters>(
     (query, signal) => listActivityLogs(query, signal),
     draft,
     PAGE_SIZE,

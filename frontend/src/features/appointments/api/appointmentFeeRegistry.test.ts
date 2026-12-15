@@ -110,14 +110,14 @@ describe("kho phí khám dùng chung: đặt mới, thanh toán, hủy", () => {
     ).toBe("PAID");
     const item = await getMyAppointment("apt-1001");
     expect(item.examFee).toEqual({ amount: 200000, status: "PAID" });
-    expect(item.allowedActions).toEqual(["cancel"]);
+    expect(item.allowedActions).toEqual(["cancel", "reschedule"]);
   });
 
   it("lịch riêng khu bệnh nhân đã trả (apt-race) cũng thành PAID ở chi tiết", async () => {
     markMockAppointmentFeePaid(RACE_APPOINTMENT_ID);
     const item = await getMyAppointment(RACE_APPOINTMENT_ID);
     expect(item.examFee.status).toBe("PAID");
-    expect(item.allowedActions).toEqual(["cancel"]);
+    expect(item.allowedActions).toEqual(["cancel", "reschedule"]);
   });
 
   it("hủy lịch chưa trả: kho ghi Đã hủy, phí vẫn chưa trả nhưng không còn là khoản phải trả", async () => {

@@ -10,7 +10,8 @@ public interface AppointmentArrivalClaimStore {
     ArrivalClaim record(UUID appointmentId, UUID patientProfileId, UUID actorAccountId,
             String source, String reason, Instant arrivedAt);
     Optional<ArrivalClaim> find(UUID appointmentId);
-    List<ArrivalClaim> list(Instant fromInclusive, Instant toExclusive, int page, int size);
+    List<ArrivalClaim> list(Instant fromInclusive, Instant toExclusive, Instant cursorArrivedAt,
+            UUID cursorAppointmentId, int limit);
 
     record ArrivalClaim(UUID appointmentId, UUID patientProfileId, UUID actorAccountId,
             String source, String reason, Instant arrivedAt, Instant recordedAt) { }

@@ -25,7 +25,7 @@ describe("NotificationListManagement", () => {
   it("23 thông báo chia 2 trang: trang 1 có 20 dòng, sang trang 2 còn 3", async () => {
     render(<NotificationListManagement />);
     await waitFor(() => expect(dataRows()).toHaveLength(20));
-    expect(screen.getByText(/Trang 1\/2/)).toBeInTheDocument();
+    expect(screen.getByText("Trang 1")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Sau/ }));
     await waitFor(() => expect(dataRows()).toHaveLength(3));
   });
@@ -39,7 +39,9 @@ describe("NotificationListManagement", () => {
     await userEvent.click(screen.getByRole("button", { name: "Chưa đọc" }));
     const unread = MOCK_NOTIFICATIONS.filter((item) => !item.read).length;
     await waitFor(() => expect(dataRows()).toHaveLength(unread));
-    expect(screen.getByText(/Trang 1\/1/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("navigation", { name: "Phân trang" }),
+    ).not.toBeInTheDocument();
   });
 
   it("danh sách rỗng: hướng dẫn rõ ràng và không có nút đánh dấu tất cả", async () => {

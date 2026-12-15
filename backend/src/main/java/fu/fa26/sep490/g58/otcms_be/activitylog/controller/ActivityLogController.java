@@ -17,10 +17,10 @@ public class ActivityLogController {
     }
     @GetMapping public PageResponse list(@RequestParam(defaultValue="") String from, @RequestParam(defaultValue="") String to,
         @RequestParam(defaultValue="") String action, @RequestParam(defaultValue="") String record,
-        @RequestParam(defaultValue="") String actor, @RequestParam(defaultValue="0") int page,
+        @RequestParam(defaultValue="") String actor, @RequestParam(required=false) String cursor,
         @RequestParam(defaultValue="20") int size) {
-        var result = query.list(from, to, action, record, actor, page, size);
-        return new PageResponse(result.items().stream().map(ItemResponse::from).toList(), result.page(), result.size(), result.totalItems(), result.totalPages());
+        var result = query.list(from, to, action, record, actor, cursor, size);
+        return new PageResponse(result.items().stream().map(ItemResponse::from).toList(), result.size(), result.nextCursor(), result.hasMore());
     }
     @GetMapping("/{id}") public DetailResponse detail(@PathVariable String id) {
         return DetailResponse.from(query.detail(id));

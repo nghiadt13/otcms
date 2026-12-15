@@ -106,6 +106,10 @@ public class InvoiceItemJpaEntity {
     public void requestRefund(String reason) {
         if (refundStatus == null) { refundStatus = "REFUND_PENDING"; refundReason = reason; }
     }
+    /** Sets the initial refund request timestamp when the patient or clinic opens a refund. */
+    public void markRefundRequestedAtIfAbsent(Instant now) {
+        if (refundRequestedAt == null) refundRequestedAt = now;
+    }
     /** The admin confirms the money was paid back; {@code note} (nullable) says how. */
     public void confirmRefund(Instant now, UUID accountId, String note) {
         refundStatus = "REFUNDED"; refundedAt = now; refundedByAccountId = accountId; refundNote = note;

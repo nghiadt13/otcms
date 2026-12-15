@@ -7,6 +7,12 @@ export type PageQuery = {
   sort?: string;
 };
 
+export type CursorPageQuery = {
+  cursor?: string | null;
+  /** mặc định 20, tối đa 100 */
+  size?: number;
+};
+
 /** `M` là dữ liệu kèm trang, ví dụ `summary` ở thanh toán, `counts` ở đánh giá. */
 export type PageResponse<T, M = object> = {
   items: T[];
@@ -14,6 +20,13 @@ export type PageResponse<T, M = object> = {
   size: number;
   totalItems: number;
   totalPages: number;
+} & M;
+
+export type CursorPageResponse<T, M = object> = {
+  items: T[];
+  size: number;
+  nextCursor: string | null;
+  hasMore: boolean;
 } & M;
 
 /** Danh sách tra cứu không phân trang. */

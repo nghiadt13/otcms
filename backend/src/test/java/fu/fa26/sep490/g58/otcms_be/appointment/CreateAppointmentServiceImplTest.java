@@ -246,4 +246,23 @@ class CreateAppointmentServiceImplTest {
         verify(invoices).openForBooking(created.id(), ACCOUNT);
         verify(notifications).publishToPatient(eq(PROFILE), any());
     }
+
+    @Test
+    void rejectsSecondAppointmentInSameSessionForPatientAndReceptionist() {
+        arrangeOnlinePatient(Instant.parse("2026-10-16T03:00:00Z"), new BigDecimal("150000"));
+        var occupancy = mock(fu.fa26.sep490.g58.otcms_be.appointment.repository.AppointmentOccupancyRepository.class);
+        handler.setPatientSessionOccupancy(occupancy);
+        when(occupancy.existsActiveBookingInSession(eq(PROFILE), any(), any(), isNull())).thenReturn(true);
+
+        var patientEx = assertThrows(AppointmentBookingException.class,
+                () -> createOnline("2026-10-16T10:00:00+07:00"));
+        assertEquals("PATIENT_SESSION_BOOKING_LIMIT", patientEx.code());
+
+        var staffEx = assertThrows(AppointmentBookingException.class,
+                () -> handler.create(new CreateAppointmentCommand(ACCOUNT, CreateAppointmentCommand.Actor.RECEPTIONIST,
+                        PROFILE, SERVICE, DOCTOR, OffsetDateTime.parse("2026-10-16T14:00:00+07:00"),
+                        "Routine visit", "test-correlation")));
+        assertEquals("PATIENT_SESSION_BOOKING_LIMIT", staffEx.code());
+        verify(appointments, never()).save(any(AppointmentBooking.class));
+    }
 }
