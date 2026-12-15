@@ -257,7 +257,7 @@ class StaffUnavailabilityPostgresTest {
         assertEquals(1, notificationCount(NotificationMessages.SHIFT_UNAVAILABILITY_REJECTED,
                 doctor.accountId(), requestId));
         var notice = notifications.list(
-                        new AuthenticatedAccount(doctor.accountId(), AccountRole.DOCTOR, UUID.randomUUID()), false, 0, 100)
+                        new AuthenticatedAccount(doctor.accountId(), AccountRole.DOCTOR, UUID.randomUUID()), false, null, 100)
                 .items().stream().filter(item -> item.relatedRecord() != null
                         && requestId.equals(item.relatedRecord().id())).findFirst().orElseThrow();
         assertFalse(notice.content().contains("Không đủ bác sĩ trực thay"));

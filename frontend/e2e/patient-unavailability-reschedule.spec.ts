@@ -247,7 +247,9 @@ test.describe("Step 3 & 4: Admin offers refund & Patient chooses weekday or resc
 
     // Saturday -> rejected
     await refundDialog.locator('input[type="date"]').fill("2099-01-03");
-    await refundDialog.getByRole("button", { name: "Xác nhận hoàn tiền" }).click();
+    await refundDialog
+      .getByRole("button", { name: "Xác nhận hoàn tiền" })
+      .click();
     await expect(
       refundDialog.getByText(
         "Không thể chọn Thứ 7 hoặc Chủ nhật để đến nhận hoàn tiền.",
@@ -256,7 +258,9 @@ test.describe("Step 3 & 4: Admin offers refund & Patient chooses weekday or resc
 
     // Monday -> accepted
     await refundDialog.locator('input[type="date"]').fill("2099-01-05");
-    await refundDialog.getByRole("button", { name: "Xác nhận hoàn tiền" }).click();
+    await refundDialog
+      .getByRole("button", { name: "Xác nhận hoàn tiền" })
+      .click();
     await expect(
       page.getByText(
         /Đã xác nhận yêu cầu hoàn tiền\. Vui lòng đến phòng khám vào ngày 05\/01\/2099/,

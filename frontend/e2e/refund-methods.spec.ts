@@ -791,7 +791,9 @@ test.describe("Hoàn tiền khi bác sĩ báo nghỉ: hai cách nhận tiền", 
     await expect(refundRow(admin)).toContainText("Chưa nhận");
     await expect(refundRow(admin)).toContainText("Chờ admin xử lý");
     await expect(
-      refundRow(admin).getByRole("button", { name: "Đã kiểm tra, tiền đã gửi" }),
+      refundRow(admin).getByRole("button", {
+        name: "Đã kiểm tra, tiền đã gửi",
+      }),
     ).toBeVisible();
     await refundRow(admin)
       .getByRole("button", { name: "Đã chuyển lại" })
@@ -950,7 +952,9 @@ test.describe("Hoàn tiền khi bác sĩ báo nghỉ: hai cách nhận tiền", 
       "Sao kê ngân hàng đã ghi có ngày 12/12",
     );
     await expect(
-      refundRow(admin).getByRole("button", { name: "Đã kiểm tra, tiền đã gửi" }),
+      refundRow(admin).getByRole("button", {
+        name: "Đã kiểm tra, tiền đã gửi",
+      }),
     ).toHaveCount(0);
 
     await patient.reload();
