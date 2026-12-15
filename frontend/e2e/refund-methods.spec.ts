@@ -745,4 +745,222 @@ test.describe("Hoàn tiền khi bác sĩ báo nghỉ: hai cách nhận tiền", 
     await expect(refundRow(admin)).toContainText("Nhận tại phòng khám");
     await expect(refundRow(admin)).toContainText("Đã nhận");
   });
+
+  test("khiếu nại chuyển khoản: bệnh nhân báo chưa nhận → admin xử lý chuyển lại kèm ghi chú → bệnh nhân xác nhận đã nhận", async ({
+    browser,
+  }) => {
+    const be = new FakeBackend();
+    be.refund = {
+      method: "BANK_TRANSFER",
+      status: "REFUNDED",
+      pickupDate: null,
+      bankBin: VIETCOMBANK.bin,
+      bankAccountNumber: ACCOUNT_NUMBER,
+      bankAccountName: "NGUYEN VAN DUC",
+      receiptStatus: null,
+      refundedAt: "2099-01-05T03:00:00Z",
+    };
+
+    // 1. Bệnh nhân thấy trạng thái đã chuyển khoản và báo chưa nhận được tiền.
+    const patient = await openAs(browser, "PATIENT", be);
+    await patient.goto(`portal/appointments/${APPOINTMENT_ID}`);
+    await expect(
+      patient.getByText("Bạn đã nhận được tiền hoàn trong tài khoản chưa?"),
+    ).toBeVisible();
+    await patient.getByRole("button", { name: "Chưa nhận được" }).click();
+    await expect(
+      patient.getByText(
+        /Bạn đã báo chưa nhận được tiền; phòng khám sẽ kiểm tra và liên hệ với bạn\./,
+      ),
+    ).toBeVisible();
+    await expect(
+      patient.getByRole("button", { name: "Đã nhận được tiền" }),
+    ).toHaveCount(0);
+    expect(be.refund.receiptStatus).toBe("NOT_RECEIVED");
+    expect(be.notifications).toContainEqual(
+      expect.objectContaining({ to: "ADMIN", type: "REFUND_RECEIPT_DISPUTED" }),
+    );
+
+    // 2. Admin mở tab Đã hoàn tiền, thấy khiếu nại và xử lý chuyển lại kèm ghi chú bắt buộc.
+    const admin = await openAs(browser, "ADMIN", be);
+    await admin.goto("admin/refunds");
+    await admin
+      .getByRole("group", { name: "Trạng thái hoàn tiền" })
+      .getByRole("button", { name: "Đã hoàn tiền" })
+      .click();
+    await expect(refundRow(admin)).toContainText("Chưa nhận");
+    await expect(refundRow(admin)).toContainText("Chờ admin xử lý");
+    await expect(
+      refundRow(admin).getByRole("button", { name: "Đã kiểm tra, tiền đã gửi" }),
+    ).toBeVisible();
+    await refundRow(admin)
+      .getByRole("button", { name: "Đã chuyển lại" })
+      .click();
+
+    const retransferDialog = admin.getByRole("dialog");
+    await expect(
+      retransferDialog.getByRole("heading", {
+        name: "Xác nhận đã chuyển lại tiền?",
+      }),
+    ).toBeVisible();
+    const confirmRetransfer = retransferDialog.getByRole("button", {
+      name: "Đã chuyển lại",
+    });
+    await expect(confirmRetransfer).toBeDisabled();
+    await retransferDialog
+      .getByLabel(/Mã giao dịch chuyển lại/)
+      .fill("FT20990107001");
+    await confirmRetransfer.click();
+    await expect(retransferDialog).toBeHidden();
+
+    expect(be.refund).toMatchObject({
+      status: "REFUNDED",
+      receiptStatus: null,
+      disputeResolution: "RETRANSFERRED",
+      disputeNote: "FT20990107001",
+    });
+    expect(be.notifications).toContainEqual(
+      expect.objectContaining({ to: "PATIENT", type: "REFUND_RETRANSFERRED" }),
+    );
+    await expect(refundRow(admin)).toContainText(
+      "Đã chuyển lại, chờ bệnh nhân xác nhận",
+    );
+    await expect(refundRow(admin)).toContainText("FT20990107001");
+    await expect(
+      refundRow(admin).getByRole("button", { name: "Đã chuyển lại" }),
+    ).toHaveCount(0);
+
+    // 3. Bệnh nhân tải lại trang, thấy trạng thái mới và xác nhận đã nhận được tiền.
+    await patient.reload();
+    await expect(
+      patient.getByText(/Vui lòng kiểm tra tài khoản và xác nhận bên dưới\./),
+    ).toBeVisible();
+    await expect(
+      patient.getByText("Bạn đã nhận được tiền hoàn trong tài khoản chưa?"),
+    ).toBeVisible();
+    await patient.getByRole("button", { name: "Đã nhận được tiền" }).click();
+    await expect(
+      patient.getByText(/Bạn đã xác nhận đã nhận được tiền\./),
+    ).toBeVisible();
+    expect(be.refund).toMatchObject({
+      receiptStatus: "RECEIVED",
+      disputeResolution: null,
+    });
+
+    // 4. Admin tải lại tab Đã hoàn tiền và thấy trạng thái Đã nhận.
+    await admin.reload();
+    await admin
+      .getByRole("group", { name: "Trạng thái hoàn tiền" })
+      .getByRole("button", { name: "Đã hoàn tiền" })
+      .click();
+    await expect(refundRow(admin)).toContainText("Đã nhận");
+  });
+
+  test("khiếu nại chuyển khoản: chặn thiếu thông tin/OTP sai và admin xác minh tiền đã gửi (VERIFIED_SENT)", async ({
+    browser,
+  }) => {
+    const be = new FakeBackend();
+
+    // (a) Thiếu thông tin ngân hàng hoặc nhập OTP sai thì không lưu hoàn tiền.
+    const patient = await openAs(browser, "PATIENT", be);
+    await patient.goto(`portal/appointments/${APPOINTMENT_ID}`);
+    await patient.getByRole("button", { name: "Hoàn tiền" }).click();
+    const dialog = patient.getByRole("dialog");
+    await dialog
+      .getByRole("button", { name: /Nhận bằng chuyển khoản/ })
+      .click();
+
+    await dialog.getByRole("button", { name: "Xác minh" }).click();
+    await expect(dialog.getByText("Vui lòng chọn ngân hàng.")).toBeVisible();
+    await expect(
+      dialog.getByText("Số tài khoản gồm 6 đến 19 chữ số."),
+    ).toBeVisible();
+    expect(be.otpIssued).toBe(0);
+    expect(be.refund).toBeNull();
+
+    await dialog.getByLabel("Ngân hàng").selectOption(VIETCOMBANK.bin);
+    await dialog.getByLabel("Số tài khoản").fill(ACCOUNT_NUMBER);
+    await dialog.getByLabel("Tên chủ tài khoản").fill("NGUYEN VAN DUC");
+    await dialog.getByRole("button", { name: "Xác minh" }).click();
+    expect(be.otpIssued).toBe(1);
+
+    await dialog.getByLabel("Mã xác minh").fill("999999");
+    await dialog.getByRole("button", { name: "Gửi", exact: true }).click();
+    await expect(
+      dialog.getByText(/Mã xác minh không đúng hoặc đã hết hạn/),
+    ).toBeVisible();
+    expect(be.wrongOtpSubmissions).toBe(1);
+    expect(be.refund).toBeNull();
+
+    // (b) Bệnh nhân báo chưa nhận → admin xác minh đã gửi (VERIFIED_SENT) kèm ghi chú bắt buộc.
+    be.refund = {
+      method: "BANK_TRANSFER",
+      status: "REFUNDED",
+      pickupDate: null,
+      bankBin: VIETCOMBANK.bin,
+      bankAccountNumber: ACCOUNT_NUMBER,
+      bankAccountName: "NGUYEN VAN DUC",
+      receiptStatus: null,
+      refundedAt: "2099-01-05T03:00:00Z",
+    };
+    await patient.reload();
+    await patient.getByRole("button", { name: "Chưa nhận được" }).click();
+    expect(be.refund.receiptStatus).toBe("NOT_RECEIVED");
+
+    const admin = await openAs(browser, "ADMIN", be);
+    await admin.goto("admin/refunds");
+    await admin
+      .getByRole("group", { name: "Trạng thái hoàn tiền" })
+      .getByRole("button", { name: "Đã hoàn tiền" })
+      .click();
+    await refundRow(admin)
+      .getByRole("button", { name: "Đã kiểm tra, tiền đã gửi" })
+      .click();
+
+    const verifiedDialog = admin.getByRole("dialog");
+    await expect(
+      verifiedDialog.getByRole("heading", {
+        name: "Xác nhận tiền hoàn đã được gửi?",
+      }),
+    ).toBeVisible();
+    const confirmVerified = verifiedDialog.getByRole("button", {
+      name: "Xác nhận đã gửi",
+    });
+    await expect(confirmVerified).toBeDisabled();
+    await verifiedDialog
+      .getByLabel(/Kết quả kiểm tra/)
+      .fill("Sao kê ngân hàng đã ghi có ngày 12/12");
+    await confirmVerified.click();
+    await expect(verifiedDialog).toBeHidden();
+
+    expect(be.refund).toMatchObject({
+      status: "REFUNDED",
+      receiptStatus: "NOT_RECEIVED",
+      disputeResolution: "VERIFIED_SENT",
+      disputeNote: "Sao kê ngân hàng đã ghi có ngày 12/12",
+    });
+    expect(be.notifications).toContainEqual(
+      expect.objectContaining({
+        to: "PATIENT",
+        type: "REFUND_DISPUTE_VERIFIED",
+      }),
+    );
+    await expect(refundRow(admin)).toContainText("Đã kiểm tra: tiền đã gửi");
+    await expect(refundRow(admin)).toContainText(
+      "Sao kê ngân hàng đã ghi có ngày 12/12",
+    );
+    await expect(
+      refundRow(admin).getByRole("button", { name: "Đã kiểm tra, tiền đã gửi" }),
+    ).toHaveCount(0);
+
+    await patient.reload();
+    await expect(
+      patient.getByText(
+        /Bạn đã báo chưa nhận được tiền; phòng khám sẽ kiểm tra và liên hệ với bạn\./,
+      ),
+    ).toBeVisible();
+    await expect(
+      patient.getByRole("button", { name: "Đã nhận được tiền" }),
+    ).toHaveCount(0);
+  });
 });

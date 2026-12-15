@@ -268,8 +268,10 @@ test.describe("Lễ tân dời lịch trong phạm vi 7 ngày", () => {
 
     await dateInput.fill(TOMORROW);
     await rescheduleDialog
-      .getByLabel("Giờ và bác sĩ")
-      .selectOption(`doc-2|${TOMORROW}T10:00:00+07:00`);
+      .getByRole("group", { name: "Giờ khám" })
+      .getByRole("button")
+      .first()
+      .click();
     await rescheduleDialog
       .getByLabel("Lý do đổi giờ")
       .fill("Bệnh nhân báo bận đột xuất");
@@ -309,8 +311,10 @@ test.describe("Lễ tân dời lịch trong phạm vi 7 ngày", () => {
     const rescheduleDialog = page.getByRole("dialog", { name: "Đổi lịch hẹn" });
     await rescheduleDialog.getByLabel("Ngày khám").fill(TOMORROW);
     await rescheduleDialog
-      .getByLabel("Giờ và bác sĩ")
-      .selectOption(`doc-2|${TOMORROW}T10:00:00+07:00`);
+      .getByRole("group", { name: "Giờ khám" })
+      .getByRole("button")
+      .first()
+      .click();
     await rescheduleDialog
       .getByLabel("Lý do đổi giờ")
       .fill("Bác sĩ có việc đột xuất, bệnh nhân chọn dời lịch");
@@ -326,5 +330,36 @@ test.describe("Lễ tân dời lịch trong phạm vi 7 ngày", () => {
     await expect(
       waitingTable.locator("tr", { hasText: "Trần Thị Bình" }),
     ).toHaveCount(0);
+  });
+
+  test("màn Lịch hẹn: chặn gửi PATCH khi để trống lý do đổi giờ", async ({
+    page,
+  }) => {
+    const tracker = await setupRescheduleApi(page);
+    await page.goto("reception/appointments");
+
+    const row = page.locator("tr", { hasText: "Nguyễn Văn An" });
+    await row.getByRole("button", { name: "Chi tiết" }).click();
+
+    const detailSection = page.getByRole("region", {
+      name: "Chi tiết lịch hẹn",
+    });
+    await detailSection.getByRole("button", { name: "Đổi lịch hẹn" }).click();
+
+    const rescheduleDialog = page.getByRole("dialog", { name: "Đổi lịch hẹn" });
+    await rescheduleDialog.getByLabel("Ngày khám").fill(TOMORROW);
+    await rescheduleDialog
+      .getByRole("group", { name: "Giờ khám" })
+      .getByRole("button")
+      .first()
+      .click();
+
+    const confirmButton = rescheduleDialog.getByRole("button", {
+      name: "Xác nhận",
+    });
+    await expect(confirmButton).toBeDisabled();
+    await rescheduleDialog.getByLabel("Lý do đổi giờ").fill("   ");
+    await expect(confirmButton).toBeDisabled();
+    expect(tracker.getRescheduledPayloads()).toHaveLength(0);
   });
 });

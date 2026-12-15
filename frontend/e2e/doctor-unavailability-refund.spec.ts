@@ -64,6 +64,22 @@ test.describe("Doctor unavailability approval & refund scheduling (Step 1 & 2)",
     await mockAdminSession(page);
 
     await page.route(
+      "**/api/v1/admin/shift-unavailability-requests/counts",
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            pending: 1,
+            approved: 0,
+            rejected: 0,
+            withdrawn: 0,
+          }),
+        });
+      },
+    );
+
+    await page.route(
       "**/api/v1/admin/shift-unavailability-requests?*",
       async (route) => {
         await route.fulfill({
@@ -153,8 +169,11 @@ test.describe("Doctor unavailability approval & refund scheduling (Step 1 & 2)",
     );
 
     await page.goto("admin/shift-unavailability-requests");
-    await expect(page.getByText("BS. Trần Minh Khang")).toBeVisible();
-    await page.getByRole("button", { name: "Xem tác động" }).click();
-    await expect(page.getByRole("button", { name: /Duyệt/i })).toBeEnabled();
+    await expect(
+      page.getByRole("heading", { name: "BS. Trần Minh Khang" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Duyệt yêu cầu" }),
+    ).toBeEnabled();
   });
 });

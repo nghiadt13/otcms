@@ -92,6 +92,22 @@ test.describe("Step 3 & 4: Admin offers refund & Patient chooses weekday or resc
     await mockSession(page, "ADMIN");
 
     await page.route(
+      "**/api/v1/admin/shift-unavailability-requests/counts",
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            pending: 1,
+            approved: 0,
+            rejected: 0,
+            withdrawn: 0,
+          }),
+        });
+      },
+    );
+
+    await page.route(
       "**/api/v1/admin/shift-unavailability-requests?*",
       async (route) => {
         await route.fulfill({
@@ -168,10 +184,7 @@ test.describe("Step 3 & 4: Admin offers refund & Patient chooses weekday or resc
     );
 
     await page.goto("admin/shift-unavailability-requests");
-    await page.getByRole("button", { name: "Xem tác động" }).click();
-    await page
-      .getByRole("button", { name: "Thông báo cho phép hoàn tiền" })
-      .click();
+    await page.getByRole("button", { name: "Cho phép hoàn tiền" }).click();
     await expect(
       page.getByText("Đã gửi thông báo cho phép hoàn tiền đến bệnh nhân."),
     ).toBeVisible();
@@ -227,22 +240,26 @@ test.describe("Step 3 & 4: Admin offers refund & Patient chooses weekday or resc
 
     await page.goto(`portal/appointments/${appointmentId}`);
     await page.getByRole("button", { name: "Hoàn tiền" }).click();
+    const refundDialog = page.getByRole("dialog");
+    await refundDialog
+      .getByRole("button", { name: /Nhận tại phòng khám/ })
+      .click();
 
     // Saturday -> rejected
-    await page.locator('input[type="date"]').fill("2099-01-03");
-    await page.getByRole("button", { name: "Xác nhận hoàn tiền" }).click();
+    await refundDialog.locator('input[type="date"]').fill("2099-01-03");
+    await refundDialog.getByRole("button", { name: "Xác nhận hoàn tiền" }).click();
     await expect(
-      page.getByText(
+      refundDialog.getByText(
         "Không thể chọn Thứ 7 hoặc Chủ nhật để đến nhận hoàn tiền.",
       ),
     ).toBeVisible();
 
     // Monday -> accepted
-    await page.locator('input[type="date"]').fill("2099-01-05");
-    await page.getByRole("button", { name: "Xác nhận hoàn tiền" }).click();
+    await refundDialog.locator('input[type="date"]').fill("2099-01-05");
+    await refundDialog.getByRole("button", { name: "Xác nhận hoàn tiền" }).click();
     await expect(
       page.getByText(
-        /Đã xác nhận yêu cầu hoàn tiền\. Vui lòng đến phòng khám vào ngày 2099-01-05 để nhận lại tiền\./i,
+        /Đã xác nhận yêu cầu hoàn tiền\. Vui lòng đến phòng khám vào ngày 05\/01\/2099/,
       ),
     ).toBeVisible();
   });
@@ -361,6 +378,6 @@ test.describe("Step 3 & 4: Admin offers refund & Patient chooses weekday or resc
       .click();
     await page.getByRole("button", { name: /Xác nhận/i }).click();
 
-    await expect(page.getByText("BS. Nguyễn Văn Xuân")).toBeVisible();
+    await expect(page.getByText("BS. Nguyễn Văn Xuân").first()).toBeVisible();
   });
 });
