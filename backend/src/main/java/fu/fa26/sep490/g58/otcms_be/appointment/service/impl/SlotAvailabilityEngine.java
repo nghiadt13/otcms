@@ -76,7 +76,9 @@ public final class SlotAvailabilityEngine {
                     AvailabilityInterval occupiedInterval = new AvailabilityInterval(start, occupiedUntil);
                     if (occupiedUntil.isAfter(bookableUntil)
                             || schedule.unavailableIntervals().stream().anyMatch(blocked -> blocked.overlaps(occupiedInterval))
-                            || conflictsBlockedSlot(shift, occupiedInterval, slotIntervalMinutes)) continue;
+                            || conflictsBlockedSlot(shift, occupiedInterval, slotIntervalMinutes)
+                            || conflictsAppointment(request.serviceContext(), doctorAppointments, occupiedInterval)
+                            || conflictsCare(request.serviceContext(), doctorCare, occupiedInterval)) continue;
                     slots.add(new AvailableSlot(request.serviceContext().serviceId(), doctorId,
                             start, consultationEnd, occupiedUntil, shift.shiftId(), shift.startsAt(), shift.endsAt()));
                 }
